@@ -38,41 +38,39 @@
     <button type="button" class="boton" (click)="cargar()">Buscar</button>
   </section>
 
-  <div class="rejilla" [class.principal]="panel().tipo !== 'ninguno'">
-    <section class="tarjeta sin-relleno" [class.compacta]="panel().tipo !== 'ninguno'">
+  <div class="rejilla" [class.principal]="lateral()">
+    <section class="tarjeta sin-relleno">
       <div class="tabla-contenedor">
         <table class="tabla">
-          <thead><tr><th>Usuario</th><th>Roles</th><th class="oculto-movil">Centro de costo</th><th class="oculto-movil">Último acceso</th><th>Estado</th>@if (puedeEditar()) { <th></th> }</tr></thead>
+          <thead><tr><th>Usuario</th><th>Roles</th><th>Estado</th>@if (puedeEditar()) { <th class="acciones-col">Acciones</th> }</tr></thead>
           <tbody>
             @for (u of lista() ?? []; track u.id) {
               <tr [class.seleccionada]="editando()?.id === u.id">
                 <td><strong>{{ u.nombreCompleto }}</strong><span class="sub">{{ u.correo }}</span></td>
                 <td><div class="roles">@for (r of u.roles ?? []; track r) { <span class="chip">{{ nombre(r) }}</span> }</div></td>
-                <td class="oculto-movil">{{ centro(u.centroCostoId) }}</td>
-                <td class="oculto-movil">{{ u.ultimoAcceso ? (u.ultimoAcceso | fecha: 'hora') : 'Nunca' }}</td>
                 <td><span class="chip" [class.verde]="u.activo">{{ u.activo ? 'Activo' : 'Inactivo' }}</span>
                   @if (u.tipoCredencial === 'PIN') { <span class="chip chico" title="Entra con PIN de 6 dígitos">PIN</span> }
                   @if (u.mfaActivo) { <span class="chip chico" title="Tiene segundo factor activo">MFA</span> }</td>
                 @if (puedeEditar()) {
-                  <td class="num">
-                    <div class="fila fin">
-                      @if (!u.proveedorId) { <button type="button" class="boton chico" (click)="editar(u)">Editar</button>
-                        <button type="button" class="boton chico" (click)="abrirPermisos(u)">Permisos</button> }
-                      <button type="button" class="boton chico" (click)="abrirClave(u)" title="Restablecer contraseña" aria-label="Restablecer contraseña">
+                  <td class="acciones-col">
+                    <div class="acciones-fila">
+                      @if (!u.proveedorId) { <button type="button" class="boton chico accion" (click)="editar(u)">Editar</button>
+                        <button type="button" class="boton chico accion" (click)="abrirPermisos(u)">Permisos</button> }
+                      <button type="button" class="boton chico accion" (click)="abrirClave(u)" title="Restablecer contraseña" aria-label="Restablecer contraseña">
                         <span class="material-symbols-outlined">key</span></button>
                       @if (u.mfaActivo && u.id !== sesion.usuario()?.id) {
-                        <button type="button" class="boton chico" (click)="reiniciarMfa(u)" title="Reiniciar segundo factor" aria-label="Reiniciar segundo factor">
+                        <button type="button" class="boton chico accion" (click)="reiniciarMfa(u)" title="Reiniciar segundo factor" aria-label="Reiniciar segundo factor">
                           <span class="material-symbols-outlined">phonelink_erase</span></button>
                       }
                       @if (u.id !== sesion.usuario()?.id) {
-                        <button type="button" class="boton chico" [class.peligro]="u.activo" (click)="cambiarEstado(u)">{{ u.activo ? 'Desactivar' : 'Activar' }}</button>
+                        <button type="button" class="boton chico accion" [class.peligro]="u.activo" (click)="cambiarEstado(u)">{{ u.activo ? 'Desactivar' : 'Activar' }}</button>
                       }
                     </div>
                   </td>
                 }
               </tr>
             } @empty {
-              <tr><td colspan="6" class="vacio">{{ lista() ? 'No hay usuarios con este filtro.' : 'Cargando…' }}</td></tr>
+              <tr><td colspan="4" class="vacio">{{ lista() ? 'No hay usuarios con este filtro.' : 'Cargando…' }}</td></tr>
             }
           </tbody>
         </table>
@@ -99,35 +97,7 @@
           </div>
         </section>
       }
-      @case ('permisos') {
-        <section class="tarjeta ficha-permisos">
-          <h2>Permisos de {{ $any(panel()).usuario.nombreCompleto }}</h2>
-          <p class="texto-2">Lo que le da su rol, y lo que se le suma o quita a mano. Nadie cambia sus propios permisos.</p>
-          @if (fichaPermisos(); as ficha) {
-            @for (g of gruposPermisos(); track g.modulo) {
-              <fieldset class="grupo">
-                <legend>{{ g.titulo }}</legend>
-                @for (p of g.permisos; track p.codigo) {
-                  <div class="permiso">
-                    <span><strong [class.texto-2]="!p.efectivo">{{ p.nombre }}</strong>
-                      <span class="sub">{{ p.delRol ? 'Lo da su rol' : 'Su rol no lo da' }}</span></span>
-                    <select class="entrada" [attr.aria-label]="'Ajuste de ' + p.nombre" [disabled]="!puedeEditar()"
-                      [ngModel]="ajustes()[p.codigo!]" (ngModelChange)="ajustar(p.codigo!, $event)">
-                      <option ngValue="ROL">Como su rol</option>
-                      @if (!p.delRol) { <option ngValue="SUMADO">Sumar</option> }
-                      @if (p.delRol) { <option ngValue="QUITADO">Quitar</option> }
-                    </select>
-                  </div>
-                }
-              </fieldset>
-            }
-          } @else { <p class="cargando">Cargando permisos…</p> }
-          <div class="fila margen">
-            @if (puedeEditar()) { <button type="button" class="boton primario" [disabled]="trabajando() || !fichaPermisos()" (click)="guardarPermisos()">Guardar permisos</button> }
-            <button type="button" class="boton" (click)="panel.set({ tipo: 'ninguno' })">Cerrar</button>
-          </div>
-        </section>
-      }
+      @case ('permisos') {}
       @case ('ninguno') {}
       @default {
         <section class="tarjeta">
@@ -184,4 +154,43 @@
       }
     }
   </div>
+
+  @if (panel().tipo === 'permisos') {
+    <sc-ventana-vidrio [abierta]="true" [titulo]="'Permisos de ' + $any(panel()).usuario.nombreCompleto" idTitulo="t-permisos-usuario" (cerrar)="panel.set({ tipo: 'ninguno' })">
+      <div class="cuerpo-permisos">
+        <p class="texto-2 sin-margen">
+          @if (rolesDeFicha()) { <strong>{{ rolesDeFicha() }}</strong> · }
+          Lo que le da su rol, y lo que se le suma o quita a mano. Nadie cambia sus propios permisos.
+        </p>
+        @if (esPropia()) { <p class="aviso-propio" role="status">Son tus propios permisos: solo otra persona administradora puede cambiarlos.</p> }
+        <div class="lista-bloques">
+        @if (fichaPermisos()) {
+          @for (g of gruposPermisos(); track g.modulo) {
+            <section class="bloque-permisos">
+              <h3>{{ g.titulo }}</h3>
+              @for (p of g.permisos; track p.codigo) {
+                <div class="permiso">
+                  <div class="permiso-texto">
+                    <strong [id]="'perm-' + p.codigo">{{ p.nombre }}</strong>
+                    <span class="sub" [id]="'perm-origen-' + p.codigo">{{ origen(p) }}</span>
+                  </div>
+                  @if (ajustes()[p.codigo!] && ajustes()[p.codigo!] !== 'ROL' && puedeCambiarPermisos()) {
+                    <button type="button" class="enlace-chico" (click)="ajustar(p.codigo!, 'ROL')">Volver a como su rol</button>
+                  }
+                  <button type="button" class="interruptor" role="switch" [class.encendido]="tiene(p)" [attr.aria-checked]="tiene(p)"
+                    [attr.aria-labelledby]="'perm-' + p.codigo" [attr.aria-describedby]="'perm-origen-' + p.codigo"
+                    [disabled]="!puedeCambiarPermisos()" (click)="alternar(p)"><span></span></button>
+                </div>
+              }
+            </section>
+          }
+        } @else { <p class="cargando">Cargando permisos…</p> }
+        </div>
+        <div class="fila margen">
+          @if (puedeCambiarPermisos()) { <button type="button" class="boton primario" [disabled]="trabajando() || !fichaPermisos()" (click)="guardarPermisos()">Guardar permisos</button> }
+          <button type="button" class="boton" (click)="panel.set({ tipo: 'ninguno' })">Cerrar</button>
+        </div>
+      </div>
+    </sc-ventana-vidrio>
+  }
 </div>

@@ -104,7 +104,7 @@ describe('Permisos en la pantalla (spec 022)', () => {
       { codigo: 'AUDITORIA_VER', nombre: 'Consultar la auditoría', modulo: 'AUDITORIA', delRol: false, ajuste: null, efectivo: false },
     ]);
     f.detectChanges();
-    expect(raiz.textContent).toContain('Lo da su rol');
+    expect(raiz.textContent).toContain('Por su rol');
     c['ajustar']('CAJA_VER', 'QUITADO');
     c['ajustar']('AUDITORIA_VER', 'SUMADO');
     c['guardarPermisos']();

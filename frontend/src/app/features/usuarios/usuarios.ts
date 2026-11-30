@@ -4,11 +4,11 @@ import { RouterLink } from '@angular/router';
 
 import { CentroCosto, PermisoUsuario, Rol, Usuario } from '../../core/api/modelos';
 import { nombreRol } from '../../core/formato/etiquetas';
-import { FechaPipe } from '../../core/formato/formato';
 import { CajaService } from '../../core/servicios/caja.service';
 import { ComprasService } from '../../core/servicios/compras.service';
 import { UsuariosService } from '../../core/servicios/usuarios.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { MODULOS_PERMISO } from './roles';
@@ -33,7 +33,7 @@ const LARGO_MINIMO = 6;
  */
 @Component({
   selector: 'sc-usuarios',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, FechaPipe],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, VentanaVidrio],
   templateUrl: './usuarios.html',
   styleUrl: './usuarios.scss',
 })
@@ -57,6 +57,9 @@ export class Usuarios implements OnInit {
   protected readonly panel = signal<Panel>({ tipo: 'ninguno' });
   protected readonly trabajando = signal(false);
   protected readonly verClave = signal(false);
+
+  /** El formulario o la clave se abren a un lado de la tabla; los permisos van en ventana flotante. */
+  protected readonly lateral = computed(() => ['nuevo', 'editar', 'clave'].includes(this.panel().tipo));
 
   protected readonly puedeEditar = computed(() => this.sesion.tieneRol(ROLES_GESTIONAR_USUARIOS) && !this.sesion.soloLectura());
   /** Ficha de permisos de la persona abierta: ajuste elegido por permiso. */
@@ -225,6 +228,44 @@ export class Usuarios implements OnInit {
   /** @param codigo permiso; @param ajuste como su rol, sumado o quitado */
   protected ajustar(codigo: string, ajuste: Ajuste): void {
     this.ajustes.update(a => ({ ...a, [codigo]: ajuste }));
+  }
+
+  /** @param p permiso de la ficha; @returns si la persona lo tiene con el ajuste elegido (rol + ajuste) */
+  protected tiene(p: PermisoUsuario): boolean {
+    const a = this.ajustes()[p.codigo!] ?? 'ROL';
+    return a === 'SUMADO' ? true : a === 'QUITADO' ? false : !!p.delRol;
+  }
+
+  /** @param p permiso de la ficha; @returns el origen del estado actual, en texto para la persona */
+  protected origen(p: PermisoUsuario): string {
+    const a = this.ajustes()[p.codigo!] ?? 'ROL';
+    return a === 'SUMADO' ? 'Sumado a mano' : a === 'QUITADO' ? 'Quitado a mano' : p.delRol ? 'Por su rol' : 'Su rol no lo da';
+  }
+
+  /** @param p permiso que se enciende o apaga; si queda igual a lo que da su rol, se quita el ajuste */
+  protected alternar(p: PermisoUsuario): void {
+    if (!this.puedeCambiarPermisos()) {
+      return;
+    }
+    const nuevo = !this.tiene(p);
+    this.ajustar(p.codigo!, nuevo === !!p.delRol ? 'ROL' : nuevo ? 'SUMADO' : 'QUITADO');
+  }
+
+  /** @returns si la ficha abierta es la de la propia sesión (nadie cambia sus propios permisos) */
+  protected esPropia(): boolean {
+    const p = this.panel();
+    return p.tipo === 'permisos' && !!p.usuario.id && p.usuario.id === this.sesion.usuario()?.id;
+  }
+
+  /** @returns si se pueden cambiar los permisos de la ficha abierta */
+  protected puedeCambiarPermisos(): boolean {
+    return this.puedeEditar() && !this.esPropia();
+  }
+
+  /** @returns nombres de los roles de la persona de la ficha abierta, para el subtítulo */
+  protected rolesDeFicha(): string {
+    const p = this.panel();
+    return p.tipo === 'permisos' ? (p.usuario.roles ?? []).map(r => this.nombre(r)).join(', ') : '';
   }
 
   protected guardarPermisos(): void {
