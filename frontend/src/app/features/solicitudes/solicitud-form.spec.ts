@@ -155,3 +155,67 @@ describe('Nueva solicitud: elegir productos', () => {
     r.flush({ id: 3, consecutivo: 'SOL-000003', estado: 'PENDIENTE_APROBACION' });
   });
 });
+
+describe('Nueva solicitud desde un pedido interno (spec 038)', () => {
+  let fixture: ComponentFixture<SolicitudForm>;
+  let backend: HttpTestingController;
+  const c = () => fixture.componentInstance as unknown as Record<string, any>;
+  const permisos = signal(['PEDIDO_INTERNO_GESTIONAR']);
+  const pedido = { id: 5, consecutivo: 'PED-000005', solicitante: 'Diego Pineda', productoId: 3, producto: 'P3 - Cable', cantidad: 12,
+    unidad: 'UND', nota: 'para la obra', estado: 'PENDIENTE' };
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    permisos.set(['PEDIDO_INTERNO_GESTIONAR']);
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: SesionService, useValue: { tieneRol: () => true, tienePermiso: (p: string) => permisos().includes(p) } }],
+    });
+    backend = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SolicitudForm);
+    fixture.componentRef.setInput('pedido', '5');
+    fixture.detectChanges();
+    backend.expectOne('/api/solicitudes/proveedores').flush([]);
+    backend.expectOne(r => r.url === '/api/pedidos-internos' && r.method === 'GET').flush(
+      { contenido: [pedido], pagina: 0, tamano: 20, totalElementos: 1, totalPaginas: 1 });
+    backend.expectOne('/api/productos/3').flush(producto(3, 'Cable'));
+    fixture.detectChanges();
+  });
+  afterEach(() => backend.verify());
+
+  it('prellena producto, cantidad y justificación, y deja la fecha vacía', () => {
+    expect(c()['lineas']()[0]).toMatchObject({ cantidad: 12 });
+    expect(c()['lineas']()[0].producto.id).toBe(3);
+    expect(c()['motivo']()).toBe('Pedido interno PED-000005 de Diego Pineda: para la obra');
+    expect(c()['fecha']()).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Desde el pedido PED-000005 de Diego Pineda');
+  });
+
+  it('guarda contra el endpoint del pedido y no contra /api/solicitudes', () => {
+    c()['fecha'].set('2099-01-15');
+    c()['guardar']();
+    backend.expectNone('/api/solicitudes');
+    const r = backend.expectOne('/api/pedidos-internos/5/solicitud');
+    expect(r.request.body).toMatchObject({ motivo: 'Pedido interno PED-000005 de Diego Pineda: para la obra', fechaRequerida: '2099-01-15',
+      lineas: [{ productoId: 3, unidadMedidaId: 1, cantidad: 12 }] });
+    r.flush({ id: 9, consecutivo: 'SOL-000009', estado: 'BORRADOR', lineas: [] });
+  });
+
+  it('sin fecha no guarda', () => {
+    c()['guardar']();
+    backend.expectNone('/api/pedidos-internos/5/solicitud');
+  });
+
+  it('con SOLICITUD_GESTIONAR ofrece enviar a aprobación: crea por el pedido y luego envía', () => {
+    permisos.set(['PEDIDO_INTERNO_GESTIONAR', 'SOLICITUD_GESTIONAR']);
+    expect(c()['puedeEnviar']()).toBe(true);
+    c()['fecha'].set('2099-01-15');
+    c()['guardar'](true);
+    backend.expectOne('/api/pedidos-internos/5/solicitud').flush({ id: 9, consecutivo: 'SOL-000009', estado: 'BORRADOR', lineas: [] });
+    backend.expectOne('/api/solicitudes/9/enviar').flush({ id: 9, consecutivo: 'SOL-000009', estado: 'PENDIENTE_APROBACION' });
+  });
+
+  it('sin SOLICITUD_GESTIONAR solo queda el borrador', () => {
+    expect(c()['puedeEnviar']()).toBe(false);
+  });
+});

@@ -219,6 +219,8 @@ public enum AccionAuditoria {
     PEDIDO_INTERNO_CREAR,
     /** Compras tomó, atendió o descartó un pedido interno. */
     PEDIDO_INTERNO_GESTIONAR,
+    /** Compras creó una solicitud de compra desde un pedido interno, o el pedido se cerró o se liberó por ella (038). */
+    PEDIDO_INTERNO_SOLICITUD,
     /** Se configuró un impuesto de venta o una lista de precios. */
     PRECIO_CONFIGURAR,
     /** Se fijó un nuevo precio de venta (el anterior queda en el historial). */

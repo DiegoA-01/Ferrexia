@@ -85,6 +85,10 @@ public class PedidoInterno {
     @Column(name = "atendido_en")
     private LocalDateTime atendidoEn;
 
+    /** Solicitud de compra creada desde este pedido (spec 038), o {@code null} si no tiene. */
+    @Column(name = "solicitud_compra_id")
+    private Long solicitudCompraId;
+
     @Column(name = "creado_en", nullable = false, updatable = false)
     private LocalDateTime creadoEn;
 

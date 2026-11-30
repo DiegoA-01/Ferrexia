@@ -17,14 +17,18 @@ export const empresaGuard: CanActivateFn = () => {
 };
 
 /**
- * Pantalla con roles y módulo: {@code data: {roles: [...], modulo: '...'}}. Sin permiso vuelve al inicio; el
+ * Pantalla con roles y módulo: {@code data: {roles: [...], modulo: '...'}}; {@code rolesPedido} opcional abre la pantalla
+ * también cuando viene {@code ?pedido=}. Sin permiso vuelve al inicio; el
  * backend igual responde 403 si alguien llega por otro camino.
  */
 export const permisoGuard: CanActivateFn = route => {
   const sesion = inject(SesionService);
   const roles = route.data['roles'] as Acceso | undefined;
   const modulo = route.data['modulo'] as string | undefined;
-  return sesion.tieneRol(roles) && sesion.tieneModulo(modulo) ? true : inject(Router).parseUrl('/app/inicio');
+  const rolesPedido = route.data['rolesPedido'] as Acceso | undefined;
+  // Spec 038: con {@code ?pedido=} también entra quien gestiona pedidos internos (crea la solicitud desde el pedido)
+  const desdePedido = !!rolesPedido && !!route.queryParamMap.get('pedido') && sesion.tieneRol(rolesPedido);
+  return (sesion.tieneRol(roles) || desdePedido) && sesion.tieneModulo(modulo) ? true : inject(Router).parseUrl('/app/inicio');
 };
 
 /** Consola del dueño ({@code /plataforma}): sesión de plataforma con MFA. */

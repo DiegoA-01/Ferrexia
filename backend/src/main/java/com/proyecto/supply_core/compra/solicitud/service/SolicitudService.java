@@ -46,6 +46,7 @@ import com.proyecto.supply_core.inventario.entity.Producto;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
+import com.proyecto.supply_core.pedido.service.PedidoInternoService;
 import com.proyecto.supply_core.presupuesto.dto.EvaluacionPresupuesto;
 import com.proyecto.supply_core.presupuesto.service.PresupuestoService;
 import com.proyecto.supply_core.proveedor.entity.Proveedor;
@@ -92,6 +93,7 @@ public class SolicitudService {
     private final NotificacionService notificacionService;
     private final PresupuestoService presupuestoService;
     private final ProveedorRepository proveedorRepository;
+    private final PedidoInternoService pedidoInternoService;
 
     /**
      * @param solicitudRepository  solicitudes
@@ -107,6 +109,7 @@ public class SolicitudService {
      * @param notificacionService  avisos a aprobadores y compradores
      * @param presupuestoService   control de presupuesto por centro de costo (18-a)
      * @param proveedorRepository  proveedores elegidos en la solicitud (spec 033)
+     * @param pedidoInternoService pedidos ligados a la solicitud, que vuelven a pendiente al cancelarla (spec 038)
      */
     public SolicitudService(SolicitudCompraRepository solicitudRepository,
             AprobacionSolicitudRepository aprobacionRepository, ProductoRepository productoRepository,
@@ -114,7 +117,9 @@ public class SolicitudService {
             UsuarioRepository usuarioRepository, CentroCostoRepository centroCostoRepository,
             PoliticaAprobacionService politicaService, ConsecutivoGenerator consecutivos,
             AuditoriaService auditoriaService, NotificacionService notificacionService,
-            PresupuestoService presupuestoService, ProveedorRepository proveedorRepository) {
+            PresupuestoService presupuestoService, ProveedorRepository proveedorRepository,
+            PedidoInternoService pedidoInternoService) {
+        this.pedidoInternoService = pedidoInternoService;
         this.solicitudRepository = solicitudRepository;
         this.aprobacionRepository = aprobacionRepository;
         this.productoRepository = productoRepository;
@@ -299,6 +304,7 @@ public class SolicitudService {
         s.setEstado(EstadoSolicitud.CANCELADA);
         auditoriaService.exito(AccionAuditoria.SOLICITUD_CANCELAR, EntidadAuditada.SOLICITUD_COMPRA, id,
                 s.getConsecutivo() + "; estado anterior=" + anterior);
+        pedidoInternoService.liberarPorSolicitud(id, s.getConsecutivo(), "cancelada", null);
         return respuesta(s);
     }
 

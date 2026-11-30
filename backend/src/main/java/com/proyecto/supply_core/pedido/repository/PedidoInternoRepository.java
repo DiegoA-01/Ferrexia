@@ -1,5 +1,8 @@
 package com.proyecto.supply_core.pedido.repository;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +14,15 @@ import com.proyecto.supply_core.pedido.enums.EstadoPedidoInterno;
 
 /** Pedidos internos. La entidad filtra por empresa ({@code @TenantId}). */
 public interface PedidoInternoRepository extends JpaRepository<PedidoInterno, Long> {
+
+    /**
+     * Pedidos ligados a una solicitud de compra que están en alguno de los estados dados.
+     *
+     * @param solicitudId solicitud de compra
+     * @param estados     estados que interesan
+     * @return pedidos (de la empresa de la sesión)
+     */
+    List<PedidoInterno> findBySolicitudCompraIdAndEstadoIn(Long solicitudId, Collection<EstadoPedidoInterno> estados);
 
     /**
      * Pedidos de la empresa, opcionalmente de un usuario y en un estado, del más reciente al más antiguo.

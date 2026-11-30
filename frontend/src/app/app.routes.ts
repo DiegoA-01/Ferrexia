@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { ROLES_DOMICILIOS } from './core/navegacion/menu';
 import { INTERNOS, ROLES_ORDENES, ROLES_PROVEEDORES, ROLES_REABASTECIMIENTO, ROLES_REPORTES, ROLES_RFQ, ROLES_ROTACION, ROLES_PAGOS, ROLES_DESPACHOS, ROLES_TABLERO, ROLES_PRECIOS, ROLES_CATALOGOS, ROLES_CLIENTES, ROLES_CAJA, ROLES_POS, ROLES_MI_TURNO, ROLES_VENTAS, ROLES_PEDIDOS_VENTA, ROLES_CARTERA, ROLES_RECEPCION, ROLES_REPORTES_VENTAS, ROLES_CONFIGURACION,
   ROLES_CATALOGOS_BASE, ROLES_USUARIOS, ROLES_AUDITORIA, ROLES_INFORMES, ROLES_NOTIFICACIONES, ROLES_EMPRESA, ROLES_IMPORTACION,
-  ROLES_SOLICITAR, ROLES_CREAR_RFQ, ROLES_EMITIR_ORDEN, ROLES_TRASLADOS_GRUPO } from './core/navegacion/menu';
+  ROLES_SOLICITAR, ROLES_SOLICITAR_DESDE_PEDIDO, ROLES_CREAR_RFQ, ROLES_EMITIR_ORDEN, ROLES_TRASLADOS_GRUPO } from './core/navegacion/menu';
 import { empresaGuard, invitadoGuard, grupoGuard, permisoGuard, plataformaGuard } from './core/sesion/guards';
 
 /**
@@ -41,7 +41,7 @@ export const routes: Routes = [
         path: 'solicitudes/nueva',
         title: 'Nueva solicitud · Supply-Core',
         canActivate: [permisoGuard],
-        data: { roles: ROLES_SOLICITAR, modulo: 'COMPRAS' },
+        data: { roles: ROLES_SOLICITAR, rolesPedido: ROLES_SOLICITAR_DESDE_PEDIDO, modulo: 'COMPRAS' },
         loadComponent: () => import('./features/solicitudes/solicitud-form').then(m => m.SolicitudForm),
       },
       {

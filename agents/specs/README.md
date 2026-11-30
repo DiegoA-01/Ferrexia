@@ -67,6 +67,7 @@ decisiones y se aprueban antes de escribir el plan.
 | [035-sedes-super-admin](035-sedes-super-admin/spec.md) | 4 | Grupo de empresas con un super administrador | `feature/sedes-super-admin` | 020, 022 | Persona 2 | Hecha (V57); falta revisión en Docker |
 | [036-ajustes-prueba-usuarios](036-ajustes-prueba-usuarios/spec.md) | 4 | Ajustes de la prueba con usuarios: avisos al crear empresa, cantidad y existencia en el POS, detalle de venta en su fila, Inicio solo con categorías y pendientes | `fix/ajustes-prueba-usuarios` | 005, 012, 020, 024 | Persona 1 | Hecha (sin migración; aprobada en Docker 2026-11-26) |
 | [037-ingreso-sin-codigo](037-ingreso-sin-codigo/spec.md) | 4 | Ingreso solo con correo y contraseña, sin código de empresa; correo único en todo el sistema | `feature/ingreso-sin-codigo` | 020, 035 | Persona 1 | Hecha (V58, PR #40); falta revisión en Docker |
+| [038-pedido-crear-solicitud](038-pedido-crear-solicitud/spec.md) | 4 | Crear la solicitud de compra desde un pedido interno; el pedido se cierra solo al recibir la mercancía | `feature/pedido-crear-solicitud` | 022, V59 | Persona 1 | Hecha (V60, V61); falta revisión en Docker |
 
 Al terminar la 006 el negocio ya puede **vender y cuadrar caja**. De la 007 en adelante se suman crédito, márgenes y
 control fino.
@@ -99,6 +100,7 @@ referencias cruzadas; catálogos de proveedor en PDF leídos con IA; correo real
 | D19 | ¿Qué alcance tiene domicilios? | Venta tipo domicilio con dirección y envío, domiciliario, estados y pago contraentrega en la caja; sin mapa en vivo ni app. | Tomada (2026-11-26: tal como está; contraentrega como venta al despachar; envío como producto servicio) | 032 |
 | D20 | ¿El cajero ve lo esperado antes de cerrar? (revisa el cierre ciego de la 003) | Cuenta primero y después ve lo esperado y la diferencia; quien tenga el permiso "ver esperado" lo ve siempre. | Tomada (2026-11-25, opción A: cierre ciego; mientras llega la 022 ven lo esperado SUPERVISOR_VENTAS y ADMIN_SISTEMA) | 021 |
 | D21 | ¿Las alertas de presupuesto excedido y solicitud duplicada se pueden saltar con justificación? (revisa la 18-a) | Solo quien tenga el permiso `SOLICITUD_EXCEPCION` (por defecto el Dueño); los demás quedan bloqueados. | Tomada (2026-11-26: opción recomendada, se aplicó al empezar la 033; se puede cambiar a bloquear siempre) | 033 |
+| D22 | ¿Cómo se pasa de un pedido interno a una compra? | Botón "Crear solicitud" en el pedido (con `PEDIDO_INTERNO_GESTIONAR`): formulario prellenado, la solicitud queda a nombre de quien pulsa, el pedido sin producto elige uno del catálogo, y el pedido se cierra solo con la recepción total (vuelve a Pendiente si la solicitud se rechaza o cancela). | Tomada (2026-11-30) | 038 |
 
 Una decisión **Recomendada** pasa a **Tomada** cuando la aprueba el equipo; se anota aquí antes de aprobar la spec.
 
@@ -138,7 +140,9 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | V57 | `feature/sedes-super-admin` | Grupo de empresas: `grupo_empresa`, `usuario_grupo`, vínculos, traslados entre empresas, permisos y tipos de movimiento (spec 035) |
 | V58 | `feature/ingreso-sin-codigo` | Correo único en todo el sistema para usuarios de empresa (spec 037) |
 | V59 | `fix/pedidos-internos-dueno` | El Dueño (ADMIN_SISTEMA) atiende pedidos internos: `PEDIDO_INTERNO_GESTIONAR` |
-| V60 en adelante | libre | Se reserva al empezar cada spec |
+| V60 | `feature/pedido-crear-solicitud` | Pedido interno ligado a su solicitud de compra (spec 038) |
+| V61 | `feature/pedido-crear-solicitud` | Compras y el Dueño gestionan y cancelan solicitudes (spec 038) |
+| V62 en adelante | libre | Se reserva al empezar cada spec |
 
 **Numeración propuesta en los planes 018 a 035 (no es reserva):** V41 (020), V42 (021), V43 y V44 (022), V45 (023),
 V46 (025), V47 (026), V48 (028), V49 (029), V50 (030), V51 (031), V52 (032), V53 (033), V54 (035). Las specs 018, 019,

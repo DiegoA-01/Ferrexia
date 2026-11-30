@@ -4,7 +4,7 @@
       <h1>{{ saludo() }}</h1>
       <p>{{ sesion.empresa()?.razonSocial }}</p>
     </div>
-    @if (sesion.tieneRol(['SOLICITANTE']) && sesion.tieneModulo('COMPRAS') && !sesion.soloLectura()) {
+    @if (sesion.tienePermiso('SOLICITUD_GESTIONAR') && sesion.tieneModulo('COMPRAS') && !sesion.soloLectura()) {
       <a class="boton primario" routerLink="/app/solicitudes/nueva"><span class="material-symbols-outlined">add</span> Nueva solicitud</a>
     }
   </div>

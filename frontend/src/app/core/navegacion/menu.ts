@@ -85,7 +85,9 @@ export const ROLES_EMPRESA = conPermiso(['ADMIN_SISTEMA'], 'EMPRESA_GESTIONAR');
 /** Quien importa datos (productos y precios). */
 export const ROLES_IMPORTACION = conPermiso(['ADMIN_SISTEMA', 'ADMIN_COMPRAS'], 'CATALOGO_BASE_GESTIONAR');
 /** Quien crea solicitudes de compra. */
-export const ROLES_SOLICITAR = conPermiso(['SOLICITANTE'], 'SOLICITUD_GESTIONAR');
+export const ROLES_SOLICITAR = conPermiso(['SOLICITANTE', 'ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'COMPRADOR'], 'SOLICITUD_GESTIONAR');
+/** Quien crea la solicitud de compra desde un pedido interno (spec 038): gestiona pedidos internos. */
+export const ROLES_SOLICITAR_DESDE_PEDIDO = conPermiso(['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'COMPRADOR'], 'PEDIDO_INTERNO_GESTIONAR');
 /** Quien crea RFQ. */
 export const ROLES_CREAR_RFQ = conPermiso(['COMPRADOR'], 'RFQ_GESTIONAR');
 /** Quien emite órdenes de compra. */

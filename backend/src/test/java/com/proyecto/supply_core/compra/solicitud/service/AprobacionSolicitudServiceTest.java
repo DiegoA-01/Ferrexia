@@ -41,6 +41,7 @@ import com.proyecto.supply_core.delegacion.service.DelegacionService;
 import com.proyecto.supply_core.empresa.repository.PoliticaAprobacionRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
+import com.proyecto.supply_core.pedido.service.PedidoInternoService;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.usuario.entity.Rol;
@@ -55,10 +56,11 @@ class AprobacionSolicitudServiceTest {
     private final AuditoriaService auditoria = mock(AuditoriaService.class);
     private final NotificacionService notificaciones = mock(NotificacionService.class);
     private final DelegacionRepository delegacionRepo = mock(DelegacionRepository.class);
+    private final PedidoInternoService pedidos = mock(PedidoInternoService.class);
     private final DelegacionService delegaciones = new DelegacionService(delegacionRepo, mock(UsuarioRepository.class),
             mock(PoliticaAprobacionRepository.class), auditoria, notificaciones);
     private final AprobacionSolicitudService service = new AprobacionSolicitudService(solicitudService, solicitudes,
-            aprobaciones, politicas, auditoria, notificaciones, delegaciones);
+            aprobaciones, politicas, auditoria, notificaciones, delegaciones, pedidos);
 
     private MockHttpServletRequest request;
     private SolicitudCompra s;
@@ -111,6 +113,30 @@ class AprobacionSolicitudServiceTest {
         assertEquals(EstadoSolicitud.DEVUELTA, r.estado());
         assertEquals(true, EstadoSolicitud.DEVUELTA.esEditable());
         verify(notificaciones, never()).notificarRol(any(), any(), any());
+    }
+
+    @Test
+    void nadieApruebaLaSuyaNiElDuenoNiUnCompradorQueAdemasEsAprobador() {
+        // quien pidió la solicitud (id 10) no la decide, ni siendo el Dueño que la aprueba, ni con el rol de la política
+        s.setApruebaDueno(true);
+        sesion(10L, "ADMIN_SISTEMA");
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.decidir(1L, new DecisionRequest(DecisionAprobacion.APROBADA, null)));
+        s.setApruebaDueno(false);
+        sesion(10L, "APROBADOR");
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.decidir(1L, new DecisionRequest(DecisionAprobacion.APROBADA, null)));
+        verify(aprobaciones, never()).save(any());
+    }
+
+    @Test
+    void rechazarDevuelveAPendienteLosPedidosLigadosYDevolverNoLosToca() {
+        service.decidir(1L, new DecisionRequest(DecisionAprobacion.RECHAZADA, "Sin presupuesto"));
+        verify(pedidos).liberarPorSolicitud(1L, "SOL-000001", "rechazada", "Sin presupuesto");
+
+        s.setEstado(EstadoSolicitud.PENDIENTE_APROBACION);
+        service.decidir(1L, new DecisionRequest(DecisionAprobacion.DEVUELTA, "Falta marca"));
+        verify(pedidos, org.mockito.Mockito.times(1)).liberarPorSolicitud(any(), any(), any(), any());
     }
 
     @Test

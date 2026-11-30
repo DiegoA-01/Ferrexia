@@ -110,6 +110,7 @@ class AislamientoEmpresasTest {
     @Autowired private SedeRepository sedes;
     @Autowired private CentroCostoRepository centros;
     @Autowired private BodegaRepository bodegas;
+    @Autowired private com.proyecto.supply_core.pedido.repository.PedidoInternoRepository pedidosInternos;
     @Autowired private UsuarioRepository usuarios;
     @Autowired private RolRepository roles;
     @Autowired private StockProductoBodegaRepository stock;
@@ -279,7 +280,9 @@ class AislamientoEmpresasTest {
      * turno y cobra (V47).
      */
     private static final Set<String> CONCEDIDOS_DESPUES_022 = Set.of("ADMIN_SISTEMA:TURNO_OPERAR",
-            "ADMIN_SISTEMA:VENTA_COBRAR", "ADMIN_SISTEMA:VENTA_COTIZAR", "ADMIN_SISTEMA:PEDIDO_INTERNO_GESTIONAR");
+            "ADMIN_SISTEMA:VENTA_COBRAR", "ADMIN_SISTEMA:VENTA_COTIZAR", "ADMIN_SISTEMA:PEDIDO_INTERNO_GESTIONAR",
+            "ADMIN_SISTEMA:SOLICITUD_GESTIONAR", "ADMIN_COMPRAS:SOLICITUD_GESTIONAR", "COMPRADOR:SOLICITUD_GESTIONAR",
+            "ADMIN_SISTEMA:SOLICITUD_CANCELAR", "COMPRADOR:SOLICITUD_CANCELAR");
 
     /** Los 12 roles de siempre. */
     private static final List<String> ROLES = List.of("ADMIN_SISTEMA", "ADMIN_COMPRAS", "SOLICITANTE", "COMPRADOR",
@@ -2335,6 +2338,125 @@ class AislamientoEmpresasTest {
         } finally {
             jdbc.update("DELETE FROM notificacion WHERE evento IN ('PEDIDO_INTERNO', 'PEDIDO_INTERNO_RESPONDIDO')");
             jdbc.update("DELETE FROM pedido_interno WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    @Test
+    void crearLaSolicitudDesdeUnPedidoNoCruzaDeEmpresaYLaConsultaPorSolicitudFiltra() throws Exception {
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        Long centroA = centroDe(empresaA);
+        Long unidad = jdbc.queryForObject("SELECT unidad_medida_id FROM producto WHERE id = ?", Long.class, productoA);
+        Long centroOriginal2 = jdbc.queryForObject("SELECT centro_costo_id FROM usuario WHERE id = ?", Long.class, usuarioA2);
+        String almacenA = token(empresaA, usuarioA, "ALMACENISTA");
+        String compradorA = token(empresaA, usuarioA2, "COMPRADOR");
+        String cuerpo = "{\"motivo\":\"Pedido interno PED\",\"fechaRequerida\":\"2099-01-15\",\"lineas\":[{\"productoId\":"
+                + productoA + ",\"unidadMedidaId\":" + unidad + ",\"cantidad\":5}]}";
+        try {
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroA, usuarioA2);
+            String creado = mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
+                            .contentType(json).content("{\"productoId\":" + productoA + ",\"cantidad\":5}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            long pedido = new com.fasterxml.jackson.databind.ObjectMapper().readTree(creado).get("id").asLong();
+
+            // la otra empresa no puede crear una solicitud desde un pedido ajeno (404) y quien no gestiona pedidos recibe 403
+            mvc.perform(post("/api/pedidos-internos/" + pedido + "/solicitud")
+                            .header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "COMPRADOR"))
+                            .contentType(json).content(cuerpo.replace("\"productoId\":" + productoA, "\"productoId\":" + productoB)))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/pedidos-internos/" + pedido + "/solicitud")
+                            .header(HttpHeaders.AUTHORIZATION, almacenA).contentType(json).content(cuerpo))
+                    .andExpect(status().isForbidden());
+            org.junit.jupiter.api.Assertions.assertEquals(0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM solicitud_compra WHERE motivo = 'Pedido interno PED'", Integer.class));
+
+            // compras (COMPRADOR, V61) la crea: Borrador a su nombre, pedido ligado y en gestión
+            String sol = mvc.perform(post("/api/pedidos-internos/" + pedido + "/solicitud")
+                            .header(HttpHeaders.AUTHORIZATION, compradorA).contentType(json).content(cuerpo))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.estado").value("BORRADOR"))
+                    .andExpect(jsonPath("$.usuarioSolicitanteId").value(usuarioA2))
+                    .andReturn().getResponse().getContentAsString();
+            long solicitudId = new com.fasterxml.jackson.databind.ObjectMapper().readTree(sol).get("id").asLong();
+            String consecutivo = new com.fasterxml.jackson.databind.ObjectMapper().readTree(sol).get("consecutivo").asText();
+            mvc.perform(get("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(jsonPath("$.contenido[0].estado").value("EN_GESTION"))
+                    .andExpect(jsonPath("$.contenido[0].solicitudId").value(solicitudId))
+                    .andExpect(jsonPath("$.contenido[0].solicitudConsecutivo").value(consecutivo));
+            mvc.perform(post("/api/pedidos-internos/" + pedido + "/solicitud")
+                            .header(HttpHeaders.AUTHORIZATION, compradorA).contentType(json).content(cuerpo))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.codigo").value("PEDIDO_CON_SOLICITUD"));
+
+            // la consulta por solicitud solo ve los pedidos de la empresa de la sesión
+            org.junit.jupiter.api.Assertions.assertEquals(1, EmpresaContexto.como(empresaA, () -> pedidosInternos
+                    .findBySolicitudCompraIdAndEstadoIn(solicitudId,
+                            List.of(com.proyecto.supply_core.pedido.enums.EstadoPedidoInterno.EN_GESTION)).size()));
+            org.junit.jupiter.api.Assertions.assertEquals(0, EmpresaContexto.como(empresaB, () -> pedidosInternos
+                    .findBySolicitudCompraIdAndEstadoIn(solicitudId,
+                            List.of(com.proyecto.supply_core.pedido.enums.EstadoPedidoInterno.EN_GESTION)).size()));
+
+            // al cancelar la solicitud el pedido vuelve a pendiente y desligado
+            mvc.perform(post("/api/solicitudes/" + solicitudId + "/cancelar").header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA2, "ADMIN_COMPRAS")))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(jsonPath("$.contenido[0].estado").value("PENDIENTE"))
+                    .andExpect(jsonPath("$.contenido[0].solicitudId").doesNotExist())
+                    .andExpect(jsonPath("$.contenido[0].respuesta").value(
+                            org.hamcrest.Matchers.startsWith("La solicitud " + consecutivo + " fue cancelada")));
+        } finally {
+            jdbc.update("DELETE FROM notificacion WHERE evento IN ('PEDIDO_INTERNO', 'PEDIDO_INTERNO_RESPONDIDO')");
+            jdbc.update("DELETE FROM pedido_interno WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroOriginal2, usuarioA2);
+        }
+    }
+
+    @Test
+    void elDuenoCreaEditaYEnviaDesdeUnPedidoYElCompradorCancela() throws Exception {
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        Long centroA = centroDe(empresaA);
+        Long unidad = jdbc.queryForObject("SELECT unidad_medida_id FROM producto WHERE id = ?", Long.class, productoA);
+        Long centroDueno = jdbc.queryForObject("SELECT centro_costo_id FROM usuario WHERE id = ?", Long.class, usuarioA);
+        Long centroComprador = jdbc.queryForObject("SELECT centro_costo_id FROM usuario WHERE id = ?", Long.class, usuarioA2);
+        String almacenA = token(empresaA, usuarioA, "ALMACENISTA");
+        String duenoA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String compradorA = token(empresaA, usuarioA2, "COMPRADOR");
+        String cuerpo = "{\"motivo\":\"Pedido interno del Dueño\",\"fechaRequerida\":\"2099-01-15\",\"lineas\":[{\"productoId\":"
+                + productoA + ",\"unidadMedidaId\":" + unidad + ",\"cantidad\":5}]}";
+        com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+        try {
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id IN (?, ?)", centroA, usuarioA, usuarioA2);
+            long[] pedidos = new long[2];
+            for (int i = 0; i < 2; i++) {
+                pedidos[i] = om.readTree(mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
+                                .contentType(json).content("{\"productoId\":" + productoA + ",\"cantidad\":5}"))
+                        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            }
+            // el Dueño (sin ser SOLICITANTE) crea la solicitud desde el pedido, la edita y la envía
+            long solDueno = om.readTree(mvc.perform(post("/api/pedidos-internos/" + pedidos[0] + "/solicitud")
+                            .header(HttpHeaders.AUTHORIZATION, duenoA).contentType(json).content(cuerpo))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.estado").value("BORRADOR"))
+                    .andReturn().getResponse().getContentAsString()).get("id").asLong();
+            mvc.perform(put("/api/solicitudes/" + solDueno).header(HttpHeaders.AUTHORIZATION, duenoA).contentType(json)
+                            .content(cuerpo.replace("\"cantidad\":5", "\"cantidad\":6")))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/solicitudes/" + solDueno + "/enviar").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk());
+            // el comprador crea otra y la cancela: el pedido vuelve a pendiente
+            long solComprador = om.readTree(mvc.perform(post("/api/pedidos-internos/" + pedidos[1] + "/solicitud")
+                            .header(HttpHeaders.AUTHORIZATION, compradorA).contentType(json).content(cuerpo))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            mvc.perform(post("/api/solicitudes/" + solComprador + "/cancelar").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(status().isOk());
+            org.junit.jupiter.api.Assertions.assertEquals("PENDIENTE", jdbc.queryForObject(
+                    "SELECT estado FROM pedido_interno WHERE id = ?", String.class, pedidos[1]));
+        } finally {
+            jdbc.update("DELETE FROM notificacion WHERE evento IN ('PEDIDO_INTERNO', 'PEDIDO_INTERNO_RESPONDIDO', "
+                    + "'SOLICITUD_PENDIENTE_APROBACION', 'SOLICITUD_APROBADA')");
+            jdbc.update("DELETE FROM pedido_interno WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("UPDATE solicitud_compra SET estado = 'CANCELADA' WHERE centro_costo_id = ? "
+                    + "AND estado IN ('PENDIENTE_APROBACION', 'APROBADA', 'ADJUDICADA')", centroA);
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroDueno, usuarioA);
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroComprador, usuarioA2);
         }
     }
 

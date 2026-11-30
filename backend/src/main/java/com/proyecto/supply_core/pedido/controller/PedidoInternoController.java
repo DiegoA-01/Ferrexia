@@ -15,11 +15,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.proyecto.supply_core.common.dto.PageResponse;
+import com.proyecto.supply_core.compra.solicitud.dto.SolicitudRequest;
+import com.proyecto.supply_core.compra.solicitud.dto.SolicitudResponse;
 import com.proyecto.supply_core.pedido.dto.GestionPedidoRequest;
 import com.proyecto.supply_core.pedido.dto.PedidoInternoRequest;
 import com.proyecto.supply_core.pedido.dto.PedidoInternoResponse;
 import com.proyecto.supply_core.pedido.enums.EstadoPedidoInterno;
 import com.proyecto.supply_core.pedido.service.PedidoInternoService;
+import com.proyecto.supply_core.pedido.service.PedidoSolicitudService;
 import com.proyecto.supply_core.security.annotation.RequiereModulo;
 import com.proyecto.supply_core.security.annotation.RequierePermiso;
 import com.proyecto.supply_core.security.annotation.UsuarioInterno;
@@ -40,12 +43,16 @@ import jakarta.validation.constraints.Positive;
 public class PedidoInternoController {
 
     private final PedidoInternoService pedidoInternoService;
+    private final PedidoSolicitudService pedidoSolicitudService;
 
     /**
      * @param pedidoInternoService lógica de los pedidos
+     * @param pedidoSolicitudService crear la solicitud desde un pedido
      */
-    public PedidoInternoController(PedidoInternoService pedidoInternoService) {
+    public PedidoInternoController(PedidoInternoService pedidoInternoService,
+            PedidoSolicitudService pedidoSolicitudService) {
         this.pedidoInternoService = pedidoInternoService;
+        this.pedidoSolicitudService = pedidoSolicitudService;
     }
 
     /**
@@ -87,5 +94,20 @@ public class PedidoInternoController {
     public PedidoInternoResponse gestionar(@PathVariable @Positive(message = "debe ser un id válido") Long id,
             @Valid @RequestBody GestionPedidoRequest request) {
         return pedidoInternoService.gestionar(id, request);
+    }
+
+    /**
+     * Compras crea la solicitud de compra (BORRADOR, a su nombre) desde un pedido y lo liga a ella (spec 038).
+     *
+     * @param id      pedido
+     * @param request solicitud con las validaciones de siempre
+     * @return solicitud creada (HTTP 201)
+     */
+    @PostMapping("/{id}/solicitud")
+    @ResponseStatus(HttpStatus.CREATED)
+    @RequierePermiso(Permisos.PEDIDO_INTERNO_GESTIONAR)
+    public SolicitudResponse crearSolicitud(@PathVariable @Positive(message = "debe ser un id válido") Long id,
+            @Valid @RequestBody SolicitudRequest request) {
+        return pedidoSolicitudService.crearSolicitud(id, request);
     }
 }

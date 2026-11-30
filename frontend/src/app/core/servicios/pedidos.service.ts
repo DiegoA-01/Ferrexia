@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { EstadoPedidoInterno, Pagina, PedidoInterno } from '../api/modelos';
+import { EstadoPedidoInterno, Pagina, PedidoInterno, Solicitud, SolicitudNueva } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
 /** Datos de un pedido interno nuevo. */
@@ -22,6 +22,16 @@ export class PedidosService {
   /** @param datos qué hace falta; compras recibe el aviso */
   crear(datos: PedidoNuevo): Observable<PedidoInterno> {
     return this.http.post<PedidoInterno>(api('/api/pedidos-internos'), datos);
+  }
+
+  /**
+   * Compras crea la solicitud de compra (borrador, a su nombre) desde un pedido y lo liga a ella (spec 038).
+   *
+   * @param id    pedido
+   * @param datos motivo, fecha requerida y líneas de la solicitud
+   */
+  crearSolicitud(id: number, datos: SolicitudNueva): Observable<Solicitud> {
+    return this.http.post<Solicitud>(api(`/api/pedidos-internos/${id}/solicitud`), datos);
   }
 
   /**

@@ -19,6 +19,7 @@ import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.util.ConsecutivoGenerator;
 import com.proyecto.supply_core.common.util.Ordenamiento;
+import com.proyecto.supply_core.compra.solicitud.repository.SolicitudCompraRepository;
 import com.proyecto.supply_core.empresa.repository.SedeRepository;
 import com.proyecto.supply_core.inventario.entity.Producto;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
@@ -53,6 +54,7 @@ public class PedidoInternoService {
     private final ConsecutivoGenerator consecutivos;
     private final NotificacionService notificacionService;
     private final AuditoriaService auditoriaService;
+    private final SolicitudCompraRepository solicitudRepository;
 
     /**
      * @param pedidoRepository    pedidos
@@ -62,10 +64,13 @@ public class PedidoInternoService {
      * @param consecutivos        numeración PED-000001
      * @param notificacionService avisos a compras y a quien pidió
      * @param auditoriaService    registro de pedidos y respuestas
+     * @param solicitudRepository solicitudes ligadas a los pedidos (consecutivo)
      */
     public PedidoInternoService(PedidoInternoRepository pedidoRepository, ProductoRepository productoRepository,
             SedeRepository sedeRepository, UsuarioRepository usuarioRepository, ConsecutivoGenerator consecutivos,
-            NotificacionService notificacionService, AuditoriaService auditoriaService) {
+            NotificacionService notificacionService, AuditoriaService auditoriaService,
+            SolicitudCompraRepository solicitudRepository) {
+        this.solicitudRepository = solicitudRepository;
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
         this.sedeRepository = sedeRepository;
@@ -108,7 +113,7 @@ public class PedidoInternoService {
         notificacionService.notificarRol(Roles.ADMIN_COMPRAS, EventoNotificacion.PEDIDO_INTERNO, mensaje);
         auditoriaService.exito(AccionAuditoria.PEDIDO_INTERNO_CREAR, EntidadAuditada.PEDIDO_INTERNO, guardado.getId(),
                 guardado.getConsecutivo() + "; " + que(guardado));
-        return respuesta(guardado, nombres(Set.of(guardado.getUsuarioId())));
+        return respuesta(guardado, nombres(Set.of(guardado.getUsuarioId())), Map.of());
     }
 
     /**
@@ -135,7 +140,8 @@ public class PedidoInternoService {
             }
         });
         Map<Long, String> nombres = nombres(ids);
-        return PageResponse.of(pagina, p -> respuesta(p, nombres));
+        Map<Long, String> solicitudes = consecutivosDeSolicitudes(pagina.getContent());
+        return PageResponse.of(pagina, p -> respuesta(p, nombres, solicitudes));
     }
 
     /**
@@ -181,14 +187,15 @@ public class PedidoInternoService {
         }
         auditoriaService.exito(AccionAuditoria.PEDIDO_INTERNO_GESTIONAR, EntidadAuditada.PEDIDO_INTERNO, id,
                 p.getConsecutivo() + "; estado=" + req.estado());
-        return respuesta(p, nombres(Set.copyOf(java.util.List.of(p.getUsuarioId(), sesion.id()))));
+        return respuesta(p, nombres(Set.copyOf(java.util.List.of(p.getUsuarioId(), sesion.id()))),
+                consecutivosDeSolicitudes(java.util.List.of(p)));
     }
 
     /**
      * @param p pedido
      * @return "5 UND de CAB-012 - Cable" o la descripción libre
      */
-    private static String que(PedidoInterno p) {
+    static String que(PedidoInterno p) {
         String cantidad = p.getCantidad() == null ? ""
                 : p.getCantidad().stripTrailingZeros().toPlainString()
                         + (p.getProducto() == null ? "" : " " + p.getProducto().getUnidadMedida().getCodigo()) + " de ";
@@ -215,11 +222,99 @@ public class PedidoInternoService {
     }
 
     /**
+     * Consecutivos de las solicitudes ligadas a los pedidos (spec 038).
+     *
+     * @param pedidos pedidos de la página
+     * @return consecutivo de cada solicitud ligada, por id de solicitud
+     */
+    private Map<Long, String> consecutivosDeSolicitudes(java.util.Collection<PedidoInterno> pedidos) {
+        Set<Long> ids = new HashSet<>();
+        pedidos.forEach(p -> {
+            if (p.getSolicitudCompraId() != null) {
+                ids.add(p.getSolicitudCompraId());
+            }
+        });
+        Map<Long, String> consecutivos = new HashMap<>();
+        if (!ids.isEmpty()) {
+            solicitudRepository.findAllById(ids).forEach(s -> consecutivos.put(s.getId(), s.getConsecutivo()));
+        }
+        return consecutivos;
+    }
+
+    /**
+     * Cierra los pedidos ligados a la solicitud cuando su orden quedó recibida por completo (spec 038): los que estaban
+     * EN_GESTION pasan a ATENDIDO con la respuesta de la recepción, atendidos por quien recibe, con aviso a quien
+     * pidió y auditoría. Los pedidos en otro estado no se tocan.
+     *
+     * @param solicitudId      solicitud de la que salió la orden
+     * @param consecutivoOrden consecutivo de la orden recibida
+     */
+    @Transactional
+    public void cerrarPorRecepcion(Long solicitudId, String consecutivoOrden) {
+        UsuarioAutenticado sesion = SesionActual.usuario();
+        String texto = "Llegó con la recepción de la orden " + consecutivoOrden;
+        for (PedidoInterno p : pedidoRepository.findBySolicitudCompraIdAndEstadoIn(solicitudId,
+                java.util.List.of(EstadoPedidoInterno.EN_GESTION))) {
+            p.setEstado(EstadoPedidoInterno.ATENDIDO);
+            p.setRespuesta(texto);
+            p.setAtendidoPorUsuarioId(sesion.id());
+            p.setAtendidoEn(LocalDateTime.now());
+            avisarAQuienPidio(p, sesion.id(), "Tu pedido " + p.getConsecutivo() + " (" + que(p) + ") fue atendido: " + texto);
+            auditoriaService.exito(AccionAuditoria.PEDIDO_INTERNO_SOLICITUD, EntidadAuditada.PEDIDO_INTERNO, p.getId(),
+                    p.getConsecutivo() + "; cierre por recepción de " + consecutivoOrden + "; solicitud=" + solicitudId);
+        }
+    }
+
+    /**
+     * Devuelve a PENDIENTE los pedidos abiertos ligados a una solicitud que se rechazó o canceló (spec 038): se
+     * desligan, la respuesta cuenta qué pasó, se avisa a quien pidió y queda en auditoría.
+     *
+     * @param solicitudId         solicitud rechazada o cancelada
+     * @param consecutivoSolicitud su consecutivo (SOL-000001)
+     * @param razon               {@code rechazada} o {@code cancelada}
+     * @param motivo              motivo de la decisión, o {@code null} si no hay
+     */
+    @Transactional
+    public void liberarPorSolicitud(Long solicitudId, String consecutivoSolicitud, String razon, String motivo) {
+        UsuarioAutenticado sesion = SesionActual.usuario();
+        String limpio = limpio(motivo);
+        String texto = "La solicitud " + consecutivoSolicitud + " fue " + razon + (limpio == null ? "" : ": " + limpio);
+        if (texto.length() > 500) {
+            texto = texto.substring(0, 497) + "...";
+        }
+        for (PedidoInterno p : pedidoRepository.findBySolicitudCompraIdAndEstadoIn(solicitudId,
+                java.util.List.of(EstadoPedidoInterno.PENDIENTE, EstadoPedidoInterno.EN_GESTION))) {
+            p.setEstado(EstadoPedidoInterno.PENDIENTE);
+            p.setSolicitudCompraId(null);
+            p.setRespuesta(texto);
+            avisarAQuienPidio(p, sesion.id(), "Tu pedido " + p.getConsecutivo() + " (" + que(p)
+                    + ") volvió a pendiente. " + texto);
+            auditoriaService.exito(AccionAuditoria.PEDIDO_INTERNO_SOLICITUD, EntidadAuditada.PEDIDO_INTERNO, p.getId(),
+                    p.getConsecutivo() + "; vuelve a PENDIENTE; solicitud " + consecutivoSolicitud + " " + razon);
+        }
+    }
+
+    /**
+     * Avisa a quien pidió el producto, salvo que sea la misma persona que actúa.
+     *
      * @param p       pedido
-     * @param nombres nombres de usuarios
+     * @param actuaId quien hace la acción
+     * @param mensaje texto del aviso
+     */
+    private void avisarAQuienPidio(PedidoInterno p, Long actuaId, String mensaje) {
+        if (!p.getUsuarioId().equals(actuaId)) {
+            notificacionService.notificar(p.getUsuarioId(), EventoNotificacion.PEDIDO_INTERNO_RESPONDIDO, mensaje);
+        }
+    }
+
+    /**
+     * @param p            pedido
+     * @param nombres      nombres de usuarios
+     * @param solicitudes  consecutivos de las solicitudes ligadas, por id
      * @return respuesta de la API
      */
-    private static PedidoInternoResponse respuesta(PedidoInterno p, Map<Long, String> nombres) {
+    private static PedidoInternoResponse respuesta(PedidoInterno p, Map<Long, String> nombres,
+            Map<Long, String> solicitudes) {
         Producto pr = p.getProducto();
         return new PedidoInternoResponse(p.getId(), p.getConsecutivo(), p.getUsuarioId(),
                 nombres.getOrDefault(p.getUsuarioId(), "—"), pr == null ? null : pr.getId(),
@@ -227,6 +322,7 @@ public class PedidoInternoService {
                 pr == null ? null : pr.getUnidadMedida().getCodigo(), p.getSede() == null ? null : p.getSede().getId(),
                 p.getSede() == null ? null : p.getSede().getNombre(), p.getNota(), p.getEstado(), p.getRespuesta(),
                 p.getAtendidoPorUsuarioId() == null ? null : nombres.get(p.getAtendidoPorUsuarioId()),
-                p.getAtendidoEn(), p.getCreadoEn());
+                p.getAtendidoEn(), p.getCreadoEn(), p.getSolicitudCompraId(),
+                p.getSolicitudCompraId() == null ? null : solicitudes.get(p.getSolicitudCompraId()));
     }
 }
