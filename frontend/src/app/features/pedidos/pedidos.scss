@@ -1,6 +1,20 @@
 h2 { margin: 0 0 12px; }
 .campo.ancho { grid-column: 1 / -1; }
-.formulario { margin-bottom: 14px; }
+.formulario.dos {
+  grid-template-columns: 2fr 2fr 1fr 1.2fr; gap: 16px; align-items: start;
+  .campo label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entrada { height: 44px; box-sizing: border-box; }
+  .nota { grid-column: 1 / 4; }
+  .enviar { grid-column: 4; align-self: end; justify-self: end; height: 44px; white-space: nowrap; }
+}
+sc-selector-sede { display: contents; }
+:host ::ng-deep sc-selector-sede .selector-sede { min-width: 0; }
+@media (max-width: 899px) {
+  .formulario.dos { grid-template-columns: 1fr 1fr; .nota { grid-column: 1 / -1; } .enviar { grid-column: 1 / -1; } }
+}
+@media (max-width: 599px) {
+  .formulario.dos { grid-template-columns: 1fr; .enviar { justify-self: stretch; } }
+}
 .barra-herramientas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--sc-borde); }
 .pastillas { display: flex; gap: 8px; flex-wrap: wrap; }
 .pastilla {

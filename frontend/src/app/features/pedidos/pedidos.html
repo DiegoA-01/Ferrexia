@@ -17,7 +17,7 @@
         @if (buscador.producto(); as p) { <span class="ayuda ok">{{ p.nombre }} · stock {{ p.stockTotal | numero }} {{ p.unidadMedida?.codigo }}</span> }
       </div>
       <div class="campo">
-        <label for="pd">O descríbelo si no está en el catálogo</label>
+        <label for="pd">¿No está? Descríbelo</label>
         <input id="pd" class="entrada" maxlength="300" placeholder="Ej.: guantes de carnaza talla L" [disabled]="!!buscador.id()"
                [ngModel]="descripcion()" (ngModelChange)="descripcion.set($event)">
       </div>
@@ -26,13 +26,13 @@
         <input scCifra [decimales]="4" id="pc" min="0" class="entrada num" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)">
       </div>
       <sc-selector-sede [sede]="sede()" (sedeChange)="sede.set($event)" />
-      <div class="campo ancho">
+      <div class="campo nota">
         <label for="pn">Para qué o para cuándo (opcional)</label>
         <input id="pn" class="entrada" maxlength="500" [ngModel]="nota()" (ngModelChange)="nota.set($event)">
       </div>
+      <button type="button" class="boton primario enviar" [disabled]="enviando()" (click)="pedir()">
+        <span class="material-symbols-outlined">send</span> Enviar a compras</button>
     </div>
-    <button type="button" class="boton primario" [disabled]="enviando()" (click)="pedir()">
-      <span class="material-symbols-outlined">send</span> Enviar a compras</button>
   </section>
 
   <section class="tarjeta sin-relleno">
