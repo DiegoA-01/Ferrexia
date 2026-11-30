@@ -1,9 +1,9 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, Subject, catchError, debounceTime, expand, filter, map, of, switchMap, take } from 'rxjs';
+import { Observable, Subject, catchError, debounceTime, expand, filter, forkJoin, map, of, switchMap, take } from 'rxjs';
 
-import { Categoria, PedidoInterno, Producto, ProveedorElegido, Solicitud, UnidadMedida } from '../../core/api/modelos';
+import { Categoria, LineaPedido, PedidoInterno, Producto, ProveedorElegido, Solicitud, UnidadMedida } from '../../core/api/modelos';
 import { Estado } from '../../core/formato/etiquetas';
 import { NumeroPipe, PesosPipe } from '../../core/formato/formato';
 import { codigoError, mensajeError } from '../../core/http/api';
@@ -142,23 +142,38 @@ export class SolicitudForm implements OnInit {
     });
   }
 
-  /** @param p pedido interno de origen @returns qué pidió, con su unidad, o la descripción libre si no está en el catálogo */
+  /**
+   * @param p pedido interno de origen
+   * @returns qué pidió: los productos del catálogo con su cantidad y, aparte, las descripciones libres como referencia
+   */
   protected resumenPedido(p: PedidoInterno): string {
-    const cantidad = p.cantidad != null ? `${p.cantidad} ${p.unidad ?? ''}`.trim() : '';
-    return p.producto
-      ? `Pidió ${cantidad ? cantidad + ' de ' : ''}${p.producto}.`
-      : `Pidió «${p.descripcion}»${cantidad ? ' (' + cantidad + ')' : ''}, que no está en el catálogo: elige el producto equivalente abajo.`;
+    const lineas = p.lineas ?? [];
+    const texto = (l: LineaPedido) => {
+      const cantidad = l.cantidad != null ? `${l.cantidad} ${l.unidad ?? ''}`.trim() : '';
+      return l.producto ? `${cantidad ? cantidad + ' de ' : ''}${l.producto}` : `«${l.descripcion}»${cantidad ? ' (' + cantidad + ')' : ''}`;
+    };
+    const conProducto = lineas.filter(l => l.productoId).map(texto);
+    const libres = lineas.filter(l => !l.productoId).map(texto);
+    const partes: string[] = [];
+    if (conProducto.length) {
+      partes.push(`Pidió ${conProducto.join(', ')}.`);
+    }
+    if (libres.length) {
+      partes.push(`${conProducto.length ? 'También pidió ' : 'Pidió '}${libres.join(', ')}, que no está${libres.length > 1 ? 'n' : ''} en el catálogo: elige el producto equivalente abajo.`);
+    }
+    return partes.join(' ');
   }
 
-  /** @param p pedido interno de origen */
+  /** @param p pedido interno de origen; trae todos sus productos del catálogo con su cantidad, en el orden del pedido */
   private prellenar(p: PedidoInterno): void {
     this.desdePedido.set(p);
     this.fecha.set('');
     const nota = p.nota ? `: ${p.nota}` : '';
     this.motivo.set(`Pedido interno ${p.consecutivo} de ${p.solicitante}${nota}`.slice(0, 500));
-    if (p.productoId) {
-      this.inventario.producto(p.productoId).subscribe({
-        next: pr => this.lineas.set([{ producto: pr, cantidad: p.cantidad ?? 1 }]),
+    const conProducto = (p.lineas ?? []).filter(l => l.productoId);
+    if (conProducto.length) {
+      forkJoin(conProducto.map(l => this.inventario.producto(l.productoId!))).subscribe({
+        next: productos => this.lineas.set(productos.map((pr, i) => ({ producto: pr, cantidad: conProducto[i].cantidad ?? 1 }))),
         error: e => this.avisos.error(e),
       });
     }

@@ -3,6 +3,7 @@ package com.proyecto.supply_core.pedido.service;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -26,9 +27,12 @@ import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
 import com.proyecto.supply_core.pedido.dto.GestionPedidoRequest;
+import com.proyecto.supply_core.pedido.dto.LineaPedidoInternoRequest;
+import com.proyecto.supply_core.pedido.dto.LineaPedidoInternoResponse;
 import com.proyecto.supply_core.pedido.dto.PedidoInternoRequest;
 import com.proyecto.supply_core.pedido.dto.PedidoInternoResponse;
 import com.proyecto.supply_core.pedido.entity.PedidoInterno;
+import com.proyecto.supply_core.pedido.entity.PedidoInternoLinea;
 import com.proyecto.supply_core.pedido.enums.EstadoPedidoInterno;
 import com.proyecto.supply_core.pedido.repository.PedidoInternoRepository;
 import com.proyecto.supply_core.security.context.Permisos;
@@ -83,17 +87,26 @@ public class PedidoInternoService {
     /**
      * Crea el pedido y avisa a compras (comprador y jefe de compras).
      *
-     * @param req qué hace falta
+     * @param req qué hace falta (una o varias líneas)
      * @return pedido PENDIENTE
-     * @throws NoEncontradoException si el producto o la sede no son de la empresa
+     * @throws NoEncontradoException si algún producto o la sede no son de la empresa
      */
     @Transactional
     public PedidoInternoResponse crear(PedidoInternoRequest req) {
         UsuarioAutenticado sesion = SesionActual.usuario();
         PedidoInterno p = new PedidoInterno();
-        if (req.productoId() != null) {
-            p.setProducto(productoRepository.findById(req.productoId())
-                    .orElseThrow(() -> new NoEncontradoException("Producto no encontrado")));
+        int orden = 0;
+        for (LineaPedidoInternoRequest l : req.lineas()) {
+            PedidoInternoLinea linea = new PedidoInternoLinea();
+            linea.setPedido(p);
+            if (l.productoId() != null) {
+                linea.setProducto(productoRepository.findById(l.productoId())
+                        .orElseThrow(() -> new NoEncontradoException("Producto no encontrado")));
+            }
+            linea.setDescripcion(limpio(l.descripcion()));
+            linea.setCantidad(l.cantidad());
+            linea.setOrden(orden++);
+            p.getLineas().add(linea);
         }
         if (req.sedeId() != null) {
             p.setSede(sedeRepository.findById(req.sedeId())
@@ -101,8 +114,6 @@ public class PedidoInternoService {
         }
         p.setConsecutivo(consecutivos.siguiente(ConsecutivoGenerator.PEDIDO_INTERNO));
         p.setUsuarioId(sesion.id());
-        p.setDescripcion(limpio(req.descripcion()));
-        p.setCantidad(req.cantidad());
         p.setNota(limpio(req.nota()));
         PedidoInterno guardado = pedidoRepository.save(p);
 
@@ -192,15 +203,30 @@ public class PedidoInternoService {
     }
 
     /**
+     * Resume qué hace falta: la primera línea y, si hay más, cuántas faltan.
+     *
      * @param p pedido
-     * @return "5 UND de CAB-012 - Cable" o la descripción libre
+     * @return "5 UND de CAB-012 - Cable", la descripción libre, o "5 UND de CAB-012 - Cable y 2 más"
      */
     static String que(PedidoInterno p) {
-        String cantidad = p.getCantidad() == null ? ""
-                : p.getCantidad().stripTrailingZeros().toPlainString()
-                        + (p.getProducto() == null ? "" : " " + p.getProducto().getUnidadMedida().getCodigo()) + " de ";
-        return cantidad + (p.getProducto() != null ? p.getProducto().getCodigo() + " - " + p.getProducto().getNombre()
-                : p.getDescripcion());
+        List<PedidoInternoLinea> lineas = p.getLineas();
+        if (lineas.isEmpty()) {
+            return "(sin líneas)";
+        }
+        String primera = queLinea(lineas.get(0));
+        return lineas.size() == 1 ? primera : primera + " y " + (lineas.size() - 1) + " más";
+    }
+
+    /**
+     * @param l línea del pedido
+     * @return "5 UND de CAB-012 - Cable" o la descripción libre (con su cantidad si la trae)
+     */
+    static String queLinea(PedidoInternoLinea l) {
+        Producto pr = l.getProducto();
+        String cantidad = l.getCantidad() == null ? ""
+                : l.getCantidad().stripTrailingZeros().toPlainString()
+                        + (pr == null ? "" : " " + pr.getUnidadMedida().getCodigo()) + " de ";
+        return cantidad + (pr != null ? pr.getCodigo() + " - " + pr.getNombre() : l.getDescripcion());
     }
 
     /**
@@ -315,11 +341,15 @@ public class PedidoInternoService {
      */
     private static PedidoInternoResponse respuesta(PedidoInterno p, Map<Long, String> nombres,
             Map<Long, String> solicitudes) {
-        Producto pr = p.getProducto();
+        List<LineaPedidoInternoResponse> lineas = p.getLineas().stream().map(l -> {
+            Producto pr = l.getProducto();
+            return new LineaPedidoInternoResponse(pr == null ? null : pr.getId(),
+                    pr == null ? null : pr.getCodigo() + " - " + pr.getNombre(), l.getDescripcion(), l.getCantidad(),
+                    pr == null ? null : pr.getUnidadMedida().getCodigo());
+        }).toList();
         return new PedidoInternoResponse(p.getId(), p.getConsecutivo(), p.getUsuarioId(),
-                nombres.getOrDefault(p.getUsuarioId(), "—"), pr == null ? null : pr.getId(),
-                pr == null ? null : pr.getCodigo() + " - " + pr.getNombre(), p.getDescripcion(), p.getCantidad(),
-                pr == null ? null : pr.getUnidadMedida().getCodigo(), p.getSede() == null ? null : p.getSede().getId(),
+                nombres.getOrDefault(p.getUsuarioId(), "—"), lineas,
+                p.getSede() == null ? null : p.getSede().getId(),
                 p.getSede() == null ? null : p.getSede().getNombre(), p.getNota(), p.getEstado(), p.getRespuesta(),
                 p.getAtendidoPorUsuarioId() == null ? null : nombres.get(p.getAtendidoPorUsuarioId()),
                 p.getAtendidoEn(), p.getCreadoEn(), p.getSolicitudCompraId(),

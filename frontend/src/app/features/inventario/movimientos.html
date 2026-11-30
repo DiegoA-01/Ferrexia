@@ -32,11 +32,9 @@
             @for (t of tiposManuales; track t) { <option [value]="t">{{ t | etiqueta }}</option> }
           </select></div>
         <div class="campo"><label for="prod">Producto</label>
-          <input id="prod" name="prod" class="entrada" list="productos-form" autocomplete="off" placeholder="Escribe código o nombre"
-                 [ngModel]="formProducto.texto()" (ngModelChange)="formProducto.escribir($event)">
-          <datalist id="productos-form">
-            @for (p of formProducto.opciones(); track p.id) { <option [value]="formProducto.etiqueta(p)"></option> }
-          </datalist></div>
+          @for (k of [claveForm()]; track k) {
+            <sc-buscador-producto idCampo="prod" [producto]="formProducto()" (elegido)="formProducto.set($event)" />
+          }</div>
         @if (usaOrigen()) {
           <div class="campo"><label for="origen">Bodega de origen</label>
             <select id="origen" name="origen" class="entrada" [ngModel]="origen()" (ngModelChange)="origen.set($event)">
@@ -105,11 +103,9 @@
     <section class="tarjeta">
       <div class="filtros">
         <div class="campo"><label for="kp">Producto</label>
-          <input id="kp" class="entrada" list="productos-kardex" autocomplete="off" placeholder="Código o nombre"
-                 [ngModel]="filtroProducto.texto()" (ngModelChange)="filtroProducto.escribir($event)">
-          <datalist id="productos-kardex">
-            @for (p of filtroProducto.opciones(); track p.id) { <option [value]="filtroProducto.etiqueta(p)"></option> }
-          </datalist></div>
+          @for (k of [claveFiltro()]; track k) {
+            <sc-buscador-producto idCampo="kp" placeholder="Código o nombre" [producto]="filtroProducto()" (elegido)="filtroProducto.set($event)" />
+          }</div>
         <div class="campo"><label for="kb">Bodega</label>
           <select id="kb" class="entrada" [ngModel]="bodegaKardex()" (ngModelChange)="bodegaKardex.set($event)">
             <option [ngValue]="null">Todas</option>
@@ -129,9 +125,9 @@
         <button type="button" class="boton primario" (click)="buscar(0)">Buscar</button>
         <button type="button" class="boton" (click)="limpiarFiltros()">Limpiar</button>
         <span class="separador"></span>
-        <button type="button" class="boton" (click)="exportarExcel()" [title]="filtroProducto.id() ? '' : 'Elige un producto'">
+        <button type="button" class="boton" (click)="exportarExcel()" [title]="filtroProducto() ? '' : 'Elige un producto'">
           <span class="material-symbols-outlined">download</span> Excel</button>
-        <button type="button" class="boton" (click)="exportarPorCorreo()" [title]="filtroProducto.id() ? '' : 'Elige un producto'">
+        <button type="button" class="boton" (click)="exportarPorCorreo()" [title]="filtroProducto() ? '' : 'Elige un producto'">
           <span class="material-symbols-outlined">mail</span> Enviarme el Excel</button>
       </div>
 

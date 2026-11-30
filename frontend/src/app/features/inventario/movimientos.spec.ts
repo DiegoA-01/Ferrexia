@@ -80,6 +80,18 @@ describe('Movimientos de stock', () => {
     expect(texto()).toContain('Traslado entre bodegas');
   });
 
+  it('spec 039: el formulario de registro y el kardex usan el buscador de producto', () => {
+    const buscadores = () => (fixture.nativeElement as HTMLElement).querySelectorAll('sc-buscador-producto input[role="combobox"]');
+    c()['abrirRegistro']();
+    fixture.detectChanges();
+    expect(buscadores().length).toBe(1);
+    expect(buscadores()[0].id).toBe('prod');
+    c()['abrirVista']('kardex');
+    backend.expectOne(r => r.url === '/api/inventario/movimientos').flush(pagina);
+    fixture.detectChanges();
+    expect([...buscadores()].map(b => b.id)).toContain('kp');
+  });
+
   it('exportar el kardex sin producto no sale al servidor', () => {
     c()['exportarExcel']();
 
@@ -89,8 +101,7 @@ describe('Movimientos de stock', () => {
   it('un traslado necesita dos bodegas distintas antes de enviarse', () => {
     c()['abrirRegistro']();
     c()['cambiarTipo']('TRASLADO');
-    c()['formProducto'].opciones.set([{ id: 10, codigo: 'CAB-12', nombre: 'Cable 12 AWG' }]);
-    c()['formProducto'].texto.set('CAB-12 · Cable 12 AWG');
+    c()['formProducto'].set({ id: 10, codigo: 'CAB-12', nombre: 'Cable 12 AWG' });
     c()['origen'].set(1);
     c()['destino'].set(1);
     c()['cantidad'].set(5);
@@ -102,8 +113,7 @@ describe('Movimientos de stock', () => {
   it('un ajuste exige motivo y un traslado correcto manda origen y destino, sin motivo vacío', () => {
     c()['abrirRegistro']();
     c()['cambiarTipo']('AJUSTE_NEGATIVO');
-    c()['formProducto'].opciones.set([{ id: 10, codigo: 'CAB-12', nombre: 'Cable 12 AWG' }]);
-    c()['formProducto'].texto.set('CAB-12 · Cable 12 AWG');
+    c()['formProducto'].set({ id: 10, codigo: 'CAB-12', nombre: 'Cable 12 AWG' });
     c()['origen'].set(1);
     c()['cantidad'].set(2);
     c()['motivo'].set('mal');

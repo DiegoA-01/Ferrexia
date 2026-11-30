@@ -161,8 +161,10 @@ describe('Nueva solicitud desde un pedido interno (spec 038)', () => {
   let backend: HttpTestingController;
   const c = () => fixture.componentInstance as unknown as Record<string, any>;
   const permisos = signal(['PEDIDO_INTERNO_GESTIONAR']);
-  const pedido = { id: 5, consecutivo: 'PED-000005', solicitante: 'Diego Pineda', productoId: 3, producto: 'P3 - Cable', cantidad: 12,
-    unidad: 'UND', nota: 'para la obra', estado: 'PENDIENTE' };
+  const pedido = { id: 5, consecutivo: 'PED-000005', solicitante: 'Diego Pineda',
+    lineas: [{ productoId: 3, producto: 'P3 - Cable', cantidad: 12, unidad: 'UND' }, { productoId: 4, producto: 'P4 - Breaker', cantidad: 2, unidad: 'UND' },
+      { descripcion: 'Guantes de carnaza', cantidad: 6 }],
+    nota: 'para la obra', estado: 'PENDIENTE' };
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -179,13 +181,19 @@ describe('Nueva solicitud desde un pedido interno (spec 038)', () => {
     backend.expectOne(r => r.url === '/api/pedidos-internos' && r.method === 'GET').flush(
       { contenido: [pedido], pagina: 0, tamano: 20, totalElementos: 1, totalPaginas: 1 });
     backend.expectOne('/api/productos/3').flush(producto(3, 'Cable'));
+    backend.expectOne('/api/productos/4').flush(producto(4, 'Breaker'));
     fixture.detectChanges();
   });
   afterEach(() => backend.verify());
 
-  it('prellena producto, cantidad y justificación, y deja la fecha vacía', () => {
+  it('prellena todas las líneas con producto, cantidad y justificación, y deja la fecha vacía', () => {
     expect(c()['lineas']()[0]).toMatchObject({ cantidad: 12 });
     expect(c()['lineas']()[0].producto.id).toBe(3);
+    expect(c()['lineas']().length).toBe(2);
+    expect(c()['lineas']()[1]).toMatchObject({ cantidad: 2 });
+    expect(c()['lineas']()[1].producto.id).toBe(4);
+    // la línea de descripción libre sale como referencia, no como línea de la solicitud
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('«Guantes de carnaza» (6)');
     expect(c()['motivo']()).toBe('Pedido interno PED-000005 de Diego Pineda: para la obra');
     expect(c()['fecha']()).toBe('');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Desde el pedido PED-000005 de Diego Pineda');
@@ -197,7 +205,7 @@ describe('Nueva solicitud desde un pedido interno (spec 038)', () => {
     backend.expectNone('/api/solicitudes');
     const r = backend.expectOne('/api/pedidos-internos/5/solicitud');
     expect(r.request.body).toMatchObject({ motivo: 'Pedido interno PED-000005 de Diego Pineda: para la obra', fechaRequerida: '2099-01-15',
-      lineas: [{ productoId: 3, unidadMedidaId: 1, cantidad: 12 }] });
+      lineas: [{ productoId: 3, unidadMedidaId: 1, cantidad: 12 }, { productoId: 4, unidadMedidaId: 1, cantidad: 2 }] });
     r.flush({ id: 9, consecutivo: 'SOL-000009', estado: 'BORRADOR', lineas: [] });
   });
 

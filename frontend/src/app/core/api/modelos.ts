@@ -148,6 +148,7 @@ export type EstadoReabastecimiento = NonNullable<ItemReabastecimiento['estado']>
 export type Tablero = S['TableroResponse'];
 export type ResumenSede = S['ResumenSede'];
 export type PedidoInterno = S['PedidoInternoResponse'];
+export type LineaPedido = S['LineaPedidoInternoResponse'];
 export type EstadoPedidoInterno = NonNullable<PedidoInterno['estado']>;
 export type Precios = S['PreciosResponse'];
 export type PrecioFila = S['PrecioFila'];

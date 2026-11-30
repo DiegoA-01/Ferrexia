@@ -61,7 +61,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     /**
      * Búsqueda paginada con filtros opcionales ({@code null} = no filtrar).
      *
-     * @param texto       coincidencia parcial en código o nombre
+     * @param texto       coincidencia parcial en código o nombre; los que empiezan por el texto salen primero (spec 039)
      * @param categoriaId categoría
      * @param activo      estado
      * @param agrupadores {@code false} deja fuera los productos generales que agrupan variantes (spec 028) y los servicios
@@ -77,6 +77,8 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
               and (:categoriaId is null or p.categoria.id = :categoriaId)
               and (:activo is null or p.activo = :activo)
               and (:agrupadores is null or :agrupadores = true or (p.esAgrupador = false and p.esServicio = false))
+            order by case when :texto is not null and (lower(p.codigo) like lower(concat(:texto, '%'))
+                                                     or lower(p.nombre) like lower(concat(:texto, '%'))) then 0 else 1 end
             """)
     Page<Producto> buscar(@Param("texto") String texto, @Param("categoriaId") Long categoriaId,
             @Param("activo") Boolean activo, @Param("agrupadores") Boolean agrupadores, Pageable pageable);

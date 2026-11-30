@@ -1,39 +1,45 @@
 package com.proyecto.supply_core.pedido.dto;
 
-import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
-import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 /**
- * "Necesito este producto": un producto del catálogo o una descripción libre de algo que aún no se maneja.
+ * "Necesito estos productos" (spec 039): de una a veinte líneas, cada una un producto del catálogo o una descripción
+ * libre de algo que aún no se maneja.
  *
- * @param productoId  producto del catálogo (opcional si hay descripción)
- * @param descripcion qué hace falta, si no está en el catálogo (opcional si hay producto)
- * @param cantidad    cuánto, opcional
- * @param sedeId      sede donde hace falta, opcional
- * @param nota        para qué o para cuándo, opcional
+ * @param lineas qué hace falta (1 a 20 líneas, sin repetir producto)
+ * @param sedeId sede donde hace falta, opcional
+ * @param nota   para qué o para cuándo, opcional
  */
 public record PedidoInternoRequest(
-        @Positive(message = "debe ser un id válido")
-        Long productoId,
-        @Size(max = 300, message = "máximo 300 caracteres")
-        String descripcion,
-        @Positive(message = "debe ser mayor que cero")
-        @Digits(integer = 14, fraction = 4, message = "máximo 14 enteros y 4 decimales")
-        BigDecimal cantidad,
+        @NotNull(message = "es obligatorio")
+        @NotEmpty(message = "debe tener al menos una línea")
+        @Size(max = 20, message = "máximo 20 líneas")
+        List<@NotNull(message = "no puede estar vacía") @Valid LineaPedidoInternoRequest> lineas,
         @Positive(message = "debe ser un id válido")
         Long sedeId,
         @Size(max = 500, message = "máximo 500 caracteres")
         String nota) {
 
     /**
-     * @return {@code true} si dice qué hace falta: un producto o una descripción
+     * @return {@code true} si ningún producto del catálogo se repite entre las líneas
      */
-    @AssertTrue(message = "elige un producto o describe lo que hace falta")
-    public boolean isQueHaceFalta() {
-        return productoId != null || (descripcion != null && !descripcion.isBlank());
+    @AssertTrue(message = "un producto no puede repetirse en el pedido")
+    public boolean isSinProductosRepetidos() {
+        if (lineas == null) {
+            return true;
+        }
+        Set<Long> vistos = new HashSet<>();
+        return lineas.stream().filter(Objects::nonNull).map(LineaPedidoInternoRequest::productoId)
+                .filter(Objects::nonNull).allMatch(vistos::add);
     }
 }

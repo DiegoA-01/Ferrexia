@@ -1,14 +1,16 @@
 package com.proyecto.supply_core.pedido.entity;
 
-import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.TenantId;
 
 import com.proyecto.supply_core.empresa.entity.Sede;
-import com.proyecto.supply_core.inventario.entity.Producto;
 import com.proyecto.supply_core.pedido.enums.EstadoPedidoInterno;
 
+import org.hibernate.annotations.BatchSize;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -19,6 +21,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -27,7 +31,7 @@ import lombok.Setter;
 
 /**
  * Pedido interno ("Necesito este producto", tabla {@code pedido_interno}): un usuario interno avisa a compras de algo
- * que hace falta. Puede ser un producto del catálogo o una descripción libre de algo que aún no se maneja.
+ * que hace falta. Lleva una o varias líneas: cada una es un producto del catálogo o una descripción libre.
  */
 @Entity
 @Table(name = "pedido_interno")
@@ -52,16 +56,14 @@ public class PedidoInterno {
     @Column(name = "usuario_id", nullable = false, updatable = false)
     private Long usuarioId;
 
-    /** Producto del catálogo, o {@code null} si se describe algo que aún no se maneja. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "producto_id", updatable = false)
-    private Producto producto;
-
-    @Column(length = 300, updatable = false)
-    private String descripcion;
-
-    @Column(precision = 18, scale = 4, updatable = false)
-    private BigDecimal cantidad;
+    /**
+     * Qué hace falta (spec 039): una o varias líneas, cada una un producto del catálogo o una descripción libre. Las
+     * columnas {@code producto_id}, {@code descripcion} y {@code cantidad} del pedido quedaron sin uso en V62.
+     */
+    @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orden, id")
+    @BatchSize(size = 50)
+    private List<PedidoInternoLinea> lineas = new ArrayList<>();
 
     /** Sede donde hace falta, opcional. */
     @ManyToOne(fetch = FetchType.LAZY)
