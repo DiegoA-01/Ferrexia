@@ -2281,21 +2281,21 @@ class AislamientoEmpresasTest {
         try {
             // cualquiera de la empresa pide; compras recibe el aviso
             String creado = mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
-                            .contentType(json).content("{\"productoId\":" + productoA + ",\"cantidad\":12,\"nota\":\"para la obra\"}"))
+                            .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoA + ",\"cantidad\":12}],\"nota\":\"para la obra\"}"))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.estado").value("PENDIENTE"))
                     .andExpect(jsonPath("$.consecutivo").value(org.hamcrest.Matchers.startsWith("PED-")))
                     .andReturn().getResponse().getContentAsString();
             long id = new com.fasterxml.jackson.databind.ObjectMapper().readTree(creado).get("id").asLong();
             mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
-                            .contentType(json).content("{\"descripcion\":\"Guantes de carnaza talla L\"}"))
+                            .contentType(json).content("{\"lineas\":[{\"descripcion\":\"Guantes de carnaza talla L\"}]}"))
                     .andExpect(status().isCreated());
             // no se puede pedir sin decir qué, ni un producto de otra empresa
             mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
-                            .contentType(json).content("{\"cantidad\":3}"))
+                            .contentType(json).content("{\"lineas\":[{\"cantidad\":3}]}"))
                     .andExpect(status().isBadRequest());
             mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
-                            .contentType(json).content("{\"productoId\":" + productoB + "}"))
+                            .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoB + "}]}"))
                     .andExpect(status().isNotFound());
 
             // compras ve todos; la otra empresa no ve ninguno ni puede responderlo
@@ -2341,6 +2341,133 @@ class AislamientoEmpresasTest {
         }
     }
 
+
+    /**
+     * Crea un producto extra en la empresa de la prueba.
+     *
+     * @param empresa empresa dueña
+     * @param codigo  código
+     * @param nombre  nombre
+     * @return id del producto
+     */
+    private Long productoExtra(Long empresa, String codigo, String nombre) {
+        return EmpresaContexto.como(empresa, () -> {
+            Producto p = new Producto();
+            p.setCodigo(codigo);
+            p.setNombre(nombre);
+            p.setCategoria(categorias.findAll().get(0));
+            p.setUnidadMedida(unidades.findAll().get(0));
+            return productos.save(p).getId();
+        });
+    }
+
+    @Test
+    void elPedidoConVariasLineasValidaYNoCruzaDeEmpresa() throws Exception {
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        String almacenA = token(empresaA, usuarioA, "ALMACENISTA");
+        String compradorA = token(empresaA, usuarioA2, "COMPRADOR");
+        Long productoA2 = productoExtra(empresaA, "P-LIN2", "Breaker de la empresa A");
+        try {
+            String creado = mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
+                            .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoA + ",\"cantidad\":5},"
+                                    + "{\"productoId\":" + productoA2 + ",\"cantidad\":2},"
+                                    + "{\"descripcion\":\"Guantes de carnaza\"}]}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.lineas.length()").value(3))
+                    .andExpect(jsonPath("$.lineas[0].productoId").value(productoA))
+                    .andExpect(jsonPath("$.lineas[1].productoId").value(productoA2))
+                    .andExpect(jsonPath("$.lineas[2].descripcion").value("Guantes de carnaza"))
+                    .andReturn().getResponse().getContentAsString();
+            long id = new com.fasterxml.jackson.databind.ObjectMapper().readTree(creado).get("id").asLong();
+            assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM pedido_interno_linea WHERE pedido_interno_id = ?",
+                    Integer.class, id));
+            // las columnas viejas del pedido quedan sin uso
+            assertNull(jdbc.queryForObject("SELECT producto_id FROM pedido_interno WHERE id = ?", Long.class, id));
+
+            // un producto de B en cualquier línea de A es 404; sin líneas, repetido o con más de 20 es 400
+            mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
+                            .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoA + "},{\"productoId\":"
+                                    + productoB + "}]}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
+                            .contentType(json).content("{\"lineas\":[]}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
+                            .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoA + "},{\"productoId\":"
+                                    + productoA + "}]}"))
+                    .andExpect(status().isBadRequest());
+            StringBuilder veintiuna = new StringBuilder("{\"lineas\":[");
+            for (int i = 0; i < 21; i++) {
+                veintiuna.append(i == 0 ? "" : ",").append("{\"descripcion\":\"Cosa ").append(i).append("\"}");
+            }
+            mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
+                            .contentType(json).content(veintiuna + "]}"))
+                    .andExpect(status().isBadRequest());
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM pedido_interno WHERE empresa_id = ?",
+                    Integer.class, empresaA));
+
+            // el listado trae las líneas para compras de A; B no ve el pedido ni sus líneas
+            mvc.perform(get("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(jsonPath("$.contenido[0].lineas.length()").value(3));
+            mvc.perform(get("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "COMPRADOR")))
+                    .andExpect(jsonPath("$.totalElementos").value(0));
+            assertTrue(EmpresaContexto.como(empresaB, () -> pedidosInternos.findById(id)).isEmpty());
+            assertTrue(EmpresaContexto.como(empresaA, () -> pedidosInternos.findById(id)).isPresent());
+
+            // la tabla de líneas no admite un producto repetido, pero sí varias descripciones
+            assertThrows(org.springframework.dao.DuplicateKeyException.class, () -> jdbc.update(
+                    "INSERT INTO pedido_interno_linea (pedido_interno_id, producto_id, orden) VALUES (?, ?, 9)", id, productoA));
+            jdbc.update("INSERT INTO pedido_interno_linea (pedido_interno_id, descripcion, orden) VALUES (?, 'Otra', 8)", id);
+            jdbc.update("INSERT INTO pedido_interno_linea (pedido_interno_id, descripcion, orden) VALUES (?, 'Otra', 9)", id);
+            assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update(
+                    "INSERT INTO pedido_interno_linea (pedido_interno_id, orden) VALUES (?, 10)", id));
+        } finally {
+            jdbc.update("DELETE FROM notificacion WHERE evento IN ('PEDIDO_INTERNO', 'PEDIDO_INTERNO_RESPONDIDO')");
+            jdbc.update("DELETE FROM pedido_interno WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM producto WHERE id = ?", productoA2);
+        }
+    }
+
+    @Test
+    void laMigracionV62CopiaCadaPedidoViejoAUnaLinea() throws Exception {
+        // se simula el esquema anterior: pedidos con producto o descripción y sin líneas; luego se corre la copia de V62
+        String sql = new String(new org.springframework.core.io.ClassPathResource(
+                "db/migration/V62__pedido_interno_linea.sql").getContentAsByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(INSERT INTO pedido_interno_linea.*?;)",
+                java.util.regex.Pattern.DOTALL).matcher(sql);
+        assertTrue(m.find());
+        try {
+            jdbc.update("INSERT INTO pedido_interno (empresa_id, consecutivo, usuario_id, producto_id, cantidad, nota) "
+                    + "VALUES (?, 'PED-VIEJO1', ?, ?, 7, 'viejo')", empresaA, usuarioA, productoA);
+            jdbc.update("INSERT INTO pedido_interno (empresa_id, consecutivo, usuario_id, descripcion) "
+                    + "VALUES (?, 'PED-VIEJO2', ?, 'Guantes viejos')", empresaA, usuarioA);
+            jdbc.update(m.group(1));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM pedido_interno_linea l JOIN pedido_interno p "
+                    + "ON p.id = l.pedido_interno_id WHERE p.consecutivo = 'PED-VIEJO1' AND l.producto_id = ? "
+                    + "AND l.cantidad = 7", Integer.class, productoA));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM pedido_interno_linea l JOIN pedido_interno p "
+                    + "ON p.id = l.pedido_interno_id WHERE p.consecutivo = 'PED-VIEJO2' "
+                    + "AND l.descripcion = 'Guantes viejos'", Integer.class));
+        } finally {
+            jdbc.update("DELETE FROM pedido_interno WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    @Test
+    void laBusquedaDeProductosPoneAntesLosQueEmpiezanPorElTexto() throws Exception {
+        String almacenA = token(empresaA, usuarioA, "ALMACENISTA");
+        Long contiene = productoExtra(empresaA, "ZZ-9", "Alambre para cable");
+        Long empieza = productoExtra(empresaA, "CAB-9", "Zapata");
+        try {
+            // "cab": CAB-9 (código) y "Cable de la empresa A" (nombre) empiezan por el texto; "Alambre para cable" solo lo contiene
+            mvc.perform(get("/api/productos").param("texto", "cab").header(HttpHeaders.AUTHORIZATION, almacenA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.contenido.length()").value(3))
+                    .andExpect(jsonPath("$.contenido[2].nombre").value("Alambre para cable"));
+        } finally {
+            jdbc.update("DELETE FROM producto WHERE id IN (?, ?)", contiene, empieza);
+        }
+    }
     @Test
     void crearLaSolicitudDesdeUnPedidoNoCruzaDeEmpresaYLaConsultaPorSolicitudFiltra() throws Exception {
         String json = MediaType.APPLICATION_JSON_VALUE;
@@ -2354,7 +2481,7 @@ class AislamientoEmpresasTest {
         try {
             jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroA, usuarioA2);
             String creado = mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
-                            .contentType(json).content("{\"productoId\":" + productoA + ",\"cantidad\":5}"))
+                            .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoA + ",\"cantidad\":5}]}"))
                     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
             long pedido = new com.fasterxml.jackson.databind.ObjectMapper().readTree(creado).get("id").asLong();
 
@@ -2428,7 +2555,7 @@ class AislamientoEmpresasTest {
             long[] pedidos = new long[2];
             for (int i = 0; i < 2; i++) {
                 pedidos[i] = om.readTree(mvc.perform(post("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, almacenA)
-                                .contentType(json).content("{\"productoId\":" + productoA + ",\"cantidad\":5}"))
+                                .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoA + ",\"cantidad\":5}]}"))
                         .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
             }
             // el Dueño (sin ser SOLICITANTE) crea la solicitud desde el pedido, la edita y la envía

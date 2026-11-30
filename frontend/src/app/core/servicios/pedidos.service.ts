@@ -5,11 +5,16 @@ import { Observable } from 'rxjs';
 import { EstadoPedidoInterno, Pagina, PedidoInterno, Solicitud, SolicitudNueva } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
-/** Datos de un pedido interno nuevo. */
-export interface PedidoNuevo {
+/** Una línea de un pedido interno nuevo: un producto del catálogo o una descripción libre. */
+export interface LineaPedidoNueva {
   productoId: number | null;
   descripcion: string | null;
   cantidad: number | null;
+}
+
+/** Datos de un pedido interno nuevo (de 1 a 20 líneas). */
+export interface PedidoNuevo {
+  lineas: LineaPedidoNueva[];
   sedeId: number | null;
   nota: string | null;
 }

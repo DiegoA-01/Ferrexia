@@ -68,6 +68,7 @@ decisiones y se aprueban antes de escribir el plan.
 | [036-ajustes-prueba-usuarios](036-ajustes-prueba-usuarios/spec.md) | 4 | Ajustes de la prueba con usuarios: avisos al crear empresa, cantidad y existencia en el POS, detalle de venta en su fila, Inicio solo con categorías y pendientes | `fix/ajustes-prueba-usuarios` | 005, 012, 020, 024 | Persona 1 | Hecha (sin migración; aprobada en Docker 2026-11-26) |
 | [037-ingreso-sin-codigo](037-ingreso-sin-codigo/spec.md) | 4 | Ingreso solo con correo y contraseña, sin código de empresa; correo único en todo el sistema | `feature/ingreso-sin-codigo` | 020, 035 | Persona 1 | Hecha (V58, PR #40); falta revisión en Docker |
 | [038-pedido-crear-solicitud](038-pedido-crear-solicitud/spec.md) | 4 | Crear la solicitud de compra desde un pedido interno; el pedido se cierra solo al recibir la mercancía | `feature/pedido-crear-solicitud` | 022, V59 | Persona 1 | Hecha (V60, V61); falta revisión en Docker |
+| [039-pedido-varios-productos](039-pedido-varios-productos/spec.md) | 4 | Pedido interno con varios productos y buscador de productos con lista desplegable (Pedidos y Movimientos) | `feature/pedido-varios-productos` | 038 | Persona 1 | Hecha (V62); falta revisión en Docker |
 
 Al terminar la 006 el negocio ya puede **vender y cuadrar caja**. De la 007 en adelante se suman crédito, márgenes y
 control fino.
@@ -142,7 +143,8 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | V59 | `fix/pedidos-internos-dueno` | El Dueño (ADMIN_SISTEMA) atiende pedidos internos: `PEDIDO_INTERNO_GESTIONAR` |
 | V60 | `feature/pedido-crear-solicitud` | Pedido interno ligado a su solicitud de compra (spec 038) |
 | V61 | `feature/pedido-crear-solicitud` | Compras y el Dueño gestionan y cancelan solicitudes (spec 038) |
-| V62 en adelante | libre | Se reserva al empezar cada spec |
+| V62 | `feature/pedido-varios-productos` | Líneas del pedido interno (spec 039) |
+| V63 en adelante | libre | Se reserva al empezar cada spec |
 
 **Numeración propuesta en los planes 018 a 035 (no es reserva):** V41 (020), V42 (021), V43 y V44 (022), V45 (023),
 V46 (025), V47 (026), V48 (028), V49 (029), V50 (030), V51 (031), V52 (032), V53 (033), V54 (035). Las specs 018, 019,

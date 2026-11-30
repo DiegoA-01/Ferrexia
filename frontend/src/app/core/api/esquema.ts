@@ -4923,8 +4923,8 @@ export interface components {
             /** @enum {string} */
             modoProveedor?: "ABIERTA" | "ESPECIFICA";
             proveedorIds?: number[];
-            proveedoresDelModo?: boolean;
             lineasSinRepetir?: boolean;
+            proveedoresDelModo?: boolean;
         };
         AprobacionResponse: {
             /** Format: int64 */
@@ -6505,15 +6505,27 @@ export interface components {
         DescartarPedidoRequest: {
             motivo: string;
         };
-        PedidoInternoRequest: {
+        LineaPedidoInternoRequest: {
             /** Format: int64 */
             productoId?: number;
             descripcion?: string;
             cantidad?: number;
+            queHaceFalta?: boolean;
+        };
+        PedidoInternoRequest: {
+            lineas: components["schemas"]["LineaPedidoInternoRequest"][];
             /** Format: int64 */
             sedeId?: number;
             nota?: string;
-            queHaceFalta?: boolean;
+            sinProductosRepetidos?: boolean;
+        };
+        LineaPedidoInternoResponse: {
+            /** Format: int64 */
+            productoId?: number;
+            producto?: string;
+            descripcion?: string;
+            cantidad?: number;
+            unidad?: string;
         };
         PedidoInternoResponse: {
             /** Format: int64 */
@@ -6522,12 +6534,7 @@ export interface components {
             /** Format: int64 */
             usuarioId?: number;
             solicitante?: string;
-            /** Format: int64 */
-            productoId?: number;
-            producto?: string;
-            descripcion?: string;
-            cantidad?: number;
-            unidad?: string;
+            lineas?: components["schemas"]["LineaPedidoInternoResponse"][];
             /** Format: int64 */
             sedeId?: number;
             sede?: string;
@@ -6604,8 +6611,8 @@ export interface components {
             bodegaId?: number;
             observaciones?: string;
             lineas: components["schemas"]["LineaRecepcionRequest"][];
-            conMovimiento?: boolean;
             lineasSinRepetir?: boolean;
+            conMovimiento?: boolean;
         };
         RecepcionResponse: {
             /** Format: int64 */
@@ -7182,8 +7189,8 @@ export interface components {
             /** Format: date */
             vigenteHasta: string;
             precios: components["schemas"]["PrecioRequest"][];
-            productosSinRepetir?: boolean;
             vigenciaEnOrden?: boolean;
+            productosSinRepetir?: boolean;
         };
         PrecioRequest: {
             /** Format: int64 */

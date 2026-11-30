@@ -15,3 +15,14 @@ h2 { margin: 0 0 12px; }
 tr.detalle td { background: #fafafa; white-space: normal; }
 .respuesta { align-items: flex-end; gap: 12px; flex-wrap: wrap; .campo { flex: 1; min-width: 240px; } }
 @media (max-width: 720px) { .filtro-estado { max-width: none; width: 100%; } }
+.lineas { display: grid; gap: 12px; margin-bottom: 12px; }
+.linea {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(120px, 1fr) auto; gap: 16px; align-items: start;
+  padding-bottom: 12px; border-bottom: 1px dashed var(--sc-borde);
+  &:last-child { border-bottom: 0; }
+  .quitar { margin-top: 26px; }
+}
+.agregar { margin-bottom: 16px; }
+.enlace { border: 0; background: transparent; padding: 4px 0; font: inherit; font-size: 13px; color: var(--sc-primario); cursor: pointer; text-align: left; &:hover { text-decoration: underline; } }
+.linea-resumen { display: block; margin-bottom: 4px; }
+@media (max-width: 720px) { .linea { grid-template-columns: 1fr auto; .campo:first-child { grid-column: 1 / -1; } .quitar { margin-top: 26px; } } }

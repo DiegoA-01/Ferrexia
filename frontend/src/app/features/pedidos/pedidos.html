@@ -8,23 +8,39 @@
   </div>
 
   <section class="tarjeta">
-    <h2>Necesito un producto</h2>
+    <h2>Necesito productos</h2>
+    <div class="lineas">
+      @for (l of lineas(); track l.uid; let i = $index) {
+        <div class="linea">
+          <div class="campo">
+            <label [attr.for]="'pp-' + l.uid">{{ l.libre ? 'Descríbelo (no está en el catálogo)' : 'Producto del catálogo' }}</label>
+            @if (l.libre) {
+              <input [id]="'pp-' + l.uid" class="entrada" maxlength="300" placeholder="Ej.: guantes de carnaza talla L"
+                     [ngModel]="l.descripcion" (ngModelChange)="cambiarLinea(l.uid, { descripcion: $event })">
+              <button type="button" class="enlace" (click)="alternarLibre(l)">Elegir del catálogo</button>
+            } @else {
+              @for (k of [l.clave]; track k) {
+                <sc-buscador-producto [idCampo]="'pp-' + l.uid" [producto]="l.producto" (elegido)="elegirProducto(l, $event)" />
+              }
+              @if (l.producto; as p) {
+                <span class="ayuda ok">{{ p.nombre }} · stock {{ p.stockTotal | numero }} {{ p.unidadMedida?.codigo }}</span>
+              } @else {
+                <button type="button" class="enlace" (click)="alternarLibre(l)">¿No está? Descríbelo</button>
+              }
+            }
+          </div>
+          <div class="campo">
+            <label [attr.for]="'pc-' + l.uid">Cantidad (opcional)</label>
+            <input scCifra [decimales]="4" [id]="'pc-' + l.uid" min="0" class="entrada num" [ngModel]="l.cantidad" (ngModelChange)="cambiarLinea(l.uid, { cantidad: $event })">
+          </div>
+          <button type="button" class="boton chico quitar" [attr.aria-label]="'Quitar la línea ' + (i + 1)" [disabled]="lineas().length === 1" (click)="quitarLinea(l.uid)">
+            <span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+        </div>
+      }
+    </div>
+    <button type="button" class="boton agregar" [disabled]="lineas().length >= maximoLineas" (click)="agregarLinea()">
+      <span class="material-symbols-outlined">add</span> Agregar producto</button>
     <div class="formulario dos">
-      <div class="campo">
-        <label for="pp">Producto del catálogo</label>
-        <input id="pp" class="entrada" list="lista-pedido" placeholder="Escribe código o nombre" [ngModel]="buscador.texto()" (ngModelChange)="buscador.escribir($event)">
-        <datalist id="lista-pedido">@for (p of buscador.opciones(); track p.id) { <option [value]="buscador.etiqueta(p)"></option> }</datalist>
-        @if (buscador.producto(); as p) { <span class="ayuda ok">{{ p.nombre }} · stock {{ p.stockTotal | numero }} {{ p.unidadMedida?.codigo }}</span> }
-      </div>
-      <div class="campo">
-        <label for="pd">O descríbelo si no está en el catálogo</label>
-        <input id="pd" class="entrada" maxlength="300" placeholder="Ej.: guantes de carnaza talla L" [disabled]="!!buscador.id()"
-               [ngModel]="descripcion()" (ngModelChange)="descripcion.set($event)">
-      </div>
-      <div class="campo">
-        <label for="pc">Cantidad (opcional)</label>
-        <input scCifra [decimales]="4" id="pc" min="0" class="entrada num" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)">
-      </div>
       <sc-selector-sede [sede]="sede()" (sedeChange)="sede.set($event)" />
       <div class="campo ancho">
         <label for="pn">Para qué o para cuándo (opcional)</label>
@@ -53,8 +69,11 @@
           @for (p of pagina()?.contenido ?? []; track p.id) {
             <tr>
               <td><strong>{{ p.consecutivo }}</strong><span class="sub">{{ p.creadoEn | fecha }}</span></td>
-              <td>{{ p.producto ?? p.descripcion }}
-                @if (p.cantidad != null) { <span class="sub">{{ p.cantidad | numero }} {{ p.unidad ?? '' }}</span> }
+              <td>
+                @for (l of resumen(p).primeras; track $index) {
+                  <span class="linea-resumen">{{ l.producto ?? l.descripcion }}@if (l.cantidad != null) { <span class="sub">{{ l.cantidad | numero }} {{ l.unidad ?? '' }}</span> }</span>
+                }
+                @if (resumen(p).mas > 0) { <span class="sub">+{{ resumen(p).mas }} más</span> }
                 @if (p.nota) { <span class="sub">«{{ p.nota }}»</span> }</td>
               <td>{{ p.solicitante }}<span class="sub">{{ p.sede ?? 'Sin sede' }}</span></td>
               <td><span class="chip {{ tono(p.estado) }}">{{ etiqueta(p.estado) }}</span></td>

@@ -7,7 +7,7 @@ import { Estado, EtiquetaPipe } from '../../core/formato/etiquetas';
 import { FechaPipe, NumeroPipe } from '../../core/formato/formato';
 import { FiltroMovimientos, InventarioService } from '../../core/servicios/inventario.service';
 import { SesionService } from '../../core/sesion/sesion.service';
-import { BuscadorProducto } from '../../core/ui/buscador-producto';
+import { BuscadorProductoComponent } from '../../core/ui/buscador-producto.component';
 import { Avisos, descargar } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
@@ -27,7 +27,7 @@ const TODOS_LOS_TIPOS: readonly TipoMovimiento[] = [
  */
 @Component({
   selector: 'sc-movimientos',
-  imports: [Cifra, FormsModule, RouterLink, Estado, EtiquetaPipe, FechaPipe, NumeroPipe],
+  imports: [BuscadorProductoComponent, Cifra, FormsModule, RouterLink, Estado, EtiquetaPipe, FechaPipe, NumeroPipe],
   templateUrl: './movimientos.html',
   styleUrl: './movimientos.scss',
 })
@@ -52,7 +52,9 @@ export class Movimientos implements OnInit {
   });
 
   // Kardex
-  protected readonly filtroProducto = new BuscadorProducto(this.servicio);
+  protected readonly filtroProducto = signal<Producto | null>(null);
+  /** Cambia para volver a crear el buscador y vaciar lo escrito sin elegir. */
+  protected readonly claveFiltro = signal(0);
   protected readonly bodegaKardex = signal<number | null>(null);
   protected readonly tipoKardex = signal<string | null>(null);
   protected readonly desde = signal('');
@@ -62,7 +64,8 @@ export class Movimientos implements OnInit {
 
   // Registro
   protected readonly registrando = signal(false);
-  protected readonly formProducto = new BuscadorProducto(this.servicio);
+  protected readonly formProducto = signal<Producto | null>(null);
+  protected readonly claveForm = signal(0);
   protected readonly tipo = signal<TipoMovimiento>('SALIDA_CONSUMO');
   protected readonly origen = signal<number | null>(null);
   protected readonly destino = signal<number | null>(null);
@@ -108,7 +111,8 @@ export class Movimientos implements OnInit {
   }
 
   protected limpiarFiltros(): void {
-    this.filtroProducto.limpiar();
+    this.filtroProducto.set(null);
+    this.claveFiltro.update(k => k + 1);
     this.bodegaKardex.set(null);
     this.tipoKardex.set(null);
     this.desde.set('');
@@ -117,7 +121,7 @@ export class Movimientos implements OnInit {
   }
 
   protected exportarExcel(): void {
-    if (!this.filtroProducto.id()) {
+    if (!this.filtroProducto()?.id) {
       this.avisos.ok('Elige un producto de la lista para exportar su kardex.');
       return;
     }
@@ -128,7 +132,7 @@ export class Movimientos implements OnInit {
   }
 
   protected exportarPorCorreo(): void {
-    if (!this.filtroProducto.id()) {
+    if (!this.filtroProducto()?.id) {
       this.avisos.ok('Elige un producto de la lista para exportar su kardex.');
       return;
     }
@@ -142,7 +146,8 @@ export class Movimientos implements OnInit {
     this.registrando.set(true);
     this.resultado.set(null);
     this.tipo.set('SALIDA_CONSUMO');
-    this.formProducto.limpiar();
+    this.formProducto.set(null);
+    this.claveForm.update(k => k + 1);
     this.origen.set(null);
     this.destino.set(null);
     this.cantidad.set(null);
@@ -167,7 +172,7 @@ export class Movimientos implements OnInit {
       return;
     }
     const datos: MovimientoNuevo = {
-      productoId: this.formProducto.id()!,
+      productoId: this.formProducto()!.id!,
       tipo: this.tipo(),
       bodegaOrigenId: this.usaOrigen() ? this.origen()! : undefined,
       bodegaDestinoId: this.usaDestino() ? this.destino()! : undefined,
@@ -195,7 +200,7 @@ export class Movimientos implements OnInit {
 
   /** Revisa lo mínimo antes de enviar; el backend vuelve a validar todo (existencias, bodegas activas, motivo). */
   private validar(): string | null {
-    if (!this.formProducto.id()) {
+    if (!this.formProducto()?.id) {
       return 'Elige un producto de la lista.';
     }
     if (this.usaOrigen() && !this.origen()) {
@@ -218,7 +223,7 @@ export class Movimientos implements OnInit {
 
   private filtros(): FiltroMovimientos {
     return {
-      productoId: this.filtroProducto.id(),
+      productoId: this.filtroProducto()?.id ?? null,
       bodegaId: this.bodegaKardex(),
       tipo: this.tipoKardex(),
       desde: this.desde() ? `${this.desde()}T00:00:00` : null,

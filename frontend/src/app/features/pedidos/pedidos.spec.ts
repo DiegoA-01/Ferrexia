@@ -9,7 +9,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { PedidosInternos } from './pedidos';
 
 const pedido = (extra: Partial<PedidoInterno>): PedidoInterno => ({
-  id: 1, consecutivo: 'PED-000001', usuarioId: 3, solicitante: 'Bodega', descripcion: 'Guantes de carnaza',
+  id: 1, consecutivo: 'PED-000001', usuarioId: 3, solicitante: 'Bodega', lineas: [{ descripcion: 'Guantes de carnaza' }],
   estado: 'PENDIENTE', creadoEn: '2026-11-19T08:00:00', ...extra,
 });
 
@@ -71,13 +71,66 @@ describe('Pedidos internos', () => {
   it('envía un pedido con descripción libre cuando el producto no está en el catálogo', () => {
     crear(['ALMACENISTA']);
     lista('true', []);
-    c()['descripcion'].set('Guantes de carnaza talla L');
-    c()['cantidad'].set(6);
+    const uid = c()['lineas']()[0].uid;
+    c()['alternarLibre'](c()['lineas']()[0]);
+    c()['cambiarLinea'](uid, { descripcion: 'Guantes de carnaza talla L', cantidad: 6 });
     c()['pedir']();
     const req = backend.expectOne(r => r.url === '/api/pedidos-internos' && r.method === 'POST');
-    expect(req.request.body).toEqual({ productoId: null, descripcion: 'Guantes de carnaza talla L', cantidad: 6, sedeId: null, nota: null });
+    expect(req.request.body).toEqual({ lineas: [{ productoId: null, descripcion: 'Guantes de carnaza talla L', cantidad: 6 }], sedeId: null, nota: null });
     req.flush(pedido({}));
     lista('true', [pedido({})]);
+  });
+
+  const prod = (id: number) => ({ id, codigo: 'P' + id, nombre: 'Producto ' + id, unidadMedida: { id: 1, codigo: 'UND' } });
+
+  it('spec 039: Agregar producto suma líneas, se pueden quitar y envía varias con producto y descripción', () => {
+    crear(['ALMACENISTA']);
+    lista('true', []);
+    c()['agregarLinea']();
+    c()['agregarLinea']();
+    expect(c()['lineas']().length).toBe(3);
+    const [a, b, d] = c()['lineas']();
+    c()['elegirProducto'](a, prod(1));
+    c()['cambiarLinea'](a.uid, { cantidad: 4 });
+    c()['elegirProducto'](b, prod(2));
+    c()['alternarLibre'](d);
+    c()['cambiarLinea'](d.uid, { descripcion: 'Guantes' });
+    c()['quitarLinea'](b.uid);
+    expect(c()['lineas']().length).toBe(2);
+    c()['pedir']();
+    const req = backend.expectOne(r => r.url === '/api/pedidos-internos' && r.method === 'POST');
+    expect(req.request.body.lineas).toEqual([{ productoId: 1, descripcion: null, cantidad: 4 }, { productoId: null, descripcion: 'Guantes', cantidad: null }]);
+    req.flush(pedido({}));
+    lista('true', [pedido({})]);
+    expect(c()['lineas']().length).toBe(1);
+  });
+
+  it('spec 039: máximo 20 líneas, sin productos repetidos y sin línea vacía', () => {
+    crear(['ALMACENISTA']);
+    lista('true', []);
+    for (let i = 0; i < 25; i++) {
+      c()['agregarLinea']();
+    }
+    expect(c()['lineas']().length).toBe(20);
+    TestBed.resetTestingModule();
+
+    crear(['ALMACENISTA']);
+    lista('true', []);
+    c()['agregarLinea']();
+    const [a, b] = c()['lineas']();
+    c()['elegirProducto'](a, prod(1));
+    c()['elegirProducto'](b, prod(1));
+    expect(c()['lineas']()[1].producto).toBeNull();
+    c()['pedir']();
+    backend.expectNone(r => r.method === 'POST');
+  });
+
+  it('spec 039: la tabla muestra las primeras 3 líneas y "+N más"', () => {
+    crear(['ALMACENISTA']);
+    lista('true', [pedido({ lineas: [1, 2, 3, 4, 5].map(i => ({ productoId: i, producto: `P${i} - Cosa ${i}`, cantidad: i, unidad: 'UND' })) })]);
+    expect(texto()).toContain('P3 - Cosa 3');
+    expect(texto()).not.toContain('P4 - Cosa 4');
+    expect(texto()).toContain('+2 más');
   });
 
   it('compras ve todos y descartar exige explicar', () => {

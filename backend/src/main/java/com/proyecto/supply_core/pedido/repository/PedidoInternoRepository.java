@@ -33,7 +33,7 @@ public interface PedidoInternoRepository extends JpaRepository<PedidoInterno, Lo
      * @return página de pedidos
      */
     @Query(value = """
-            select p from PedidoInterno p left join fetch p.producto left join fetch p.sede
+            select p from PedidoInterno p left join fetch p.sede
             where (:usuarioId is null or p.usuarioId = :usuarioId)
               and (:estado is null or p.estado = :estado)
             """, countQuery = """
