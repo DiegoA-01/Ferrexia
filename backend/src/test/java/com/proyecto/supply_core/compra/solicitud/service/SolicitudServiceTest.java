@@ -54,6 +54,7 @@ import com.proyecto.supply_core.inventario.entity.Producto;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
+import com.proyecto.supply_core.pedido.service.PedidoInternoService;
 import com.proyecto.supply_core.presupuesto.dto.EvaluacionPresupuesto;
 import com.proyecto.supply_core.presupuesto.service.PresupuestoService;
 import com.proyecto.supply_core.compra.solicitud.enums.ModoProveedor;
@@ -82,9 +83,10 @@ class SolicitudServiceTest {
     private final NotificacionService notificaciones = mock(NotificacionService.class);
     private final PresupuestoService presupuestos = mock(PresupuestoService.class);
     private final ProveedorRepository proveedores = mock(ProveedorRepository.class);
+    private final PedidoInternoService pedidos = mock(PedidoInternoService.class);
     private final SolicitudService service = new SolicitudService(solicitudes, aprobaciones, productos, unidades,
             unidadService, usuarios, centros, politicas, consecutivos, auditoria, notificaciones, presupuestos,
-            proveedores);
+            proveedores, pedidos);
 
     private MockHttpServletRequest request;
     private UnidadMedida und;
@@ -398,6 +400,7 @@ class SolicitudServiceTest {
 
         sesion(20L, "ADMIN_COMPRAS");
         assertEquals(EstadoSolicitud.CANCELADA, service.cancelar(1L).estado());
+        verify(pedidos).liberarPorSolicitud(1L, "SOL-000001", "cancelada", null);
 
         existente(EstadoSolicitud.EN_RFQ, 99L, linea(100L, 1L, "1"));
         assertEquals("TRANSICION_INVALIDA",

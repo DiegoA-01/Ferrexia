@@ -18,6 +18,7 @@ describe('Solicitudes: detalle con a quién se pidió y su recorrido (spec 033)'
       providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
         { provide: SesionService, useValue: {
           tieneRol: (r?: string[]) => !r?.length || r.some(x => roles.includes(x)),
+          tienePermiso: (p: string) => roles.includes('SOLICITANTE') && ['SOLICITUD_GESTIONAR', 'SOLICITUD_CANCELAR'].includes(p),
           tieneModulo: () => true, soloLectura: () => false,
           empresa: signal({ slaAprobacionHoras: 24 }), usuario: signal({ id: 10, nombre: 'Sara' }),
         } }],

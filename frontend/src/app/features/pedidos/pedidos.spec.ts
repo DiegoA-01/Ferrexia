@@ -93,4 +93,30 @@ describe('Pedidos internos', () => {
     req.flush(pedido({ estado: 'DESCARTADO' }));
     lista('false', [pedido({ estado: 'DESCARTADO', respuesta: 'Ya no se vende' })]);
   });
+
+  const enlaces = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].map(a => a.textContent?.trim());
+
+  it('spec 038: "Crear solicitud" sale con el permiso en pedidos abiertos sin solicitud', () => {
+    crear(['COMPRADOR'], ['PEDIDO_INTERNO_VER_TODOS', 'PEDIDO_INTERNO_GESTIONAR']);
+    lista('false', [pedido({})]);
+    expect(enlaces()).toContain('Crear solicitud');
+  });
+
+  it('spec 038: no sale sin el permiso, ni con solicitud ligada, ni en un pedido cerrado', () => {
+    crear(['ALMACENISTA']);
+    lista('true', [pedido({})]);
+    expect(enlaces()).not.toContain('Crear solicitud');
+    TestBed.resetTestingModule();
+
+    crear(['COMPRADOR'], ['PEDIDO_INTERNO_VER_TODOS', 'PEDIDO_INTERNO_GESTIONAR']);
+    lista('false', [pedido({ id: 1, estado: 'EN_GESTION', solicitudId: 9, solicitudConsecutivo: 'SOL-000009' }),
+      pedido({ id: 2, consecutivo: 'PED-000002', estado: 'ATENDIDO' })]);
+    expect(enlaces()).not.toContain('Crear solicitud');
+  });
+
+  it('spec 038: el pedido ligado muestra el consecutivo de la solicitud como enlace', () => {
+    crear(['COMPRADOR'], ['PEDIDO_INTERNO_VER_TODOS', 'PEDIDO_INTERNO_GESTIONAR']);
+    lista('false', [pedido({ estado: 'EN_GESTION', solicitudId: 9, solicitudConsecutivo: 'SOL-000009' })]);
+    expect(enlaces()).toContain('SOL-000009');
+  });
 });

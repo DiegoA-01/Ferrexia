@@ -34,6 +34,7 @@ import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
+import com.proyecto.supply_core.compra.adjudicacion.repository.AdjudicacionRepository;
 import com.proyecto.supply_core.compra.orden.entity.OrdenCompra;
 import com.proyecto.supply_core.compra.orden.entity.OrdenCompraLinea;
 import com.proyecto.supply_core.compra.orden.enums.EstadoOrden;
@@ -45,6 +46,7 @@ import com.proyecto.supply_core.inventario.repository.BodegaRepository;
 import com.proyecto.supply_core.inventario.service.MovimientoInventarioService;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
+import com.proyecto.supply_core.pedido.service.PedidoInternoService;
 import com.proyecto.supply_core.proveedor.dto.IndicadoresEvaluacion;
 import com.proyecto.supply_core.proveedor.entity.Proveedor;
 import com.proyecto.supply_core.proveedor.service.EvaluacionProveedorService;
@@ -76,6 +78,8 @@ class RecepcionServiceTest {
     private final NotificacionService notificaciones = mock(NotificacionService.class);
     private final com.proyecto.supply_core.inventario.service.CostoPromedioService costos =
             mock(com.proyecto.supply_core.inventario.service.CostoPromedioService.class);
+    private final AdjudicacionRepository adjudicaciones = mock(AdjudicacionRepository.class);
+    private final PedidoInternoService pedidos = mock(PedidoInternoService.class);
     private RecepcionService service;
 
     private OrdenCompra orden;
@@ -88,7 +92,7 @@ class RecepcionServiceTest {
     @BeforeEach
     void setUp() {
         service = new RecepcionService(recepciones, lineas, ordenes, ordenService, bodegas, movimientos, evaluacion,
-                usuarios, auditoria, notificaciones, costos);
+                usuarios, auditoria, notificaciones, costos, adjudicaciones, pedidos);
         sesion(new UsuarioAutenticado(7L, "alm@x.com", "Bodeguero", Set.of("ALMACENISTA"), null, 1L));
 
         bodega = new Bodega();
@@ -149,6 +153,40 @@ class RecepcionServiceTest {
         verify(ordenService).historial(eq(orden), eq(EstadoOrden.RECIBIDA_TOTAL), anyString());
         verify(auditoria).exito(eq(AccionAuditoria.RECEPCION_REGISTRAR), eq(EntidadAuditada.RECEPCION), eq(900L), anyString());
         verify(notificaciones).notificar(eq(30L), eq(EventoNotificacion.RECEPCION_REGISTRADA), anyString());
+    }
+
+    @Test
+    void laRecepcionTotalDeUnaOrdenDirectaCierraLosPedidosDeSuSolicitud() {
+        orden.setSolicitudId(77L);
+
+        service.registrar(50L, pedido(linea(501L, "10", "0", null), linea(502L, "4", "0", null)));
+
+        verify(pedidos).cerrarPorRecepcion(77L, "OC-000050");
+    }
+
+    @Test
+    void laRecepcionTotalDeUnaOrdenPorAdjudicacionLlegaALaSolicitudPorElRfq() {
+        var solicitud = new com.proyecto.supply_core.compra.solicitud.entity.SolicitudCompra();
+        solicitud.setId(88L);
+        var rfq = new com.proyecto.supply_core.compra.rfq.entity.Rfq();
+        rfq.setSolicitud(solicitud);
+        var adj = new com.proyecto.supply_core.compra.adjudicacion.entity.Adjudicacion();
+        adj.setRfq(rfq);
+        orden.setAdjudicacionId(9L);
+        when(adjudicaciones.findById(9L)).thenReturn(Optional.of(adj));
+
+        service.registrar(50L, pedido(linea(501L, "10", "0", null), linea(502L, "4", "0", null)));
+
+        verify(pedidos).cerrarPorRecepcion(88L, "OC-000050");
+    }
+
+    @Test
+    void laRecepcionParcialNoCierraLosPedidos() {
+        orden.setSolicitudId(77L);
+
+        service.registrar(50L, pedido(linea(501L, "10", "0", null), linea(502L, "1", "0", null)));
+
+        verify(pedidos, never()).cerrarPorRecepcion(any(), any());
     }
 
     @Test

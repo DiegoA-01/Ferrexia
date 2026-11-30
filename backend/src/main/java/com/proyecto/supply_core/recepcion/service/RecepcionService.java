@@ -22,6 +22,7 @@ import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
+import com.proyecto.supply_core.compra.adjudicacion.repository.AdjudicacionRepository;
 import com.proyecto.supply_core.compra.orden.entity.OrdenCompra;
 import com.proyecto.supply_core.compra.orden.entity.OrdenCompraLinea;
 import com.proyecto.supply_core.compra.orden.enums.EstadoOrden;
@@ -33,6 +34,7 @@ import com.proyecto.supply_core.inventario.service.CostoPromedioService;
 import com.proyecto.supply_core.inventario.service.MovimientoInventarioService;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
+import com.proyecto.supply_core.pedido.service.PedidoInternoService;
 import com.proyecto.supply_core.proveedor.dto.IndicadoresEvaluacion;
 import com.proyecto.supply_core.proveedor.service.EvaluacionProveedorService;
 import com.proyecto.supply_core.recepcion.dto.LineaRecepcionRequest;
@@ -87,6 +89,8 @@ public class RecepcionService {
     private final AuditoriaService auditoriaService;
     private final NotificacionService notificacionService;
     private final CostoPromedioService costoPromedioService;
+    private final AdjudicacionRepository adjudicacionRepository;
+    private final PedidoInternoService pedidoInternoService;
 
     /**
      * @param recepcionRepository recepciones
@@ -100,12 +104,17 @@ public class RecepcionService {
      * @param auditoriaService    registro de acciones
      * @param notificacionService avisos
      * @param costoPromedioService costo promedio ponderado (spec 008)
+     * @param adjudicacionRepository adjudicación de la orden (para llegar a su solicitud, spec 038)
+     * @param pedidoInternoService pedidos internos que se cierran con la recepción total (spec 038)
      */
     public RecepcionService(RecepcionRepository recepcionRepository, RecepcionLineaRepository lineaRepository,
             OrdenCompraRepository ordenRepository, OrdenCompraService ordenService, BodegaRepository bodegaRepository,
             MovimientoInventarioService movimientoService, EvaluacionProveedorService evaluacionService,
             UsuarioRepository usuarioRepository, AuditoriaService auditoriaService,
-            NotificacionService notificacionService, CostoPromedioService costoPromedioService) {
+            NotificacionService notificacionService, CostoPromedioService costoPromedioService,
+            AdjudicacionRepository adjudicacionRepository, PedidoInternoService pedidoInternoService) {
+        this.adjudicacionRepository = adjudicacionRepository;
+        this.pedidoInternoService = pedidoInternoService;
         this.recepcionRepository = recepcionRepository;
         this.lineaRepository = lineaRepository;
         this.ordenRepository = ordenRepository;
@@ -205,6 +214,10 @@ public class RecepcionService {
         if (guardada.getLineas().stream().anyMatch(l -> l.getEstado() == EstadoRecepcionLinea.EN_REVISION)) {
             notificacionService.notificarRol(Roles.COMPRADOR, EventoNotificacion.RECEPCION_EXCEDENTE, "En la orden "
                     + o.getConsecutivo() + " llegó mercancía de más que espera su decisión (aceptar o devolver)");
+        }
+        if (destino == EstadoOrden.RECIBIDA_TOTAL) {
+            solicitudDeLaOrden(o).ifPresent(
+                    solicitudId -> pedidoInternoService.cerrarPorRecepcion(solicitudId, o.getConsecutivo()));
         }
         auditoriaService.exito(AccionAuditoria.RECEPCION_REGISTRAR, EntidadAuditada.RECEPCION, guardada.getId(),
                 o.getConsecutivo() + " v" + o.getVersion() + " → " + destino + "; " + resumen);
@@ -339,6 +352,24 @@ public class RecepcionService {
     }
 
     // ----------------------------------------------------------------- apoyo
+
+    /**
+     * Solicitud de la que salió la orden: la directa ({@code solicitud_id}) o la de su adjudicación (adjudicación,
+     * RFQ, solicitud). Las versiones de la orden heredan los dos datos, así que sirve para cualquier versión.
+     *
+     * @param o orden
+     * @return id de la solicitud, vacío si la orden no nació de una (p. ej. contrato)
+     */
+    private java.util.Optional<Long> solicitudDeLaOrden(OrdenCompra o) {
+        if (o.getSolicitudId() != null) {
+            return java.util.Optional.of(o.getSolicitudId());
+        }
+        if (o.getAdjudicacionId() == null) {
+            return java.util.Optional.empty();
+        }
+        return adjudicacionRepository.findById(o.getAdjudicacionId())
+                .map(a -> a.getRfq().getSolicitud().getId());
+    }
 
     /**
      * Arma el avance por línea y la lista de recepciones de una orden.

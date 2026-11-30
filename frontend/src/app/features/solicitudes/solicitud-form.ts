@@ -1,14 +1,15 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, Subject, catchError, debounceTime, map, of, switchMap } from 'rxjs';
+import { Observable, Subject, catchError, debounceTime, expand, filter, map, of, switchMap, take } from 'rxjs';
 
-import { Categoria, Producto, ProveedorElegido, Solicitud, UnidadMedida } from '../../core/api/modelos';
+import { Categoria, PedidoInterno, Producto, ProveedorElegido, Solicitud, UnidadMedida } from '../../core/api/modelos';
 import { Estado } from '../../core/formato/etiquetas';
 import { NumeroPipe, PesosPipe } from '../../core/formato/formato';
 import { codigoError, mensajeError } from '../../core/http/api';
 import { ComprasService } from '../../core/servicios/compras.service';
 import { InventarioService } from '../../core/servicios/inventario.service';
+import { PedidosService } from '../../core/servicios/pedidos.service';
 import { iso } from '../../core/servicios/reportes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
@@ -36,9 +37,14 @@ export class SolicitudForm implements OnInit {
   private readonly avisos = inject(Avisos);
   private readonly router = inject(Router);
   private readonly sesion = inject(SesionService);
+  private readonly pedidos = inject(PedidosService);
 
   /** Id de la solicitud a editar (de la ruta); vacío al crear. */
   readonly id = input<string>();
+  /** Spec 038: id del pedido interno desde el que se crea la solicitud (query param {@code ?pedido=}); vacío si no viene de uno. */
+  readonly pedido = input<string>();
+  /** Pedido interno de origen, cargado al abrir la pantalla. */
+  protected readonly desdePedido = signal<PedidoInterno | null>(null);
 
   protected readonly guardada = signal<Solicitud | null>(null);
   protected readonly motivo = signal('');
@@ -85,6 +91,8 @@ export class SolicitudForm implements OnInit {
   /** Spec 033 (D21): solo quien tiene el permiso puede enviar con justificación una solicitud con alerta. */
   protected readonly puedeExceptuar = computed(() => this.sesion.tienePermiso('SOLICITUD_EXCEPCION'));
   /** La alerta bloquea: quien no tiene el permiso no puede seguir. */
+  /** Quien tiene SOLICITUD_GESTIONAR puede enviar la solicitud a aprobación; sin él solo queda el borrador (spec 038). */
+  protected readonly puedeEnviar = computed(() => this.sesion.tienePermiso('SOLICITUD_GESTIONAR'));
   protected readonly bloqueada = computed(() => !!this.excede() && !this.puedeExceptuar());
 
   protected readonly editable = computed(() => {
@@ -109,6 +117,50 @@ export class SolicitudForm implements OnInit {
     const id = Number(this.id());
     if (id) {
       this.compras.obtener(id).subscribe({ next: s => this.aplicar(s), error: e => this.avisos.error(e) });
+    } else if (Number(this.pedido())) {
+      this.cargarPedido(Number(this.pedido()));
+    }
+  }
+
+  /**
+   * Spec 038: trae el pedido (del estado de la navegación si viene de Pedidos internos; si no, de la lista) y prellena
+   * producto, cantidad y justificación. La fecha queda vacía para que compras la ponga.
+   *
+   * @param id pedido interno
+   */
+  private cargarPedido(id: number): void {
+    const enEstado = (history.state as { pedido?: PedidoInterno } | null)?.pedido;
+    const origen: Observable<PedidoInterno | undefined> = enEstado?.id === id ? of(enEstado)
+      : this.pedidos.listar(false, null, 0).pipe(
+        expand(p => ((p.contenido ?? []).some(x => x.id === id) || (p.pagina ?? 0) + 1 >= (p.totalPaginas ?? 0)
+          ? of() : this.pedidos.listar(false, null, (p.pagina ?? 0) + 1))),
+        map(p => (p.contenido ?? []).find(x => x.id === id)),
+        filter((p): p is PedidoInterno => !!p), take(1));
+    origen.subscribe({
+      next: p => p ? this.prellenar(p) : this.avisos.ok('No se encontró el pedido; crea la solicitud a mano.'),
+      error: e => this.avisos.error(e),
+    });
+  }
+
+  /** @param p pedido interno de origen @returns qué pidió, con su unidad, o la descripción libre si no está en el catálogo */
+  protected resumenPedido(p: PedidoInterno): string {
+    const cantidad = p.cantidad != null ? `${p.cantidad} ${p.unidad ?? ''}`.trim() : '';
+    return p.producto
+      ? `Pidió ${cantidad ? cantidad + ' de ' : ''}${p.producto}.`
+      : `Pidió «${p.descripcion}»${cantidad ? ' (' + cantidad + ')' : ''}, que no está en el catálogo: elige el producto equivalente abajo.`;
+  }
+
+  /** @param p pedido interno de origen */
+  private prellenar(p: PedidoInterno): void {
+    this.desdePedido.set(p);
+    this.fecha.set('');
+    const nota = p.nota ? `: ${p.nota}` : '';
+    this.motivo.set(`Pedido interno ${p.consecutivo} de ${p.solicitante}${nota}`.slice(0, 500));
+    if (p.productoId) {
+      this.inventario.producto(p.productoId).subscribe({
+        next: pr => this.lineas.set([{ producto: pr, cantidad: p.cantidad ?? 1 }]),
+        error: e => this.avisos.error(e),
+      });
     }
   }
 
@@ -242,6 +294,28 @@ export class SolicitudForm implements OnInit {
     };
     const id = this.guardada()?.id;
     this.trabajando.set(true);
+    const pedido = this.desdePedido();
+    if (pedido?.id && !id) {
+      this.pedidos.crearSolicitud(pedido.id, datos).subscribe({
+        next: s => {
+          if (luegoEnviar) {
+            this.aplicar(s);
+            this.sinGuardar.set(false);
+            this.enviar();
+            return;
+          }
+          this.trabajando.set(false);
+          this.sinGuardar.set(false);
+          this.avisos.ok(`${s.consecutivo} creada en borrador desde el pedido ${pedido.consecutivo}.`);
+          void this.router.navigate(['/app/pedidos']);
+        },
+        error: e => {
+          this.trabajando.set(false);
+          this.avisos.error(e);
+        },
+      });
+      return;
+    }
     (id ? this.compras.actualizar(id, datos) : this.compras.crear(datos)).subscribe({
       next: s => {
         this.aplicar(s);

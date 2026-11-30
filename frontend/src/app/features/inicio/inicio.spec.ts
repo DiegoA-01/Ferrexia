@@ -15,6 +15,7 @@ const sesionCon = (roles: string[], apagados: string[] = []) => ({
   usuario: signal({ nombre: 'Dueño Ferretería', correo: 'a@x.co', roles }),
   soloLectura: () => false,
   tieneRol: (r?: readonly string[]) => !r?.length || r.some(x => roles.includes(x)),
+  tienePermiso: () => false,
   tieneModulo: (m?: string) => !m || !apagados.includes(m),
 });
 

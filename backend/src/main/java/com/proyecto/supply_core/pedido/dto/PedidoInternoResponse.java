@@ -25,9 +25,11 @@ import com.proyecto.supply_core.pedido.enums.EstadoPedidoInterno;
  * @param atendidoPor    nombre de quien respondió o {@code null}
  * @param atendidoEn     cuándo respondió compras o {@code null}
  * @param creadoEn       cuándo se pidió
+ * @param solicitudId    solicitud de compra creada desde el pedido o {@code null}
+ * @param solicitudConsecutivo consecutivo de esa solicitud (SOL-000001) o {@code null}
  */
 public record PedidoInternoResponse(Long id, String consecutivo, Long usuarioId, String solicitante, Long productoId,
         String producto, String descripcion, BigDecimal cantidad, String unidad, Long sedeId, String sede, String nota,
         EstadoPedidoInterno estado, String respuesta, String atendidoPor, LocalDateTime atendidoEn,
-        LocalDateTime creadoEn) {
+        LocalDateTime creadoEn, Long solicitudId, String solicitudConsecutivo) {
 }

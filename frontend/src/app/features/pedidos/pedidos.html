@@ -58,12 +58,13 @@
                 @if (p.nota) { <span class="sub">«{{ p.nota }}»</span> }</td>
               <td>{{ p.solicitante }}<span class="sub">{{ p.sede ?? 'Sin sede' }}</span></td>
               <td><span class="chip {{ tono(p.estado) }}">{{ etiqueta(p.estado) }}</span></td>
-              <td>{{ p.respuesta ?? '—' }}@if (p.atendidoPor) { <span class="sub">{{ p.atendidoPor }} · {{ p.atendidoEn | fecha }}</span> }</td>
+              <td>{{ p.respuesta ?? '—' }}@if (p.solicitudConsecutivo) { <span class="sub">Solicitud <a [routerLink]="['/app/solicitudes']" [queryParams]="{ texto: p.solicitudConsecutivo }">{{ p.solicitudConsecutivo }}</a></span> }@if (p.atendidoPor) { <span class="sub">{{ p.atendidoPor }} · {{ p.atendidoEn | fecha }}</span> }</td>
               @if (responde()) {
                 <td class="num">
                   @if (!cerrado(p.estado)) {
                     <div class="fila fin">
                       @if (p.estado === 'PENDIENTE') { <button type="button" class="boton chico" (click)="responder(p, 'EN_GESTION')">Tomar</button> }
+                      @if (!p.solicitudId) { <a class="boton chico" [routerLink]="['/app/solicitudes/nueva']" [queryParams]="{ pedido: p.id }" [state]="{ pedido: p }">Crear solicitud</a> }
                       <button type="button" class="boton chico primario" (click)="responder(p, 'ATENDIDO')">Atendido</button>
                       <button type="button" class="boton chico" (click)="responder(p, 'DESCARTADO')">Descartar</button>
                     </div>

@@ -28,6 +28,7 @@ import com.proyecto.supply_core.delegacion.service.DelegacionService;
 import com.proyecto.supply_core.empresa.repository.PoliticaAprobacionRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
+import com.proyecto.supply_core.pedido.service.PedidoInternoService;
 import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
@@ -53,6 +54,7 @@ public class AprobacionSolicitudService {
     private final AuditoriaService auditoriaService;
     private final NotificacionService notificacionService;
     private final DelegacionService delegaciones;
+    private final PedidoInternoService pedidoInternoService;
 
     /**
      * @param solicitudService     carga y respuesta de solicitudes
@@ -62,11 +64,13 @@ public class AprobacionSolicitudService {
      * @param auditoriaService     registro de decisiones
      * @param notificacionService  avisos al solicitante y a compras
      * @param delegaciones         autoridad delegada para decidir (18-c)
+     * @param pedidoInternoService pedidos ligados, que vuelven a pendiente si se rechaza (spec 038)
      */
     public AprobacionSolicitudService(SolicitudService solicitudService, SolicitudCompraRepository solicitudRepository,
             AprobacionSolicitudRepository aprobacionRepository, PoliticaAprobacionRepository politicaRepository,
             AuditoriaService auditoriaService, NotificacionService notificacionService,
-            DelegacionService delegaciones) {
+            DelegacionService delegaciones, PedidoInternoService pedidoInternoService) {
+        this.pedidoInternoService = pedidoInternoService;
         this.delegaciones = delegaciones;
         this.solicitudService = solicitudService;
         this.solicitudRepository = solicitudRepository;
@@ -117,6 +121,9 @@ public class AprobacionSolicitudService {
         notificacionService.notificar(s.getUsuarioSolicitanteId(), EventoNotificacion.SOLICITUD_DECIDIDA,
                 "Su solicitud " + s.getConsecutivo() + " fue " + decision
                         + (observaciones == null ? "" : ": " + observaciones));
+        if (decision == DecisionAprobacion.RECHAZADA) {
+            pedidoInternoService.liberarPorSolicitud(id, s.getConsecutivo(), "rechazada", observaciones);
+        }
         if (decision == DecisionAprobacion.APROBADA) {
             notificacionService.notificarRol(Roles.COMPRADOR, EventoNotificacion.SOLICITUD_APROBADA,
                     "La solicitud " + s.getConsecutivo() + " fue aprobada y puede pasar a RFQ");

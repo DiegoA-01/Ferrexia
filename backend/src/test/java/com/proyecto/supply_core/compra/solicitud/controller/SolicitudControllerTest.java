@@ -62,7 +62,7 @@ class SolicitudControllerTest extends WebTestBase {
                         .contentType(MediaType.APPLICATION_JSON).content(valido))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.consecutivo").value("SOL-000001"));
-        mvc.perform(post("/api/solicitudes").header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR"))
+        mvc.perform(post("/api/solicitudes").header(HttpHeaders.AUTHORIZATION, bearer("ALMACENISTA"))
                         .contentType(MediaType.APPLICATION_JSON).content(valido))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/solicitudes").header(HttpHeaders.AUTHORIZATION, bearerProveedor(40L))

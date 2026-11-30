@@ -79,8 +79,8 @@ Después se sumaron `CAJA_RETIRO_SIN_PIN`, `CAJA_GASTO_SIN_PIN` y `CAJA_INGRESO_
 | `REORDEN_VER` | Ver sugerencias de reorden | Admin. compras, Bodega, Contador/Auditor, Compras, Solicitante | ReordenController |
 | `RFQ_GESTIONAR` | Crear, abrir, cerrar y cancelar RFQ | Compras | RfqController |
 | `RFQ_VER` | Ver solicitudes de cotización (RFQ) | Admin. compras, Aprobador, Contador/Auditor, Compras | RfqController |
-| `SOLICITUD_CANCELAR` | Cancelar solicitudes de compra | Admin. compras, Solicitante | SolicitudController |
-| `SOLICITUD_GESTIONAR` | Crear, editar y enviar solicitudes de compra | Solicitante | SolicitudController |
+| `SOLICITUD_CANCELAR` | Cancelar solicitudes de compra | Admin. compras, Solicitante, Comprador (V61), Dueño (V61) | SolicitudController |
+| `SOLICITUD_GESTIONAR` | Crear, editar y enviar solicitudes de compra | Solicitante, Admin. compras (V61), Comprador (V61), Dueño (V61) | SolicitudController |
 
 ## Proveedores
 

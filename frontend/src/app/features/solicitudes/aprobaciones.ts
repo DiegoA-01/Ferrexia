@@ -52,9 +52,9 @@ export class Aprobaciones implements OnInit {
   protected readonly centro = computed(() => this.centros().get(this.seleccionada()?.centroCostoId ?? -1));
   protected readonly politica = computed(() => this.politicas().get(this.seleccionada()?.politicaAprobacionId ?? -1));
   protected readonly horasLimite = computed(() => this.sesion.empresa()?.slaAprobacionHoras ?? 24);
-  protected readonly esSolicitante = computed(() => this.sesion.tieneRol(['SOLICITANTE']) && !this.sesion.soloLectura());
+  protected readonly esSolicitante = computed(() => this.sesion.tienePermiso('SOLICITUD_GESTIONAR') && !this.sesion.soloLectura());
   /** Solo pide, no aprueba: la página abre en sus solicitudes. */
-  protected readonly soloPide = computed(() => this.esSolicitante() && !this.sesion.tieneRol(['APROBADOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR']));
+  protected readonly soloPide = computed(() => this.esSolicitante() && !this.sesion.tieneRol(['APROBADOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR', 'ADMIN_SISTEMA']));
   /** La solicitud abierta es del usuario de la sesión. */
   protected readonly esMia = computed(() => this.seleccionada()?.usuarioSolicitanteId === this.sesion.usuario()?.id);
   protected readonly puedeDecidir = computed(() => this.seleccionada()?.estado === 'PENDIENTE_APROBACION' && !this.esMia() && !this.sesion.soloLectura());
@@ -63,7 +63,8 @@ export class Aprobaciones implements OnInit {
   protected readonly puedeCancelar = computed(() => {
     const e = this.seleccionada()?.estado;
     const abierta = e === 'BORRADOR' || e === 'DEVUELTA' || e === 'PENDIENTE_APROBACION' || e === 'APROBADA';
-    return abierta && !this.sesion.soloLectura() && ((this.esMia() && this.esSolicitante()) || this.sesion.tieneRol(['ADMIN_COMPRAS']));
+    return abierta && !this.sesion.soloLectura() && this.sesion.tienePermiso('SOLICITUD_CANCELAR')
+      && (this.esMia() || this.sesion.tienePermiso('SOLICITUD_CANCELAR_AJENA'));
   });
   protected readonly puedeCrearRfq = computed(() => this.seleccionada()?.estado === 'APROBADA'
     && this.sesion.tieneRol(['COMPRADOR']) && this.sesion.tieneModulo('RFQ_COTIZACIONES') && !this.sesion.soloLectura());
