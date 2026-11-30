@@ -189,11 +189,9 @@
           }
         } @else { <p class="cargando">Cargando permisos…</p> }
         </div>
-        <div class="fila margen">
-          @if (puedeCambiarPermisos()) { <button type="button" class="boton primario" [disabled]="trabajando() || !fichaPermisos()" (click)="guardarPermisos()">Guardar permisos</button> }
-          <button type="button" class="boton" (click)="panel.set({ tipo: 'ninguno' })">Cerrar</button>
-        </div>
       </div>
+      <button pie type="button" class="boton" (click)="panel.set({ tipo: 'ninguno' })">Cerrar</button>
+      @if (puedeCambiarPermisos()) { <button pie type="button" class="boton primario" [disabled]="trabajando() || !fichaPermisos()" (click)="guardarPermisos()">Guardar permisos</button> }
     </sc-ventana-vidrio>
   }
 </div>

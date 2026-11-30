@@ -13,7 +13,6 @@
 
 .detalle { display: grid; gap: 14px; min-width: 0; }
 .bloque { padding-top: 12px; border-top: 1px solid #efefef; h3 { margin: 0 0 8px; } }
-.pie-acciones { position: sticky; bottom: 0; padding-top: 12px; border-top: 1px solid #efefef; flex-wrap: wrap; background: rgba(255, 255, 255, .9); }
 .ancho { grid-column: 1 / -1; }
 .sin-margen { margin: 0; }
 

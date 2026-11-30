@@ -10,6 +10,7 @@ import { VentanaVidrio } from './ventana-vidrio';
     <sc-ventana-vidrio titulo="Venta C1-000001" [abierta]="abierta()" [bloquearCierre]="bloqueo()" (cerrar)="cierres.set(cierres() + 1)">
       <button acciones type="button" id="accion">Acción</button>
       <p id="contenido">Cuerpo</p>
+      <button pie type="button" id="pie-boton">Guardar</button>
     </sc-ventana-vidrio>`,
 })
 class Anfitrion {
@@ -40,6 +41,17 @@ describe('Ventana de vidrio', () => {
     expect(d.querySelector('h2')!.textContent).toContain('Venta C1-000001');
     expect(d.querySelector('#accion')).not.toBeNull();
     expect(d.querySelector('#contenido')!.textContent).toBe('Cuerpo');
+  });
+
+  it('la X vive en la cabecera fija y el pie proyectado queda fuera del cuerpo desplazable', () => {
+    crear();
+    const x = raiz().querySelector('button[aria-label="Cerrar la ventana"]')!;
+    expect(x.closest('.enc-vidrio')).not.toBeNull();
+    expect(x.closest('.cuerpo-vidrio')).toBeNull();
+    const pie = raiz().querySelector('#pie-boton')!;
+    expect(pie.closest('.pie-vidrio')).not.toBeNull();
+    expect(pie.closest('.cuerpo-vidrio')).toBeNull();
+    expect(raiz().querySelector('#contenido')!.closest('.cuerpo-vidrio')).not.toBeNull();
   });
 
   it('la X pide cerrar', () => {

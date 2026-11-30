@@ -144,21 +144,17 @@
           </div>
         }
 
-        @if (puedeEditar() || puedeCancelar() || puedeCrearRfq()) {
-          <div class="fila pie-acciones">
-            @if (puedeEditar()) {
-              <a class="boton primario" [routerLink]="['/app/solicitudes', s.id, 'editar']"><span class="material-symbols-outlined">edit</span> Cambiar o quitar productos y enviar</a>
-            }
-            @if (puedeCrearRfq()) {
-              <a class="boton primario" routerLink="/app/cotizaciones/nueva" [queryParams]="{ solicitud: s.id }">
-                <span class="material-symbols-outlined">request_quote</span> Crear RFQ</a>
-            }
-            @if (puedeCancelar()) {
-              <button type="button" class="boton peligro" (click)="cancelar()">Cancelar solicitud</button>
-            }
-          </div>
-        }
       </div>
+      @if (puedeCancelar()) {
+        <button pie type="button" class="boton peligro" (click)="cancelar()">Cancelar solicitud</button>
+      }
+      @if (puedeCrearRfq()) {
+        <a pie class="boton primario" routerLink="/app/cotizaciones/nueva" [queryParams]="{ solicitud: s.id }">
+          <span class="material-symbols-outlined">request_quote</span> Crear RFQ</a>
+      }
+      @if (puedeEditar()) {
+        <a pie class="boton primario" [routerLink]="['/app/solicitudes', s.id, 'editar']"><span class="material-symbols-outlined">edit</span> Cambiar o quitar productos y enviar</a>
+      }
     </sc-ventana-vidrio>
   }
 </div>
