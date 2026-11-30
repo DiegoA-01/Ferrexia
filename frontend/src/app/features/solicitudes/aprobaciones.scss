@@ -1,27 +1,29 @@
-.dos-paneles { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
-
-.bandeja { display: flex; flex-direction: column; }
-.item {
-  display: flex; flex-direction: column; gap: 4px; text-align: left;
-  padding: 16px 18px; border: 0; border-bottom: 1px solid #efefef; border-left: 3px solid transparent;
-  background: #fff; font: inherit; color: inherit; cursor: pointer;
-  &:hover { background: #fcfaf9; }
-  &.activo { background: var(--sc-primario-suave); border-left-color: var(--sc-primario); }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; align-items: stretch; }
+.rejilla > .vacio, .rejilla > .cargando { grid-column: 1 / -1; }
+.tarjeta-sol {
+  display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 16px 18px;
+  border: 1px solid #efefef; border-radius: 16px; background: #fff; font: inherit; color: inherit; cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+  &:hover { background: #fcfaf9; border-color: var(--sc-primario); }
+  &:focus-visible { outline: 2px solid var(--sc-primario); outline-offset: 2px; }
+  .separado { margin-top: auto; }
+  .separado:first-child { margin-top: 0; }
+  .dato { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
 }
+
+.detalle { display: grid; gap: 14px; min-width: 0; }
+.bloque { padding-top: 12px; border-top: 1px solid #efefef; h3 { margin: 0 0 8px; } }
+.pie-acciones { position: sticky; bottom: 0; padding-top: 12px; border-top: 1px solid #efefef; flex-wrap: wrap; background: rgba(255, 255, 255, .9); }
+.ancho { grid-column: 1 / -1; }
+.sin-margen { margin: 0; }
 
 .titulo { justify-content: space-between; margin-bottom: 12px; h2, h3 { margin: 0; } }
 .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 8px 0;
   div { display: flex; flex-direction: column; gap: 2px; } span { font-size: 14px; color: var(--sc-texto-2); } }
 .texto-negro { color: var(--sc-texto); }
-.margen { margin: 12px 16px 16px; }
 .margen-arriba { margin-top: 12px; }
 .barra.grande { height: 8px; }
 .pequeno { font-size: 16px; }
-
-@media (max-width: 1023px) {
-  .dos-paneles { grid-template-columns: minmax(0, 1fr); }
-  .bandeja { max-height: 320px; overflow-y: auto; }
-}
 
 // spec 033: recorrido de la solicitud
 .recorrido { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px;
