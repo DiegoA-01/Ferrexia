@@ -10,45 +10,44 @@
   <section class="tarjeta">
     <h2>Necesito productos</h2>
     <div class="lineas">
+      <div class="linea cabecera" aria-hidden="true">
+        <span>Producto</span><span></span><span>Cantidad (opcional)</span><span></span>
+      </div>
       @for (l of lineas(); track l.uid; let i = $index) {
         <div class="linea">
           <div class="campo">
-            <label [attr.for]="'pp-' + l.uid">{{ l.libre ? 'Descríbelo (no está en el catálogo)' : 'Producto del catálogo' }}</label>
             @if (l.libre) {
-              <input [id]="'pp-' + l.uid" class="entrada" maxlength="300" placeholder="Ej.: guantes de carnaza talla L"
+              <input [id]="'pp-' + l.uid" class="entrada" maxlength="300" placeholder="Ej.: guantes de carnaza talla L" aria-label="Descripción del producto"
                      [ngModel]="l.descripcion" (ngModelChange)="cambiarLinea(l.uid, { descripcion: $event })">
-              <button type="button" class="enlace" (click)="alternarLibre(l)">Elegir del catálogo</button>
             } @else {
               @for (k of [l.clave]; track k) {
-                <sc-buscador-producto [idCampo]="'pp-' + l.uid" [producto]="l.producto" (elegido)="elegirProducto(l, $event)" />
-              }
-              @if (l.producto; as p) {
-                <span class="ayuda ok">{{ p.nombre }} · stock {{ p.stockTotal | numero }} {{ p.unidadMedida?.codigo }}</span>
-              } @else {
-                <button type="button" class="enlace" (click)="alternarLibre(l)">¿No está? Descríbelo</button>
+                <sc-buscador-producto [idCampo]="'pp-' + l.uid" etiqueta="Producto del catálogo" placeholder="Producto del catálogo" [producto]="l.producto" (elegido)="elegirProducto(l, $event)" />
               }
             }
           </div>
+          <button type="button" class="enlace" (click)="alternarLibre(l)">{{ l.libre ? 'Elegir del catálogo' : '¿No está? Descríbelo' }}</button>
           <div class="campo">
-            <label [attr.for]="'pc-' + l.uid">Cantidad (opcional)</label>
-            <input scCifra [decimales]="4" [id]="'pc-' + l.uid" min="0" class="entrada num" [ngModel]="l.cantidad" (ngModelChange)="cambiarLinea(l.uid, { cantidad: $event })">
+            <input scCifra [decimales]="4" [id]="'pc-' + l.uid" min="0" class="entrada num" aria-label="Cantidad (opcional)" [ngModel]="l.cantidad" (ngModelChange)="cambiarLinea(l.uid, { cantidad: $event })">
           </div>
-          <button type="button" class="boton chico quitar" [attr.aria-label]="'Quitar la línea ' + (i + 1)" [disabled]="lineas().length === 1" (click)="quitarLinea(l.uid)">
+          <button type="button" class="boton quitar" [attr.aria-label]="'Quitar la línea ' + (i + 1)" [disabled]="lineas().length === 1" (click)="quitarLinea(l.uid)">
             <span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+          @if (!l.libre && l.producto; as p) {
+            <span class="ayuda ok">{{ p.nombre }} · stock {{ p.stockTotal | numero }} {{ p.unidadMedida?.codigo }}</span>
+          }
         </div>
       }
     </div>
-    <button type="button" class="boton agregar" [disabled]="lineas().length >= maximoLineas" (click)="agregarLinea()">
-      <span class="material-symbols-outlined">add</span> Agregar producto</button>
-    <div class="formulario dos">
-      <sc-selector-sede [sede]="sede()" (sedeChange)="sede.set($event)" />
-      <div class="campo ancho">
+    <div class="fila-final">
+      <button type="button" class="boton agregar" [disabled]="lineas().length >= maximoLineas" (click)="agregarLinea()">
+        <span class="material-symbols-outlined">add</span> Agregar producto</button>
+      <sc-selector-sede class="sede" [sede]="sede()" (sedeChange)="sede.set($event)" />
+      <div class="campo nota">
         <label for="pn">Para qué o para cuándo (opcional)</label>
         <input id="pn" class="entrada" maxlength="500" [ngModel]="nota()" (ngModelChange)="nota.set($event)">
       </div>
+      <button type="button" class="boton primario enviar" [disabled]="enviando()" (click)="pedir()">
+        <span class="material-symbols-outlined">send</span> Enviar a compras</button>
     </div>
-    <button type="button" class="boton primario" [disabled]="enviando()" (click)="pedir()">
-      <span class="material-symbols-outlined">send</span> Enviar a compras</button>
   </section>
 
   <section class="tarjeta sin-relleno">

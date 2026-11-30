@@ -62,6 +62,23 @@ describe('Buscador de producto (spec 039)', () => {
     expect(opciones().length).toBe(1);
   });
 
+  it('al enfocar sin escribir pide la primera página de 15 sin texto, y al borrar lo escrito vuelve a ella', () => {
+    entrada().dispatchEvent(new Event('focus'));
+    const r = productos();
+    expect(r.request.params.get('texto')).toBeNull();
+    expect(r.request.params.get('size')).toBe('15');
+    r.flush({ contenido: [prod(1, 'CAB-1', 'Cable')] });
+    escribir('c');
+    productos().flush({ contenido: [] });
+    escribir('');
+    const pendientes = backend.match(r => r.url === '/api/productos');
+    const otra = pendientes[pendientes.length - 1];
+    expect(otra.request.params.get('texto')).toBeNull();
+    otra.flush({ contenido: [prod(1, 'CAB-1', 'Cable')] });
+    fixture.detectChanges();
+    expect(opciones().length).toBe(1);
+  });
+
   it('sugiere desde 1 carácter con 250 ms de espera y muestra código, nombre y unidad', () => {
     entrada().dispatchEvent(new Event('focus'));
     productos().flush({ contenido: [] });

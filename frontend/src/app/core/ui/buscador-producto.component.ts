@@ -8,7 +8,7 @@ let secuencia = 0;
 
 /**
  * Buscador de producto (spec 039): combobox accesible con lista flotante propia. Se abre al enfocar o hacer clic,
- * sugiere desde el primer carácter (código o nombre; el backend pone primero los que empiezan por el texto), se maneja
+ * sin texto muestra los primeros 15 productos activos por nombre, sugiere desde el primer carácter (código o nombre; el backend pone primero los que empiezan por el texto), se maneja
  * con flechas, Enter y Escape, y emite el producto elegido. No ofrece los productos generales con variantes (spec 028).
  */
 @Component({
@@ -130,7 +130,7 @@ export class BuscadorProductoComponent {
     if (this.buscando()) {
       return 'Buscando…';
     }
-    return this.texto().trim() ? 'No hay productos con ese texto.' : 'Escribe para buscar un producto.';
+    return this.texto().trim() ? 'No hay productos con ese texto.' : 'No hay productos en el catálogo.';
   }
 
   /** Abre la lista (al enfocar o hacer clic). */
@@ -156,8 +156,7 @@ export class BuscadorProductoComponent {
       clearTimeout(this.espera);
     }
     if (!texto.trim()) {
-      this.opciones.set([]);
-      this.activa.set(-1);
+      this.buscar('');
       return;
     }
     this.espera = setTimeout(() => this.buscar(texto.trim()), 250);
