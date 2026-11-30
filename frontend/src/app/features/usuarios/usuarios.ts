@@ -77,10 +77,38 @@ export class Usuarios implements OnInit {
   /** Roles que el administrador asigna aquí (PROVEEDOR se asigna al habilitar un proveedor). */
   protected readonly asignables = computed(() => this.roles().filter(r => r.codigo !== 'PROVEEDOR'));
 
+  /** Permiso que habilita crear solicitudes de compra; la solicitud se carga al centro de costo de quien la hace. */
+  private static readonly PERMISO_SOLICITAR = 'SOLICITUD_GESTIONAR';
+  /** Ajuste suelto de ese permiso en la persona en edición ('SUMADO', 'QUITADO' o null), leído de su ficha. */
+  private readonly ajusteSolicitar = signal<string | null>(null);
+
+  /** @param codigos roles de una persona; @returns si alguno trae el permiso de hacer solicitudes (catálogo de roles) */
+  private rolesDanSolicitar(codigos: readonly string[]): boolean {
+    return codigos.some(c => (this.roles().find(r => r.codigo === c)?.permisos ?? []).includes(Usuarios.PERMISO_SOLICITAR));
+  }
+
   /** {@code true} si el formulario da el rol Solicitante sin centro de costo (el backend lo rechaza). */
   protected faltaCentro(): boolean {
     const v = this.form.getRawValue();
     return (v.roles ?? []).includes('SOLICITANTE') && v.centroCostoId == null;
+  }
+
+  /**
+   * {@code true} si, con los roles elegidos y su permiso suelto, la persona puede hacer solicitudes de compra y no
+   * tiene centro de costo (aviso que no bloquea: el backend solo exige centro al rol Solicitante).
+   */
+  protected avisoCentroSolicitudes(): boolean {
+    const v = this.form.getRawValue();
+    if (v.centroCostoId != null) {
+      return false;
+    }
+    const ajuste = this.ajusteSolicitar();
+    return ajuste === 'SUMADO' || (ajuste !== 'QUITADO' && this.rolesDanSolicitar(v.roles ?? []));
+  }
+
+  /** @param u usuario de la tabla; @returns si por sus roles puede hacer solicitudes y no tiene centro de costo */
+  protected sinCentroConSolicitudes(u: Usuario): boolean {
+    return !u.proveedorId && u.centroCostoId == null && this.rolesDanSolicitar(u.roles ?? []);
   }
   protected readonly editando = computed(() => {
     const p = this.panel();
@@ -124,6 +152,7 @@ export class Usuarios implements OnInit {
   }
 
   protected nuevo(): void {
+    this.ajusteSolicitar.set(null);
     this.form.reset({ nombreCompleto: '', correo: '', password: '', roles: [], centroCostoId: null });
     this.form.controls.password.setValidators([Validators.required, Validators.minLength(LARGO_MINIMO), Validators.maxLength(72)]);
     this.form.controls.password.updateValueAndValidity();
@@ -140,6 +169,14 @@ export class Usuarios implements OnInit {
     this.form.controls.password.setValidators([Validators.minLength(LARGO_MINIMO), Validators.maxLength(72)]);
     this.form.controls.password.updateValueAndValidity();
     this.panel.set({ tipo: 'editar', usuario: u });
+    // su permiso suelto de solicitar (sumado o quitado a mano) cuenta para el aviso del centro de costo
+    this.ajusteSolicitar.set(null);
+    if (u.id) {
+      this.servicio.permisosDe(u.id).subscribe({
+        next: l => this.ajusteSolicitar.set(l.find(x => x.codigo === Usuarios.PERMISO_SOLICITAR)?.ajuste ?? null),
+        error: () => undefined,
+      });
+    }
     // spec 025: sus cajas asignadas, solo para consultar (se cambian desde la caja)
     this.cajasDelUsuario.set(null);
     if (u.id && this.veCajas()) {

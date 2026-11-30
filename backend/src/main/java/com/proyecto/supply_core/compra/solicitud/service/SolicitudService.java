@@ -56,6 +56,7 @@ import com.proyecto.supply_core.security.context.Permisos;
 import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
+import com.proyecto.supply_core.security.service.PermisosService;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 
 /**
@@ -406,8 +407,10 @@ public class SolicitudService {
     private Long centroCostoDe(Long usuarioId) {
         Long centroCostoId = usuarioRepository.findById(usuarioId).map(u -> u.getCentroCostoId()).orElse(null);
         if (centroCostoId == null) {
-            throw new NegocioException("SIN_CENTRO_COSTO",
-                    "Su usuario no tiene centro de costo; pida al administrador que se lo asigne");
+            String ruta = "Gestión humana › Usuarios y roles › Editar.";
+            throw new NegocioException("SIN_CENTRO_COSTO", PermisosService.sesionTiene(Permisos.USUARIO_GESTIONAR)
+                    ? "Tu usuario no tiene centro de costo. Asígnatelo en " + ruta
+                    : "Tu usuario no tiene centro de costo. Pídele al administrador que te lo asigne en " + ruta);
         }
         if (!centroCostoRepository.existsByIdAndActivoTrue(centroCostoId)) {
             throw new NegocioException("CENTRO_COSTO_INACTIVO",

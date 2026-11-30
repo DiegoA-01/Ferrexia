@@ -98,3 +98,76 @@ describe('Usuarios: ventana de permisos con interruptores', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('tus propios permisos');
   });
 });
+
+/** Aviso de centro de costo para quien puede hacer solicitudes de compra (permiso SOLICITUD_GESTIONAR). */
+describe('Usuarios: aviso de centro de costo', () => {
+  let backend: HttpTestingController;
+  let fixture: ComponentFixture<Usuarios>;
+
+  const ROLES = [
+    { codigo: 'SOLICITANTE', nombre: 'Solicitante', permisos: ['SOLICITUD_GESTIONAR'] },
+    { codigo: 'COMPRADOR', nombre: 'Comprador', permisos: ['SOLICITUD_GESTIONAR', 'RFQ_GESTIONAR'] },
+    { codigo: 'CAJERO', nombre: 'Cajero', permisos: ['CAJA_VER'] },
+  ];
+  const AVISO = 'Este usuario puede hacer solicitudes de compra';
+
+  /** @param lista usuarios que devuelve la tabla */
+  const montar = (lista: object[] = []) => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: SesionService, useValue: { tieneRol: () => true, tieneModulo: () => false, tienePermiso: () => false,
+          soloLectura: () => false, empresa: signal(null), usuario: signal({ id: 99 }) } }],
+    });
+    backend = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Usuarios);
+    fixture.detectChanges();
+    backend.match(() => true).forEach(r => {
+      const u = r.request.url;
+      r.flush(u.endsWith('/api/roles') ? ROLES : u.includes('/api/usuarios') ? { contenido: lista } : []);
+    });
+    fixture.detectChanges();
+  };
+
+  const comp = () => fixture.componentInstance as unknown as Record<string, any>;
+  const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  /** @param u usuario a editar; @param ficha respuesta de su ficha de permisos */
+  const editar = (u: object, ficha: object[] = []) => {
+    comp()['editar'](u);
+    backend.expectOne(r => r.url.endsWith('/permisos')).flush(ficha);
+    fixture.detectChanges();
+  };
+
+  afterEach(() => backend.verify());
+
+  it('avisa con un rol que trae SOLICITUD_GESTIONAR sin ser Solicitante, y no si tiene centro', () => {
+    montar();
+    editar({ id: 5, nombreCompleto: 'Ana', correo: 'a@x.co', roles: ['COMPRADOR'] });
+    expect(texto()).toContain(AVISO);
+
+    comp()['form'].controls.centroCostoId.setValue(3);
+    fixture.detectChanges();
+    expect(texto()).not.toContain(AVISO);
+  });
+
+  it('no avisa con un rol sin ese permiso, salvo que se lo hayan sumado a mano', () => {
+    montar();
+    editar({ id: 6, nombreCompleto: 'Luis', correo: 'l@x.co', roles: ['CAJERO'] });
+    expect(texto()).not.toContain(AVISO);
+
+    editar({ id: 7, nombreCompleto: 'Eva', correo: 'e@x.co', roles: ['CAJERO'] },
+      [{ codigo: 'SOLICITUD_GESTIONAR', ajuste: 'SUMADO' }]);
+    expect(texto()).toContain(AVISO);
+  });
+
+  it('el chip de la tabla sale solo si puede solicitar y no tiene centro', () => {
+    montar([
+      { id: 1, nombreCompleto: 'Sin', correo: 's@x.co', roles: ['COMPRADOR'], activo: true },
+      { id: 2, nombreCompleto: 'Con', correo: 'c@x.co', roles: ['COMPRADOR'], centroCostoId: 4, activo: true },
+      { id: 3, nombreCompleto: 'Caja', correo: 'k@x.co', roles: ['CAJERO'], activo: true },
+    ]);
+    const chips = (fixture.nativeElement as HTMLElement).querySelectorAll('.chip.ambar');
+    expect(chips.length).toBe(1);
+    expect(chips[0].closest('tr')?.textContent).toContain('Sin');
+  });
+});

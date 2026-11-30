@@ -159,6 +159,21 @@ class SolicitudServiceTest {
     }
 
     @Test
+    void elMensajeDeSinCentroDependeDeSiPuedeAdministrarUsuarios() {
+        when(usuarios.findById(10L)).thenReturn(Optional.of(new Usuario()));
+
+        NegocioException comun = assertThrows(NegocioException.class, () -> service.crear(req(linea(100L, 1L, "1"))));
+        assertEquals("Tu usuario no tiene centro de costo. Pídele al administrador que te lo asigne en "
+                + "Gestión humana › Usuarios y roles › Editar.", comun.getMessage());
+
+        sesion(10L, "ADMIN_SISTEMA");
+        NegocioException admin = assertThrows(NegocioException.class, () -> service.crear(req(linea(100L, 1L, "1"))));
+        assertEquals("SIN_CENTRO_COSTO", admin.getCodigo());
+        assertEquals("Tu usuario no tiene centro de costo. Asígnatelo en Gestión humana › Usuarios y roles › Editar.",
+                admin.getMessage());
+    }
+
+    @Test
     void unidadQueNoMideLoMismoSeRechaza() {
         UnidadMedida kg = unidad(3L, "KG");
         when(unidadService.convertir(any(), eq(3L), eq(1L)))
