@@ -47,7 +47,8 @@
             @for (u of lista() ?? []; track u.id) {
               <tr [class.seleccionada]="editando()?.id === u.id">
                 <td><strong>{{ u.nombreCompleto }}</strong><span class="sub">{{ u.correo }}</span></td>
-                <td><div class="roles">@for (r of u.roles ?? []; track r) { <span class="chip">{{ nombre(r) }}</span> }</div></td>
+                <td><div class="roles">@for (r of u.roles ?? []; track r) { <span class="chip">{{ nombre(r) }}</span> }
+                  @if (sinCentroConSolicitudes(u)) { <span class="chip chico ambar" title="Puede hacer solicitudes de compra y no tiene centro de costo: edítalo para asignarlo">Sin centro de costo</span> }</div></td>
                 <td><span class="chip" [class.verde]="u.activo">{{ u.activo ? 'Activo' : 'Inactivo' }}</span>
                   @if (u.tipoCredencial === 'PIN') { <span class="chip chico" title="Entra con PIN de 6 dígitos">PIN</span> }
                   @if (u.mfaActivo) { <span class="chip chico" title="Tiene segundo factor activo">MFA</span> }</td>
@@ -134,6 +135,8 @@
               </select>
               @if (faltaCentro()) {
                 <span class="error" role="alert">El rol Solicitante necesita un centro de costo: ahí se cargan sus solicitudes.</span>
+              } @else if (avisoCentroSolicitudes()) {
+                <span class="aviso ambar" role="status">Este usuario puede hacer solicitudes de compra: asígnale un centro de costo, ahí se cargan.</span>
               } @else {
                 <span class="ayuda">Obligatorio para quien hace solicitudes: el gasto se carga a ese centro.</span>
               }
