@@ -24,7 +24,11 @@ describe('Ficha del trabajador: cajas asignadas', () => {
     return TestBed.createComponent(Usuarios).componentInstance as unknown as Record<string, any>;
   };
 
-  afterEach(() => backend.verify());
+  // al editar también se lee su ficha de permisos (aviso del centro de costo); aquí no interesa
+  afterEach(() => {
+    backend.match(r => r.url.endsWith('/permisos')).forEach(r => r.flush([]));
+    backend.verify();
+  });
 
   it('al editar pide sus cajas y las muestra por nombre', () => {
     const c = crear(true);
