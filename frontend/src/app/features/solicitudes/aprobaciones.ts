@@ -9,16 +9,17 @@ import { FechaPipe, NumeroPipe, PesosPipe, horasDesde } from '../../core/formato
 import { ComprasService } from '../../core/servicios/compras.service';
 import { Avisos, descargar } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 
 type Pestana = 'pendientes' | 'APROBADA' | 'todas';
 
 /**
- * Vista 3 · Solicitudes por aprobar (UC-05). Bandeja a la izquierda, detalle y decisión a la derecha.
+ * Vista 3 · Solicitudes por aprobar (UC-05). Lista a todo el ancho; el detalle y la decisión se abren en una ventana flotante.
  * El backend valida quién puede decidir (política, delegación, segregación) y lo deja en la auditoría.
  */
 @Component({
   selector: 'sc-aprobaciones',
-  imports: [FormsModule, RouterLink, Estado, PesosPipe, NumeroPipe, FechaPipe],
+  imports: [FormsModule, RouterLink, Estado, PesosPipe, NumeroPipe, FechaPipe, VentanaVidrio],
   templateUrl: './aprobaciones.html',
   styleUrl: './aprobaciones.scss',
 })
@@ -46,6 +47,7 @@ export class Aprobaciones implements OnInit {
     return s?.modoProveedor === 'ESPECIFICA' ? (s.proveedores ?? []).map(p => p.razonSocial).join(', ')
       : 'Abierta a todos los proveedores de la categoría';
   });
+  private abiertaPorTexto = false;
   private readonly centros = signal<Map<number, CentroCosto>>(new Map());
   private readonly politicas = signal<Map<number, Politica>>(new Map());
 
@@ -87,6 +89,7 @@ export class Aprobaciones implements OnInit {
     this.compras.cancelar(s.id).subscribe({
       next: r => {
         this.seleccionada.set(r);
+        this.refrescarRecorrido(r.id!);
         this.avisos.ok(`${r.consecutivo} cancelada.`);
         this.cargar();
       },
@@ -94,8 +97,29 @@ export class Aprobaciones implements OnInit {
     });
   }
 
+  /** Cierra la ventana del detalle. */
+  protected cerrarDetalle(): void {
+    this.seleccionada.set(null);
+  }
+
+  /** @param s solicitud de la lista @returns nombre del centro de costo */
+  protected centroDe(s: SolicitudResumen): string {
+    return this.centros().get(s.centroCostoId ?? -1)?.nombre ?? '#' + s.centroCostoId;
+  }
+
+  /** @param s solicitud de la lista @returns "Tú" si es del usuario de la sesión; vacío en los demás casos (no se conoce el nombre) */
+  protected solicitanteDe(s: SolicitudResumen): string {
+    return s.usuarioSolicitanteId === this.sesion.usuario()?.id ? 'Tú' : '';
+  }
+
+  /** @param id solicitud abierta; vuelve a pedir su recorrido */
+  private refrescarRecorrido(id: number): void {
+    this.compras.recorrido(id).subscribe({ next: l => this.recorrido.set(l), error: () => undefined });
+  }
+
   /** @param p pestaña */
   protected cambiar(p: Pestana): void {
+    this.seleccionada.set(null);
     this.pestana.set(p);
     this.cargar();
   }
@@ -147,6 +171,7 @@ export class Aprobaciones implements OnInit {
         this.enviando.set(false);
         this.avisos.ok(`${r.consecutivo}: ${d === 'APROBADA' ? 'aprobada' : d === 'DEVUELTA' ? 'devuelta al solicitante' : 'rechazada'}.`);
         this.seleccionada.set(r);
+        this.refrescarRecorrido(r.id!);
         this.cargar();
       },
       error: e => {
@@ -188,7 +213,13 @@ export class Aprobaciones implements OnInit {
         if (p === 'pendientes') {
           this.totalPendientes.set(r.totalElementos ?? l.length);
         }
-        if (l.length && !this.seleccionada()) {
+        const abierta = this.seleccionada();
+        if (abierta && p !== 'todas' && !l.some(x => x.id === abierta.id)) {
+          // la solicitud salió de la pestaña: se cierra la ventana
+          this.seleccionada.set(null);
+        } else if (!abierta && !this.abiertaPorTexto && this.texto() && l.length) {
+          // llegó desde el buscador: abre la primera coincidencia
+          this.abiertaPorTexto = true;
           this.abrir(l[0]!);
         }
       },
