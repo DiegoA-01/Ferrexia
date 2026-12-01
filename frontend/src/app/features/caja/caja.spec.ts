@@ -20,7 +20,8 @@ const pendiente: Turno = {
 };
 const pagina = (l: Turno[]) => ({ contenido: l, pagina: 0, tamano: 20, totalElementos: l.length, totalPaginas: 1 });
 const sesion = (roles: string[]) => ({ provide: SesionService,
-  useValue: { tieneRol: (r: string[]) => r.some(x => roles.includes(x)), soloLectura: () => false, empresa: signal(null) } });
+  useValue: { tieneRol: (r: string[]) => r.some(x => roles.includes(x)), soloLectura: () => false, empresa: signal(null),
+    usuario: signal({ id: 7, roles }) } });
 
 describe('Cajas y turnos', () => {
   let fixture: ComponentFixture<CajasTurnos>;
@@ -63,6 +64,20 @@ describe('Cajas y turnos', () => {
     expect(req.request.body).toEqual({ explicacion: 'Se pagó un domicilio sin registrarlo' });
     req.flush({ ...pendiente, estado: 'APROBADO', aprobadoPor: 'Ana Supervisora' });
     backend.expectOne(r => r.url === '/api/turnos').flush(pagina([]));
+  });
+
+  it('D23: el dueño ve el aviso de autoaprobación solo en su propio turno', () => {
+    crear(['ADMIN_SISTEMA']);
+    c()['ver'](pendiente);
+    backend.expectOne('/api/turnos/9').flush({ ...pendiente, cajeroId: 7 });
+    fixture.detectChanges();
+    expect(texto()).toContain('Es tu propio turno: la aprobación queda registrada como autoaprobación.');
+    expect(texto()).toContain('Aprobar diferencia');
+    c()['ver'](pendiente);
+    backend.expectOne('/api/turnos/9').flush({ ...pendiente, cajeroId: 3 });
+    fixture.detectChanges();
+    expect(texto()).not.toContain('Es tu propio turno');
+    expect(texto()).toContain('Aprobar diferencia');
   });
 
   it('"Ver" abre el detalle del turno en una ventana flotante y la X la cierra', () => {

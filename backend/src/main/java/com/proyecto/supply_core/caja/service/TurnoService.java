@@ -294,7 +294,8 @@ public class TurnoService {
     }
 
     /**
-     * Un supervisor explica y aprueba la diferencia de un turno cerrado. Nadie aprueba su propio turno.
+     * Un supervisor explica y aprueba la diferencia de un turno cerrado. Nadie aprueba su propio turno, salvo el Dueño
+     * (ADMIN_SISTEMA, D23), cuya autoaprobación queda marcada en auditoría.
      *
      * @param turnoId turno
      * @param req     explicación
@@ -308,7 +309,9 @@ public class TurnoService {
             throw new NegocioException("SIN_APROBACION_PENDIENTE", "Este turno no tiene una diferencia por aprobar");
         }
         Long supervisor = SesionActual.usuario().id();
-        if (t.getCajeroUsuarioId().equals(supervisor)) {
+        boolean propio = t.getCajeroUsuarioId().equals(supervisor);
+        // D23: solo el Dueño aprueba lo suyo; la explicación (obligatoria siempre) es su observación
+        if (propio && !SesionActual.usuario().roles().contains(Roles.ADMIN_SISTEMA)) {
             throw new NegocioException("APRUEBA_LO_SUYO", "Nadie aprueba la diferencia de su propio turno");
         }
         t.setEstado(EstadoTurno.APROBADO);
@@ -317,7 +320,8 @@ public class TurnoService {
         t.setExplicacionAprobacion(req.explicacion().trim());
         turnoRepository.saveAndFlush(t);
         auditoriaService.exito(AccionAuditoria.TURNO_APROBAR, EntidadAuditada.TURNO_CAJA, t.getId(),
-                "diferencia=" + t.getDiferencia() + "; explicación=" + t.getExplicacionAprobacion());
+                "diferencia=" + t.getDiferencia() + "; explicación=" + t.getExplicacionAprobacion()
+                        + (propio ? "; autoaprobación del dueño" : ""));
         return respuesta(t);
     }
 

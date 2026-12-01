@@ -91,6 +91,9 @@
             }
             @if (d.estado === 'CERRADO' && d.requiereAprobacion && puedeAprobar()) {
               <div class="aprobar">
+                @if (esPropio(d)) {
+                  <p class="texto-chico aviso-propio">Es tu propio turno: la aprobación queda registrada como autoaprobación.</p>
+                }
                 <div class="campo"><label for="expl">¿Qué pasó con la diferencia?</label>
                   <textarea id="expl" class="entrada" rows="2" maxlength="500" [ngModel]="explicacion()" (ngModelChange)="explicacion.set($event)"></textarea></div>
                 <button type="button" class="boton primario" (click)="aprobar()">Aprobar diferencia</button>
