@@ -97,6 +97,10 @@ public class Empresa {
     @Column(name = "umbral_descuentos_dia", nullable = false)
     private int umbralDescuentosDia = 5;
 
+    /** Meta de ventas netas por día (spec 040, V63); {@code null} = sin meta, el tablero usa el promedio de 30 días. */
+    @Column(name = "meta_ventas_dia", precision = 18, scale = 2)
+    private BigDecimal metaVentasDia;
+
     @Column(name = "creado_en", nullable = false, updatable = false, insertable = false)
     private LocalDateTime creadoEn;
 }

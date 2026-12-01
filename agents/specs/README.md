@@ -69,8 +69,8 @@ decisiones y se aprueban antes de escribir el plan.
 | [037-ingreso-sin-codigo](037-ingreso-sin-codigo/spec.md) | 4 | Ingreso solo con correo y contraseña, sin código de empresa; correo único en todo el sistema | `feature/ingreso-sin-codigo` | 020, 035 | Persona 1 | Hecha (V58, PR #40); falta revisión en Docker |
 | [038-pedido-crear-solicitud](038-pedido-crear-solicitud/spec.md) | 4 | Crear la solicitud de compra desde un pedido interno; el pedido se cierra solo al recibir la mercancía | `feature/pedido-crear-solicitud` | 022, V59 | Persona 1 | Hecha (V60, V61); falta revisión en Docker |
 | [039-pedido-varios-productos](039-pedido-varios-productos/spec.md) | 4 | Pedido interno con varios productos y buscador de productos con lista desplegable (Pedidos y Movimientos) | `feature/pedido-varios-productos` | 038 | Persona 1 | Hecha (V62); falta revisión en Docker |
-| [040-tablero-nuevo](040-tablero-nuevo/spec.md) | 4 | Tablero nuevo en Reportes: medidor de meta diaria, ventas por hora o día con filtro por medio, compras e inventario y panel de pendientes | `feature/tablero-nuevo` | 009, 034, 036 | Persona 1 | Aprobada (2026-12-01) |
-| [041-riel-y-barra](041-riel-y-barra/spec.md) | 4 | Menú en riel de íconos y barra superior en píldora en toda la app | `feature/riel-y-barra` | 011, 014, 017, 040 | Persona 1 | Aprobada (2026-12-01) |
+| [040-tablero-nuevo](040-tablero-nuevo/spec.md) | 4 | Tablero nuevo en Reportes: medidor de meta diaria, ventas por hora o día con filtro por medio, compras e inventario y panel de pendientes | `feature/tablero-nuevo` | 009, 034, 036 | Persona 1 | Hecha (V63); falta revisión en Docker |
+| [041-riel-y-barra](041-riel-y-barra/spec.md) | 4 | Menú en riel de íconos y barra superior en píldora en toda la app | `feature/riel-y-barra` | 011, 014, 017, 040 | Persona 1 | Hecha (sin migración); falta revisión en Docker |
 
 Al terminar la 006 el negocio ya puede **vender y cuadrar caja**. De la 007 en adelante se suman crédito, márgenes y
 control fino.

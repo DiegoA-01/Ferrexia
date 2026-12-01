@@ -19,7 +19,7 @@ const reporte: VentaReporte = {
 };
 const sesion = (roles: string[], modulos = ['VENTAS', 'REPORTES'], permisos: string[] = []) => ({ provide: SesionService, useValue: {
   tieneRol: (r: string[]) => r.some(x => roles.includes(x)), tieneModulo: (m: string) => modulos.includes(m),
-  tienePermiso: (p: string) => permisos.includes(p), soloLectura: () => false, empresa: signal(null) } });
+  tienePermiso: (p: string) => permisos.includes(p), soloLectura: () => false, empresa: signal(null), usuario: signal(null) } });
 
 describe('Reportes de ventas', () => {
   let fixture: ComponentFixture<ReportesVentas>;
@@ -208,11 +208,15 @@ describe('Bloque de ventas del tablero', () => {
   it('con el módulo de ventas pide el bloque y lo muestra con las cifras del servidor', () => {
     const fixture = crear(['VENTAS', 'REPORTES']);
     backend.expectOne('/api/reportes/tablero/ventas').flush(ventas);
+    // spec 040: el medidor y la gráfica piden su resumen por periodo
+    backend.expectOne('/api/reportes/tablero/ventas/resumen?periodo=HOY')
+      .flush({ periodo: 'HOY', neto: 40000, ventas: 2, anuladas: 0, serie: [], porMedio: [], totalSerie: 0 });
     expect((fixture.componentInstance as unknown as Record<string, any>)['ventas']()).toEqual(ventas);
   });
 
   it('sin el módulo de ventas no lo pide', () => {
     crear(['REPORTES']);
     backend.expectNone('/api/reportes/tablero/ventas');
+    backend.expectNone(r => r.url === '/api/reportes/tablero/ventas/resumen');
   });
 });

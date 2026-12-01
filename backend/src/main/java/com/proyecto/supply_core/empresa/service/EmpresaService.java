@@ -87,6 +87,10 @@ public class EmpresaService {
         if (req.preciosDelegadosCompras() != null) {
             e.setPreciosDelegadosCompras(req.preciosDelegadosCompras());
         }
+        if (req.metaVentasDia() != null) {
+            // 0 quita la meta (la columna exige > 0 o NULL)
+            e.setMetaVentasDia(req.metaVentasDia().signum() == 0 ? null : req.metaVentasDia());
+        }
         auditoriaService.exito(AccionAuditoria.EMPRESA_EDITAR, EntidadAuditada.EMPRESA, e.getId(),
                 "antes: " + antes + " | después: " + describir(e));
         return EmpresaResponse.of(e);
@@ -115,6 +119,7 @@ public class EmpresaService {
                 + ", toleranciaFacturaMonto=" + e.getToleranciaFacturaMonto() + ", slaAprobacionHoras="
                 + e.getSlaAprobacionHoras() + ", plazoEntregaDiasDefecto=" + e.getPlazoEntregaDiasDefecto()
                 + ", diasSeguridadDefecto=" + e.getDiasSeguridadDefecto() + ", diasCoberturaDefecto="
-                + e.getDiasCoberturaDefecto() + ", preciosDelegadosCompras=" + e.isPreciosDelegadosCompras();
+                + e.getDiasCoberturaDefecto() + ", preciosDelegadosCompras=" + e.isPreciosDelegadosCompras()
+                + ", metaVentasDia=" + e.getMetaVentasDia();
     }
 }

@@ -2304,6 +2304,12 @@ class AislamientoEmpresasTest {
                     .andExpect(jsonPath("$.totalElementos").value(2));
             mvc.perform(get("/api/pedidos-internos").header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "COMPRADOR")))
                     .andExpect(jsonPath("$.totalElementos").value(0));
+            // spec 040: el panel "Requiere tu atención" cuenta los pendientes con este mismo listado (una fila basta)
+            mvc.perform(get("/api/pedidos-internos?estado=PENDIENTE&size=1").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(2));
+            mvc.perform(get("/api/pedidos-internos?estado=PENDIENTE&size=1")
+                            .header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "COMPRADOR")))
+                    .andExpect(jsonPath("$.totalElementos").value(0));
             mvc.perform(patch("/api/pedidos-internos/" + id).header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "COMPRADOR"))
                             .contentType(json).content("{\"estado\":\"ATENDIDO\"}"))
                     .andExpect(status().isNotFound());
@@ -4833,6 +4839,73 @@ class AislamientoEmpresasTest {
             assertEquals(2, tablero.get("numeroVentasHoy").asLong());
             assertEquals(productoA.longValue(), tablero.get("masVendidos").get(0).get("clave").asLong());
 
+            // 5-bis) spec 040: resumen del tablero por periodo; sin meta ni historial no hay referencia
+            String rt = "/api/reportes/tablero/ventas/resumen";
+            com.fasterxml.jackson.databind.JsonNode hoyR = leer.apply(rt + "?periodo=HOY");
+            assertEquals(0, new java.math.BigDecimal("40000").compareTo(dinero.apply(hoyR.get("neto"))));
+            assertEquals(2, hoyR.get("ventas").asLong());
+            assertEquals(0, new java.math.BigDecimal("20000").compareTo(dinero.apply(hoyR.get("ticketPromedio"))));
+            assertEquals(1, hoyR.get("anuladas").asLong(), "la venta anulada hoy cuenta como anulada");
+            assertTrue(hoyR.path("referencia").isMissingNode() || hoyR.path("referencia").isNull());
+            assertTrue(hoyR.path("avancePct").isMissingNode() || hoyR.path("avancePct").isNull());
+            assertTrue(hoyR.get("serie").size() >= 15, "hoy va por hora, de 7 a. m. a 9 p. m. como mínimo");
+            assertEquals(0, new java.math.BigDecimal("40000").compareTo(dinero.apply(hoyR.get("totalSerie"))));
+            assertEquals(0, new java.math.BigDecimal("40000").compareTo(dinero.apply(hoyR.get("pico").get("neto"))));
+            assertEquals(2, hoyR.get("porMedio").size());
+            // el filtro por medio cambia la serie, no el medidor
+            com.fasterxml.jackson.databind.JsonNode soloEfectivo = leer.apply(rt + "?periodo=HOY&medio=EFECTIVO");
+            assertEquals(0, new java.math.BigDecimal("20000").compareTo(dinero.apply(soloEfectivo.get("totalSerie"))));
+            assertEquals(0, new java.math.BigDecimal("40000").compareTo(dinero.apply(soloEfectivo.get("neto"))));
+            com.fasterxml.jackson.databind.JsonNode soloTarjeta = leer.apply(rt + "?periodo=HOY&medio=TARJETA_CREDITO");
+            assertEquals(0, new java.math.BigDecimal("20000").compareTo(dinero.apply(soloTarjeta.get("totalSerie"))),
+                    "30.000 cobrados menos 10.000 devueltos por la tarjeta");
+            mvc.perform(get(rt + "?medio=PALOMITAS").header(HttpHeaders.AUTHORIZATION, duenoA)).andExpect(status().isBadRequest());
+            // semana y mes van por día y cuentan los días del periodo para la meta
+            com.fasterxml.jackson.databind.JsonNode mesR = leer.apply(rt + "?periodo=MES");
+            assertEquals(java.time.LocalDate.now().getDayOfMonth(), mesR.get("serie").size());
+            assertEquals(java.time.LocalDate.now().getDayOfMonth(), mesR.get("dias").asInt());
+            assertEquals(0, new java.math.BigDecimal("40000").compareTo(dinero.apply(mesR.get("totalSerie"))));
+            assertTrue(leer.apply(rt + "?periodo=SEMANA").get("dias").asInt() <= 7);
+            // con meta: avance = neto / (meta x días)
+            try {
+                jdbc.update("UPDATE empresa SET meta_ventas_dia = 80000 WHERE id = ?", empresaA);
+                com.fasterxml.jackson.databind.JsonNode conMeta = leer.apply(rt + "?periodo=HOY");
+                assertEquals("META", conMeta.get("referencia").asText());
+                assertEquals(0, new java.math.BigDecimal("80000").compareTo(dinero.apply(conMeta.get("objetivo"))));
+                assertEquals(0, new java.math.BigDecimal("50").compareTo(dinero.apply(conMeta.get("avancePct"))));
+                com.fasterxml.jackson.databind.JsonNode mesMeta = leer.apply(rt + "?periodo=MES");
+                assertEquals(0, new java.math.BigDecimal("80000").multiply(java.math.BigDecimal.valueOf(
+                        java.time.LocalDate.now().getDayOfMonth())).compareTo(dinero.apply(mesMeta.get("objetivo"))));
+                // la meta es de A: B no la ve ni la usa
+                mvc.perform(get(rt).header(HttpHeaders.AUTHORIZATION, duenoB)).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.meta").doesNotExist()).andExpect(jsonPath("$.referencia").doesNotExist());
+            } finally {
+                jdbc.update("UPDATE empresa SET meta_ventas_dia = NULL WHERE id = ?", empresaA);
+            }
+            // sin meta, con una venta de ayer: se compara con el promedio de 30 días (20.000 / 30)
+            java.sql.Timestamp confirmadaVenta1 = jdbc.queryForObject("SELECT confirmada_en FROM venta WHERE id = ?",
+                    java.sql.Timestamp.class, venta1);
+            try {
+                jdbc.update("UPDATE venta SET confirmada_en = ? WHERE id = ?",
+                        java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusDays(1)), venta1);
+                com.fasterxml.jackson.databind.JsonNode prom = leer.apply(rt + "?periodo=HOY");
+                assertEquals("PROMEDIO", prom.get("referencia").asText());
+                assertEquals(0, new java.math.BigDecimal("666.67").compareTo(dinero.apply(prom.get("promedio30"))));
+            } finally {
+                jdbc.update("UPDATE venta SET confirmada_en = ? WHERE id = ?", confirmadaVenta1, venta1);
+            }
+            // permisos, módulo y sede ajena
+            mvc.perform(get(rt).header(HttpHeaders.AUTHORIZATION, cajeroA)).andExpect(status().isForbidden());
+            mvc.perform(get(rt + "?sedeId=" + sedeA).header(HttpHeaders.AUTHORIZATION, duenoA)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ventas").value(2));
+            Long sedeBResumen = jdbc.queryForObject("SELECT sede_id FROM bodega WHERE id = ?", Long.class, bodegaB);
+            mvc.perform(get(rt + "?sedeId=" + sedeBResumen).header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get(rt).header(HttpHeaders.AUTHORIZATION, duenoB)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ventas").value(0)).andExpect(jsonPath("$.anuladas").value(0))
+                    .andExpect(jsonPath("$.neto").value(0.0)).andExpect(jsonPath("$.pico").doesNotExist())
+                    .andExpect(jsonPath("$.porMedio.length()").value(0));
+
             // 6) exportación en Excel y PDF con los mismos datos
             mvc.perform(get("/api/exportaciones/reportes/ventas?formato=xlsx&agrupar=PRODUCTO").header(HttpHeaders.AUTHORIZATION, duenoA))
                     .andExpect(status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string(HttpHeaders.CONTENT_TYPE,
@@ -6656,6 +6729,38 @@ class AislamientoEmpresasTest {
                 borrarEmpresaDePrueba(empresaC);
             }
             borrarDuenoDePrueba(dueno);
+        }
+    }
+
+    // ------------------------------------------------------------------ meta de ventas (spec 040)
+
+    @Test
+    void laMetaDeVentasDiariaEsDeCadaEmpresaYSePuedeQuitar() throws Exception {
+        String adminA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String nitA = jdbc.queryForObject("SELECT nit FROM empresa WHERE id = ?", String.class, empresaA);
+        String base = "{\"razonSocial\":\"Empresa Demo S.A.S.\",\"nit\":\"" + nitA + "\",\"monedaBase\":\"COP\"";
+        try {
+            mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, adminA)
+                            .contentType(MediaType.APPLICATION_JSON).content(base + ",\"metaVentasDia\":500000}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.metaVentasDia").value(500000.0));
+            assertEquals(0, new java.math.BigDecimal("500000").compareTo(jdbc.queryForObject(
+                    "SELECT meta_ventas_dia FROM empresa WHERE id = ?", java.math.BigDecimal.class, empresaA)));
+            assertNull(jdbc.queryForObject("SELECT meta_ventas_dia FROM empresa WHERE id = ?",
+                    java.math.BigDecimal.class, empresaB));
+            mvc.perform(get("/api/empresa").header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "ADMIN_SISTEMA")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.metaVentasDia").doesNotExist());
+            // sin el campo no cambia; negativa se rechaza; 0 la quita
+            mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, adminA)
+                            .contentType(MediaType.APPLICATION_JSON).content(base + "}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.metaVentasDia").value(500000.0));
+            mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, adminA)
+                            .contentType(MediaType.APPLICATION_JSON).content(base + ",\"metaVentasDia\":-1}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, adminA)
+                            .contentType(MediaType.APPLICATION_JSON).content(base + ",\"metaVentasDia\":0}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.metaVentasDia").doesNotExist());
+        } finally {
+            jdbc.update("UPDATE empresa SET meta_ventas_dia = NULL WHERE id IN (?, ?)", empresaA, empresaB);
         }
     }
 }

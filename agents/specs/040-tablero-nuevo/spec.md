@@ -1,6 +1,6 @@
 # 040 - Tablero nuevo (Reportes › Tablero)
 
-**Estado:** Aprobada (2026-12-01) · **Rama:** `feature/tablero-nuevo` ·
+**Estado:** Hecha (2026-12-01; falta revisión en Docker) · **Rama:** `feature/tablero-nuevo` ·
 **Depende de:** 009, 034, 036 · **Responsable:** Persona 1 · **Migración:** V63
 
 ## Objetivo
@@ -32,12 +32,12 @@ con categorías y pendientes, spec 036).
 - Responsive: a menos de 900 px las tarjetas van en una columna; sin scroll horizontal.
 
 ## Criterios de aceptación
-- [ ] El Dueño pone la meta diaria en Configuración y el medidor la usa; sin meta usa el promedio de 30 días y lo dice.
-- [ ] Hoy muestra ventas por hora; Semana y Mes por día; el filtro por medio de pago cambia la gráfica y los totales.
-- [ ] Ventas, ticket medio y anuladas del periodo salen del backend.
-- [ ] Siguen todos los bloques de compras e inventario del tablero actual.
-- [ ] "Requiere tu atención" muestra solo lo que la persona puede ver, con enlaces.
-- [ ] Prueba de fuga: el tablero de la empresa A nunca suma datos de B; la meta es por empresa.
+- [x] El Dueño pone la meta diaria en Configuración y el medidor la usa; sin meta usa el promedio de 30 días y lo dice.
+- [x] Hoy muestra ventas por hora; Semana y Mes por día; el filtro por medio de pago cambia la gráfica y los totales.
+- [x] Ventas, ticket medio y anuladas del periodo salen del backend.
+- [x] Siguen todos los bloques de compras e inventario del tablero actual.
+- [x] "Requiere tu atención" muestra solo lo que la persona puede ver, con enlaces.
+- [x] Prueba de fuga: el tablero de la empresa A nunca suma datos de B; la meta es por empresa.
 
 ## Fuera de alcance
 - Cambiar el Inicio (spec 036) o los reportes detallados de Reportes de ventas.

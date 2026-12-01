@@ -23,12 +23,13 @@ import com.proyecto.supply_core.empresa.entity.Empresa;
  * @param diasSeguridadDefecto    días hábiles de colchón por retrasos o picos de consumo
  * @param diasCoberturaDefecto    días de calendario que debe cubrir un pedido al llegar
  * @param preciosDelegadosCompras el jefe de compras también puede fijar precios de venta
+ * @param metaVentasDia meta de ventas netas por día ({@code null} = sin meta)
  */
 public record EmpresaResponse(Long id, String razonSocial, String nit, String direccionPrincipal,
         String monedaBase, BigDecimal topeAnticipoPct, BigDecimal toleranciaFacturaPct,
         BigDecimal toleranciaFacturaMonto, int slaAprobacionHoras, LocalDateTime creadoEn,
         String codigoPublico, int plazoEntregaDiasDefecto, int diasSeguridadDefecto, int diasCoberturaDefecto,
-        boolean preciosDelegadosCompras) {
+        boolean preciosDelegadosCompras, BigDecimal metaVentasDia) {
 
     /**
      * Convierte la entidad en DTO.
@@ -40,6 +41,7 @@ public record EmpresaResponse(Long id, String razonSocial, String nit, String di
         return new EmpresaResponse(e.getId(), e.getRazonSocial(), e.getNit(), e.getDireccionPrincipal(),
                 e.getMonedaBase(), e.getTopeAnticipoPct(), e.getToleranciaFacturaPct(), e.getToleranciaFacturaMonto(),
                 e.getSlaAprobacionHoras(), e.getCreadoEn(), e.getCodigoPublico(), e.getPlazoEntregaDiasDefecto(),
-                e.getDiasSeguridadDefecto(), e.getDiasCoberturaDefecto(), e.isPreciosDelegadosCompras());
+                e.getDiasSeguridadDefecto(), e.getDiasCoberturaDefecto(), e.isPreciosDelegadosCompras(),
+                e.getMetaVentasDia());
     }
 }

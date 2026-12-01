@@ -26,6 +26,7 @@ import jakarta.validation.constraints.Size;
  * @param diasSeguridadDefecto    días hábiles de colchón, de 0 a 60 (opcional)
  * @param diasCoberturaDefecto    días de calendario que debe cubrir un pedido al llegar, de 1 a 365 (opcional)
  * @param preciosDelegadosCompras el jefe de compras también puede fijar precios de venta (opcional)
+ * @param metaVentasDia meta de ventas netas por día (opcional; si no viene no cambia, 0 la quita)
  */
 public record EmpresaRequest(
         @NotBlank(message = "es obligatoria")
@@ -66,5 +67,8 @@ public record EmpresaRequest(
         @Min(value = 1, message = "debe ser al menos 1 día")
         @Max(value = 365, message = "no puede superar 365 días")
         Integer diasCoberturaDefecto,
-        Boolean preciosDelegadosCompras) {
+        Boolean preciosDelegadosCompras,
+        @DecimalMin(value = "0", message = "no puede ser negativa")
+        @Digits(integer = 16, fraction = 2, message = "máximo 16 enteros y 2 decimales")
+        BigDecimal metaVentasDia) {
 }
