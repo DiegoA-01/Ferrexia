@@ -17,12 +17,15 @@ import com.proyecto.supply_core.common.dto.PageResponse;
 import com.proyecto.supply_core.reporte.dto.CajaReporte;
 import com.proyecto.supply_core.reporte.dto.CuadreResponse;
 import com.proyecto.supply_core.reporte.dto.TableroVentas;
+import com.proyecto.supply_core.reporte.dto.TableroVentasResumen;
 import com.proyecto.supply_core.reporte.dto.VentaReporte;
 import com.proyecto.supply_core.reporte.dto.VentasTurnoReporte;
 import com.proyecto.supply_core.reporte.enums.AgrupacionVenta;
+import com.proyecto.supply_core.reporte.enums.PeriodoTablero;
 import com.proyecto.supply_core.reporte.service.CajaReporteService;
 import com.proyecto.supply_core.reporte.service.CuadreDiarioService;
 import com.proyecto.supply_core.reporte.service.TableroVentasService;
+import com.proyecto.supply_core.reporte.service.TableroVentasResumenService;
 import com.proyecto.supply_core.reporte.service.VentaReporteService;
 import com.proyecto.supply_core.security.annotation.RequiereModulo;
 import com.proyecto.supply_core.security.annotation.RequierePermiso;
@@ -43,6 +46,7 @@ public class VentaReporteController {
     private final VentaReporteService ventaReporte;
     private final CajaReporteService cajaReporte;
     private final TableroVentasService tablero;
+    private final TableroVentasResumenService resumenTablero;
     private final CuadreDiarioService cuadre;
     private final com.proyecto.supply_core.reporte.service.VentaSinExistenciaService sinExistencia;
 
@@ -50,16 +54,18 @@ public class VentaReporteController {
      * @param ventaReporte  ventas netas
      * @param cajaReporte   caja
      * @param tablero       bloque del tablero
+     * @param resumenTablero resumen de ventas del tablero por periodo (spec 040)
      * @param cuadre        cuadre diario
      * @param sinExistencia ventas sin existencia (spec 030)
      */
     public VentaReporteController(VentaReporteService ventaReporte, CajaReporteService cajaReporte,
-            TableroVentasService tablero, CuadreDiarioService cuadre,
+            TableroVentasService tablero, TableroVentasResumenService resumenTablero, CuadreDiarioService cuadre,
             com.proyecto.supply_core.reporte.service.VentaSinExistenciaService sinExistencia) {
         this.sinExistencia = sinExistencia;
         this.ventaReporte = ventaReporte;
         this.cajaReporte = cajaReporte;
         this.tablero = tablero;
+        this.resumenTablero = resumenTablero;
         this.cuadre = cuadre;
     }
 
@@ -138,6 +144,22 @@ public class VentaReporteController {
     @RequierePermiso(Permisos.REPORTE_VENTAS_DUENO)
     public TableroVentas tablero() {
         return tablero.tablero();
+    }
+
+    /**
+     * Resumen de ventas del tablero por periodo (spec 040): medidor contra la meta o el promedio de 30 días, ticket
+     * medio, anuladas, ventas por hora o por día (filtrables por medio de pago) y hora o día pico.
+     *
+     * @param periodo HOY, SEMANA o MES (vacío = HOY)
+     * @param medio   código del medio de pago por el que se filtra la gráfica (vacío = todos)
+     * @param sedeId  solo las cajas de esa sede (opcional; una sede de otra empresa da 404)
+     * @return resumen calculado por Java
+     */
+    @GetMapping("/tablero/ventas/resumen")
+    @RequierePermiso(Permisos.REPORTE_VENTAS_DUENO)
+    public TableroVentasResumen resumenTablero(@RequestParam(required = false) PeriodoTablero periodo,
+            @RequestParam(required = false) String medio, @RequestParam(required = false) Long sedeId) {
+        return resumenTablero.resumen(periodo, medio, sedeId);
     }
 
     /**

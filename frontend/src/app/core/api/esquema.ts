@@ -3476,6 +3476,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reportes/tablero/ventas/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["resumenTablero"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reportes/rotacion": {
         parameters: {
             query?: never;
@@ -4923,8 +4939,8 @@ export interface components {
             /** @enum {string} */
             modoProveedor?: "ABIERTA" | "ESPECIFICA";
             proveedorIds?: number[];
-            lineasSinRepetir?: boolean;
             proveedoresDelModo?: boolean;
+            lineasSinRepetir?: boolean;
         };
         AprobacionResponse: {
             /** Format: int64 */
@@ -5434,6 +5450,7 @@ export interface components {
             /** Format: int32 */
             diasCoberturaDefecto?: number;
             preciosDelegadosCompras?: boolean;
+            metaVentasDia?: number;
         };
         EmpresaResponse: {
             /** Format: int64 */
@@ -5457,6 +5474,7 @@ export interface components {
             /** Format: int32 */
             diasCoberturaDefecto?: number;
             preciosDelegadosCompras?: boolean;
+            metaVentasDia?: number;
         };
         EnvioDomicilioRequest: {
             precio: number;
@@ -6603,16 +6621,16 @@ export interface components {
             /** @enum {string} */
             motivoRechazo?: "DANADO" | "NO_CUMPLE_ESPECIFICACION" | "VENCIDO" | "CANTIDAD_ERRADA" | "OTRO";
             observacionCalidad?: string;
-            rechazoNoSuperaRecibido?: boolean;
             motivoPresenteSiRechaza?: boolean;
+            rechazoNoSuperaRecibido?: boolean;
         };
         RegistrarRecepcionRequest: {
             /** Format: int64 */
             bodegaId?: number;
             observaciones?: string;
             lineas: components["schemas"]["LineaRecepcionRequest"][];
-            lineasSinRepetir?: boolean;
             conMovimiento?: boolean;
+            lineasSinRepetir?: boolean;
         };
         RecepcionResponse: {
             /** Format: int64 */
@@ -7830,6 +7848,43 @@ export interface components {
             faltantesMes?: number;
             /** Format: int64 */
             turnosPorAprobar?: number;
+        };
+        Medio: {
+            medio?: string;
+            nombre?: string;
+            neto?: number;
+        };
+        Punto: {
+            clave?: string;
+            etiqueta?: string;
+            neto?: number;
+        };
+        TableroVentasResumen: {
+            /** @enum {string} */
+            periodo?: "HOY" | "SEMANA" | "MES";
+            /** Format: date */
+            desde?: string;
+            /** Format: date */
+            hasta?: string;
+            /** Format: int32 */
+            dias?: number;
+            neto?: number;
+            /** Format: int64 */
+            ventas?: number;
+            ticketPromedio?: number;
+            /** Format: int64 */
+            anuladas?: number;
+            meta?: number;
+            promedio30?: number;
+            /** @enum {string} */
+            referencia?: "META" | "PROMEDIO";
+            objetivo?: number;
+            avancePct?: number;
+            medio?: string;
+            serie?: components["schemas"]["Punto"][];
+            totalSerie?: number;
+            porMedio?: components["schemas"]["Medio"][];
+            pico?: components["schemas"]["Punto"];
         };
         RotacionResponse: {
             /** Format: date */
@@ -15470,6 +15525,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TableroVentas"];
+                };
+            };
+        };
+    };
+    resumenTablero: {
+        parameters: {
+            query?: {
+                periodo?: "HOY" | "SEMANA" | "MES";
+                medio?: string;
+                sedeId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TableroVentasResumen"];
                 };
             };
         };

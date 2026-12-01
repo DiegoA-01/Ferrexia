@@ -57,6 +57,12 @@ import { Cifra } from '../../core/ui/cifra';
           <input scCifra [decimales]="0" id="cob" min="1" max="365" class="entrada num" [ngModel]="datos().diasCoberturaDefecto" (ngModelChange)="cambiar('diasCoberturaDefecto', $event)">
           <span class="ayuda">Días de calendario que cubre cada pedido después de llegar.</span></div>
       </div>
+      <h3 class="separa">Metas de ventas</h3>
+      <div class="formulario dos">
+        <div class="campo"><label for="meta">Meta de ventas diaria (opcional)</label>
+          <input scCifra id="meta" min="0" class="entrada num" [ngModel]="datos().metaVentasDia" (ngModelChange)="cambiar('metaVentasDia', $event)">
+          <span class="ayuda">El tablero la compara con las ventas netas del periodo. Sin meta, compara con el promedio diario de los últimos 30 días.</span></div>
+      </div>
       <h3 class="separa">Precios de venta</h3>
       <label class="opcion-delegar"><input type="checkbox" [ngModel]="datos().preciosDelegadosCompras" (ngModelChange)="cambiar('preciosDelegadosCompras', $event)">
         El jefe de compras también puede fijar precios de venta</label>
@@ -84,7 +90,7 @@ export class ConfigEmpresa implements OnInit {
         topeAnticipoPct: e.topeAnticipoPct, toleranciaFacturaPct: e.toleranciaFacturaPct, toleranciaFacturaMonto: e.toleranciaFacturaMonto,
         slaAprobacionHoras: e.slaAprobacionHoras, plazoEntregaDiasDefecto: e.plazoEntregaDiasDefecto,
         diasSeguridadDefecto: e.diasSeguridadDefecto, diasCoberturaDefecto: e.diasCoberturaDefecto,
-        preciosDelegadosCompras: e.preciosDelegadosCompras,
+        preciosDelegadosCompras: e.preciosDelegadosCompras, metaVentasDia: e.metaVentasDia,
       });
     }
   }
@@ -101,7 +107,8 @@ export class ConfigEmpresa implements OnInit {
       return;
     }
     this.trabajando.set(true);
-    this.servicio.actualizarEmpresa({ ...d, razonSocial: d.razonSocial.trim(), nit: d.nit.trim() }).subscribe({
+    // el backend quita la meta cuando llega 0 (campo vacío); sin el campo no cambia nada
+    this.servicio.actualizarEmpresa({ ...d, razonSocial: d.razonSocial.trim(), nit: d.nit.trim(), metaVentasDia: d.metaVentasDia || 0 }).subscribe({
       next: e => {
         this.trabajando.set(false);
         this.sesion.empresa.set(e);

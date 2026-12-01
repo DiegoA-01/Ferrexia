@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Contratos } from './contratos';
+import { ConfigEmpresa } from './empresa';
 import { PesosConfig } from './pesos';
 import { Politicas } from './politicas';
 import { Presupuestos } from './presupuestos';
@@ -224,5 +225,30 @@ describe('Contratos', () => {
     expect(v.request.body).toEqual({ vigenteHasta: '2027-09-30' });
     v.flush(detalle);
     backend.expectOne(r => r.url === '/api/contratos').flush({ contenido: [resumen], pagina: 0, tamano: 20, totalElementos: 1, totalPaginas: 1 });
+  });
+});
+
+describe('Meta de ventas diaria en Datos de la empresa (spec 040)', () => {
+  const empresa = { id: 1, razonSocial: 'Demo S.A.S.', nit: '900123456-7', monedaBase: 'COP' };
+
+  it('trae la meta guardada y la manda al guardar; el campo vacío manda 0 para quitarla', () => {
+    const f = montar(ConfigEmpresa, ['ADMIN_SISTEMA']);
+    TestBed.inject(SesionService).empresa.set({ ...empresa, metaVentasDia: 500000 } as never);
+    f.detectChanges();
+    expect(c(f)['datos']().metaVentasDia).toBe(500000);
+    expect(texto(f)).toContain('Meta de ventas diaria (opcional)');
+
+    c(f)['cambiar']('metaVentasDia', 750000);
+    c(f)['guardar']();
+    const guardado = backend.expectOne('/api/empresa');
+    expect(guardado.request.method).toBe('PUT');
+    expect(guardado.request.body.metaVentasDia).toBe(750000);
+    guardado.flush({ ...empresa, metaVentasDia: 750000 });
+
+    c(f)['cambiar']('metaVentasDia', null);
+    c(f)['guardar']();
+    const quitada = backend.expectOne('/api/empresa');
+    expect(quitada.request.body.metaVentasDia).toBe(0);
+    quitada.flush(empresa);
   });
 });

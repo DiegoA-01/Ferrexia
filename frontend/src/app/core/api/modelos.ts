@@ -206,6 +206,13 @@ export type VentasTurnoReporte = S['VentasTurnoReporte'];
 export type VentasTurno = S['VentasTurno'];
 export type Cuadre = S['CuadreResponse'];
 export type TableroVentas = S['TableroVentas'];
+/** Resumen de ventas del tablero por periodo (spec 040). */
+export type TableroVentasResumen = S['TableroVentasResumen'];
+/** Un punto de la gráfica del tablero (hora o día). */
+export type PuntoVentas = S['Punto'];
+/** Ventas netas de un medio de pago en el tablero. */
+export type MedioVentas = S['Medio'];
+export type PeriodoTablero = NonNullable<TableroVentasResumen['periodo']>;
 export type DetalleCartera = S['DetalleCartera'];
 export type CuentaPorCobrar = S['CuentaResponse'];
 export type Abono = S['AbonoResponse'];

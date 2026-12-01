@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  AgrupacionVenta, CajaReporte, Cuadre, Pagina, TableroVentas, VentaReporte, VentaSinExistencia, VentasTurnoReporte,
+  AgrupacionVenta, CajaReporte, Cuadre, Pagina, PeriodoTablero, TableroVentas, TableroVentasResumen, VentaReporte, VentaSinExistencia, VentasTurnoReporte,
 } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
@@ -41,6 +41,17 @@ export class ReportesVentasService {
   /** Bloque de ventas del tablero del dueño. */
   tablero(): Observable<TableroVentas> {
     return this.http.get<TableroVentas>(api('/api/reportes/tablero/ventas'));
+  }
+
+  /**
+   * Resumen de ventas del tablero por periodo (spec 040): medidor, ticket, anuladas y la serie por hora o por día.
+   *
+   * @param periodo HOY, SEMANA o MES
+   * @param medio   medio de pago por el que se filtra la gráfica (null = todos)
+   * @param sedeId  sede (null = toda la empresa)
+   */
+  resumenTablero(periodo: PeriodoTablero, medio: string | null, sedeId: number | null): Observable<TableroVentasResumen> {
+    return this.http.get<TableroVentasResumen>(api('/api/reportes/tablero/ventas/resumen'), { params: parametros({ periodo, medio, sedeId }) });
   }
 
   /** @param soloDescuadres solo los días que no cuadran; @param pagina página */

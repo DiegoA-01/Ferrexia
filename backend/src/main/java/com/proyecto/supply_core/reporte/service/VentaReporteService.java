@@ -143,7 +143,29 @@ public class VentaReporteService {
      */
     @Transactional(readOnly = true)
     public VentaReporte deEmpresa(LocalDate desde, LocalDate hasta, AgrupacionVenta agrupar) {
-        Datos d = leer(desde, hasta, null, agrupar == AgrupacionVenta.MEDIO_PAGO, null);
+        return deEmpresa(desde, hasta, agrupar, null);
+    }
+
+    /**
+     * Mismo cálculo que {@link #deEmpresa(LocalDate, LocalDate, AgrupacionVenta)} con filtro opcional por sede (spec 040).
+     *
+     * @param desde   primer día
+     * @param hasta   último día
+     * @param agrupar agrupación
+     * @param sedeId  solo las cajas de esa sede (vacío = toda la empresa)
+     * @return reporte de la empresa o de la sede
+     * @throws NoEncontradoException si la sede no existe en la empresa
+     */
+    @Transactional(readOnly = true)
+    public VentaReporte deEmpresa(LocalDate desde, LocalDate hasta, AgrupacionVenta agrupar, Long sedeId) {
+        if (sedeId != null) {
+            Integer existe = jdbc.queryForObject("SELECT COUNT(*) FROM sede WHERE id = ? AND empresa_id = ?", Integer.class,
+                    sedeId, EmpresaContexto.requerida());
+            if (existe == null || existe == 0) {
+                throw new NoEncontradoException("Sede", sedeId);
+            }
+        }
+        Datos d = leer(desde, hasta, null, agrupar == AgrupacionVenta.MEDIO_PAGO, sedeId);
         return AgregadorVentas.armar(desde, hasta, agrupar, d.lineas(), d.cobros(), d.redondeo(), false);
     }
 
