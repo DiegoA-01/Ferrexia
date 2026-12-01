@@ -1,6 +1,6 @@
 # 041 - Menú en riel de íconos y barra superior en píldora (toda la app)
 
-**Estado:** Aprobada (2026-12-01) · **Rama:** `feature/riel-y-barra` ·
+**Estado:** Hecha (2026-12-01; falta revisión en Docker) · **Rama:** `feature/riel-y-barra` ·
 **Depende de:** 011, 014, 017, 040 · **Responsable:** Persona 1 · **Migración:** ninguna
 
 ## Objetivo
@@ -28,11 +28,11 @@ sin cambiar qué pantallas ve cada persona ni cómo se llega a ellas.
 - Sin cambios en rutas, permisos, módulos, contadores ni en el contenido de las pantallas.
 
 ## Criterios de aceptación
-- [ ] Cada persona ve en el riel exactamente las mismas categorías que hoy en el menú, con candado y contadores.
-- [ ] El nombre de cada categoría se ve al pasar el mouse o con el teclado; el riel se puede expandir con nombres.
-- [ ] Las pestañas de la categoría siguen funcionando igual.
-- [ ] En celular el cajón con nombres funciona y no hay scroll horizontal en ninguna pantalla (e2e de interfaz).
-- [ ] Accesible: enlaces con nombre, foco visible, navegación con teclado.
+- [x] Cada persona ve en el riel exactamente las mismas categorías que hoy en el menú, con candado y contadores.
+- [x] El nombre de cada categoría se ve al pasar el mouse o con el teclado; el riel se puede expandir con nombres.
+- [x] Las pestañas de la categoría siguen funcionando igual.
+- [x] En celular el cajón con nombres funciona y no hay scroll horizontal en ninguna pantalla (e2e de interfaz).
+- [x] Accesible: enlaces con nombre, foco visible, navegación con teclado.
 
 ## Fuera de alcance
 - Cambiar rutas, permisos, el contenido de las pantallas o la zona `/plataforma` y la del grupo.
