@@ -3,9 +3,13 @@
     <div class="velo" (click)="menuAbierto.set(false)" aria-hidden="true"></div>
   }
 
-  <aside class="lateral" [class.riel]="modoRiel()" [class.abierto]="menuAbierto()" aria-label="Menú principal">
+  <aside class="lateral" [class.riel]="modoRiel()" [class.abierto]="menuAbierto()" aria-label="Menú principal"
+         (mouseleave)="modoRiel() && soltarPanel()" (mouseenter)="modoRiel() && mantenerPanel()"
+         (focusout)="modoRiel() && alPerderFoco($event)">
     @if (modoRiel()) {
-      <a class="riel-logo" routerLink="/app/inicio" aria-label="Supply-Core, ir al inicio">
+      <a class="riel-logo" routerLink="/app/inicio" aria-label="Supply-Core, ir al inicio"
+         aria-controls="panel-modulos" [attr.aria-expanded]="panelAbierto()"
+         (mouseenter)="abrirPanel()" (focus)="abrirPanel()">
         <img src="logo.svg" alt="" width="48" height="48">
       </a>
 
@@ -15,14 +19,14 @@
           @if (categoriaBloqueada(seccion)) {
             <span class="riel-item bloqueada" role="img" [attr.aria-label]="nombre + ': módulo no contratado en tu plan'"
                   [matTooltip]="nombre + ' (módulo no contratado en tu plan)'" matTooltipPosition="right" tabindex="0">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ seccion.icono }}</span>
+              <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
               <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
             </span>
           } @else {
             <a class="riel-item" [class.activa]="categoriaActiva(seccion)" [routerLink]="destinoDe(seccion)"
                [attr.aria-label]="nombre" [attr.aria-current]="categoriaActiva(seccion) ? 'page' : null"
                [matTooltip]="nombre" matTooltipPosition="right">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ seccion.icono }}</span>
+              <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
               @if (contadorDe(seccion)) {
                 <span class="riel-insignia">{{ contadorDe(seccion) }}</span>
               }
@@ -117,6 +121,50 @@
     </div>
     }
   </aside>
+
+  @if (modoRiel()) {
+    <div id="panel-modulos" class="panel-modulos" [class.abierto]="panelAbierto()" role="region" aria-label="Todos los módulos"
+         (mouseenter)="mantenerPanel()" (mouseleave)="soltarPanel()" (focusout)="alPerderFoco($event)">
+      <a class="pm-marca" routerLink="/app/inicio" (click)="cerrarPanel()">
+        <img src="logo.svg" alt="" width="32" height="32">
+        <span>Supply-Core</span>
+      </a>
+      <div class="pm-empresa">
+        <strong>{{ sesion.empresa()?.razonSocial ?? 'Tu empresa' }}</strong>
+      </div>
+      <div class="pm-lista">
+        @for (seccion of secciones(); track seccion.titulo) {
+          <div class="pm-categoria">
+            @if (seccion.titulo) {
+              <div class="pm-titulo">
+                <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
+                <span>{{ seccion.titulo }}</span>
+                @if (contadorDe(seccion)) { <span class="contador">{{ contadorDe(seccion) }}</span> }
+              </div>
+            }
+            @for (op of seccion.opciones; track op.ruta) {
+              @if (bloqueada(op)) {
+                <span class="pm-opcion bloqueada" matTooltip="Módulo no contratado en tu plan" matTooltipPosition="right">
+                  <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+                  <span class="pm-texto">{{ op.texto }}</span>
+                  <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
+                </span>
+              } @else {
+                <a class="pm-opcion" [routerLink]="op.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!op.exacta }"
+                   (click)="cerrarPanel()">
+                  <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+                  <span class="pm-texto">{{ op.texto }}</span>
+                  @if (op.contador && contadores()[op.contador]) {
+                    <span class="contador">{{ contadores()[op.contador] }}</span>
+                  }
+                </a>
+              }
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
 
   <div class="contenido">
     <header class="superior">

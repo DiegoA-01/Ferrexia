@@ -280,6 +280,65 @@ describe('Marco de la empresa: campana y menú', () => {
       expect(html().querySelector('.riel-pie .salir')?.getAttribute('aria-label')).toBe('Cerrar sesión');
     });
 
+    it('Inicio muestra el ícono home en el riel, aunque no tenga categoría propia', () => {
+      crear(['CAJERO']);
+      const inicio = items().find(i => i.getAttribute('aria-label') === 'Inicio')!;
+      expect(inicio.querySelector('.material-symbols-outlined')?.textContent?.trim()).toBe('home');
+    });
+
+    describe('panel de módulos al pasar por el logo', () => {
+      const logo = () => html().querySelector<HTMLElement>('.riel-logo')!;
+      const panel = () => html().querySelector<HTMLElement>('.panel-modulos')!;
+      const evento = (el: Element, tipo: string) => { el.dispatchEvent(new Event(tipo)); fixture.detectChanges(); };
+
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      it('cerrado al inicio; el cursor sobre el logo lo abre con todas las categorías y aria-expanded', () => {
+        crear(['CAJERO']);
+        expect(logo().getAttribute('aria-expanded')).toBe('false');
+        expect(panel().classList).not.toContain('abierto');
+        evento(logo(), 'mouseenter');
+        expect(logo().getAttribute('aria-expanded')).toBe('true');
+        expect(panel().classList).toContain('abierto');
+        const titulos = [...panel().querySelectorAll('.pm-titulo span:nth-child(2)')].map(t => t.textContent?.trim());
+        expect(titulos).toContain('Ventas');
+        expect(titulos).toContain('Inventario');
+        expect(panel().querySelector('.pm-opcion')?.textContent).toContain('Inicio');
+      });
+
+      it('el foco del teclado en el logo lo abre', () => {
+        crear(['CAJERO']);
+        evento(logo(), 'focus');
+        expect(panel().classList).toContain('abierto');
+      });
+
+      it('al salir el cursor se cierra con retraso, y si vuelve a entrar al panel se mantiene', () => {
+        crear(['CAJERO']);
+        evento(logo(), 'mouseenter');
+        evento(html().querySelector('.lateral')!, 'mouseleave');
+        vi.advanceTimersByTime(100);
+        evento(panel(), 'mouseenter');
+        vi.advanceTimersByTime(500);
+        fixture.detectChanges();
+        expect(panel().classList).toContain('abierto');
+
+        evento(panel(), 'mouseleave');
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(panel().classList).not.toContain('abierto');
+        expect(logo().getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('Escape lo cierra', () => {
+        crear(['CAJERO']);
+        evento(logo(), 'mouseenter');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+        expect(panel().classList).not.toContain('abierto');
+      });
+    });
+
     it('la barra superior muestra la empresa y el estado de la suscripción', () => {
       crear(['CAJERO']);
       expect(html().querySelector('.superior .empresa-barra')?.textContent).toContain('Ferretería Demo');

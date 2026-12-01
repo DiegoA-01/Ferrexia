@@ -257,3 +257,18 @@ textarea.entrada { min-height: 84px; resize: vertical; }
 // Diálogos de Material con el radio del mockup
 .mat-mdc-dialog-surface { border-radius: 18px !important; }
 .mat-mdc-snack-bar-container .mdc-snackbar__surface { border-radius: 12px !important; }
+
+// ---------------------------------------------------------------- movimiento
+// La pantalla nueva del router-outlet aparece con un fade y una subida corta al navegar (el componente se inserta tras el outlet).
+@keyframes pantalla-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+:where(.principal > router-outlet + *) { display: block; }
+.principal > router-outlet + * { animation: pantalla-entra .3s ease backwards; }
+.boton { transition: background .15s, border-color .15s, color .15s, transform .15s, box-shadow .15s; }
+.boton:hover:not(:disabled) { transform: translateY(-1px); }
+.boton:active:not(:disabled) { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .principal > router-outlet + * { animation: none; }
+  .boton { transition: none; }
+  .boton:hover:not(:disabled) { transform: none; }
+}

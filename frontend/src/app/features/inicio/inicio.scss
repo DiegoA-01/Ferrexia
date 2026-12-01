@@ -87,3 +87,16 @@ a.categoria-acceso:focus-visible { outline: 2px solid var(--sc-primario); outlin
   .categoria-titulo { font-size: 14px; }
   .categoria-cuenta { font-size: 11px; }
 }
+
+/* Movimiento: las tarjetas entran con fade y una subida corta, una tras otra. */
+@keyframes tarjeta-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.categoria-acceso, .panel-atencion { animation: tarjeta-entra .4s ease backwards; }
+@for $i from 1 through 12 {
+  .accesos > :nth-child(#{$i}) { animation-delay: #{$i * 45}ms; }
+}
+.panel-atencion { animation-delay: 300ms; }
+.atencion .boton { transition: transform .15s, background .15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .categoria-acceso, .panel-atencion { animation: none; transition: none; }
+}
