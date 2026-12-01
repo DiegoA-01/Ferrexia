@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Shell } from './shell';
@@ -112,7 +112,8 @@ describe('Marco de la empresa: campana y menú', () => {
       fixture.detectChanges();
     };
 
-    beforeEach(() => localStorage.removeItem('sc.menu.abiertas'));
+    // el menú con nombres es el riel expandido (spec 041)
+    beforeEach(() => { localStorage.removeItem('sc.menu.abiertas'); localStorage.setItem('sc.menu.riel', 'expandido'); });
 
     it('el dueño ve las seis categorías con título e Inicio arriba sin título', () => {
       crear(['ADMIN_SISTEMA']);
@@ -186,6 +187,103 @@ describe('Marco de la empresa: campana y menú', () => {
       categoria('Inventario').click();
       fixture.detectChanges();
       expect(categoria('Inventario').querySelector('.contador')).toBeNull();
+    });
+  });
+
+  describe('riel de íconos (spec 041)', () => {
+    const items = () => [...html().querySelectorAll<HTMLElement>('.riel-nav .riel-item')];
+    const nombres = () => items().map(i => i.getAttribute('aria-label')?.split(':')[0]);
+    const ir = async (url: string) => {
+      await TestBed.inject(Router).navigateByUrl(url);
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => { localStorage.removeItem('sc.menu.riel'); localStorage.removeItem('sc.menu.abiertas'); });
+    afterEach(() => localStorage.removeItem('sc.menu.riel'));
+
+    it('por defecto es un riel con un ícono por categoría del rol, cada uno con aria-label', () => {
+      crear(['ADMIN_SISTEMA']);
+      backend.match(r => r.url === '/api/proveedores').forEach(r => r.flush(pagina([])));
+      fixture.detectChanges();
+      expect(html().querySelector('.lateral.riel')).not.toBeNull();
+      expect(nombres()).toEqual(['Inicio', 'Ventas', 'Compras', 'Inventario', 'Reportes', 'Gestión humana', 'Gestión']);
+      expect(html().querySelector('nav .categoria')).toBeNull();
+    });
+
+    it('el cajero no ve Gestión en el riel', () => {
+      crear(['CAJERO']);
+      expect(nombres()).not.toContain('Gestión');
+      expect(nombres()).toContain('Ventas');
+    });
+
+    it('cada ícono lleva a la primera pantalla de su categoría y la actual sale resaltada', async () => {
+      crear(['CAJERO']);
+      await ir('/app/clientes');
+      const ventas = items().find(i => i.getAttribute('aria-label') === 'Ventas')!;
+      expect(ventas.getAttribute('href')).toBe('/app/pos');
+      expect(ventas.classList).toContain('activa');
+      expect(ventas.getAttribute('aria-current')).toBe('page');
+      expect(items().filter(i => i.classList.contains('activa')).length).toBe(1);
+    });
+
+    it('una categoría con todos sus módulos apagados sale con candado y sin enlace', () => {
+      crear(['AUDITOR']);
+      (c()['sesion'] as { tieneModulo: (m?: string) => boolean }).tieneModulo = m => m !== 'REPORTES' && m !== 'VENTAS' && m !== 'COMPRAS';
+      fixture.detectChanges();
+      const rep = items().find(i => i.getAttribute('aria-label')?.startsWith('Reportes'))!;
+      expect(rep.tagName).toBe('SPAN');
+      expect(rep.getAttribute('href')).toBeNull();
+      expect(rep.querySelector('.candado')).not.toBeNull();
+    });
+
+    it('la insignia de la categoría suma los contadores de sus pantallas', () => {
+      crear(['CAJERO']);
+      c()['contadores'].set({ bajoMinimo: 3 });
+      fixture.detectChanges();
+      const inv = items().find(i => i.getAttribute('aria-label') === 'Inventario')!;
+      expect(inv.querySelector('.riel-insignia')?.textContent?.trim()).toBe('3');
+    });
+
+    it('expandir muestra el menú con nombres y se recuerda; contraer vuelve al riel', () => {
+      crear(['CAJERO']);
+      html().querySelector<HTMLButtonElement>('.riel-pie .expandir')!.click();
+      fixture.detectChanges();
+      expect(html().querySelector('.lateral.riel')).toBeNull();
+      expect(html().querySelectorAll('nav .categoria').length).toBeGreaterThan(0);
+      expect(localStorage.getItem('sc.menu.riel')).toBe('expandido');
+
+      [...html().querySelectorAll<HTMLButtonElement>('.pie .opcion.salir')]
+        .find(b => b.textContent?.includes('Contraer'))!.click();
+      fixture.detectChanges();
+      expect(html().querySelector('.lateral.riel')).not.toBeNull();
+      expect(localStorage.getItem('sc.menu.riel')).toBe('riel');
+    });
+
+    it('al volver a entrar recuerda el riel expandido', () => {
+      localStorage.setItem('sc.menu.riel', 'expandido');
+      crear(['CAJERO']);
+      expect(html().querySelector('.lateral.riel')).toBeNull();
+      expect(html().querySelectorAll('nav .categoria').length).toBeGreaterThan(0);
+    });
+
+    it('si el navegador no deja guardar, expandir igual funciona', () => {
+      crear(['CAJERO']);
+      const guardar = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('lleno'); });
+      html().querySelector<HTMLButtonElement>('.riel-pie .expandir')!.click();
+      fixture.detectChanges();
+      expect(html().querySelector('.lateral.riel')).toBeNull();
+      guardar.mockRestore();
+    });
+
+    it('Cerrar sesión está al pie del riel con su nombre accesible', () => {
+      crear(['CAJERO']);
+      expect(html().querySelector('.riel-pie .salir')?.getAttribute('aria-label')).toBe('Cerrar sesión');
+    });
+
+    it('la barra superior muestra la empresa y el estado de la suscripción', () => {
+      crear(['CAJERO']);
+      expect(html().querySelector('.superior .empresa-barra')?.textContent).toContain('Ferretería Demo');
+      expect(html().querySelector('.superior .empresa-barra')?.textContent).toContain('Suscripción activa');
     });
   });
 
@@ -316,7 +414,7 @@ describe('Marco de la empresa: campana y menú', () => {
       crear(['ADMIN_SISTEMA'], true, () => llamado++);
       backend.match(r => r.url === '/api/proveedores').forEach(r => r.flush(pagina([])));
       fixture.detectChanges();
-      expect(boton()?.textContent).toContain('Cambiar de empresa');
+      expect(boton()?.getAttribute('aria-label')).toBe('Cambiar de empresa');
       boton()!.click();
       expect(llamado).toBe(1);
     });

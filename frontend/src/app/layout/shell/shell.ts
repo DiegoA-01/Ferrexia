@@ -20,6 +20,9 @@ import { SesionService } from '../../core/sesion/sesion.service';
 /** Clave de {@code localStorage} con las categorías del menú que el usuario dejó abiertas. */
 const CLAVE_ABIERTAS = 'sc.menu.abiertas';
 
+/** Clave de {@code localStorage} con la preferencia del riel: {@code 'expandido'} o {@code 'riel'} (spec 041). */
+const CLAVE_RIEL = 'sc.menu.riel';
+
 /** Marco de la empresa: menú lateral según roles y módulos, buscador, notificaciones y usuario. */
 @Component({
   selector: 'sc-shell',
@@ -39,6 +42,10 @@ export class Shell implements OnInit {
   /** Pantalla angosta: el menú se vuelve un panel que se abre con el botón. */
   protected readonly movil = toSignal(inject(BreakpointObserver).observe('(max-width: 1023px)').pipe(map(r => r.matches)), { initialValue: false });
   protected readonly menuAbierto = signal(false);
+  /** Riel con nombres y pantallas (el menú de siempre) en lugar de solo íconos; se recuerda en el navegador (spec 041). */
+  protected readonly expandido = signal(this.leerExpandido());
+  /** El riel de íconos solo se ve en escritorio y cuando la persona no lo expandió. */
+  protected readonly modoRiel = computed(() => !this.movil() && !this.expandido());
   protected readonly busqueda = signal('');
   protected readonly recientes = signal<Notificacion[]>([]);
   protected readonly contadores = signal<Record<string, number>>({});
@@ -82,6 +89,49 @@ export class Shell implements OnInit {
     this.notificaciones.contar();
     this.cargarContadores();
     this.cargarPendientes();
+  }
+
+  /** Pasa del riel de íconos al menú con nombres y al revés, y lo recuerda. */
+  protected alternarRiel(): void {
+    this.expandido.update(v => !v);
+    try {
+      localStorage.setItem(CLAVE_RIEL, this.expandido() ? 'expandido' : 'riel');
+    } catch {
+      // sin almacenamiento: se pierde solo el recuerdo entre visitas
+    }
+  }
+
+  /** @return {@code true} si la preferencia guardada es el riel expandido (falso si no hay o no se puede leer) */
+  private leerExpandido(): boolean {
+    try {
+      return localStorage.getItem(CLAVE_RIEL) === 'expandido';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * @param seccion categoría del menú
+   * @return {@code true} si todas sus pantallas son de módulos no contratados (el riel la muestra con candado)
+   */
+  protected categoriaBloqueada(seccion: SeccionMenu): boolean {
+    return seccion.opciones.every(o => this.bloqueada(o));
+  }
+
+  /**
+   * @param seccion categoría del menú
+   * @return pantalla a la que lleva su ícono en el riel: la primera que la persona puede abrir
+   */
+  protected destinoDe(seccion: SeccionMenu): string {
+    return (seccion.opciones.find(o => !this.bloqueada(o)) ?? seccion.opciones[0]).ruta;
+  }
+
+  /**
+   * @param seccion categoría del menú
+   * @return {@code true} si es la categoría de la pantalla actual (Inicio, sin título, cuando se está en el inicio)
+   */
+  protected categoriaActiva(seccion: SeccionMenu): boolean {
+    return seccion.titulo ? this.categoriaActual() === seccion : this.url().startsWith('/app/inicio');
   }
 
   /**
