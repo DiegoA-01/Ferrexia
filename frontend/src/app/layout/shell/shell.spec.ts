@@ -103,18 +103,18 @@ describe('Marco de la empresa: campana y menú', () => {
   });
 
   describe('menú por categorías (specs 011 y 013)', () => {
-    const titulos = () => [...html().querySelectorAll('.lateral .categoria .texto')].map(p => p.textContent?.trim());
+    const titulos = () => [...html().querySelectorAll('.panel-modulos .categoria .texto')].map(p => p.textContent?.trim());
     // solo las pantallas de categorías desplegadas (las plegadas siguen en el DOM, ocultas)
-    const textos = () => [...html().querySelectorAll('.lateral nav .cuerpo.abierta .opcion .texto')].map(s => s.textContent?.trim());
-    const categoria = (t: string) => [...html().querySelectorAll<HTMLButtonElement>('.lateral .categoria')]
+    const textos = () => [...html().querySelectorAll('.panel-modulos nav .cuerpo.abierta .opcion .texto')].map(s => s.textContent?.trim());
+    const categoria = (t: string) => [...html().querySelectorAll<HTMLButtonElement>('.panel-modulos .categoria')]
       .find(b => b.querySelector('.texto')?.textContent?.trim() === t)!;
     const ir = async (url: string) => {
       await TestBed.inject(Router).navigateByUrl(url);
       fixture.detectChanges();
     };
 
-    // el menú con nombres es el riel expandido (spec 041)
-    beforeEach(() => { localStorage.removeItem('sc.menu.abiertas'); localStorage.setItem('sc.menu.riel', 'expandido'); });
+    // en escritorio el menú con nombres es el panel del riel (siempre está en el DOM, oculto con CSS)
+    beforeEach(() => localStorage.removeItem('sc.menu.abiertas'));
 
     it('el dueño ve las seis categorías con título e Inicio arriba sin título', () => {
       crear(['ADMIN_SISTEMA']);
@@ -149,7 +149,7 @@ describe('Marco de la empresa: campana y menú', () => {
       fixture.detectChanges();
       expect(textos()).toContain('Solicitudes');
       expect(textos()).not.toContain('Clientes');
-      expect(html().querySelectorAll('.lateral .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.panel-modulos .categoria[aria-expanded="true"]').length).toBe(1);
       expect(JSON.parse(localStorage.getItem('sc.menu.abiertas')!)).toEqual(['Compras']);
 
       categoria('Compras').click();
@@ -163,7 +163,7 @@ describe('Marco de la empresa: campana y menú', () => {
       categoria('Inventario').click();
       fixture.detectChanges();
       await ir('/app/clientes');
-      expect(html().querySelectorAll('.lateral .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.panel-modulos .categoria[aria-expanded="true"]').length).toBe(1);
       expect(categoria('Ventas').getAttribute('aria-expanded')).toBe('true');
       expect(categoria('Inventario').getAttribute('aria-expanded')).toBe('false');
     });
@@ -171,7 +171,7 @@ describe('Marco de la empresa: campana y menú', () => {
     it('si quedaron guardadas varias (de la regla vieja), abre solo una', () => {
       localStorage.setItem('sc.menu.abiertas', JSON.stringify(['Inventario', 'Compras']));
       crear(['CAJERO']);
-      expect(html().querySelectorAll('.lateral .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.panel-modulos .categoria[aria-expanded="true"]').length).toBe(1);
     });
 
     it('recupera las categorías guardadas al volver a entrar', () => {
@@ -245,35 +245,13 @@ describe('Marco de la empresa: campana y menú', () => {
       expect(inv.querySelector('.riel-insignia')?.textContent?.trim()).toBe('3');
     });
 
-    it('expandir muestra el menú con nombres y se recuerda; contraer vuelve al riel', () => {
-      crear(['CAJERO']);
-      html().querySelector<HTMLButtonElement>('.riel-pie .expandir')!.click();
-      fixture.detectChanges();
-      expect(html().querySelector('.lateral.riel')).toBeNull();
-      expect(html().querySelectorAll('.lateral .categoria').length).toBeGreaterThan(0);
-      expect(localStorage.getItem('sc.menu.riel')).toBe('expandido');
-
-      [...html().querySelectorAll<HTMLButtonElement>('.pie .opcion.salir')]
-        .find(b => b.textContent?.includes('Contraer'))!.click();
-      fixture.detectChanges();
-      expect(html().querySelector('.lateral.riel')).not.toBeNull();
-      expect(localStorage.getItem('sc.menu.riel')).toBe('riel');
-    });
-
-    it('al volver a entrar recuerda el riel expandido', () => {
+    it('no existe el botón "Expandir menú" en escritorio y se ignora la preferencia guardada', () => {
       localStorage.setItem('sc.menu.riel', 'expandido');
       crear(['CAJERO']);
-      expect(html().querySelector('.lateral.riel')).toBeNull();
-      expect(html().querySelectorAll('.lateral .categoria').length).toBeGreaterThan(0);
-    });
-
-    it('si el navegador no deja guardar, expandir igual funciona', () => {
-      crear(['CAJERO']);
-      const guardar = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('lleno'); });
-      html().querySelector<HTMLButtonElement>('.riel-pie .expandir')!.click();
-      fixture.detectChanges();
-      expect(html().querySelector('.lateral.riel')).toBeNull();
-      guardar.mockRestore();
+      expect(html().querySelector('.riel-pie .expandir')).toBeNull();
+      expect(html().textContent).not.toContain('Expandir');
+      expect(html().textContent).not.toContain('Contraer menú');
+      expect(html().querySelector('.lateral.riel')).not.toBeNull();
     });
 
     it('Cerrar sesión está al pie del riel con su nombre accesible', () => {
@@ -339,6 +317,23 @@ describe('Marco de la empresa: campana y menú', () => {
         fixture.detectChanges();
         expect(cat('Compras').getAttribute('aria-expanded')).toBe('false');
         expect(ids(cat('Compras')).classList).not.toContain('abierta');
+      });
+
+      it('el panel abierto muestra Cerrar sesión con su ícono y al pulsarlo cierra la sesión', () => {
+        crear(['CAJERO']);
+        const salir = vi.spyOn(c()['sesion'], 'salir');
+        evento(logo(), 'mouseenter');
+        const fila = panel().querySelector<HTMLButtonElement>('.pm-pie .salir')!;
+        expect(fila.textContent).toContain('Cerrar sesión');
+        expect(fila.querySelector('.material-symbols-outlined')?.textContent?.trim()).toBe('logout');
+        expect(panel().querySelector('.pm-pie .cambiar-empresa')).toBeNull();
+        fila.click();
+        expect(salir).toHaveBeenCalled();
+      });
+
+      it('el panel ofrece Cambiar de empresa si la sesión vino de un grupo', () => {
+        crear(['CAJERO'], true);
+        expect(panel().querySelector('.pm-pie .cambiar-empresa')?.textContent).toContain('Cambiar de empresa');
       });
 
       it('el foco del teclado en el logo lo abre', () => {

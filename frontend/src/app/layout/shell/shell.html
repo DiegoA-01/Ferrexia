@@ -42,10 +42,6 @@
             <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
           </button>
         }
-        <button type="button" class="riel-item expandir" (click)="alternarRiel()" aria-label="Expandir el menú con nombres"
-                matTooltip="Expandir el menú" matTooltipPosition="right">
-          <span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_right</span>
-        </button>
         <button type="button" class="riel-item salir" (click)="sesion.salir()" aria-label="Cerrar sesión"
                 matTooltip="Cerrar sesión" matTooltipPosition="right">
           <span class="material-symbols-outlined" aria-hidden="true">logout</span>
@@ -75,12 +71,6 @@
           <span class="texto">Cambiar de empresa</span>
         </button>
       }
-      @if (!movil()) {
-        <button type="button" class="opcion salir" (click)="alternarRiel()" aria-label="Contraer el menú a íconos">
-          <span class="material-symbols-outlined">keyboard_double_arrow_left</span>
-          <span class="texto">Contraer menú</span>
-        </button>
-      }
       <button type="button" class="opcion salir" (click)="sesion.salir()">
         <span class="material-symbols-outlined">logout</span>
         <span class="texto">Cerrar sesión</span>
@@ -102,6 +92,18 @@
       <nav class="pm-lista" aria-label="Módulos">
         <ng-container *ngTemplateOutlet="acordeon; context: { pref: 'pm' }" />
       </nav>
+      <div class="pm-pie">
+        @if (sesion.desdeGrupo()) {
+          <button type="button" class="opcion salir cambiar-empresa" (click)="sesion.volverAlGrupo()">
+            <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
+            <span class="texto">Cambiar de empresa</span>
+          </button>
+        }
+        <button type="button" class="opcion salir" (click)="sesion.salir()">
+          <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+          <span class="texto">Cerrar sesión</span>
+        </button>
+      </div>
     </div>
   }
 
@@ -230,7 +232,7 @@
   </button>
 </mat-menu>
 
-<!-- Acordeón de módulos, compartido por el panel del riel y el menú expandido -->
+<!-- Acordeón de módulos, compartido por el panel del riel y el cajón del celular -->
 <ng-template #acordeon let-pref="pref">
   @for (seccion of secciones(); track seccion.titulo; let i = $index) {
     @if (seccion.titulo) {
