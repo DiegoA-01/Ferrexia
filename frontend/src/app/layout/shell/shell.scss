@@ -2,8 +2,11 @@
 
 .marco {
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
+  // El panel abierto ocupa su ancho en el flujo: empuja y compacta el contenido, como lo hacía el menú expandido
   &.con-riel { grid-template-columns: 76px minmax(0, 1fr); }
+  &.con-riel.panel-abierto { grid-template-columns: 280px minmax(0, 1fr); }
+  transition: grid-template-columns .2s ease;
   gap: 20px;
   min-height: 100vh;
   padding: 16px;
@@ -50,7 +53,13 @@
   &:hover, &:focus-visible { background: rgb(255 255 255 / 8%); color: #fff; }
   &.abierta { color: #fff; .flecha { transform: rotate(180deg); } }
 }
-.opciones { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; }
+// Acordeón: el cuerpo se pliega animando la altura (0fr a 1fr); plegado queda oculto y fuera del foco del teclado
+.cuerpo {
+  display: grid; grid-template-rows: 0fr; visibility: hidden;
+  transition: grid-template-rows .2s ease, visibility 0s linear .2s;
+  &.abierta { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+}
+.opciones { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; min-height: 0; overflow: hidden; &.plana { padding-left: 0; } }
 
 .opcion {
   display: flex; align-items: center; gap: 12px;
@@ -59,7 +68,7 @@
   transition: background .15s;
   .texto { flex: 1; }
   &:hover { background: rgb(255 255 255 / 8%); }
-  &.activa { color: #fff; background: linear-gradient(180deg, #f06a3c, #e04a17); box-shadow: 0 6px 16px rgb(217 58 11 / 35%); }
+  &.activa { color: #fff; background: linear-gradient(180deg, #f06a3c, #e04a17); box-shadow: 0 6px 16px rgb(217 58 11 / 40%), inset 0 1px 0 rgb(255 255 255 / 25%); }
   &.bloqueada { color: rgb(255 255 255 / 38%); cursor: not-allowed; }
   &.salir { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 }
@@ -179,6 +188,7 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
 .lateral.riel {
   align-items: center; gap: 10px; padding: 14px 0; border-radius: 28px;
   background: #26221f; box-shadow: 0 20px 40px rgb(38 34 31 / 30%);
+  width: 76px; // fijo: al crecer la columna por el panel, el riel no se estira
 }
 .riel-logo {
   display: grid; flex: none; width: 48px; height: 48px; border-radius: 14px; overflow: hidden; background: #d93a0b;
@@ -195,11 +205,73 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
   .material-symbols-outlined { font-size: 24px; }
   &:hover { background: rgb(255 255 255 / 10%); color: #fff; }
   &:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  &.activa { background: #d93a0b; color: #fff; box-shadow: 0 6px 16px rgb(217 58 11 / 35%); }
+  &.activa { background: #d93a0b; color: #fff; box-shadow: 0 6px 16px rgb(217 58 11 / 40%), inset 0 1px 0 rgb(255 255 255 / 25%); }
   &.bloqueada { color: rgb(214 207 202 / 40%); cursor: not-allowed; &:hover { background: transparent; color: rgb(214 207 202 / 40%); } }
   .candado { position: absolute; right: 4px; bottom: 4px; font-size: 14px; }
 }
 .riel-insignia {
   position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: #f5b13d; color: #2b1d00; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
+
+// ---- Panel desplegable con todos los módulos: ocupa el lugar del riel y empuja el contenido (columna del marco a 280 px)
+.panel-modulos {
+  position: fixed; z-index: 40; top: 16px; left: 16px; bottom: 16px; width: 280px;
+  display: flex; flex-direction: column; gap: 8px; padding: 18px 14px;
+  border-radius: 28px; color: #fff; background: #26221f; box-shadow: 0 24px 56px rgb(38 34 31 / 40%);
+  overflow-y: auto; scrollbar-width: none; // se desplaza, sin barra visible
+  &::-webkit-scrollbar { display: none; }
+  opacity: 0; visibility: hidden; transform: translateX(-16px); pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
+  &.abierto { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
+}
+.pm-marca { display: flex; align-items: center; gap: 10px; padding: 2px 8px 6px; color: #fff; text-decoration: none; font-weight: 700; font-size: 19px;
+  &:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 10px; } }
+.pm-empresa { padding: 0 8px 8px; font-size: 13px; color: rgb(255 255 255 / 65%); border-bottom: 1px solid rgb(255 255 255 / 10%); }
+.pm-lista { display: flex; flex-direction: column; gap: 2px; }
+.pm-pie { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 10%); }
+
+// ---- Vidrio líquido: riel y panel comparten fondo translúcido, borde de luz y reflejo.
+// Sin soporte de backdrop-filter queda el oscuro sólido de arriba. El fondo es algo más opaco (.86/.82) para
+// mantener 4.5:1 del texto gris claro sobre el fondo claro de la app.
+.lateral.riel, .panel-modulos {
+  border: 1px solid rgb(255 255 255 / 18%);
+  // Reflejo arriba a la izquierda y brillo en diagonal, como un cristal curvo
+  &::before {
+    content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+    background:
+      radial-gradient(140% 60% at 0% 0%, rgb(255 255 255 / 24%) 0%, transparent 55%),
+      linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 7%) 46%, transparent 54%),
+      radial-gradient(120% 50% at 100% 100%, rgb(255 140 100 / 14%) 0%, transparent 60%);
+  }
+  > * { position: relative; z-index: 1; }
+}
+.lateral.riel { box-shadow: 0 20px 50px rgb(38 34 31 / 30%), inset 0 1px 0 rgb(255 255 255 / 32%), inset 0 -1px 0 rgb(255 255 255 / 6%), inset 0 0 0 1px rgb(255 255 255 / 6%); }
+.panel-modulos { box-shadow: 0 24px 56px rgb(38 34 31 / 34%), inset 0 1px 0 rgb(255 255 255 / 32%), inset 0 -1px 0 rgb(255 255 255 / 6%), inset 0 0 0 1px rgb(255 255 255 / 6%); }
+.panel-modulos .opcion:hover, .panel-modulos .categoria:hover { background: rgb(255 255 255 / 10%); }
+.panel-modulos .opcion { transition: background .2s ease; }
+// Con el fondo más translúcido, el texto gris sube a 82% de blanco para seguir legible
+.panel-modulos .pm-empresa, .panel-modulos .opcion:not(.activa), .panel-modulos .categoria { color: rgb(255 255 255 / 82%); }
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lateral.riel, .panel-modulos {
+    background: linear-gradient(160deg, rgb(58 48 42 / 70%), rgb(30 26 23 / 64%));
+    -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lateral.riel, .panel-modulos { background: #26221f; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+// ---- Gestos y movimiento (CSS puro)
+.icono-boton { transition: background .15s, transform .15s; &:hover { background: #ece6e2; transform: translateY(-1px); } }
+.usuario { border-radius: 999px; transition: background .15s; &:hover { background: rgb(0 0 0 / 4%); } }
+.riel-item { transition: background .15s, color .15s, transform .15s; &:hover:not(.bloqueada) { transform: translateY(-1px); } }
+.riel-logo { transition: transform .15s, box-shadow .15s; &:hover { transform: scale(1.05); box-shadow: 0 6px 16px rgb(217 58 11 / 40%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .marco, .panel-modulos, .cuerpo, .categoria .flecha { transition: none; }
+  .panel-modulos { transform: none; }
+  .icono-boton, .usuario, .riel-item, .riel-logo, .pestana, .opcion, .categoria { transition: none; }
+  .riel-item:hover, .riel-logo:hover, .icono-boton:hover { transform: none; }
 }

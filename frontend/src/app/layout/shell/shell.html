@@ -1,11 +1,15 @@
-<div class="marco" [class.movil]="movil()" [class.con-riel]="modoRiel()">
+<div class="marco" [class.movil]="movil()" [class.con-riel]="modoRiel()" [class.panel-abierto]="modoRiel() && panelAbierto()">
   @if (movil() && menuAbierto()) {
     <div class="velo" (click)="menuAbierto.set(false)" aria-hidden="true"></div>
   }
 
-  <aside class="lateral" [class.riel]="modoRiel()" [class.abierto]="menuAbierto()" aria-label="Menú principal">
+  <aside class="lateral" [class.riel]="modoRiel()" [class.abierto]="menuAbierto()" aria-label="Menú principal"
+         (mouseleave)="modoRiel() && soltarPanel()" (mouseenter)="modoRiel() && mantenerPanel()"
+         (focusout)="modoRiel() && alPerderFoco($event)">
     @if (modoRiel()) {
-      <a class="riel-logo" routerLink="/app/inicio" aria-label="Supply-Core, ir al inicio">
+      <a class="riel-logo" routerLink="/app/inicio" aria-label="Supply-Core, ir al inicio"
+         aria-controls="panel-modulos" [attr.aria-expanded]="panelAbierto()"
+         (mouseenter)="abrirPanel()" (focus)="abrirPanel()">
         <img src="logo.svg" alt="" width="48" height="48">
       </a>
 
@@ -15,14 +19,14 @@
           @if (categoriaBloqueada(seccion)) {
             <span class="riel-item bloqueada" role="img" [attr.aria-label]="nombre + ': módulo no contratado en tu plan'"
                   [matTooltip]="nombre + ' (módulo no contratado en tu plan)'" matTooltipPosition="right" tabindex="0">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ seccion.icono }}</span>
+              <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
               <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
             </span>
           } @else {
             <a class="riel-item" [class.activa]="categoriaActiva(seccion)" [routerLink]="destinoDe(seccion)"
                [attr.aria-label]="nombre" [attr.aria-current]="categoriaActiva(seccion) ? 'page' : null"
                [matTooltip]="nombre" matTooltipPosition="right">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ seccion.icono }}</span>
+              <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
               @if (contadorDe(seccion)) {
                 <span class="riel-insignia">{{ contadorDe(seccion) }}</span>
               }
@@ -38,10 +42,6 @@
             <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
           </button>
         }
-        <button type="button" class="riel-item expandir" (click)="alternarRiel()" aria-label="Expandir el menú con nombres"
-                matTooltip="Expandir el menú" matTooltipPosition="right">
-          <span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_right</span>
-        </button>
         <button type="button" class="riel-item salir" (click)="sesion.salir()" aria-label="Cerrar sesión"
                 matTooltip="Cerrar sesión" matTooltipPosition="right">
           <span class="material-symbols-outlined" aria-hidden="true">logout</span>
@@ -60,41 +60,8 @@
       }
     </div>
 
-    <nav>
-      @for (seccion of secciones(); track seccion.titulo; let i = $index) {
-        @if (seccion.titulo) {
-          <button type="button" class="categoria" [class.abierta]="abierta(seccion)" (click)="alternar(seccion.titulo)"
-                  [attr.aria-expanded]="abierta(seccion)" [attr.aria-controls]="'menu-seccion-' + i">
-            <span class="material-symbols-outlined">{{ seccion.icono }}</span>
-            <span class="texto">{{ seccion.titulo }}</span>
-            @if (!abierta(seccion) && contadorDe(seccion)) {
-              <span class="contador">{{ contadorDe(seccion) }}</span>
-            }
-            <span class="material-symbols-outlined flecha" aria-hidden="true">expand_more</span>
-          </button>
-        }
-        @if (abierta(seccion)) {
-        <div class="opciones" [id]="'menu-seccion-' + i">
-        @for (op of seccion.opciones; track op.ruta) {
-          @if (bloqueada(op)) {
-            <span class="opcion bloqueada" matTooltip="Módulo no contratado en tu plan" matTooltipPosition="right">
-              <span class="material-symbols-outlined">{{ op.icono }}</span>
-              <span class="texto">{{ op.texto }}</span>
-              <span class="material-symbols-outlined candado">lock</span>
-            </span>
-          } @else {
-            <a class="opcion" [routerLink]="op.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!op.exacta }">
-              <span class="material-symbols-outlined">{{ op.icono }}</span>
-              <span class="texto">{{ op.texto }}</span>
-              @if (op.contador && contadores()[op.contador]) {
-                <span class="contador">{{ contadores()[op.contador] }}</span>
-              }
-            </a>
-          }
-        }
-        </div>
-        }
-      }
+    <nav aria-label="Módulos">
+      <ng-container *ngTemplateOutlet="acordeon; context: { pref: 'mn' }" />
     </nav>
 
     <div class="pie">
@@ -104,12 +71,6 @@
           <span class="texto">Cambiar de empresa</span>
         </button>
       }
-      @if (!movil()) {
-        <button type="button" class="opcion salir" (click)="alternarRiel()" aria-label="Contraer el menú a íconos">
-          <span class="material-symbols-outlined">keyboard_double_arrow_left</span>
-          <span class="texto">Contraer menú</span>
-        </button>
-      }
       <button type="button" class="opcion salir" (click)="sesion.salir()">
         <span class="material-symbols-outlined">logout</span>
         <span class="texto">Cerrar sesión</span>
@@ -117,6 +78,34 @@
     </div>
     }
   </aside>
+
+  @if (modoRiel()) {
+    <div id="panel-modulos" class="panel-modulos" [class.abierto]="panelAbierto()" role="region" aria-label="Todos los módulos"
+         (mouseenter)="mantenerPanel()" (mouseleave)="soltarPanel()" (focusout)="alPerderFoco($event)">
+      <a class="pm-marca" routerLink="/app/inicio" (click)="cerrarPanel()">
+        <img src="logo.svg" alt="" width="32" height="32">
+        <span>Supply-Core</span>
+      </a>
+      <div class="pm-empresa">
+        <strong>{{ sesion.empresa()?.razonSocial ?? 'Tu empresa' }}</strong>
+      </div>
+      <nav class="pm-lista" aria-label="Módulos">
+        <ng-container *ngTemplateOutlet="acordeon; context: { pref: 'pm' }" />
+      </nav>
+      <div class="pm-pie">
+        @if (sesion.desdeGrupo()) {
+          <button type="button" class="opcion salir cambiar-empresa" (click)="sesion.volverAlGrupo()">
+            <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
+            <span class="texto">Cambiar de empresa</span>
+          </button>
+        }
+        <button type="button" class="opcion salir" (click)="sesion.salir()">
+          <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+          <span class="texto">Cerrar sesión</span>
+        </button>
+      </div>
+    </div>
+  }
 
   <div class="contenido">
     <header class="superior">
@@ -242,3 +231,42 @@
     <span class="material-symbols-outlined">devices</span> Cerrar en todos mis dispositivos
   </button>
 </mat-menu>
+
+<!-- Acordeón de módulos, compartido por el panel del riel y el cajón del celular -->
+<ng-template #acordeon let-pref="pref">
+  @for (seccion of secciones(); track seccion.titulo; let i = $index) {
+    @if (seccion.titulo) {
+      <button type="button" class="categoria" [class.abierta]="abierta(seccion)" (click)="alternar(seccion.titulo)"
+              [attr.aria-expanded]="abierta(seccion)" [attr.aria-controls]="pref + '-seccion-' + i">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
+        <span class="texto">{{ seccion.titulo }}</span>
+        @if (contadorDe(seccion)) {
+          <span class="contador">{{ contadorDe(seccion) }}</span>
+        }
+        <span class="material-symbols-outlined flecha" aria-hidden="true">expand_more</span>
+      </button>
+    }
+    <div class="cuerpo" [class.abierta]="abierta(seccion)" [id]="pref + '-seccion-' + i">
+      <div class="opciones" [class.plana]="!seccion.titulo">
+        @for (op of seccion.opciones; track op.ruta) {
+          @if (bloqueada(op)) {
+            <span class="opcion bloqueada" matTooltip="Módulo no contratado en tu plan" matTooltipPosition="right">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+              <span class="texto">{{ op.texto }}</span>
+              <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
+            </span>
+          } @else {
+            <a class="opcion" [routerLink]="op.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!op.exacta }"
+               (click)="cerrarPanel()">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+              <span class="texto">{{ op.texto }}</span>
+              @if (op.contador && contadores()[op.contador]) {
+                <span class="contador">{{ contadores()[op.contador] }}</span>
+              }
+            </a>
+          }
+        }
+      </div>
+    </div>
+  }
+</ng-template>

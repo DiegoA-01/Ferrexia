@@ -103,17 +103,18 @@ describe('Marco de la empresa: campana y menú', () => {
   });
 
   describe('menú por categorías (specs 011 y 013)', () => {
-    const titulos = () => [...html().querySelectorAll('nav .categoria .texto')].map(p => p.textContent?.trim());
-    const textos = () => [...html().querySelectorAll('nav .opcion .texto')].map(s => s.textContent?.trim());
-    const categoria = (t: string) => [...html().querySelectorAll<HTMLButtonElement>('nav .categoria')]
+    const titulos = () => [...html().querySelectorAll('.panel-modulos .categoria .texto')].map(p => p.textContent?.trim());
+    // solo las pantallas de categorías desplegadas (las plegadas siguen en el DOM, ocultas)
+    const textos = () => [...html().querySelectorAll('.panel-modulos nav .cuerpo.abierta .opcion .texto')].map(s => s.textContent?.trim());
+    const categoria = (t: string) => [...html().querySelectorAll<HTMLButtonElement>('.panel-modulos .categoria')]
       .find(b => b.querySelector('.texto')?.textContent?.trim() === t)!;
     const ir = async (url: string) => {
       await TestBed.inject(Router).navigateByUrl(url);
       fixture.detectChanges();
     };
 
-    // el menú con nombres es el riel expandido (spec 041)
-    beforeEach(() => { localStorage.removeItem('sc.menu.abiertas'); localStorage.setItem('sc.menu.riel', 'expandido'); });
+    // en escritorio el menú con nombres es el panel del riel (siempre está en el DOM, oculto con CSS)
+    beforeEach(() => localStorage.removeItem('sc.menu.abiertas'));
 
     it('el dueño ve las seis categorías con título e Inicio arriba sin título', () => {
       crear(['ADMIN_SISTEMA']);
@@ -148,7 +149,7 @@ describe('Marco de la empresa: campana y menú', () => {
       fixture.detectChanges();
       expect(textos()).toContain('Solicitudes');
       expect(textos()).not.toContain('Clientes');
-      expect(html().querySelectorAll('nav .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.panel-modulos .categoria[aria-expanded="true"]').length).toBe(1);
       expect(JSON.parse(localStorage.getItem('sc.menu.abiertas')!)).toEqual(['Compras']);
 
       categoria('Compras').click();
@@ -162,7 +163,7 @@ describe('Marco de la empresa: campana y menú', () => {
       categoria('Inventario').click();
       fixture.detectChanges();
       await ir('/app/clientes');
-      expect(html().querySelectorAll('nav .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.panel-modulos .categoria[aria-expanded="true"]').length).toBe(1);
       expect(categoria('Ventas').getAttribute('aria-expanded')).toBe('true');
       expect(categoria('Inventario').getAttribute('aria-expanded')).toBe('false');
     });
@@ -170,7 +171,7 @@ describe('Marco de la empresa: campana y menú', () => {
     it('si quedaron guardadas varias (de la regla vieja), abre solo una', () => {
       localStorage.setItem('sc.menu.abiertas', JSON.stringify(['Inventario', 'Compras']));
       crear(['CAJERO']);
-      expect(html().querySelectorAll('nav .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.panel-modulos .categoria[aria-expanded="true"]').length).toBe(1);
     });
 
     it('recupera las categorías guardadas al volver a entrar', () => {
@@ -179,14 +180,14 @@ describe('Marco de la empresa: campana y menú', () => {
       expect(textos()).toContain('Productos y stock');
     });
 
-    it('una categoría recogida muestra la suma de los contadores de sus pantallas', () => {
+    it('una categoría muestra la suma de los contadores de sus pantallas', () => {
       crear(['CAJERO']);
       c()['contadores'].set({ bajoMinimo: 3 });
       fixture.detectChanges();
       expect(categoria('Inventario').querySelector('.contador')?.textContent?.trim()).toBe('3');
       categoria('Inventario').click();
       fixture.detectChanges();
-      expect(categoria('Inventario').querySelector('.contador')).toBeNull();
+      expect(categoria('Inventario').querySelector('.contador')?.textContent?.trim()).toBe('3'); // el acordeón lo muestra siempre
     });
   });
 
@@ -207,7 +208,7 @@ describe('Marco de la empresa: campana y menú', () => {
       fixture.detectChanges();
       expect(html().querySelector('.lateral.riel')).not.toBeNull();
       expect(nombres()).toEqual(['Inicio', 'Ventas', 'Compras', 'Inventario', 'Reportes', 'Gestión humana', 'Gestión']);
-      expect(html().querySelector('nav .categoria')).toBeNull();
+      expect(html().querySelector('.lateral .categoria')).toBeNull();
     });
 
     it('el cajero no ve Gestión en el riel', () => {
@@ -244,40 +245,127 @@ describe('Marco de la empresa: campana y menú', () => {
       expect(inv.querySelector('.riel-insignia')?.textContent?.trim()).toBe('3');
     });
 
-    it('expandir muestra el menú con nombres y se recuerda; contraer vuelve al riel', () => {
-      crear(['CAJERO']);
-      html().querySelector<HTMLButtonElement>('.riel-pie .expandir')!.click();
-      fixture.detectChanges();
-      expect(html().querySelector('.lateral.riel')).toBeNull();
-      expect(html().querySelectorAll('nav .categoria').length).toBeGreaterThan(0);
-      expect(localStorage.getItem('sc.menu.riel')).toBe('expandido');
-
-      [...html().querySelectorAll<HTMLButtonElement>('.pie .opcion.salir')]
-        .find(b => b.textContent?.includes('Contraer'))!.click();
-      fixture.detectChanges();
-      expect(html().querySelector('.lateral.riel')).not.toBeNull();
-      expect(localStorage.getItem('sc.menu.riel')).toBe('riel');
-    });
-
-    it('al volver a entrar recuerda el riel expandido', () => {
+    it('no existe el botón "Expandir menú" en escritorio y se ignora la preferencia guardada', () => {
       localStorage.setItem('sc.menu.riel', 'expandido');
       crear(['CAJERO']);
-      expect(html().querySelector('.lateral.riel')).toBeNull();
-      expect(html().querySelectorAll('nav .categoria').length).toBeGreaterThan(0);
-    });
-
-    it('si el navegador no deja guardar, expandir igual funciona', () => {
-      crear(['CAJERO']);
-      const guardar = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('lleno'); });
-      html().querySelector<HTMLButtonElement>('.riel-pie .expandir')!.click();
-      fixture.detectChanges();
-      expect(html().querySelector('.lateral.riel')).toBeNull();
-      guardar.mockRestore();
+      expect(html().querySelector('.riel-pie .expandir')).toBeNull();
+      expect(html().textContent).not.toContain('Expandir');
+      expect(html().textContent).not.toContain('Contraer menú');
+      expect(html().querySelector('.lateral.riel')).not.toBeNull();
     });
 
     it('Cerrar sesión está al pie del riel con su nombre accesible', () => {
       crear(['CAJERO']);
       expect(html().querySelector('.riel-pie .salir')?.getAttribute('aria-label')).toBe('Cerrar sesión');
+    });
+
+    it('Inicio muestra el ícono home en el riel, aunque no tenga categoría propia', () => {
+      crear(['CAJERO']);
+      const inicio = items().find(i => i.getAttribute('aria-label') === 'Inicio')!;
+      expect(inicio.querySelector('.material-symbols-outlined')?.textContent?.trim()).toBe('home');
+    });
+
+    describe('panel de módulos al pasar por el logo', () => {
+      const logo = () => html().querySelector<HTMLElement>('.riel-logo')!;
+      const panel = () => html().querySelector<HTMLElement>('.panel-modulos')!;
+      const evento = (el: Element, tipo: string) => { el.dispatchEvent(new Event(tipo)); fixture.detectChanges(); };
+
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      it('cerrado al inicio; el cursor sobre el logo lo abre con todas las categorías y aria-expanded', () => {
+        crear(['CAJERO']);
+        expect(logo().getAttribute('aria-expanded')).toBe('false');
+        expect(panel().classList).not.toContain('abierto');
+        evento(logo(), 'mouseenter');
+        expect(logo().getAttribute('aria-expanded')).toBe('true');
+        expect(panel().classList).toContain('abierto');
+        const titulos = [...panel().querySelectorAll('.categoria .texto')].map(t => t.textContent?.trim());
+        expect(titulos).toContain('Ventas');
+        expect(titulos).toContain('Inventario');
+        expect(panel().querySelector('.opcion')?.textContent).toContain('Inicio');
+      });
+
+      it('abierto, el panel corre y compacta el contenido (no es overlay); al cerrarse vuelve', () => {
+        crear(['CAJERO']);
+        const marco = () => html().querySelector('.marco')!;
+        expect(marco().classList).not.toContain('panel-abierto');
+        evento(logo(), 'mouseenter');
+        expect(marco().classList).toContain('panel-abierto');
+        evento(html().querySelector('.lateral')!, 'mouseleave');
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(marco().classList).not.toContain('panel-abierto');
+      });
+
+      it('en el panel la categoría actual viene desplegada y las otras no; el clic despliega y pliega', async () => {
+        crear(['CAJERO']);
+        await ir('/app/clientes');
+        evento(logo(), 'mouseenter');
+        const cat = (t: string) => [...panel().querySelectorAll<HTMLButtonElement>('.categoria')]
+          .find(b => b.querySelector('.texto')?.textContent?.trim() === t)!;
+        const ids = (b: HTMLElement) => document.getElementById(b.getAttribute('aria-controls')!)!;
+        expect(cat('Ventas').getAttribute('aria-expanded')).toBe('true');
+        expect(cat('Compras').getAttribute('aria-expanded')).toBe('false');
+        expect(ids(cat('Compras')).classList).not.toContain('abierta');
+        cat('Compras').click();
+        fixture.detectChanges();
+        expect(cat('Compras').getAttribute('aria-expanded')).toBe('true');
+        expect(ids(cat('Compras')).classList).toContain('abierta');
+        expect(ids(cat('Compras')).textContent).toContain('Solicitudes');
+        cat('Compras').click();
+        fixture.detectChanges();
+        expect(cat('Compras').getAttribute('aria-expanded')).toBe('false');
+        expect(ids(cat('Compras')).classList).not.toContain('abierta');
+      });
+
+      it('el panel abierto muestra Cerrar sesión con su ícono y al pulsarlo cierra la sesión', () => {
+        crear(['CAJERO']);
+        const salir = vi.spyOn(c()['sesion'], 'salir');
+        evento(logo(), 'mouseenter');
+        const fila = panel().querySelector<HTMLButtonElement>('.pm-pie .salir')!;
+        expect(fila.textContent).toContain('Cerrar sesión');
+        expect(fila.querySelector('.material-symbols-outlined')?.textContent?.trim()).toBe('logout');
+        expect(panel().querySelector('.pm-pie .cambiar-empresa')).toBeNull();
+        fila.click();
+        expect(salir).toHaveBeenCalled();
+      });
+
+      it('el panel ofrece Cambiar de empresa si la sesión vino de un grupo', () => {
+        crear(['CAJERO'], true);
+        expect(panel().querySelector('.pm-pie .cambiar-empresa')?.textContent).toContain('Cambiar de empresa');
+      });
+
+      it('el foco del teclado en el logo lo abre', () => {
+        crear(['CAJERO']);
+        evento(logo(), 'focus');
+        expect(panel().classList).toContain('abierto');
+      });
+
+      it('al salir el cursor se cierra con retraso, y si vuelve a entrar al panel se mantiene', () => {
+        crear(['CAJERO']);
+        evento(logo(), 'mouseenter');
+        evento(html().querySelector('.lateral')!, 'mouseleave');
+        vi.advanceTimersByTime(100);
+        evento(panel(), 'mouseenter');
+        vi.advanceTimersByTime(500);
+        fixture.detectChanges();
+        expect(panel().classList).toContain('abierto');
+
+        evento(panel(), 'mouseleave');
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(panel().classList).not.toContain('abierto');
+        expect(logo().getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('Escape lo cierra', () => {
+        crear(['CAJERO']);
+        evento(logo(), 'mouseenter');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+        expect(panel().classList).not.toContain('abierto');
+      });
     });
 
     it('la barra superior muestra la empresa y el estado de la suscripción', () => {

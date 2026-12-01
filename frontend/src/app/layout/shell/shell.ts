@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -20,13 +21,10 @@ import { SesionService } from '../../core/sesion/sesion.service';
 /** Clave de {@code localStorage} con las categorías del menú que el usuario dejó abiertas. */
 const CLAVE_ABIERTAS = 'sc.menu.abiertas';
 
-/** Clave de {@code localStorage} con la preferencia del riel: {@code 'expandido'} o {@code 'riel'} (spec 041). */
-const CLAVE_RIEL = 'sc.menu.riel';
-
 /** Marco de la empresa: menú lateral según roles y módulos, buscador, notificaciones y usuario. */
 @Component({
   selector: 'sc-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, MatMenuModule, MatTooltipModule, FechaPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, MatMenuModule, MatTooltipModule, FechaPipe, NgTemplateOutlet],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
@@ -42,10 +40,8 @@ export class Shell implements OnInit {
   /** Pantalla angosta: el menú se vuelve un panel que se abre con el botón. */
   protected readonly movil = toSignal(inject(BreakpointObserver).observe('(max-width: 1023px)').pipe(map(r => r.matches)), { initialValue: false });
   protected readonly menuAbierto = signal(false);
-  /** Riel con nombres y pantallas (el menú de siempre) en lugar de solo íconos; se recuerda en el navegador (spec 041). */
-  protected readonly expandido = signal(this.leerExpandido());
-  /** El riel de íconos solo se ve en escritorio y cuando la persona no lo expandió. */
-  protected readonly modoRiel = computed(() => !this.movil() && !this.expandido());
+  /** El riel de íconos (con su panel de módulos) es el menú de escritorio; en celular es el cajón con nombres. */
+  protected readonly modoRiel = computed(() => !this.movil());
   protected readonly busqueda = signal('');
   protected readonly recientes = signal<Notificacion[]>([]);
   protected readonly contadores = signal<Record<string, number>>({});
@@ -82,32 +78,76 @@ export class Shell implements OnInit {
       .subscribe(e => {
         const url = (e as NavigationEnd).urlAfterRedirects;
         this.menuAbierto.set(false);
+        this.cerrarPanel();
         this.url.set(url);
         this.abrirLaDe(url);
       });
     this.abrirLaDe(this.router.url);
+    this.destruir.onDestroy(() => this.cancelarCierrePanel());
     this.notificaciones.contar();
     this.cargarContadores();
     this.cargarPendientes();
   }
 
-  /** Pasa del riel de íconos al menú con nombres y al revés, y lo recuerda. */
-  protected alternarRiel(): void {
-    this.expandido.update(v => !v);
-    try {
-      localStorage.setItem(CLAVE_RIEL, this.expandido() ? 'expandido' : 'riel');
-    } catch {
-      // sin almacenamiento: se pierde solo el recuerdo entre visitas
+  /** Panel desplegable con todos los módulos, que se abre al pasar el cursor por el logo del riel o al enfocarlo. */
+  protected readonly panelAbierto = signal(false);
+  private temporizadorPanel: ReturnType<typeof setTimeout> | null = null;
+
+  /** Abre el panel de módulos de inmediato y cancela un cierre pendiente. */
+  protected abrirPanel(): void {
+    this.cancelarCierrePanel();
+    this.panelAbierto.set(true);
+  }
+
+  /** Cancela el cierre pendiente: el cursor sigue sobre el riel o el panel. */
+  protected mantenerPanel(): void {
+    this.cancelarCierrePanel();
+  }
+
+  /** Programa el cierre del panel con un pequeño retraso para que no parpadee al cruzar del riel al panel. */
+  protected soltarPanel(): void {
+    this.cancelarCierrePanel();
+    this.temporizadorPanel = setTimeout(() => {
+      this.temporizadorPanel = null;
+      this.panelAbierto.set(false);
+    }, Shell.RETRASO_CIERRE_PANEL);
+  }
+
+  /**
+   * Cierra el panel cuando el foco sale del riel y del panel.
+   *
+   * @param evento pérdida de foco; {@code relatedTarget} es el elemento que lo recibe
+   */
+  protected alPerderFoco(evento: FocusEvent): void {
+    const destino = evento.relatedTarget as Element | null;
+    if (!destino?.closest?.('.lateral, .panel-modulos')) {
+      this.soltarPanel();
     }
   }
 
-  /** @return {@code true} si la preferencia guardada es el riel expandido (falso si no hay o no se puede leer) */
-  private leerExpandido(): boolean {
-    try {
-      return localStorage.getItem(CLAVE_RIEL) === 'expandido';
-    } catch {
-      return false;
+  /** Cierra el panel de inmediato (al elegir una pantalla o con Escape). */
+  @HostListener('document:keydown.escape')
+  protected cerrarPanel(): void {
+    this.cancelarCierrePanel();
+    this.panelAbierto.set(false);
+  }
+
+  private cancelarCierrePanel(): void {
+    if (this.temporizadorPanel !== null) {
+      clearTimeout(this.temporizadorPanel);
+      this.temporizadorPanel = null;
     }
+  }
+
+  /** Milisegundos que espera el panel antes de cerrarse al salir el cursor. */
+  private static readonly RETRASO_CIERRE_PANEL = 250;
+
+  /**
+   * @param seccion categoría del menú
+   * @return su ícono; Inicio (sin ícono propio) usa el de su única pantalla
+   */
+  protected iconoDe(seccion: SeccionMenu): string {
+    return seccion.icono ?? seccion.opciones[0]?.icono ?? 'home';
   }
 
   /**
