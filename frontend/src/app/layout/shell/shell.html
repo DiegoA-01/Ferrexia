@@ -1,4 +1,4 @@
-<div class="marco" [class.movil]="movil()" [class.con-riel]="modoRiel()">
+<div class="marco" [class.movil]="movil()" [class.con-riel]="modoRiel()" [class.panel-abierto]="modoRiel() && panelAbierto()">
   @if (movil() && menuAbierto()) {
     <div class="velo" (click)="menuAbierto.set(false)" aria-hidden="true"></div>
   }
@@ -64,41 +64,8 @@
       }
     </div>
 
-    <nav>
-      @for (seccion of secciones(); track seccion.titulo; let i = $index) {
-        @if (seccion.titulo) {
-          <button type="button" class="categoria" [class.abierta]="abierta(seccion)" (click)="alternar(seccion.titulo)"
-                  [attr.aria-expanded]="abierta(seccion)" [attr.aria-controls]="'menu-seccion-' + i">
-            <span class="material-symbols-outlined">{{ seccion.icono }}</span>
-            <span class="texto">{{ seccion.titulo }}</span>
-            @if (!abierta(seccion) && contadorDe(seccion)) {
-              <span class="contador">{{ contadorDe(seccion) }}</span>
-            }
-            <span class="material-symbols-outlined flecha" aria-hidden="true">expand_more</span>
-          </button>
-        }
-        @if (abierta(seccion)) {
-        <div class="opciones" [id]="'menu-seccion-' + i">
-        @for (op of seccion.opciones; track op.ruta) {
-          @if (bloqueada(op)) {
-            <span class="opcion bloqueada" matTooltip="Módulo no contratado en tu plan" matTooltipPosition="right">
-              <span class="material-symbols-outlined">{{ op.icono }}</span>
-              <span class="texto">{{ op.texto }}</span>
-              <span class="material-symbols-outlined candado">lock</span>
-            </span>
-          } @else {
-            <a class="opcion" [routerLink]="op.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!op.exacta }">
-              <span class="material-symbols-outlined">{{ op.icono }}</span>
-              <span class="texto">{{ op.texto }}</span>
-              @if (op.contador && contadores()[op.contador]) {
-                <span class="contador">{{ contadores()[op.contador] }}</span>
-              }
-            </a>
-          }
-        }
-        </div>
-        }
-      }
+    <nav aria-label="Módulos">
+      <ng-container *ngTemplateOutlet="acordeon; context: { pref: 'mn' }" />
     </nav>
 
     <div class="pie">
@@ -132,37 +99,9 @@
       <div class="pm-empresa">
         <strong>{{ sesion.empresa()?.razonSocial ?? 'Tu empresa' }}</strong>
       </div>
-      <div class="pm-lista">
-        @for (seccion of secciones(); track seccion.titulo) {
-          <div class="pm-categoria">
-            @if (seccion.titulo) {
-              <div class="pm-titulo">
-                <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
-                <span>{{ seccion.titulo }}</span>
-                @if (contadorDe(seccion)) { <span class="contador">{{ contadorDe(seccion) }}</span> }
-              </div>
-            }
-            @for (op of seccion.opciones; track op.ruta) {
-              @if (bloqueada(op)) {
-                <span class="pm-opcion bloqueada" matTooltip="Módulo no contratado en tu plan" matTooltipPosition="right">
-                  <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
-                  <span class="pm-texto">{{ op.texto }}</span>
-                  <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
-                </span>
-              } @else {
-                <a class="pm-opcion" [routerLink]="op.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!op.exacta }"
-                   (click)="cerrarPanel()">
-                  <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
-                  <span class="pm-texto">{{ op.texto }}</span>
-                  @if (op.contador && contadores()[op.contador]) {
-                    <span class="contador">{{ contadores()[op.contador] }}</span>
-                  }
-                </a>
-              }
-            }
-          </div>
-        }
-      </div>
+      <nav class="pm-lista" aria-label="Módulos">
+        <ng-container *ngTemplateOutlet="acordeon; context: { pref: 'pm' }" />
+      </nav>
     </div>
   }
 
@@ -290,3 +229,42 @@
     <span class="material-symbols-outlined">devices</span> Cerrar en todos mis dispositivos
   </button>
 </mat-menu>
+
+<!-- Acordeón de módulos, compartido por el panel del riel y el menú expandido -->
+<ng-template #acordeon let-pref="pref">
+  @for (seccion of secciones(); track seccion.titulo; let i = $index) {
+    @if (seccion.titulo) {
+      <button type="button" class="categoria" [class.abierta]="abierta(seccion)" (click)="alternar(seccion.titulo)"
+              [attr.aria-expanded]="abierta(seccion)" [attr.aria-controls]="pref + '-seccion-' + i">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
+        <span class="texto">{{ seccion.titulo }}</span>
+        @if (contadorDe(seccion)) {
+          <span class="contador">{{ contadorDe(seccion) }}</span>
+        }
+        <span class="material-symbols-outlined flecha" aria-hidden="true">expand_more</span>
+      </button>
+    }
+    <div class="cuerpo" [class.abierta]="abierta(seccion)" [id]="pref + '-seccion-' + i">
+      <div class="opciones" [class.plana]="!seccion.titulo">
+        @for (op of seccion.opciones; track op.ruta) {
+          @if (bloqueada(op)) {
+            <span class="opcion bloqueada" matTooltip="Módulo no contratado en tu plan" matTooltipPosition="right">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+              <span class="texto">{{ op.texto }}</span>
+              <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
+            </span>
+          } @else {
+            <a class="opcion" [routerLink]="op.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!op.exacta }"
+               (click)="cerrarPanel()">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+              <span class="texto">{{ op.texto }}</span>
+              @if (op.contador && contadores()[op.contador]) {
+                <span class="contador">{{ contadores()[op.contador] }}</span>
+              }
+            </a>
+          }
+        }
+      </div>
+    </div>
+  }
+</ng-template>

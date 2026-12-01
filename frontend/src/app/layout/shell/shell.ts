@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -26,7 +27,7 @@ const CLAVE_RIEL = 'sc.menu.riel';
 /** Marco de la empresa: menú lateral según roles y módulos, buscador, notificaciones y usuario. */
 @Component({
   selector: 'sc-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, MatMenuModule, MatTooltipModule, FechaPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, MatMenuModule, MatTooltipModule, FechaPipe, NgTemplateOutlet],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })

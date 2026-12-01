@@ -103,9 +103,10 @@ describe('Marco de la empresa: campana y menú', () => {
   });
 
   describe('menú por categorías (specs 011 y 013)', () => {
-    const titulos = () => [...html().querySelectorAll('nav .categoria .texto')].map(p => p.textContent?.trim());
-    const textos = () => [...html().querySelectorAll('nav .opcion .texto')].map(s => s.textContent?.trim());
-    const categoria = (t: string) => [...html().querySelectorAll<HTMLButtonElement>('nav .categoria')]
+    const titulos = () => [...html().querySelectorAll('.lateral .categoria .texto')].map(p => p.textContent?.trim());
+    // solo las pantallas de categorías desplegadas (las plegadas siguen en el DOM, ocultas)
+    const textos = () => [...html().querySelectorAll('.lateral nav .cuerpo.abierta .opcion .texto')].map(s => s.textContent?.trim());
+    const categoria = (t: string) => [...html().querySelectorAll<HTMLButtonElement>('.lateral .categoria')]
       .find(b => b.querySelector('.texto')?.textContent?.trim() === t)!;
     const ir = async (url: string) => {
       await TestBed.inject(Router).navigateByUrl(url);
@@ -148,7 +149,7 @@ describe('Marco de la empresa: campana y menú', () => {
       fixture.detectChanges();
       expect(textos()).toContain('Solicitudes');
       expect(textos()).not.toContain('Clientes');
-      expect(html().querySelectorAll('nav .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.lateral .categoria[aria-expanded="true"]').length).toBe(1);
       expect(JSON.parse(localStorage.getItem('sc.menu.abiertas')!)).toEqual(['Compras']);
 
       categoria('Compras').click();
@@ -162,7 +163,7 @@ describe('Marco de la empresa: campana y menú', () => {
       categoria('Inventario').click();
       fixture.detectChanges();
       await ir('/app/clientes');
-      expect(html().querySelectorAll('nav .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.lateral .categoria[aria-expanded="true"]').length).toBe(1);
       expect(categoria('Ventas').getAttribute('aria-expanded')).toBe('true');
       expect(categoria('Inventario').getAttribute('aria-expanded')).toBe('false');
     });
@@ -170,7 +171,7 @@ describe('Marco de la empresa: campana y menú', () => {
     it('si quedaron guardadas varias (de la regla vieja), abre solo una', () => {
       localStorage.setItem('sc.menu.abiertas', JSON.stringify(['Inventario', 'Compras']));
       crear(['CAJERO']);
-      expect(html().querySelectorAll('nav .categoria[aria-expanded="true"]').length).toBe(1);
+      expect(html().querySelectorAll('.lateral .categoria[aria-expanded="true"]').length).toBe(1);
     });
 
     it('recupera las categorías guardadas al volver a entrar', () => {
@@ -179,14 +180,14 @@ describe('Marco de la empresa: campana y menú', () => {
       expect(textos()).toContain('Productos y stock');
     });
 
-    it('una categoría recogida muestra la suma de los contadores de sus pantallas', () => {
+    it('una categoría muestra la suma de los contadores de sus pantallas', () => {
       crear(['CAJERO']);
       c()['contadores'].set({ bajoMinimo: 3 });
       fixture.detectChanges();
       expect(categoria('Inventario').querySelector('.contador')?.textContent?.trim()).toBe('3');
       categoria('Inventario').click();
       fixture.detectChanges();
-      expect(categoria('Inventario').querySelector('.contador')).toBeNull();
+      expect(categoria('Inventario').querySelector('.contador')?.textContent?.trim()).toBe('3'); // el acordeón lo muestra siempre
     });
   });
 
@@ -207,7 +208,7 @@ describe('Marco de la empresa: campana y menú', () => {
       fixture.detectChanges();
       expect(html().querySelector('.lateral.riel')).not.toBeNull();
       expect(nombres()).toEqual(['Inicio', 'Ventas', 'Compras', 'Inventario', 'Reportes', 'Gestión humana', 'Gestión']);
-      expect(html().querySelector('nav .categoria')).toBeNull();
+      expect(html().querySelector('.lateral .categoria')).toBeNull();
     });
 
     it('el cajero no ve Gestión en el riel', () => {
@@ -249,7 +250,7 @@ describe('Marco de la empresa: campana y menú', () => {
       html().querySelector<HTMLButtonElement>('.riel-pie .expandir')!.click();
       fixture.detectChanges();
       expect(html().querySelector('.lateral.riel')).toBeNull();
-      expect(html().querySelectorAll('nav .categoria').length).toBeGreaterThan(0);
+      expect(html().querySelectorAll('.lateral .categoria').length).toBeGreaterThan(0);
       expect(localStorage.getItem('sc.menu.riel')).toBe('expandido');
 
       [...html().querySelectorAll<HTMLButtonElement>('.pie .opcion.salir')]
@@ -263,7 +264,7 @@ describe('Marco de la empresa: campana y menú', () => {
       localStorage.setItem('sc.menu.riel', 'expandido');
       crear(['CAJERO']);
       expect(html().querySelector('.lateral.riel')).toBeNull();
-      expect(html().querySelectorAll('nav .categoria').length).toBeGreaterThan(0);
+      expect(html().querySelectorAll('.lateral .categoria').length).toBeGreaterThan(0);
     });
 
     it('si el navegador no deja guardar, expandir igual funciona', () => {
@@ -301,10 +302,43 @@ describe('Marco de la empresa: campana y menú', () => {
         evento(logo(), 'mouseenter');
         expect(logo().getAttribute('aria-expanded')).toBe('true');
         expect(panel().classList).toContain('abierto');
-        const titulos = [...panel().querySelectorAll('.pm-titulo span:nth-child(2)')].map(t => t.textContent?.trim());
+        const titulos = [...panel().querySelectorAll('.categoria .texto')].map(t => t.textContent?.trim());
         expect(titulos).toContain('Ventas');
         expect(titulos).toContain('Inventario');
-        expect(panel().querySelector('.pm-opcion')?.textContent).toContain('Inicio');
+        expect(panel().querySelector('.opcion')?.textContent).toContain('Inicio');
+      });
+
+      it('abierto, el panel corre y compacta el contenido (no es overlay); al cerrarse vuelve', () => {
+        crear(['CAJERO']);
+        const marco = () => html().querySelector('.marco')!;
+        expect(marco().classList).not.toContain('panel-abierto');
+        evento(logo(), 'mouseenter');
+        expect(marco().classList).toContain('panel-abierto');
+        evento(html().querySelector('.lateral')!, 'mouseleave');
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(marco().classList).not.toContain('panel-abierto');
+      });
+
+      it('en el panel la categoría actual viene desplegada y las otras no; el clic despliega y pliega', async () => {
+        crear(['CAJERO']);
+        await ir('/app/clientes');
+        evento(logo(), 'mouseenter');
+        const cat = (t: string) => [...panel().querySelectorAll<HTMLButtonElement>('.categoria')]
+          .find(b => b.querySelector('.texto')?.textContent?.trim() === t)!;
+        const ids = (b: HTMLElement) => document.getElementById(b.getAttribute('aria-controls')!)!;
+        expect(cat('Ventas').getAttribute('aria-expanded')).toBe('true');
+        expect(cat('Compras').getAttribute('aria-expanded')).toBe('false');
+        expect(ids(cat('Compras')).classList).not.toContain('abierta');
+        cat('Compras').click();
+        fixture.detectChanges();
+        expect(cat('Compras').getAttribute('aria-expanded')).toBe('true');
+        expect(ids(cat('Compras')).classList).toContain('abierta');
+        expect(ids(cat('Compras')).textContent).toContain('Solicitudes');
+        cat('Compras').click();
+        fixture.detectChanges();
+        expect(cat('Compras').getAttribute('aria-expanded')).toBe('false');
+        expect(ids(cat('Compras')).classList).not.toContain('abierta');
       });
 
       it('el foco del teclado en el logo lo abre', () => {

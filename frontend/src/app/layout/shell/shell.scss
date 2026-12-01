@@ -2,8 +2,11 @@
 
 .marco {
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
+  // El panel abierto ocupa su ancho en el flujo: empuja y compacta el contenido, igual que el menú expandido fijo
   &.con-riel { grid-template-columns: 76px minmax(0, 1fr); }
+  &.con-riel.panel-abierto { grid-template-columns: 280px minmax(0, 1fr); }
+  transition: grid-template-columns .2s ease;
   gap: 20px;
   min-height: 100vh;
   padding: 16px;
@@ -50,7 +53,13 @@
   &:hover, &:focus-visible { background: rgb(255 255 255 / 8%); color: #fff; }
   &.abierta { color: #fff; .flecha { transform: rotate(180deg); } }
 }
-.opciones { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; }
+// Acordeón: el cuerpo se pliega animando la altura (0fr a 1fr); plegado queda oculto y fuera del foco del teclado
+.cuerpo {
+  display: grid; grid-template-rows: 0fr; visibility: hidden;
+  transition: grid-template-rows .2s ease, visibility 0s linear .2s;
+  &.abierta { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+}
+.opciones { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; min-height: 0; overflow: hidden; &.plana { padding-left: 0; } }
 
 .opcion {
   display: flex; align-items: center; gap: 12px;
@@ -179,6 +188,7 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
 .lateral.riel {
   align-items: center; gap: 10px; padding: 14px 0; border-radius: 28px;
   background: #26221f; box-shadow: 0 20px 40px rgb(38 34 31 / 30%);
+  width: 76px; // fijo: al crecer la columna por el panel, el riel no se estira
 }
 .riel-logo {
   display: grid; flex: none; width: 48px; height: 48px; border-radius: 14px; overflow: hidden; background: #d93a0b;
@@ -204,12 +214,13 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
   background: #f5b13d; color: #2b1d00; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
 }
 
-// ---- Panel desplegable con todos los módulos (sobre el riel, sin empujar la página)
+// ---- Panel desplegable con todos los módulos: ocupa el lugar del riel y empuja el contenido (columna del marco a 280 px)
 .panel-modulos {
-  position: fixed; z-index: 40; top: 16px; left: 16px; bottom: 16px; width: 300px;
+  position: fixed; z-index: 40; top: 16px; left: 16px; bottom: 16px; width: 280px;
   display: flex; flex-direction: column; gap: 8px; padding: 18px 14px;
   border-radius: 28px; color: #fff; background: #26221f; box-shadow: 0 24px 56px rgb(38 34 31 / 40%);
-  overflow-y: auto; scrollbar-width: thin;
+  overflow-y: auto; scrollbar-width: none; // se desplaza, sin barra visible
+  &::-webkit-scrollbar { display: none; }
   opacity: 0; visibility: hidden; transform: translateX(-16px); pointer-events: none;
   transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
   &.abierto { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
@@ -217,19 +228,7 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
 .pm-marca { display: flex; align-items: center; gap: 10px; padding: 2px 8px 6px; color: #fff; text-decoration: none; font-weight: 700; font-size: 19px;
   &:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 10px; } }
 .pm-empresa { padding: 0 8px 8px; font-size: 13px; color: rgb(255 255 255 / 65%); border-bottom: 1px solid rgb(255 255 255 / 12%); }
-.pm-lista { display: flex; flex-direction: column; gap: 10px; }
-.pm-categoria { display: flex; flex-direction: column; gap: 2px; }
-.pm-titulo { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgb(255 255 255 / 60%);
-  span:nth-child(2) { flex: 1; }
-  .material-symbols-outlined { font-size: 20px; } }
-.pm-opcion { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 12px; color: rgb(255 255 255 / 88%); text-decoration: none; font-size: 14.5px;
-  transition: background .15s, color .15s;
-  .pm-texto { flex: 1; }
-  .material-symbols-outlined { font-size: 20px; }
-  &:hover { background: rgb(255 255 255 / 10%); }
-  &:focus-visible { outline: 3px solid #fff; outline-offset: -2px; }
-  &.activa { color: #fff; background: #d93a0b; box-shadow: 0 6px 16px rgb(217 58 11 / 35%); }
-  &.bloqueada { color: rgb(255 255 255 / 38%); cursor: not-allowed; &:hover { background: transparent; } } }
+.pm-lista { display: flex; flex-direction: column; gap: 2px; }
 
 // ---- Gestos y movimiento (CSS puro)
 .icono-boton { transition: background .15s, transform .15s; &:hover { background: #ece6e2; transform: translateY(-1px); } }
@@ -238,7 +237,8 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
 .riel-logo { transition: transform .15s, box-shadow .15s; &:hover { transform: scale(1.05); box-shadow: 0 6px 16px rgb(217 58 11 / 40%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel-modulos { transition: none; transform: none; }
-  .icono-boton, .usuario, .riel-item, .riel-logo, .pestana, .opcion, .categoria, .pm-opcion { transition: none; }
+  .marco, .panel-modulos, .cuerpo, .categoria .flecha { transition: none; }
+  .panel-modulos { transform: none; }
+  .icono-boton, .usuario, .riel-item, .riel-logo, .pestana, .opcion, .categoria { transition: none; }
   .riel-item:hover, .riel-logo:hover, .icono-boton:hover { transform: none; }
 }
