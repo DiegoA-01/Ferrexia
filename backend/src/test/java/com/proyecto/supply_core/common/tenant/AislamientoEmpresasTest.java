@@ -3210,6 +3210,35 @@ class AislamientoEmpresasTest {
                     .andExpect(jsonPath("$.estado").value("APROBADO"))
                     .andExpect(jsonPath("$.aprobadoPor").exists());
 
+            // D23: el Dueño aprueba su propio turno, con observación, y queda como autoaprobación en auditoría
+            String insertarCerrado = "INSERT INTO turno_caja (empresa_id, caja_id, cajero_usuario_id, estado, base_apertura, cerrado_en, "
+                    + "contado_efectivo, contado_otros, esperado_efectivo, esperado_otros, diferencia, diferencias, requiere_aprobacion) "
+                    + "VALUES (?, ?, ?, 'CERRADO', 0, NOW(), 0, '{}', 5000, '{}', -5000, '{\"EFECTIVO\":-5000}', 1)";
+            jdbc.update(insertarCerrado, empresaA, cajaId, usuarioA);
+            long turnoDueno = jdbc.queryForObject("SELECT MAX(id) FROM turno_caja WHERE empresa_id = ? AND cajero_usuario_id = ?",
+                    Long.class, empresaA, usuarioA);
+            mvc.perform(post("/api/turnos/" + turnoDueno + "/aprobar").header(HttpHeaders.AUTHORIZATION, duenoA)
+                            .contentType(json).content("{\"explicacion\":\"\"}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(post("/api/turnos/" + turnoDueno + "/aprobar").header(HttpHeaders.AUTHORIZATION, duenoA)
+                            .contentType(json).content("{\"explicacion\":\"Faltó registrar un gasto de caja menor\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("APROBADO"));
+            assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? AND accion = 'TURNO_APROBAR' "
+                    + "AND detalle LIKE '%autoaprobación del dueño%'", Integer.class, empresaA) == 1);
+            // quien no es Dueño sigue sin aprobar lo suyo
+            jdbc.update(insertarCerrado, empresaA, cajaId, usuarioA2);
+            long turnoSup = jdbc.queryForObject("SELECT MAX(id) FROM turno_caja WHERE empresa_id = ? AND cajero_usuario_id = ?",
+                    Long.class, empresaA, usuarioA2);
+            mvc.perform(post("/api/turnos/" + turnoSup + "/aprobar").header(HttpHeaders.AUTHORIZATION,
+                            token(empresaA, usuarioA2, "SUPERVISOR_VENTAS")).contentType(json).content(aprobar))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("APRUEBA_LO_SUYO"));
+            // el Dueño aprobando el turno de otro: como siempre, sin marca de autoaprobación
+            mvc.perform(post("/api/turnos/" + turnoSup + "/aprobar").header(HttpHeaders.AUTHORIZATION, duenoA)
+                            .contentType(json).content(aprobar))
+                    .andExpect(status().isOk());
+            assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? AND accion = 'TURNO_APROBAR' "
+                    + "AND detalle LIKE '%autoaprobación del dueño%'", Integer.class, empresaA) == 1);
+
             // nada cruza de empresa: ni la caja, ni el turno, ni autorizar sobre un turno ajeno
             String duenoB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
             mvc.perform(get("/api/cajas").header(HttpHeaders.AUTHORIZATION, duenoB))

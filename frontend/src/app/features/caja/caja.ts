@@ -121,6 +121,15 @@ export class CajasTurnos implements OnInit {
     });
   }
 
+  /**
+   * @param t turno abierto en la ventana
+   * @returns si es el turno de la sesión y quien la usa es el Dueño (D23: puede aprobarlo como autoaprobación)
+   */
+  protected esPropio(t: Turno): boolean {
+    const yo = this.sesion.usuario()?.id;
+    return yo != null && t.cajeroId === yo && this.sesion.tieneRol(['ADMIN_SISTEMA']);
+  }
+
   protected aprobar(): void {
     const d = this.detalle();
     const texto = this.explicacion().trim();
