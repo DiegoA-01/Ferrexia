@@ -68,7 +68,7 @@
   transition: background .15s;
   .texto { flex: 1; }
   &:hover { background: rgb(255 255 255 / 8%); }
-  &.activa { color: #fff; background: linear-gradient(180deg, #f06a3c, #e04a17); box-shadow: 0 6px 16px rgb(217 58 11 / 35%); }
+  &.activa { color: #fff; background: linear-gradient(180deg, #f06a3c, #e04a17); box-shadow: 0 6px 16px rgb(217 58 11 / 40%), inset 0 1px 0 rgb(255 255 255 / 25%); }
   &.bloqueada { color: rgb(255 255 255 / 38%); cursor: not-allowed; }
   &.salir { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 }
@@ -205,7 +205,7 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
   .material-symbols-outlined { font-size: 24px; }
   &:hover { background: rgb(255 255 255 / 10%); color: #fff; }
   &:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  &.activa { background: #d93a0b; color: #fff; box-shadow: 0 6px 16px rgb(217 58 11 / 35%); }
+  &.activa { background: #d93a0b; color: #fff; box-shadow: 0 6px 16px rgb(217 58 11 / 40%), inset 0 1px 0 rgb(255 255 255 / 25%); }
   &.bloqueada { color: rgb(214 207 202 / 40%); cursor: not-allowed; &:hover { background: transparent; color: rgb(214 207 202 / 40%); } }
   .candado { position: absolute; right: 4px; bottom: 4px; font-size: 14px; }
 }
@@ -227,9 +227,41 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
 }
 .pm-marca { display: flex; align-items: center; gap: 10px; padding: 2px 8px 6px; color: #fff; text-decoration: none; font-weight: 700; font-size: 19px;
   &:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 10px; } }
-.pm-empresa { padding: 0 8px 8px; font-size: 13px; color: rgb(255 255 255 / 65%); border-bottom: 1px solid rgb(255 255 255 / 12%); }
+.pm-empresa { padding: 0 8px 8px; font-size: 13px; color: rgb(255 255 255 / 65%); border-bottom: 1px solid rgb(255 255 255 / 10%); }
 .pm-lista { display: flex; flex-direction: column; gap: 2px; }
-.pm-pie { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 12%); }
+.pm-pie { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 10%); }
+
+// ---- Vidrio líquido: riel y panel comparten fondo translúcido, borde de luz y reflejo.
+// Sin soporte de backdrop-filter queda el oscuro sólido de arriba. El fondo es algo más opaco (.86/.82) para
+// mantener 4.5:1 del texto gris claro sobre el fondo claro de la app.
+.lateral.riel, .panel-modulos {
+  border: 1px solid rgb(255 255 255 / 18%);
+  // Reflejo arriba a la izquierda y brillo en diagonal, como un cristal curvo
+  &::before {
+    content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+    background:
+      radial-gradient(140% 60% at 0% 0%, rgb(255 255 255 / 24%) 0%, transparent 55%),
+      linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 7%) 46%, transparent 54%),
+      radial-gradient(120% 50% at 100% 100%, rgb(255 140 100 / 14%) 0%, transparent 60%);
+  }
+  > * { position: relative; z-index: 1; }
+}
+.lateral.riel { box-shadow: 0 20px 50px rgb(38 34 31 / 30%), inset 0 1px 0 rgb(255 255 255 / 32%), inset 0 -1px 0 rgb(255 255 255 / 6%), inset 0 0 0 1px rgb(255 255 255 / 6%); }
+.panel-modulos { box-shadow: 0 24px 56px rgb(38 34 31 / 34%), inset 0 1px 0 rgb(255 255 255 / 32%), inset 0 -1px 0 rgb(255 255 255 / 6%), inset 0 0 0 1px rgb(255 255 255 / 6%); }
+.panel-modulos .opcion:hover, .panel-modulos .categoria:hover { background: rgb(255 255 255 / 10%); }
+.panel-modulos .opcion { transition: background .2s ease; }
+// Con el fondo más translúcido, el texto gris sube a 82% de blanco para seguir legible
+.panel-modulos .pm-empresa, .panel-modulos .opcion:not(.activa), .panel-modulos .categoria { color: rgb(255 255 255 / 82%); }
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lateral.riel, .panel-modulos {
+    background: linear-gradient(160deg, rgb(58 48 42 / 70%), rgb(30 26 23 / 64%));
+    -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lateral.riel, .panel-modulos { background: #26221f; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 
 // ---- Gestos y movimiento (CSS puro)
 .icono-boton { transition: background .15s, transform .15s; &:hover { background: #ece6e2; transform: translateY(-1px); } }
