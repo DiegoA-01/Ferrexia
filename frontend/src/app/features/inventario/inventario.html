@@ -13,7 +13,7 @@
         <a class="boton" routerLink="/app/inventario/movimientos"><span class="material-symbols-outlined">swap_horiz</span> Movimientos y bodegas</a>
         <button type="button" class="boton" (click)="exportar()"><span class="material-symbols-outlined">download</span> Exportar Excel</button>
         <button type="button" class="boton" (click)="exportarPorCorreo()"><span class="material-symbols-outlined">mail</span> Enviarme el Excel</button>
-        @if (esAdminCompras()) {
+        @if (puedeGestionar()) {
           <a class="boton" routerLink="/app/configuracion/importacion"><span class="material-symbols-outlined">upload</span> Importar desde Excel</a>
           <button type="button" class="boton" (click)="abrir('inactivos')">Inactivos</button>
           <button type="button" class="boton primario" (click)="abrir('nuevo')"><span class="material-symbols-outlined">add</span> Nuevo producto</button>
@@ -209,7 +209,7 @@
       <table class="tabla">
         <thead>
           <tr><th>Producto</th><th class="oculto-movil">Categoría</th><th class="oculto-movil">Stock vs. máximo</th><th class="num">Stock</th><th class="num">Mínimo</th>
-            @if (resumen()) { <th class="num">Valor</th> }<th>Estado</th>@if (esAdminCompras()) { <th></th> }</tr>
+            @if (resumen()) { <th class="num">Valor</th> }<th>Estado</th>@if (puedeGestionar()) { <th></th> }</tr>
         </thead>
         <tbody>
           @for (f of filasVisibles(); track f.productoId) {
@@ -228,7 +228,7 @@
               <td class="num">{{ f.esAgrupador ? '—' : (f.stockMinimo | numero) }}</td>
               @if (resumen()) { <td class="num">{{ f.esAgrupador ? '—' : (f.valor | pesos) }}</td> }
               <td><span class="chip" [class]="'chip ' + estado(f).tono">{{ estado(f).texto }}</span></td>
-              @if (esAdminCompras()) {
+              @if (puedeGestionar()) {
                 <td class="num"><div class="fila fin">
                   <button type="button" class="boton chico" (click)="editar(f)">Editar</button>
                   <button type="button" class="boton chico peligro" (click)="desactivar(f)">Desactivar</button>

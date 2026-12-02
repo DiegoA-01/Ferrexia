@@ -48,7 +48,7 @@ export class Inventario implements OnInit {
   protected readonly inactivos = signal<Producto[] | null>(null);
 
   protected readonly conReporte = computed(() => this.sesion.tieneRol(['AUDITOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'ADMINISTRATIVO', 'ALMACENISTA']) && this.sesion.tieneModulo('REPORTES'));
-  protected readonly esAdminCompras = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeGestionar = computed(() => this.sesion.tienePermiso('PRODUCTO_GESTIONAR') && !this.sesion.soloLectura());
   protected readonly esSolicitante = computed(() => this.sesion.tieneRol(['SOLICITANTE']) && !this.sesion.soloLectura());
   protected readonly porReponer = computed(() => this.sugerencias().filter(s => !s.yaCubierto && (s.cantidadSugerida ?? 0) > 0));
   protected readonly totalBajo = computed(() => this.resumen()?.bajoMinimo ?? this.filas()?.filter(f => f.bajoMinimo && !f.esAgrupador).length ?? 0);

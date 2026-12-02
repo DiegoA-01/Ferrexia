@@ -71,6 +71,16 @@ decisiones y se aprueban antes de escribir el plan.
 | [039-pedido-varios-productos](039-pedido-varios-productos/spec.md) | 4 | Pedido interno con varios productos y buscador de productos con lista desplegable (Pedidos y Movimientos) | `feature/pedido-varios-productos` | 038 | Persona 1 | Hecha (V62); falta revisión en Docker |
 | [040-tablero-nuevo](040-tablero-nuevo/spec.md) | 4 | Tablero nuevo en Reportes: medidor de meta diaria, ventas por hora o día con filtro por medio, compras e inventario y panel de pendientes | `feature/tablero-nuevo` | 009, 034, 036 | Persona 1 | Hecha (V63); falta revisión en Docker |
 | [041-riel-y-barra](041-riel-y-barra/spec.md) | 4 | Menú en riel de íconos y barra superior en píldora en toda la app | `feature/riel-y-barra` | 011, 014, 017, 040 | Persona 1 | Hecha (sin migración); falta revisión en Docker |
+| [043-productos-agiles](043-productos-agiles/spec.md) | 5 | Productos: buscador, 20 por página desde el servidor, editar arreglado, ventana flotante, código opcional, sin fecha del costo al crear | `feature/productos-agiles` | 001, 026, 028 | por asignar | Propuesta (reunión 3) |
+| [044-categorias](044-categorias/spec.md) | 5 | Apartado de categorías: crear sin producto, renombrar, desactivar y conteo de productos | `feature/categorias` | 001, 026 | por asignar | Propuesta (reunión 3) |
+| [045-presentaciones-por-producto](045-presentaciones-por-producto/spec.md) | 5 | Presentaciones por producto (caja de N) y valor por unidad calculado | `feature/presentaciones` | 001, 029, 042 | por asignar | Propuesta (reunión 3) |
+| [046-eliminar-productos-proveedores](046-eliminar-productos-proveedores/spec.md) | 5 | Eliminar productos y proveedores sin perder el historial (borrado lógico) | `feature/eliminar-sin-perder-historial` | 001, 031 | por asignar | Propuesta (reunión 3) |
+| [047-permisos-por-modulo](047-permisos-por-modulo/spec.md) | 5 | Permisos: "Todos" por módulo en roles y por persona | `feature/permisos-por-modulo` | 022 | por asignar | Propuesta (reunión 3) |
+| [048-cajas-del-dueno](048-cajas-del-dueno/spec.md) | 5 | Cerrar cualquier turno y operar cajas abiertas con permiso (por defecto el Dueño) | `feature/cerrar-cualquier-turno` | 003, 021, 023, 025 | por asignar | Propuesta (reunión 3) |
+| [049-reporte-anulados](049-reporte-anulados/spec.md) | 5 | Reporte de ventas anuladas con filtros de fecha, persona y motivo | `feature/reporte-anulados` | 019, 029, 034 | por asignar | Propuesta (reunión 3) |
+| [050-dueno-aprueba-su-solicitud](050-dueno-aprueba-su-solicitud/spec.md) | 5 | El Dueño aprueba su propia solicitud como autoaprobación | `feature/dueno-aprueba-su-solicitud` | 033 | por asignar | Propuesta (reunión 3) |
+| [051-cotizaciones-y-avisos-al-proveedor](051-cotizaciones-y-avisos-al-proveedor/spec.md) | 5 | Flujo de cotizaciones revisado y avisos al proveedor (invitación, cancelación, adjudicación) | `feature/cotizaciones-avisos` | 031, 033 | por asignar | Propuesta (reunión 3) |
+| [052-lexico](052-lexico/spec.md) | 5 | Léxico de indicadores, balances y títulos con glosario | `fix/lexico-indicadores` | 009, 019, 034, 040 | por asignar | Propuesta (reunión 3) |
 
 Al terminar la 006 el negocio ya puede **vender y cuadrar caja**. De la 007 en adelante se suman crédito, márgenes y
 control fino.
@@ -106,6 +116,14 @@ referencias cruzadas; catálogos de proveedor en PDF leídos con IA; correo real
 | D22 | ¿Cómo se pasa de un pedido interno a una compra? | Botón "Crear solicitud" en el pedido (con `PEDIDO_INTERNO_GESTIONAR`): formulario prellenado, la solicitud queda a nombre de quien pulsa, el pedido sin producto elige uno del catálogo, y el pedido se cierra solo con la recepción total (vuelve a Pendiente si la solicitud se rechaza o cancela). | Tomada (2026-11-30) | 038 |
 | D23 | ¿Quién aprueba la diferencia del turno del Dueño? (revisa la regla "nadie aprueba lo suyo" de la 003) | El Dueño (`ADMIN_SISTEMA`) aprueba la diferencia de su propio turno con observación obligatoria; queda en auditoría como autoaprobación. Los demás siguen sin poder aprobar lo suyo. | Tomada (2026-11-30, pedida por el dueño del negocio) | 003 |
 | D24 | ¿El Dueño necesita el PIN de otro supervisor para sus propias acciones de caja? (revisa la regla "nadie autoriza lo suyo" de la 006) | No: si la sesión es el Dueño (`ADMIN_SISTEMA`), las acciones que piden supervisor (anular, devolver, cambiar pago, retiros y gastos, descuentos sobre el límite) se hacen sin pedir PIN y quedan en auditoría como autorizadas por el Dueño. Los demás siguen necesitando el PIN de otro supervisor. | Tomada (2026-12-01, pedida por el dueño del negocio) | 006 |
+| D25 | ¿Qué permisos tiene el Dueño? | Todos los del catálogo (V64), salvo `PORTAL_PROVEEDOR`. Las reglas de control siguen: nadie aprueba su propia solicitud; las excepciones del Dueño son D23, D24 y D30. Toda migración que cree un permiso nuevo debe dárselo también a ADMIN_SISTEMA. |
+| D26 | ¿Cómo se arma el código de un producto creado sin código? (043) | Prefijo de 3 letras de la categoría + consecutivo de 4 cifras por empresa (CON-0001); si choca se toma el siguiente. | Recomendada | 043 |
+| D27 | ¿Las cajas, bolsas y paquetes son por producto o unidades comunes? (045) | Por producto: cada producto define sus presentaciones con su cantidad y código de barras; las unidades comunes (UND, KG, M) no cambian. | Recomendada | 045 |
+| D28 | ¿Eliminar borra de verdad? (046) | No: borrado lógico. Desaparece de listas, búsquedas y documentos nuevos; el historial lo sigue mostrando; el Dueño puede restaurar. No se elimina con stock ni con documentos abiertos. | Recomendada | 046 |
+| D29 | ¿Quién cierra turnos que no son suyos? (048) | Quien tenga el permiso nuevo "Cerrar y operar turnos de otros" (`TURNO_OPERAR_AJENO`) cierra el turno que sea y registra movimientos en cajas abiertas; por defecto solo el Dueño; el Administrador no lo tiene por defecto y se le puede dar. | Tomada (2026-12-01) | 048 |
+| D30 | ¿El Dueño puede aprobar su propia solicitud? (revisa D25) (050) | Sí: si el Dueño hace la solicitud, la aprueba él mismo, como autoaprobación con observación y registro en la auditoría (igual que D23); los demás siguen sin aprobar lo suyo. | Tomada (2026-12-01) | 050 |
+| D31 | ¿Qué avisos le llegan al proveedor? (051) | Correo y texto para WhatsApp al invitarlo (ya existe), al cancelar la RFQ o su solicitud (el enlace deja de servir) y al adjudicar (ganó / no seleccionado). | Recomendada | 051 |
+| D32 | ¿Qué léxico se corrige? (052) | El de indicadores, balances y títulos (tablero, reportes, caja y ventas), con un glosario único; ver la tabla de la spec 052. | Tomada (2026-12-01) | 052 |
 
 Una decisión **Recomendada** pasa a **Tomada** cuando la aprueba el equipo; se anota aquí antes de aprobar la spec.
 
@@ -149,7 +167,8 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | V61 | `feature/pedido-crear-solicitud` | Compras y el Dueño gestionan y cancelan solicitudes (spec 038) |
 | V62 | `feature/pedido-varios-productos` | Líneas del pedido interno (spec 039) |
 | V63 | `feature/tablero-nuevo` | Meta de ventas diaria de la empresa (spec 040) |
-| V64 en adelante | libre | Se reserva al empezar cada spec |
+| V64 | `fix/dueno-productos` | El Dueño (ADMIN_SISTEMA) tiene todos los permisos del catálogo (D25); el Administrador suma `PRODUCTO_GESTIONAR` |
+| V65 en adelante | libre | Se reserva al empezar cada spec |
 
 **Numeración propuesta en los planes 018 a 035 (no es reserva):** V41 (020), V42 (021), V43 y V44 (022), V45 (023),
 V46 (025), V47 (026), V48 (028), V49 (029), V50 (030), V51 (031), V52 (032), V53 (033), V54 (035). Las specs 018, 019,

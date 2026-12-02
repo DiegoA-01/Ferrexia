@@ -9,6 +9,8 @@ endpoint y rol por rol.
 Cómo se armó: en cada controlador, los endpoints con el mismo conjunto de roles forman un permiso. Así un código
 nunca mezcla dos conjuntos de roles distintos y la equivalencia es exacta. 97 permisos, 259 pares rol-permiso.
 
+
+> **Dueño: todos los permisos (V64, D25).** Desde la V64 el Dueño (`ADMIN_SISTEMA`) tiene todos los permisos del catálogo, salvo `PORTAL_PROVEEDOR`. Las columnas de roles de abajo muestran el reparto original; para el Dueño léase "todos". El Administrador solo suma `PRODUCTO_GESTIONAR`. Toda migración que cree un permiso debe dárselo también a ADMIN_SISTEMA.
 ## Plantillas (decisión D18)
 
 Los 12 roles de siempre quedan como **plantillas del sistema** (`rol.empresa_id` NULL, `es_plantilla`), con el mismo
@@ -104,7 +106,7 @@ Después se sumaron `CAJA_RETIRO_SIN_PIN`, `CAJA_GASTO_SIN_PIN` y `CAJA_INGRESO_
 | `DESPACHO_GESTIONAR` | Crear y confirmar despachos | Bodega | DespachoController |
 | `DESPACHO_VER` | Ver despachos | Admin. compras, Bodega, Contador/Auditor, Compras | DespachoController |
 | `INVENTARIO_MOVER` | Registrar movimientos de inventario | Bodega | InventarioController |
-| `PRODUCTO_GESTIONAR` | Crear y editar productos | Admin. compras | ProductoCargaController, ProductoController, ProductoSedeController |
+| `PRODUCTO_GESTIONAR` | Crear y editar productos | Admin. compras, Dueño (V64), Administrador (V64) | ProductoCargaController, ProductoController, ProductoSedeController |
 | `TRASLADO_GRUPO_ENVIAR` | Enviar y anular traslados de mercancía a otra empresa del grupo (spec 035) | Dueño, Administrador, Bodega | TrasladoGrupoController |
 | `TRASLADO_GRUPO_RECIBIR` | Recibir traslados de mercancía enviados por otra empresa del grupo (spec 035) | Dueño, Administrador, Bodega | TrasladoGrupoController |
 

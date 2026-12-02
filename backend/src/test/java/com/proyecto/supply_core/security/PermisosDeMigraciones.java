@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Lee de las migraciones V43, V44, V47, V48, V51, V52, V53, V55, V56, V57, V59 y V61 qué permisos recibe cada plantilla del sistema (spec 022). Lo usan las pruebas que no
+ * Lee de las migraciones V43, V44, V47, V48, V51, V52, V53, V55, V56, V57, V59, V61 y V64 qué permisos recibe cada plantilla del sistema (spec 022). Lo usan las pruebas que no
  * tienen base de datos ({@code @WebMvcTest} y las de servicios con Mockito) para que el acceso sea el mismo que en
  * producción.
  */
@@ -23,8 +23,10 @@ public final class PermisosDeMigraciones {
         "/db/migration/V53__domicilios.sql", "/db/migration/V55__solicitud_proveedor.sql",
         "/db/migration/V56__permiso_reporte_margen.sql", "/db/migration/V57__grupo_empresas.sql",
         "/db/migration/V59__pedido_interno_gestionar_dueno.sql",
-        "/db/migration/V61__solicitudes_compras_dueno.sql" };
+        "/db/migration/V61__solicitudes_compras_dueno.sql",
+        "/db/migration/V64__dueno_todos_los_permisos.sql" };
     private static final Pattern PAR = Pattern.compile("\\('([A-Z_]+)', '([A-Z_]+)'\\)");
+    private static final Pattern CODIGO_PERMISO = Pattern.compile("\\('([A-Z_]+)', '");
     private static Map<String, Set<String>> porRol;
 
     /** Clase de utilidades: no se instancia. */
@@ -46,13 +48,39 @@ public final class PermisosDeMigraciones {
                     mapa.computeIfAbsent(m.group(1), k -> new HashSet<>()).add(m.group(2));
                 }
             }
-            // V44: Administrador = Dueño sin editar los datos de la empresa
+            // V44: Administrador = Dueño (antes de V64) sin editar los datos de la empresa
             Set<String> administrador = new HashSet<>(mapa.get("ADMIN_SISTEMA"));
             administrador.remove("EMPRESA_GESTIONAR");
+            administrador.add("PRODUCTO_GESTIONAR"); // V64
             mapa.put("ADMINISTRADOR", administrador);
+            // V64 (D25): el Dueño tiene todos los permisos del catálogo, menos PORTAL_PROVEEDOR
+            Set<String> catalogo = new HashSet<>();
+            Matcher c = CODIGO_PERMISO.matcher(sqlDePermisos());
+            while (c.find()) {
+                catalogo.add(c.group(1));
+            }
+            catalogo.remove("PORTAL_PROVEEDOR");
+            mapa.get("ADMIN_SISTEMA").addAll(catalogo);
             porRol = Map.copyOf(mapa);
         }
         return porRol;
+    }
+
+    /**
+     * @return las sentencias {@code INSERT INTO permiso} de las migraciones (el catálogo de permisos)
+     */
+    private static String sqlDePermisos() {
+        StringBuilder todo = new StringBuilder();
+        for (String migracion : MIGRACIONES) {
+            String sql = leer(migracion);
+            int desde = sql.indexOf("INSERT INTO permiso ");
+            while (desde >= 0) {
+                int hasta = sql.indexOf(";", desde);
+                todo.append(sql, desde, hasta).append('\n');
+                desde = sql.indexOf("INSERT INTO permiso ", hasta);
+            }
+        }
+        return todo.toString();
     }
 
     /**
