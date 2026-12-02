@@ -1,13 +1,12 @@
 # Ferrexia (antes Supply-Core) — Progreso
 
-> **Última actualización: 2026-12-02.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó como
-> histórico). Estado: **specs 000 a 041 mezcladas en `develop`** (`beaa03c`, PR #68), con los arreglos de permisos del
-> Dueño (V59, V61, V64, D23, D25), el riel de íconos con vidrio y el estilo suave en toda la app. **Abierto: PR #66**
-> (D24, el Dueño sin PIN de supervisor). **Propuestas de la reunión 3: specs 043 a 052** (D26 a D32), por aprobar y
-> asignar. Migraciones: 64 (V1 a V64), **próxima V65**.
-> Pruebas (`develop`): backend 1074 en verde (1 omitida, Gemini en vivo); frontend 458; e2e con 5 pruebas en el CI
-> (corre con "reducir movimiento" desde el PR #65).
-> **Manda la sección 9.** Las secciones 0 a 8 se dejan como historia.
+> **Última actualización: 2026-12-02 (cierre del día).** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia`
+> (Supply-Core quedó como histórico). Estado: **specs 000 a 041 más 043, 044, 047, 048 y 050 mezcladas en `develop`**
+> (`1d928ce`, PR #75), con D24 (el Dueño sin PIN) y la revisión en Docker de 043, 044, 047 y 048. **Hecha sin mezclar:
+> 049** (rama `feature/reporte-anulados`). **Faltan de la reunión 3:** 045, 046 y 051 (por tomar D27, D28 y D31) y 052.
+> Migraciones: 65 (V1 a V65), **próxima V66**.
+> Pruebas (`develop`): backend 1104 en verde (1 omitida, Gemini en vivo); frontend 498; e2e con 5 pruebas en el CI.
+> **Manda la sección 10.** Las secciones 0 a 9 se dejan como historia.
 
 > Estado al 2026-11-19 (historia): **Ventas y Caja en construcción por specs: hechas la 000 (CI), 001 (catálogo de venta), 002 (clientes) y 003 (cajas y turnos); sigue la 004, la venta (ver sección 7)**. Antes: frontend completo (fases 0 a 8), stack de Docker e informe de compras para el dueño (V25). Antes: **pasos 0 a 18, 18-a a 18-d, SaaS fase 2 y SaaS fase 3 completos + 11-bis (despachos) + giro a SaaS multiempresa: seguridad de sesión (V16), aislamiento por empresa (V17), recepción con calidad (V18), factura con cruce de tres vías (V19) y presupuesto por centro de costo (V20), contratos con orden directa (V21), delegación con SLA de aprobación (V22), reorden sugerida con carga masiva por Excel (sin migración), consola de plataforma con planes y módulos (V23), seguridad restante de SaaS 3: sesiones que se cortan, recuperación de clave y MFA de administradores (V24), exportación a Excel y PDF con archivos legibles, y cruce de totales de la IA con Gemini como proveedor de lectura (sin migración)**.
 > **796 pruebas del backend en verde** (1 omitida: la prueba en vivo contra Gemini), Javadoc sin advertencias (`doclint=all`), 33 migraciones Flyway (próxima V34); **166 pruebas del frontend** (Vitest, 29 archivos). CI con GitHub Actions en cada PR (spec 000), con la zona horaria de Bogotá. Specs de ventas en `agents/specs/`: 000 a 003 hechas. Al 2026-11-17 eran 714 pruebas del backend y 24 migraciones.
@@ -778,7 +777,7 @@ No queda ninguna decisión abierta en `agents/specs/README.md` (D1 a D21 tomadas
 - **Registros del CI:** GitHub no muestra los registros sin sesión; para ver un fallo hay que abrir el job desde el
   navegador del usuario o reproducirlo en Docker.
 
-## 9. Ferrexia: estado al 2026-12-02 y plan a futuro (esta sección manda sobre las anteriores)
+## 9. Ferrexia: estado al 2026-12-02 por la mañana y plan a futuro (historia; manda la sección 10)
 
 ### Repositorio
 - `develop` en `beaa03c` (PR #68). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
@@ -869,3 +868,88 @@ un turno a quien lo abrió (`TurnoService.java:404`) y no existe un permiso para
 - **Docker con una rama a medias:** si la web se construye desde una rama y la API desde otra, pantallas como Pedidos
   internos fallan (formatos distintos); reconstruir las dos desde `develop` tras mezclar.
 - **Permisos nuevos en la sesión:** tras una migración que da permisos, la persona debe cerrar sesión y volver a entrar.
+
+## 10. Ferrexia: estado al 2026-12-02 (cierre del día) y lo que falta (esta sección manda sobre las anteriores)
+
+### Repositorio
+- `develop` en `1d928ce` (PR #75). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
+- **Abierto:** rama `feature/reporte-anulados` (spec 049, commit `e8c1e46`), subida y sin mezclar. No choca con nada.
+- Se cierran sin mezclar: `feature/pedidos-formulario` (obsoleta) y las ramas locales ya mezcladas.
+
+### Hecho el 2026-12-02 (PR #66 y #69 a #75)
+| Cambio | Qué quedó | Migración | PR |
+|---|---|---|---|
+| D24 | El Dueño no pide PIN de supervisor en sus propias acciones (anular, movimientos de caja…); queda auditado como "autorizado por el dueño (él mismo)" | — | #66 |
+| PROGRESS | Sección 9 (estado y plan del 2026-12-02 por la mañana) | — | #69 |
+| 048 | Permiso `TURNO_OPERAR_AJENO` ("Cerrar y operar turnos de otros"), solo del Dueño por defecto y solo él basta: cierra cualquier turno contando el efectivo y registra retiros, gastos e ingresos en cajas abiertas; pestaña "Cajas abiertas" en Cajas y turnos; "cerrado por" en los turnos (`turno_caja.cerrado_por_usuario_id`); aviso al cajero en Mi turno (`GET /api/turnos/ultimo-cerrado`); auditoría con `turnoAjeno=true` | V65 | #70 |
+| 047 | Interruptor "Todos" por módulo en roles propios y en permisos por persona, con estado a medias | — | #71 |
+| 043 | Productos: buscador (código, nombre y código de barras), 20 por página desde el servidor, crear y editar en la ventana de vidrio, **"Editar" arreglado** (4 causas: formulario fuera de la vista, límites más estrictos que el servidor, categoría o unidad inactiva, fecha del costo reenviada), código automático **D26** (prefijo de 3 letras de la categoría + consecutivo por empresa, `CER-0022`), alta sin fecha del costo, filtro `bajoMinimo` en el servidor | — | #72 |
+| 044 | Inventario › Categorías: lista con productos activos, buscador, crear y renombrar en la ventana de vidrio; no se desactiva una categoría con productos activos (409 `CATEGORIA_CON_PRODUCTOS`) | — | #73 |
+| Revisión | 043, 044, 047 y 048 revisadas en Docker; tipos de la API regenerados (`esquema.ts`) | — | #74 |
+| 050 | El Dueño decide su propia solicitud de compra con observación obligatoria (400 `OBSERVACION_AUTOAPROBACION` sin ella); auditoría `autoaprobacion=true` (o `autodecision=true` al devolver o rechazar); le aparece en sus pendientes con el aviso "Es tuya"; los demás siguen con 403 (D30) | — | #75 |
+| 049 | Reportes › Anulaciones: por fecha de anulación, filtros rápidos y por caja, cajero, quién anuló y sede; quién anuló, quién autorizó (PIN), motivo, mismo turno o turno cerrado; totales y por persona; detalle en ventana de vidrio; Excel y PDF; permiso `REPORTE_VENTAS_DUENO` | — | sin PR (rama subida) |
+
+Decisiones tomadas hoy: **D24** (Dueño sin PIN), **D26** (código automático con prefijo de categoría). D29, D30 y D32
+venían tomadas. Siguen "Recomendadas": **D27** (045), **D28** (046) y **D31** (051).
+
+Pruebas en `develop` (con la 050): backend 1104 en verde (1 omitida, Gemini en vivo); frontend 498. La 049 suma 6 en el
+backend y 6 en el frontend. Migraciones: 65 (V1 a V65), **próxima V66**.
+
+### Estado de las specs de la reunión 3
+| Spec | Estado |
+|---|---|
+| 043 productos ágiles | Hecha, revisada en Docker |
+| 044 categorías | Hecha, revisada en Docker |
+| 045 presentaciones por producto | Propuesta: falta tomar **D27** |
+| 046 eliminar productos y proveedores | Propuesta: falta tomar **D28** |
+| 047 permisos "Todos" por módulo | Hecha, revisada en Docker |
+| 048 cerrar y operar turnos de otros | Hecha, revisada en Docker (ver pendientes) |
+| 049 reporte de anulados | Hecha en su rama, falta PR, revisión en Docker y tipos |
+| 050 el Dueño aprueba su solicitud | Mezclada (#75), falta revisión en Docker y marcarla en el índice |
+| 051 cotizaciones y avisos al proveedor | Propuesta: falta tomar **D31** |
+| 052 léxico de indicadores | Propuesta, lista para aprobar (D32 tomada) |
+
+### Qué falta, en orden
+1. **Mezclar la 049** (`feature/reporte-anulados`).
+2. **Revisión en Docker de la 049 y la 050**: reconstruir el stack desde `develop`, probar el reporte con filtros y
+   exportación, y que el Dueño apruebe una solicitud suya con observación; regenerar tipos (`npm run api:tipos`) y
+   marcarlas en el índice (`agents/specs/README.md`).
+3. **Pendientes chicos de la 048 y la 044** (un PR de ajustes):
+   - Probar en pantalla el aviso de Mi turno con la cuenta del cajero (falta su clave en el archivo local).
+   - En Turnos, con pantalla angosta, "· cerrado por" queda separado del nombre.
+   - "Nueva categoría" no pone el cursor en el nombre al abrir.
+   - Productos: "Sobre el máximo" filtra solo la página visible; un producto general y sus variantes pueden quedar en
+     páginas distintas; sin reintento automático si dos altas simultáneas generan el mismo código (responde 409).
+4. **Specs que siguen:** 052 (lista); tomar D28 y hacer la 046; tomar D27 y hacer la 045; tomar D31 y hacer la 051.
+5. **Spec nueva: pantallas y servidor por permiso** (el análisis del 2026-12-01 en la sección 9): las ~75 decisiones de
+   pantalla con `tieneRol` literal, precios por `PRECIO_GESTIONAR`, un permiso de descuento sin tope, centro de costo por
+   `SOLICITUD_GESTIONAR`, D23 por permiso y avisos a quien tiene el permiso. Ya puede ir (la 047 está hecha).
+6. **Cerrar lo heredado:** 023 a 027 (revisión en Docker, aprobar la 025, decidir la unidad de la 026) y la revisión en
+   Docker de 028 a 032 y 034 a 041 (`agents/revision-docker-2026-11-27.md`).
+7. **Siguen abiertos:** paso 19 del backend (SMTP real y dejar de registrar los cuerpos de correo, archivos por empresa,
+   `permisos.sql`, OWASP, HTTPS, copias de seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y
+   anthropic-java 3 (con su spec) y mezclar `develop` en `main`.
+
+**Reglas vigentes:** toda migración que cree un permiso nuevo se lo da también a `ADMIN_SISTEMA` (D25). Las excepciones
+del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo se opera con `TURNO_OPERAR_AJENO` (D29).
+
+### Entorno local de DiegoA-01 (2026-12-02, cierre)
+- Copia local en `develop`. Stack `ferrexia` en el 8088 **detenido** (`docker compose stop`, con los datos), con la
+  V65 aplicada pero sin la 050 ni la 049 (se construyó antes de mezclarlas). La base local `supply_core` también tiene
+  la V65 (el backend local se arrancó para regenerar los tipos).
+- Datos de prueba que dejó la revisión en la demo de Docker: el turno de yehiron cerrado por el Dueño (con un retiro de
+  $10.000), el Cable 12 AWG con mínimo 6, el producto `CER-0022` y la categoría inactiva "Prueba 044 renombrada".
+- El segundo factor del Dueño de la demo se puede calcular desde su llave del archivo local de cuentas (script TOTP en
+  la carpeta temporal de la sesión); no se sube.
+- Se puede borrar la copia aparte `.claude/worktrees/agent-a0ca16d7bbca6c98a` y las ramas locales ya mezcladas.
+- `backend/mvnw.cmd` sigue modificado solo por el fin de línea: no se sube.
+
+### Trampas nuevas de este día
+- **No usar `git stash`** en esta copia: `backend/mvnw.cmd` (modificado por el fin de línea) hace fallar el `stash pop`.
+- **Regenerar tipos:** `npm run api:tipos` lee `http://localhost:8080/v3/api-docs`; en Docker el backend no publica
+  puerto y Swagger está apagado, así que hay que arrancar el backend local (`./mvnw -o spring-boot:run`) y apagarlo al
+  terminar (queda escuchando en el 8080 aunque se detenga la tarea).
+- **Índice de specs y ramas en paralelo:** dos ramas que cambian filas vecinas de `agents/specs/README.md` chocan al
+  mezclar; actualizar el índice en una sola rama (o después de mezclar).
+- En Cajas y turnos › Turnos el filtro "Solo diferencias por aprobar" viene marcado: para ver un turno cerrado sin
+  diferencia hay que quitarlo.
