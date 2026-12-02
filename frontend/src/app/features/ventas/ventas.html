@@ -73,7 +73,7 @@
                     @if (pidiendoPin()) {
                       <sc-autorizacion-pin accion="ANULAR_VENTA" [turnoId]="miTurno()!.id!" [referenciaId]="d.id!" (autorizado)="autorizado($event.token)" (cancelado)="pidiendoPin.set(false)" />
                     } @else {
-                      <div class="fila"><button type="button" class="boton primario" [disabled]="motivo().trim().length < 5 || enviando()" (click)="pidiendoPin.set(true)">Anular (pide PIN)</button>
+                      <div class="fila"><button type="button" class="boton primario" [disabled]="motivo().trim().length < 5 || enviando()" (click)="pidiendoPin.set(true)">{{ esDueno() ? 'Anular' : 'Anular (pide PIN)' }}</button>
                         <button type="button" class="boton" (click)="correccion.set(null)">Cancelar</button></div>
                     }
                   </div>
@@ -116,7 +116,7 @@
                     @if (pidiendoPin()) {
                       <sc-autorizacion-pin accion="DEVOLUCION" [turnoId]="miTurno()!.id!" [referenciaId]="d.id!" (autorizado)="autorizado($event.token)" (cancelado)="pidiendoPin.set(false)" />
                     } @else {
-                      <div class="fila"><button type="button" class="boton primario" [disabled]="!totalDevolucionValido() || enviando()" (click)="pidiendoPin.set(true)">Registrar devolución (pide PIN)</button>
+                      <div class="fila"><button type="button" class="boton primario" [disabled]="!totalDevolucionValido() || enviando()" (click)="pidiendoPin.set(true)">{{ esDueno() ? 'Registrar devolución' : 'Registrar devolución (pide PIN)' }}</button>
                         <button type="button" class="boton" (click)="correccion.set(null)">Cancelar</button></div>
                     }
                   </div>

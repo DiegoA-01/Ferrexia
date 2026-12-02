@@ -1,8 +1,9 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { AccionAutorizada } from '../../core/api/modelos';
 import { CajaService } from '../../core/servicios/caja.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 
 /** Texto de cada acción que se autoriza. */
@@ -21,6 +22,10 @@ const ACCIONES: Record<AccionAutorizada, string> = {
   selector: 'sc-autorizacion-pin',
   imports: [FormsModule],
   template: `
+    @if (esDueno) {
+      <p class="autorizacion sin-margen" role="status"><span class="material-symbols-outlined">verified_user</span>
+        Como dueño, lo autorizas tú.</p>
+    } @else {
     <form class="autorizacion" (ngSubmit)="enviar()" autocomplete="off">
       <p class="sin-margen"><span class="material-symbols-outlined">lock</span>
         Un supervisor debe autorizar {{ texto() }}. Nadie autoriza lo suyo.</p>
@@ -36,6 +41,7 @@ const ACCIONES: Record<AccionAutorizada, string> = {
         <button type="button" class="boton" (click)="cancelado.emit()">Cancelar</button>
       </div>
     </form>
+    }
   `,
   styles: `
     .autorizacion { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--sc-borde); border-radius: 12px; background: #fffaf3; }
@@ -43,9 +49,13 @@ const ACCIONES: Record<AccionAutorizada, string> = {
     .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
   `,
 })
-export class AutorizacionPin {
+export class AutorizacionPin implements OnInit {
   private readonly caja = inject(CajaService);
   private readonly avisos = inject(Avisos);
+  private readonly sesion = inject(SesionService);
+
+  /** D24: el Dueño (ADMIN_SISTEMA) no escribe PIN; el servidor lo registra como autorizado por él mismo. */
+  protected readonly esDueno = this.sesion.usuario()?.roles?.includes('ADMIN_SISTEMA') ?? false;
 
   readonly accion = input.required<AccionAutorizada>();
   readonly turnoId = input.required<number>();
@@ -57,6 +67,13 @@ export class AutorizacionPin {
   protected readonly correo = signal('');
   protected readonly pin = signal('');
   protected readonly enviando = signal(false);
+
+  /** Con sesión de Dueño entrega enseguida un permiso vacío: el servidor no pide PIN y audita al Dueño. */
+  ngOnInit(): void {
+    if (this.esDueno) {
+      queueMicrotask(() => this.autorizado.emit({ token: '', supervisor: 'Dueño' }));
+    }
+  }
 
   protected texto(): string {
     return ACCIONES[this.accion()];

@@ -666,11 +666,11 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
       this.avisos.ok('Escribe la dirección y el teléfono del domicilio.');
       return;
     }
-    if (c.requiereAutorizacionDescuento && !this.tokenDescuento()) {
+    if (c.requiereAutorizacionDescuento && this.tokenDescuento() === null) {
       this.pin.set('DESCUENTO');
       return;
     }
-    if (c.requiereAutorizacionPrecio && !this.tokenPrecio()) {
+    if (c.requiereAutorizacionPrecio && this.tokenPrecio() === null) {
       this.pin.set('PRECIO_BAJO_MINIMO');
       return;
     }

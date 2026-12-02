@@ -232,3 +232,35 @@ describe('Autorización con PIN', () => {
     backend.verify();
   });
 });
+
+describe('Autorización con PIN según el rol (D24)', () => {
+  /** @param roles roles de la sesión */
+  const crear = (roles: string[]) => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+      { provide: SesionService, useValue: { usuario: signal({ id: 7, roles }) } }] });
+    const f = TestBed.createComponent(AutorizacionPin);
+    f.componentRef.setInput('accion', 'ANULAR_VENTA');
+    f.componentRef.setInput('turnoId', 9);
+    const emitidos: { token: string; supervisor: string }[] = [];
+    (f.componentInstance.autorizado as any).subscribe((v: { token: string; supervisor: string }) => emitidos.push(v));
+    f.detectChanges();
+    return { f, emitidos, el: f.nativeElement as HTMLElement };
+  };
+
+  it('el dueño no ve correo ni PIN y entrega la autorización vacía sin llamar al servidor', async () => {
+    const { el, emitidos } = crear(['ADMIN_SISTEMA']);
+    await Promise.resolve();
+    expect(el.querySelector('#ap-pin')).toBeNull();
+    expect(el.textContent).toContain('Como dueño, lo autorizas tú.');
+    expect(emitidos).toEqual([{ token: '', supervisor: 'Dueño' }]);
+    TestBed.inject(HttpTestingController).expectNone('/api/autorizaciones');
+  });
+
+  it('otro rol sigue viendo el PIN y no autoriza solo', async () => {
+    const { el, emitidos } = crear(['CAJERO']);
+    await Promise.resolve();
+    expect(el.querySelector('#ap-pin')).not.toBeNull();
+    expect(el.textContent).toContain('Nadie autoriza lo suyo');
+    expect(emitidos).toEqual([]);
+  });
+});
