@@ -38,3 +38,16 @@ Rama `feature/productos-agiles`, sacada de `develop`. Sin migración.
 - Frontend: buscador y páginas mandan `texto`, `page` y `size=20`; editar un producto guardado envía el `PUT` y muestra lo
   que falta si algo es inválido; el alta no tiene fecha del costo; crear sin código no lo envía.
 - Backend: `GET /api/productos` limita `size` (máximo 100) para que nadie pida toda la tabla.
+
+## Ajustes durante la implementación (2026-12-02)
+- `GET /api/productos` suma el filtro `bajoMinimo` para paginar "Solo bajo el mínimo" en el servidor.
+- Editar conserva la categoría o la unidad del producto aunque estén inactivas; solo exige que estén activas si se
+  cambian a otra (antes `ProductoUpdateRequest` lo rechazaba con 400 aunque no cambiaran).
+- La fecha del costo ya no se envía al editar: la fija el alta y la actualizan las recepciones.
+- El código repetido al crear sigue siendo 400 (`@CodigoProductoUnico`, con detalles); el 409 `CODIGO_DUPLICADO` es el
+  de editar.
+- Causa de "Editar no funciona": el formulario se abría fuera de la vista, la pantalla validaba más estricto que el
+  servidor (código 40/50, nombre 150/200) sin avisar, y la categoría o unidad inactiva dejaba el select en blanco y el
+  servidor respondía 400.
+- Queda pendiente: "Sobre el máximo" sigue filtrando solo la página visible; sin reintento automático si dos altas
+  simultáneas generan el mismo código (responde 409).

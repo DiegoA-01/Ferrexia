@@ -118,12 +118,15 @@ describe('Variantes de producto', () => {
     f.detectChanges();
     backend.expectOne(r => r.url === '/api/categorias').flush([]);
     backend.expectOne(r => r.url.includes('sugerencias') || r.url.includes('reorden')).flush([]);
-    backend.expectOne(r => r.url === '/api/reportes/inventario').flush({ productos: 2, bajoMinimo: 0, valorTotal: 0, items: [
-      { productoId: 50, codigo: 'TD', nombre: 'Tornillo drywall', stock: 13, esAgrupador: true },
-      { productoId: 51, codigo: 'TD-1', nombre: 'Tornillo drywall · 1"', stock: 8, stockMinimo: 1, agrupadorId: 50 },
-      { productoId: 52, codigo: 'TD-2', nombre: 'Tornillo drywall · 2"', stock: 5, stockMinimo: 1, agrupadorId: 50 },
-      { productoId: 60, codigo: 'P-1', nombre: 'Cable', stock: 3, stockMinimo: 1 },
-    ] });
+    backend.expectOne(r => r.url === '/api/reportes/inventario').flush({ productos: 2, bajoMinimo: 0, valorTotal: 0, items: [] });
+    // spec 043: la lista sale del servidor por páginas (el reporte solo trae totales y valores)
+    const producto = (id: number, codigo: string, nombre: string, extra: object) => ({ id, codigo, nombre, stockTotal: 1, stockMinimo: 1, esAgrupador: false, ...extra });
+    backend.expectOne(r => r.url === '/api/productos').flush({ contenido: [
+      producto(50, 'TD', 'Tornillo drywall', { esAgrupador: true }),
+      producto(51, 'TD-1', 'Tornillo drywall · 1"', { agrupadorId: 50 }),
+      producto(52, 'TD-2', 'Tornillo drywall · 2"', { agrupadorId: 50 }),
+      producto(60, 'P-1', 'Cable', {}),
+    ], pagina: 0, tamano: 20, totalElementos: 4, totalPaginas: 1 });
     f.detectChanges();
     expect(c['filasVisibles']().map((x: { codigo: string }) => x.codigo)).toEqual(['TD', 'P-1']);
     expect((f.nativeElement as HTMLElement).textContent).toContain('2 variantes');

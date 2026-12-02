@@ -116,7 +116,7 @@ public class ProductoService {
     /**
      * Lista productos con filtros opcionales y su stock total.
      *
-     * @param texto       coincidencia en código o nombre
+     * @param texto       coincidencia en código, nombre o código de barras
      * @param categoriaId categoría
      * @param activo      estado
      * @param pageable    página y orden (solo campos de {@link #CAMPOS_ORDENABLES})
@@ -131,7 +131,7 @@ public class ProductoService {
     /**
      * Lista productos con filtros opcionales y su stock total.
      *
-     * @param texto       coincidencia en código o nombre
+     * @param texto       coincidencia en código, nombre o código de barras
      * @param categoriaId categoría
      * @param activo      estado
      * @param agrupadores {@code false} deja fuera los productos generales con variantes (selectores, spec 028)
@@ -142,8 +142,26 @@ public class ProductoService {
     @Transactional(readOnly = true)
     public PageResponse<ProductoResponse> buscar(String texto, Long categoriaId, Boolean activo, Boolean agrupadores,
             Pageable pageable) {
+        return buscar(texto, categoriaId, activo, agrupadores, null, pageable);
+    }
+
+    /**
+     * Lista productos con filtros opcionales y su stock total (spec 043: también solo los que están bajo el mínimo).
+     *
+     * @param texto       coincidencia en código, nombre o código de barras
+     * @param categoriaId categoría
+     * @param activo      estado
+     * @param agrupadores {@code false} deja fuera los productos generales con variantes (selectores, spec 028)
+     * @param bajoMinimo  {@code true} deja solo los activos bajo su stock mínimo
+     * @param pageable    página y orden (solo campos de {@link #CAMPOS_ORDENABLES})
+     * @return página de productos
+     * @throws ParametroInvalidoException si se pide ordenar por un campo no permitido
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ProductoResponse> buscar(String texto, Long categoriaId, Boolean activo, Boolean agrupadores,
+            Boolean bajoMinimo, Pageable pageable) {
         String filtro = (texto == null || texto.isBlank()) ? null : texto.trim();
-        Page<Producto> pagina = productoRepository.buscar(filtro, categoriaId, activo, agrupadores,
+        Page<Producto> pagina = productoRepository.buscar(filtro, categoriaId, activo, agrupadores, bajoMinimo,
                 Ordenamiento.validar(pageable, CAMPOS_ORDENABLES));
         Map<Long, BigDecimal> totales = totales(pagina.getContent());
         return PageResponse.of(pagina, p -> ProductoResponse.of(p, totales.getOrDefault(p.getId(), cero())));
@@ -183,14 +201,17 @@ public class ProductoService {
     @Transactional
     public ProductoResponse crear(ProductoRequest req) {
         Producto p = new Producto();
-        p.setCodigo(normalizarCodigo(req.codigo()));
+        CategoriaProducto categoriaNueva = categoria(req.categoriaId());
+        // spec 043 (D26): sin código, el sistema lo arma con el prefijo de la categoría y un consecutivo por empresa
+        p.setCodigo(req.codigo() == null || req.codigo().isBlank() ? generarCodigo(categoriaNueva)
+                : normalizarCodigo(req.codigo()));
         if (req.tarifaImpuestoId() != null) {
             p.setTarifaImpuesto(tarifa(req.tarifaImpuestoId()));
         } else if (tarifaRepository != null) {
             // como en la migración V29: sin elegir, los productos nuevos arrancan con IVA 19 %
             tarifaRepository.findByCodigo("IVA19").ifPresent(p::setTarifaImpuesto);
         }
-        aplicar(p, req.nombre(), req.descripcion(), categoria(req.categoriaId()), unidad(req.unidadMedidaId()),
+        aplicar(p, req.nombre(), req.descripcion(), categoriaNueva, unidad(req.unidadMedidaId()),
                 req.stockMinimo(), req.stockMaximo(), req.costoReferencia());
         if (req.proveedorReferenciaId() != null) {
             p.setProveedorReferencia(proveedor(req.proveedorReferenciaId()));
@@ -248,8 +269,8 @@ public class ProductoService {
         }
         String antes = describir(p);
         p.setCodigo(codigo);
-        aplicar(p, req.nombre(), req.descripcion(), categoria(req.categoriaId()),
-                cambiaUnidad ? unidad(req.unidadMedidaId()) : p.getUnidadMedida(),
+        aplicar(p, req.nombre(), req.descripcion(), categoriaParaEditar(p, req.categoriaId()),
+                cambiaUnidad ? unidadActiva(req.unidadMedidaId()) : p.getUnidadMedida(),
                 req.stockMinimo(), req.stockMaximo(), req.costoReferencia());
         // spec 026: impuesto, proveedor y fecha del costo; lo que no se envía no cambia
         if (req.tarifaImpuestoId() != null) {
@@ -465,6 +486,74 @@ public class ProductoService {
      */
     private UnidadMedida unidad(Long id) {
         return unidadRepository.findById(id).orElseThrow(() -> new NoEncontradoException("Unidad de medida", id));
+    }
+
+    /**
+     * Categoría que queda al editar: la del producto si no cambia (aunque se haya desactivado después, para no
+     * impedir corregir el nombre u otros datos) o una categoría activa si cambia.
+     *
+     * @param p  producto que se edita
+     * @param id categoría pedida
+     * @return categoría que se asigna
+     * @throws ParametroInvalidoException si cambia a una categoría que no existe o está inactiva
+     */
+    private CategoriaProducto categoriaParaEditar(Producto p, Long id) {
+        if (p.getCategoria().getId().equals(id)) {
+            return p.getCategoria();
+        }
+        return categoriaRepository.findById(id).filter(CategoriaProducto::isActivo)
+                .orElseThrow(() -> new ParametroInvalidoException("categoriaId: no existe o está inactiva"));
+    }
+
+    /**
+     * Unidad nueva al editar (solo se pide si cambia).
+     *
+     * @param id unidad pedida
+     * @return unidad activa
+     * @throws ParametroInvalidoException si no existe o está inactiva
+     */
+    private UnidadMedida unidadActiva(Long id) {
+        return unidadRepository.findById(id).filter(UnidadMedida::isActivo)
+                .orElseThrow(() -> new ParametroInvalidoException("unidadMedidaId: no existe o está inactiva"));
+    }
+
+    /**
+     * Arma el código de un producto sin código (spec 043, D26): las tres primeras letras de la categoría y el
+     * siguiente consecutivo libre de cuatro cifras en la empresa (por ejemplo {@code CON-0001}). Si el candidato ya
+     * existe, toma el siguiente.
+     *
+     * @param categoria categoría del producto
+     * @return código libre en la empresa
+     */
+    private String generarCodigo(CategoriaProducto categoria) {
+        String prefijo = prefijoCategoria(categoria.getNombre());
+        java.util.regex.Pattern forma = java.util.regex.Pattern.compile("^" + prefijo + "-(\\d+)$");
+        long mayor = 0;
+        for (String existente : productoRepository.codigosConPrefijo(prefijo)) {
+            java.util.regex.Matcher m = forma.matcher(existente.toUpperCase(Locale.ROOT));
+            if (m.matches() && m.group(1).length() <= 15) {
+                mayor = Math.max(mayor, Long.parseLong(m.group(1)));
+            }
+        }
+        String candidato;
+        do {
+            mayor++;
+            candidato = String.format("%s-%04d", prefijo, mayor);
+        } while (productoRepository.existsByCodigoIgnoreCase(candidato));
+        return candidato;
+    }
+
+    /**
+     * Prefijo de tres letras de una categoría: mayúsculas, sin tildes, espacios ni símbolos; si quedan menos de tres
+     * letras se completa con {@code X}.
+     *
+     * @param nombre nombre de la categoría
+     * @return prefijo de exactamente tres letras A-Z
+     */
+    static String prefijoCategoria(String nombre) {
+        String letras = java.text.Normalizer.normalize(nombre == null ? "" : nombre, java.text.Normalizer.Form.NFD)
+                .replaceAll("[^A-Za-z]", "").toUpperCase(Locale.ROOT);
+        return (letras + "XXX").substring(0, 3);
     }
 
     /**

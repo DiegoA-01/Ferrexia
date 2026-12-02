@@ -1,7 +1,8 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subject, debounceTime } from 'rxjs';
 
 import {
   Categoria, InventarioItem, InventarioResumen, Producto, Proveedor, SugerenciaReorden, TarifaImpuesto, UnidadMedida,
@@ -14,6 +15,7 @@ import { Avisos, descargar } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
 
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { ProductoVariantes } from './producto-variantes';
 /** Fila de la tabla: viene del reporte de inventario o, si el rol no lo ve, del listado de productos. */
 type Fila = Pick<InventarioItem, 'productoId' | 'codigo' | 'nombre' | 'categoria' | 'unidad' | 'stock' | 'stockMinimo' | 'stockMaximo' | 'valor' | 'bajoMinimo' | 'esAgrupador' | 'agrupadorId'>;
@@ -24,7 +26,7 @@ type Fila = Pick<InventarioItem, 'productoId' | 'codigo' | 'nombre' | 'categoria
  */
 @Component({
   selector: 'sc-inventario',
-  imports: [Cifra, FormsModule, ReactiveFormsModule, RouterLink, PesosPipe, NumeroPipe, ProductoVariantes],
+  imports: [Cifra, FormsModule, ReactiveFormsModule, RouterLink, PesosPipe, NumeroPipe, ProductoVariantes, VentanaVidrio],
   templateUrl: './inventario.html',
   styleUrl: './inventario.scss',
 })
@@ -53,13 +55,29 @@ export class Inventario implements OnInit {
   protected readonly porReponer = computed(() => this.sugerencias().filter(s => !s.yaCubierto && (s.cantidadSugerida ?? 0) > 0));
   protected readonly totalBajo = computed(() => this.resumen()?.bajoMinimo ?? this.filas()?.filter(f => f.bajoMinimo && !f.esAgrupador).length ?? 0);
   /** Productos con stock propio (sin contar los generales que agrupan variantes). */
-  protected readonly totalProductos = computed(() => this.resumen()?.productos ?? this.filas()?.filter(f => !f.esAgrupador).length);
+  protected readonly totalProductos = computed(() => this.resumen()?.productos ?? (this.filas() ? this.totalElementos() : undefined));
   protected readonly sinExistencias = computed(() => (this.filas() ?? []).filter(f => !f.esAgrupador && (f.stock ?? 0) <= 0).length);
   protected readonly ejemplo = computed(() => this.porReponer()[0] ?? null);
 
+  /** Spec 043: la lista pide al servidor 20 productos por página. */
+  protected readonly tamanoPagina = 20;
+  /** Texto del buscador (código, nombre o código de barras). */
+  protected readonly texto = signal('');
+  /** Página que se muestra (desde 0) y lo que dijo el servidor del total. */
+  protected readonly pagina = signal(0);
+  protected readonly totalElementos = signal(0);
+  protected readonly totalPaginas = signal(0);
+  /** Valor del inventario por producto, del reporte (solo roles que lo ven). */
+  private readonly valores = signal<Map<number, number>>(new Map());
+  /** Cada tecla del buscador pasa por aquí; se busca en el servidor cuando hay una pausa corta. */
+  private readonly escritura = new Subject<string>();
+  /** Spec 043: ya se oprimió Guardar (desde ahí la ventana lista lo que impide guardar). */
+  protected readonly intentoGuardar = signal(false);
+
+  /** Límites iguales a los del servidor (código 50, nombre 200) para no bloquear en silencio un producto válido. */
   protected readonly nuevo = inject(FormBuilder).nonNullable.group({
-    codigo: ['', [Validators.required, Validators.maxLength(40)]],
-    nombre: ['', [Validators.required, Validators.maxLength(150)]],
+    codigo: ['', [Validators.maxLength(50), Validators.pattern(/^[A-Za-z0-9._-]*$/)]],
+    nombre: ['', [Validators.required, Validators.maxLength(200)]],
     categoriaId: [0, [Validators.required, Validators.min(1)]],
     unidadMedidaId: [0, [Validators.required, Validators.min(1)]],
     stockMinimo: [0, [Validators.required, Validators.min(0)]],
@@ -130,22 +148,66 @@ export class Inventario implements OnInit {
   /** Código escrito, para proponer el de cada variante. */
   protected readonly codigoActual = toSignal(this.nuevo.controls.codigo.valueChanges, { initialValue: '' });
 
+  /**
+   * Categorías para el formulario: si la del producto que se edita ya está inactiva no viene en la lista, se suma
+   * (marcada) para que el campo no quede en blanco y el producto se pueda seguir corrigiendo.
+   */
+  protected readonly categoriasForm = computed(() => {
+    const propia = this.editando()?.categoria;
+    const lista = this.categorias();
+    return propia?.id && !lista.some(c => c.id === propia.id) ? [...lista, { ...propia, nombre: `${propia.nombre} (inactiva)` }] : lista;
+  });
+  /** Unidades para el formulario, con la misma regla que {@link categoriasForm}. */
+  protected readonly unidadesForm = computed(() => {
+    const propia = this.editando()?.unidadMedida;
+    const lista = this.unidades();
+    return propia?.id && !lista.some(u => u.id === propia.id) ? [...lista, { ...propia, nombre: `${propia.nombre} (inactiva)` }] : lista;
+  });
+  /** Hay filtro de texto, categoría o "bajo el mínimo" (cambia el mensaje cuando no hay resultados). */
+  protected readonly hayFiltro = computed(() => !!this.texto().trim() || this.categoriaId() !== null || this.soloBajo());
+
+  constructor() {
+    this.escritura.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => {
+      this.pagina.set(0);
+      this.cargar(false);
+    });
+  }
+
   ngOnInit(): void {
     this.servicio.categorias().subscribe({ next: l => this.categorias.set(l), error: () => undefined });
     this.servicio.sugerencias().subscribe({ next: l => this.sugerencias.set(l), error: () => undefined });
     this.cargar();
   }
 
+  /** @param t lo escrito en el buscador; busca en el servidor tras una pausa corta y vuelve a la página 1 */
+  protected escribir(t: string): void {
+    this.texto.set(t);
+    this.escritura.next(t);
+  }
+
+  /** @param p página a mostrar (desde 0) */
+  protected irA(p: number): void {
+    this.pagina.set(p);
+    this.cargar(false);
+  }
+
   /** @param bajo solo los que están bajo el mínimo */
   protected filtrarBajo(bajo: boolean): void {
     this.soloBajo.set(bajo);
+    this.pagina.set(0);
     this.cargar();
   }
 
   /** @param id categoría ({@code null} = todas) */
   protected filtrarCategoria(id: number | null): void {
     this.categoriaId.set(id);
+    this.pagina.set(0);
     this.cargar();
+  }
+
+  /** @param f fila @returns valor del inventario del producto según el reporte ({@code undefined} si el rol no lo ve) */
+  protected valorDe(f: Fila): number | undefined {
+    return this.valores().get(f.productoId!);
   }
 
   /** @param f fila; ancho de la barra de stock frente al máximo (solo dibujo) */
@@ -225,8 +287,10 @@ export class Inventario implements OnInit {
 
   /** @param p panel que se abre (o se cierra si ya estaba abierto) */
   protected abrir(p: 'nuevo' | 'reorden' | 'inactivos'): void {
-    this.panel.set(this.panel() === p ? 'ninguno' : p);
+    // "Nuevo producto" siempre abre la ventana; los otros paneles se alternan
+    this.panel.set(p !== 'nuevo' && this.panel() === p ? 'ninguno' : p);
     if (p === 'nuevo') {
+      this.intentoGuardar.set(false);
       this.editandoId.set(null);
       this.editando.set(null);
       this.conVariantes.set(false);
@@ -249,6 +313,7 @@ export class Inventario implements OnInit {
     this.cargarUnidades();
     this.servicio.producto(f.productoId).subscribe({
       next: p => {
+        this.intentoGuardar.set(false);
         this.editandoId.set(p.id ?? null);
         this.editando.set(p);
         this.conVariantes.set(false);
@@ -315,9 +380,15 @@ export class Inventario implements OnInit {
   protected crearConVariantes(): void {
     const tabla = this.variantes();
     const v = this.nuevo.getRawValue();
-    if (this.nuevo.controls.codigo.invalid || this.nuevo.controls.nombre.invalid || !v.categoriaId || !v.unidadMedidaId) {
+    // con variantes el código del producto general sí es obligatorio: de él salen los códigos propuestos de cada variante
+    const faltan = this.pendientes();
+    if (!v.codigo.trim()) {
+      faltan.unshift('Código: escríbelo (de él salen los de las variantes)');
+    }
+    if (faltan.length) {
+      this.intentoGuardar.set(true);
       this.nuevo.markAllAsTouched();
-      this.avisos.ok('Completa código, nombre, categoría y unidad del producto.');
+      this.avisos.ok(`No se puede guardar. Corrige: ${faltan.join(' · ')}`);
       return;
     }
     if (!tabla?.valido()) {
@@ -376,15 +447,75 @@ export class Inventario implements OnInit {
     this.servicio.exportarStock().subscribe({ next: b => descargar(b, 'inventario-stock.xlsx'), error: e => this.avisos.error(e) });
   }
 
+  /**
+   * @returns lo que impide guardar el producto, en el orden del formulario (como {@code pendientes()} de crear empresa,
+   *          spec 036); vacío si se puede guardar. Los campos que una variante hereda están deshabilitados y no cuentan.
+   */
+  protected pendientes(): string[] {
+    const c = this.nuevo.controls;
+    const lista: string[] = [];
+    if (this.editandoId() && !c.codigo.value.trim()) {
+      lista.push('Código: no puede quedar vacío al editar');
+    }
+    if (c.codigo.invalid) {
+      lista.push(`Código: ${c.codigo.errors?.['maxlength'] ? 'máximo 50 caracteres' : "solo letras, números, '.', '-' o '_' (sin espacios)"}`);
+    }
+    if (c.nombre.invalid) {
+      lista.push(`Nombre: ${c.nombre.errors?.['maxlength'] ? 'máximo 200 caracteres' : 'escríbelo'}`);
+    }
+    if (c.categoriaId.invalid) {
+      lista.push('Categoría: elige una');
+    }
+    if (c.unidadMedidaId.invalid) {
+      lista.push('Unidad: elige una');
+    }
+    if (!this.sinStockPropio()) {
+      const minimo = c.stockMinimo.value;
+      const maximo = c.stockMaximo.value;
+      if (c.stockMinimo.invalid || minimo === null) {
+        lista.push('Stock mínimo: escribe 0 o más');
+      }
+      if (maximo !== null && maximo !== undefined && (maximo <= 0 || (minimo !== null && maximo < minimo))) {
+        lista.push('Stock máximo: debe ser mayor que cero y no menor que el mínimo');
+      }
+      const costo = c.costoReferencia.value;
+      if (costo !== null && costo !== undefined && costo < 0) {
+        lista.push('Costo de referencia: no puede ser negativo');
+      }
+    }
+    return lista;
+  }
+
+  /** Guarda lo de la ventana: un producto con variantes nuevo, o un producto (alta o edición). */
+  protected guardar(): void {
+    if (this.conVariantes() && !this.editandoId()) {
+      this.crearConVariantes();
+    } else {
+      this.crearProducto();
+    }
+  }
+
+  /** Cierra la ventana de crear o editar (no mientras guarda). */
+  protected cerrarFormulario(): void {
+    if (!this.trabajando()) {
+      this.panel.set('ninguno');
+    }
+  }
+
   protected crearProducto(): void {
-    if (this.nuevo.invalid) {
+    // spec 043: si algo impide guardar, la ventana lo dice en vez de no hacer nada
+    this.intentoGuardar.set(true);
+    const faltan = this.pendientes();
+    if (faltan.length) {
       this.nuevo.markAllAsTouched();
       return;
     }
     const v = this.nuevo.getRawValue();
-    const datos = { ...v, stockMaximo: v.stockMaximo ?? undefined, costoReferencia: v.costoReferencia ?? undefined,
-      tarifaImpuestoId: v.tarifaImpuestoId ?? undefined, proveedorReferenciaId: v.proveedorReferenciaId ?? undefined,
-      costoReferenciaFecha: v.costoReferenciaFecha || undefined };
+    // sin código no se envía (el servidor lo arma); la fecha del costo no se envía: la fija el servidor y las recepciones
+    const { costoReferenciaFecha: _fecha, ...resto } = v;
+    const datos = { ...resto, codigo: v.codigo.trim() || undefined, stockMaximo: v.stockMaximo ?? undefined,
+      costoReferencia: v.costoReferencia ?? undefined, tarifaImpuestoId: v.tarifaImpuestoId ?? undefined,
+      proveedorReferenciaId: v.proveedorReferenciaId ?? undefined };
     const id = this.editandoId();
     this.trabajando.set(true);
     (id ? this.servicio.actualizarProducto(id, datos) : this.servicio.crear(datos)).subscribe({
@@ -419,29 +550,34 @@ export class Inventario implements OnInit {
     });
   }
 
-  private cargar(): void {
+  /**
+   * Carga la lista de la página actual (siempre del servidor, 20 por página) y, si el rol ve reportes, el resumen con
+   * los totales y el valor de cada producto.
+   *
+   * @param conResumen {@code false} cuando solo cambió el texto o la página (el resumen no cambia)
+   */
+  private cargar(conResumen = true): void {
     this.filas.set(null);
-    if (this.conReporte()) {
+    if (conResumen && this.conReporte()) {
       this.servicio.resumen(this.categoriaId(), this.soloBajo()).subscribe({
         next: r => {
           this.resumen.set(r);
-          this.filas.set(r.items ?? []);
+          this.valores.set(new Map((r.items ?? []).filter(i => i.productoId != null).map(i => [i.productoId!, i.valor ?? 0])));
         },
-        error: e => {
-          this.filas.set([]);
-          this.avisos.error(e);
-        },
+        error: e => this.avisos.error(e),
       });
-      return;
     }
-    this.servicio.productos({ categoriaId: this.categoriaId() }).subscribe({
-      next: p => this.filas.set((p.contenido ?? [])
-        .filter(x => !this.soloBajo() || x.bajoStockMinimo)
-        .map(x => ({
+    this.servicio.productos({ texto: this.texto().trim() || null, categoriaId: this.categoriaId(), bajoMinimo: this.soloBajo(),
+      pagina: this.pagina(), tamano: this.tamanoPagina }).subscribe({
+      next: p => {
+        this.totalElementos.set(p.totalElementos ?? 0);
+        this.totalPaginas.set(p.totalPaginas ?? 0);
+        this.filas.set((p.contenido ?? []).map(x => ({
           productoId: x.id, codigo: x.codigo, nombre: x.nombre, categoria: x.categoria?.nombre, unidad: x.unidadMedida?.codigo,
           stock: x.stockTotal, stockMinimo: x.stockMinimo, stockMaximo: x.stockMaximo, bajoMinimo: x.bajoStockMinimo && !x.esAgrupador,
           esAgrupador: x.esAgrupador, agrupadorId: x.agrupadorId,
-        }))),
+        })));
+      },
       error: e => {
         this.filas.set([]);
         this.avisos.error(e);

@@ -1,7 +1,7 @@
 # 043 - Productos: buscador, páginas y ventana para crear y editar
 
-**Estado:** Propuesta (reunión 3, 2026-12-01) · **Rama:** `feature/productos-agiles` · **Depende de:** 001, 026, 028
-· **Responsable:** por asignar · **Puntos de la reunión 3:** 1, 3, 4, 7, 13, 14 · **Migración:** no · **Decisión:** D26
+**Estado:** Aprobada (2026-12-02) · **Rama:** `feature/productos-agiles` · **Depende de:** 001, 026, 028
+· **Responsable:** DiegoA-01 · **Puntos de la reunión 3:** 1, 3, 4, 7, 13, 14 · **Migración:** no · **Decisión:** D26
 
 ## Objetivo
 Que la lista de productos sea fácil de recorrer y que crear o editar un producto se haga en una ventana encima de la
@@ -34,13 +34,13 @@ lista, con menos campos obligatorios.
    hay costo. Al editar sigue visible (solo lectura) y las recepciones la siguen actualizando.
 
 ## Criterios de aceptación
-- [ ] Buscar "cable" muestra solo lo que coincide, junto con la categoría elegida.
-- [ ] La lista trae 20 productos por página desde el servidor; con más aparecen páginas y el total.
-- [ ] Editar un producto ya creado guarda los cambios (probado con cada rol que gestiona productos).
-- [ ] Si algo impide guardar, la ventana dice qué corregir.
-- [ ] Crear y editar se hacen en la ventana flotante.
-- [ ] Un producto creado sin código queda con uno generado y único.
-- [ ] El alta ya no pide la fecha del costo.
+- [x] Buscar "cable" muestra solo lo que coincide, junto con la categoría elegida.
+- [x] La lista trae 20 productos por página desde el servidor; con más aparecen páginas y el total.
+- [x] Editar un producto ya creado guarda los cambios (probado con cada rol que gestiona productos).
+- [x] Si algo impide guardar, la ventana dice qué corregir.
+- [x] Crear y editar se hacen en la ventana flotante.
+- [x] Un producto creado sin código queda con uno generado y único.
+- [x] El alta ya no pide la fecha del costo.
 
 ## Fuera de alcance
 - Categorías en su propio apartado (spec 044).
