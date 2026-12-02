@@ -20,6 +20,9 @@ export default defineConfig({
     timezoneId: 'America/Bogota',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // La app respeta prefers-reduced-motion: sin animaciones de entrada ni del panel, las pruebas no dependen
+    // de que termine una transición (en el CI, más lento, eso las volvía intermitentes)
+    contextOptions: { reducedMotion: 'reduce' },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });
