@@ -82,6 +82,12 @@ const ROLES_GESTIONAR = conPermiso(['ADMIN_SISTEMA'], 'ROL_GESTIONAR');
             @for (g of grupos(); track g.modulo) {
               <fieldset class="grupo">
                 <legend>{{ g.titulo }}</legend>
+                <label class="permiso todos">
+                  <input type="checkbox" [checked]="estadoGrupo(g.permisos) === 'todos'" [indeterminate]="estadoGrupo(g.permisos) === 'algunos'"
+                    [attr.aria-checked]="estadoGrupo(g.permisos) === 'algunos' ? 'mixed' : estadoGrupo(g.permisos) === 'todos'"
+                    [disabled]="soloLectura()" (change)="alternarGrupo(g.permisos)">
+                  <span>Todos</span>
+                </label>
                 @for (p of g.permisos; track p.codigo) {
                   <label class="permiso">
                     <input type="checkbox" [checked]="e.permisos.has(p.codigo!)" [disabled]="soloLectura()" (change)="alternar(p.codigo!)">
@@ -106,6 +112,7 @@ const ROLES_GESTIONAR = conPermiso(['ADMIN_SISTEMA'], 'ROL_GESTIONAR');
     .grupo { border: 1px solid var(--sc-borde); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; display: grid; gap: 4px;
       legend { font-weight: 600; padding: 0 4px; } }
     .permiso { display: flex; gap: 8px; align-items: flex-start; }
+    .todos { font-weight: 600; color: var(--sc-texto-2); }
     .formulario { display: grid; gap: 10px; margin-bottom: 12px; }
   `,
 })
@@ -176,6 +183,26 @@ export class Roles implements OnInit {
         permisos.add(codigo);
       }
       return { ...e, permisos };
+    });
+  }
+
+  /** @param permisos permisos de un grupo; @returns si el rol los tiene todos, ninguno o algunos */
+  protected estadoGrupo(permisos: Permiso[]): 'todos' | 'ninguno' | 'algunos' {
+    const e = this.edicion();
+    const marcados = permisos.filter(p => e?.permisos.has(p.codigo!)).length;
+    return marcados === 0 ? 'ninguno' : marcados === permisos.length ? 'todos' : 'algunos';
+  }
+
+  /** @param permisos permisos de un grupo; si ya están todos se quitan, y si no se marcan todos */
+  protected alternarGrupo(permisos: Permiso[]): void {
+    const quitar = this.estadoGrupo(permisos) === 'todos';
+    this.edicion.update(e => {
+      if (!e) {
+        return e;
+      }
+      const marcados = new Set(e.permisos);
+      permisos.forEach(p => (quitar ? marcados.delete(p.codigo!) : marcados.add(p.codigo!)));
+      return { ...e, permisos: marcados };
     });
   }
 
