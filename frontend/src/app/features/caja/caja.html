@@ -9,6 +9,9 @@
 
   <div class="pestanas" role="tablist">
     <button type="button" role="tab" [class.activa]="pestana() === 'turnos'" [attr.aria-selected]="pestana() === 'turnos'" (click)="pestana.set('turnos')">Turnos</button>
+    @if (puedeOperarAjenos()) {
+      <button type="button" role="tab" [class.activa]="pestana() === 'abiertas'" [attr.aria-selected]="pestana() === 'abiertas'" (click)="pestana.set('abiertas')">Cajas abiertas</button>
+    }
     <button type="button" role="tab" [class.activa]="pestana() === 'cajas'" [attr.aria-selected]="pestana() === 'cajas'" (click)="pestana.set('cajas')">Cajas</button>
     @if (puedeAprobar()) {
       <button type="button" role="tab" [class.activa]="pestana() === 'pin'" [attr.aria-selected]="pestana() === 'pin'" (click)="pestana.set('pin')">Mi PIN</button>
@@ -29,7 +32,7 @@
                 @for (t of p.contenido; track t.id) {
                   <tr>
                     <td><strong>{{ t.caja }}</strong></td>
-                    <td>{{ t.cajero }}</td>
+                    <td>{{ t.cajero }}@if (cerroOtro(t)) { <span class="texto-chico texto-2"> · cerrado por {{ t.cerradoPor }}</span> }</td>
                     <td><span class="chip mini {{ t.estado === 'ABIERTO' ? 'verde' : t.requiereAprobacion && t.estado === 'CERRADO' ? 'rojo' : 'gris' }}">
                       {{ t.estado === 'CERRADO' && t.requiereAprobacion ? 'Por aprobar' : t.estado === 'ABIERTO' ? 'Abierto' : t.estado === 'APROBADO' ? 'Aprobado' : 'Cerrado' }}</span></td>
                     <td>{{ t.abiertoEn | fecha }}</td>
@@ -85,6 +88,7 @@
                 </tbody>
               </table>
             }
+            @if (cerroOtro(d)) { <p class="texto-chico" data-prueba="cerrado-por"><strong>Cerrado por {{ d.cerradoPor }}</strong>, no por el cajero del turno.</p> }
             @if (d.observacion) { <p class="texto-chico"><strong>Nota del cajero:</strong> {{ d.observacion }}</p> }
             @if (d.estado === 'APROBADO') {
               <p class="texto-chico"><strong>Aprobó {{ d.aprobadoPor }}</strong> el {{ d.aprobadoEn | fecha }}: {{ d.explicacionAprobacion }}</p>
@@ -115,6 +119,9 @@
       }
     }
 
+    @case ('abiertas') {
+      @if (puedeOperarAjenos()) { <sc-cajas-abiertas /> }
+    }
     @case ('cajas') {
       <section class="tarjeta sin-relleno">
         <div class="barra-herramientas">

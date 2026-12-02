@@ -76,7 +76,7 @@ decisiones y se aprueban antes de escribir el plan.
 | [045-presentaciones-por-producto](045-presentaciones-por-producto/spec.md) | 5 | Presentaciones por producto (caja de N) y valor por unidad calculado | `feature/presentaciones` | 001, 029, 042 | por asignar | Propuesta (reunión 3) |
 | [046-eliminar-productos-proveedores](046-eliminar-productos-proveedores/spec.md) | 5 | Eliminar productos y proveedores sin perder el historial (borrado lógico) | `feature/eliminar-sin-perder-historial` | 001, 031 | por asignar | Propuesta (reunión 3) |
 | [047-permisos-por-modulo](047-permisos-por-modulo/spec.md) | 5 | Permisos: "Todos" por módulo en roles y por persona | `feature/permisos-por-modulo` | 022 | por asignar | Propuesta (reunión 3) |
-| [048-cajas-del-dueno](048-cajas-del-dueno/spec.md) | 5 | Cerrar cualquier turno y operar cajas abiertas con permiso (por defecto el Dueño) | `feature/cerrar-cualquier-turno` | 003, 021, 023, 025 | por asignar | Propuesta (reunión 3) |
+| [048-cajas-del-dueno](048-cajas-del-dueno/spec.md) | 5 | Cerrar cualquier turno y operar cajas abiertas con permiso (por defecto el Dueño) | `feature/cerrar-cualquier-turno` | 003, 021, 023, 025 | DiegoA-01 | Aprobada, en curso |
 | [049-reporte-anulados](049-reporte-anulados/spec.md) | 5 | Reporte de ventas anuladas con filtros de fecha, persona y motivo | `feature/reporte-anulados` | 019, 029, 034 | por asignar | Propuesta (reunión 3) |
 | [050-dueno-aprueba-su-solicitud](050-dueno-aprueba-su-solicitud/spec.md) | 5 | El Dueño aprueba su propia solicitud como autoaprobación | `feature/dueno-aprueba-su-solicitud` | 033 | por asignar | Propuesta (reunión 3) |
 | [051-cotizaciones-y-avisos-al-proveedor](051-cotizaciones-y-avisos-al-proveedor/spec.md) | 5 | Flujo de cotizaciones revisado y avisos al proveedor (invitación, cancelación, adjudicación) | `feature/cotizaciones-avisos` | 031, 033 | por asignar | Propuesta (reunión 3) |
@@ -168,7 +168,8 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | V62 | `feature/pedido-varios-productos` | Líneas del pedido interno (spec 039) |
 | V63 | `feature/tablero-nuevo` | Meta de ventas diaria de la empresa (spec 040) |
 | V64 | `fix/dueno-productos` | El Dueño (ADMIN_SISTEMA) tiene todos los permisos del catálogo (D25); el Administrador suma `PRODUCTO_GESTIONAR` |
-| V65 en adelante | libre | Se reserva al empezar cada spec |
+| V65 | `feature/cerrar-cualquier-turno` | Permiso `TURNO_OPERAR_AJENO` para ADMIN_SISTEMA (D29) y columna `turno.cerrado_por_usuario_id` (048) |
+| V66 en adelante | libre | Se reserva al empezar cada spec |
 
 **Numeración propuesta en los planes 018 a 035 (no es reserva):** V41 (020), V42 (021), V43 y V44 (022), V45 (023),
 V46 (025), V47 (026), V48 (028), V49 (029), V50 (030), V51 (031), V52 (032), V53 (033), V54 (035). Las specs 018, 019,

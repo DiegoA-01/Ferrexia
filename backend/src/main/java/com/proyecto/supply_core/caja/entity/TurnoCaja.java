@@ -102,6 +102,10 @@ public class TurnoCaja {
     @Column(name = "observacion_cierre", length = 500)
     private String observacionCierre;
 
+    /** Quien cerró el turno: el mismo cajero, o quien lo cerró con el permiso de turnos ajenos (spec 048). */
+    @Column(name = "cerrado_por_usuario_id")
+    private Long cerradoPorUsuarioId;
+
     @Column(name = "aprobado_por_usuario_id")
     private Long aprobadoPorUsuarioId;
 

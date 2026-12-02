@@ -19,8 +19,9 @@ const pendiente: Turno = {
     { id: 2, tipo: 'RETIRO', medioPago: 'EFECTIVO', monto: -20000, motivo: 'A la bóveda', autorizadoPor: 'Ana Supervisora', creadoEn: '2026-11-19T12:00:00' }],
 };
 const pagina = (l: Turno[]) => ({ contenido: l, pagina: 0, tamano: 20, totalElementos: l.length, totalPaginas: 1 });
-const sesion = (roles: string[]) => ({ provide: SesionService,
-  useValue: { tieneRol: (r: string[]) => r.some(x => roles.includes(x)), soloLectura: () => false, empresa: signal(null),
+const sesion = (roles: string[], permisos: string[] = []) => ({ provide: SesionService,
+  useValue: { tieneRol: (r: string[]) => r.some(x => roles.includes(x)), tienePermiso: (p: string) => permisos.includes(p),
+    soloLectura: () => false, empresa: signal(null),
     usuario: signal({ id: 7, roles }) } });
 
 describe('Cajas y turnos', () => {
@@ -29,8 +30,8 @@ describe('Cajas y turnos', () => {
   const c = () => fixture.componentInstance as unknown as Record<string, any>;
   const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const crear = (roles: string[]) => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), sesion(roles)] });
+  const crear = (roles: string[], permisos: string[] = []) => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), sesion(roles, permisos)] });
     backend = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CajasTurnos);
     fixture.detectChanges();
@@ -200,6 +201,37 @@ describe('Cajas y turnos', () => {
     expect(c()['passwordActual']()).toBe('');
     req.flush(null);
   });
+
+  describe('turnos de otros (spec 048)', () => {
+    const pestanas = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]')].map(b => b.textContent?.trim());
+
+    it('sin el permiso no aparece la pestaña Cajas abiertas', () => {
+      crear(['ADMINISTRADOR']);
+      expect(pestanas()).not.toContain('Cajas abiertas');
+    });
+
+    it('con el permiso aparece la pestaña y carga las cajas abiertas', () => {
+      crear(['ADMIN_SISTEMA'], ['TURNO_OPERAR_AJENO']);
+      expect(pestanas()).toContain('Cajas abiertas');
+      c()['pestana'].set('abiertas');
+      fixture.detectChanges();
+      backend.expectOne('/api/turnos/abiertos').flush([]);
+      fixture.detectChanges();
+      expect(texto()).toContain('No hay cajas con turno abierto.');
+    });
+
+    it('el historial dice "Cerrado por" solo cuando lo cerró otra persona, no el cajero', () => {
+      crear(['SUPERVISOR_VENTAS']);
+      c()['ver'](pendiente);
+      backend.expectOne('/api/turnos/9').flush({ ...pendiente, cajeroId: 3, cerradoPorId: 7, cerradoPor: 'Diana Dueña' });
+      fixture.detectChanges();
+      expect(texto()).toContain('Cerrado por Diana Dueña');
+      c()['ver'](pendiente);
+      backend.expectOne('/api/turnos/9').flush({ ...pendiente, cajeroId: 3, cerradoPorId: 3, cerradoPor: 'Pedro Cajero' });
+      fixture.detectChanges();
+      expect(texto()).not.toContain('Cerrado por');
+    });
+  });
 });
 
 describe('Autorización con PIN', () => {
@@ -235,7 +267,7 @@ describe('Autorización con PIN', () => {
 
 describe('Autorización con PIN según el rol (D24)', () => {
   /** @param roles roles de la sesión */
-  const crear = (roles: string[]) => {
+  const crear = (roles: string[], permisos: string[] = []) => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
       { provide: SesionService, useValue: { usuario: signal({ id: 7, roles }) } }] });
     const f = TestBed.createComponent(AutorizacionPin);

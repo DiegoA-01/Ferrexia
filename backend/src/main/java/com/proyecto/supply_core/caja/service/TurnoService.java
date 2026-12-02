@@ -26,6 +26,7 @@ import com.proyecto.supply_core.caja.dto.ConteoDenominacion;
 import com.proyecto.supply_core.caja.dto.EsperadoTurnoResponse;
 import com.proyecto.supply_core.caja.dto.MovimientoCajaRequest;
 import com.proyecto.supply_core.caja.dto.MovimientoCajaResponse;
+import com.proyecto.supply_core.caja.dto.TurnoAbiertoResponse;
 import com.proyecto.supply_core.caja.dto.TurnoResponse;
 import com.proyecto.supply_core.caja.entity.Caja;
 import com.proyecto.supply_core.caja.entity.CajaUsuario;
@@ -189,18 +190,44 @@ public class TurnoService {
     }
 
     /**
+     * @return el turno cerrado más reciente de la sesión (con quién lo cerró), o vacío si no tiene ninguno (spec 048)
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<TurnoResponse> ultimoCerrado() {
+        return turnoRepository.findFirstByCajeroUsuarioIdAndEstadoNotOrderByCerradoEnDescIdDesc(SesionActual.usuario().id(),
+                EstadoTurno.ABIERTO).map(this::respuesta);
+    }
+
+    /**
+     * Cajas con turno abierto de la empresa, con su esperado en efectivo (spec 048). Las ve quien puede operar turnos
+     * de otros (lo exige el controlador).
+     *
+     * @return turnos abiertos, el más antiguo primero
+     */
+    @Transactional(readOnly = true)
+    public List<TurnoAbiertoResponse> abiertos() {
+        List<TurnoCaja> turnos = turnoRepository.conCajaPorEstado(EstadoTurno.ABIERTO).stream()
+                .sorted(java.util.Comparator.comparing(TurnoCaja::getAbiertoEn)).toList();
+        Map<Long, String> nombres = nombres(turnos.stream().map(TurnoCaja::getCajeroUsuarioId).toList());
+        return turnos.stream().map(t -> new TurnoAbiertoResponse(t.getId(), t.getCaja().getId(), t.getCaja().getNombre(),
+                t.getCajeroUsuarioId(), nombres.get(t.getCajeroUsuarioId()), t.getAbiertoEn(), t.getBaseApertura(),
+                movimientoRepository.saldo(t.getId(), MedioPago.EFECTIVO))).toList();
+    }
+
+    /**
      * Retiro a la bóveda, gasto menor o ingreso de efectivo, con autorización de un supervisor. El gasto y el ingreso
      * llevan una categoría activa de su tipo; el retiro puede llevar una de egreso (spec 021).
      *
      * @param turnoId turno
      * @param req     tipo, monto, motivo, soporte, autorización y categoría
      * @return turno con el movimiento
-     * @throws NegocioException si el turno no está abierto o no es de la sesión, el tipo no es válido, falta la
+     * @throws AccesoDenegadoException si el turno es de otra persona y la sesión no tiene {@code TURNO_OPERAR_AJENO}
+     * @throws NegocioException si el turno no está abierto, el tipo no es válido, falta la
      *                          categoría o no sirve, no hay efectivo suficiente o la autorización no sirve
      */
     @Transactional
     public TurnoResponse registrarMovimiento(Long turnoId, MovimientoCajaRequest req) {
-        TurnoCaja t = abiertoDeLaSesion(turnoId);
+        TurnoCaja t = abiertoOperable(turnoId);
         AccionAutorizada accion = switch (req.tipo()) {
             case RETIRO -> AccionAutorizada.RETIRO;
             case GASTO -> AccionAutorizada.GASTO;
@@ -224,7 +251,7 @@ public class TurnoService {
         auditoriaService.exito(AccionAuditoria.TURNO_MOVIMIENTO, EntidadAuditada.TURNO_CAJA, t.getId(),
                 req.tipo() + " " + monto + "; movimiento=" + m.getId()
                         + (sinPin ? "; sinPin=true" : "; autorizó=" + supervisor)
-                        + (categoria == null ? "" : "; categoría=" + categoria.getNombre()));
+                        + (categoria == null ? "" : "; categoría=" + categoria.getNombre()) + notaAjeno(t));
         return respuesta(t);
     }
 
@@ -253,7 +280,7 @@ public class TurnoService {
      */
     @Transactional
     public TurnoResponse cerrar(Long turnoId, CerrarTurnoRequest req) {
-        TurnoCaja t = abiertoDeLaSesion(turnoId);
+        TurnoCaja t = abiertoOperable(turnoId);
         if (req.contadoOtros() != null) {
             req.contadoOtros().forEach((medio, valor) -> {
                 if (valor != null && valor.signum() < 0) {
@@ -270,6 +297,7 @@ public class TurnoService {
         boolean requiere = CalculoCaja.requiereAprobacion(diferencias, tolerancia);
         t.setEstado(EstadoTurno.CERRADO);
         t.setCerradoEn(LocalDateTime.now());
+        t.setCerradoPorUsuarioId(SesionActual.usuario().id());
         t.setContadoEfectivo(contado.get(MedioPago.EFECTIVO));
         t.setContadoOtros(aJson(sinEfectivo(contado)));
         t.setConteoDenominaciones(req.conteo() == null || req.conteo().isEmpty() ? null
@@ -283,7 +311,7 @@ public class TurnoService {
         turnoRepository.saveAndFlush(t);
         auditoriaService.exito(AccionAuditoria.TURNO_CERRAR, EntidadAuditada.TURNO_CAJA, t.getId(),
                 "diferencia=" + t.getDiferencia() + "; porMedio=" + t.getDiferencias() + "; tolerancia=" + tolerancia
-                        + "; requiereAprobacion=" + requiere);
+                        + "; requiereAprobacion=" + requiere + notaAjeno(t));
         if (requiere) {
             String mensaje = "El turno " + t.getId() + " de " + t.getCaja().getNombre() + " cerró con una diferencia de $ "
                     + t.getDiferencia().toPlainString() + ": revísala y apruébala en Cajas y turnos";
@@ -336,7 +364,8 @@ public class TurnoService {
     public PageResponse<TurnoResponse> buscar(EstadoTurno estado, boolean pendientes, Long cajaId, Pageable pageable) {
         var pagina = turnoRepository.buscar(estado, pendientes, cajaId, pageable);
         Map<Long, String> nombres = nombres(pagina.getContent().stream()
-                .flatMap(t -> java.util.stream.Stream.of(t.getCajeroUsuarioId(), t.getAprobadoPorUsuarioId())).toList());
+                .flatMap(t -> java.util.stream.Stream.of(t.getCajeroUsuarioId(), t.getAprobadoPorUsuarioId(),
+                        t.getCerradoPorUsuarioId())).toList());
         return PageResponse.of(pagina, t -> armar(t, false, List.of(), nombres, Map.of(), Map.of()));
     }
 
@@ -397,17 +426,40 @@ public class TurnoService {
 
     /**
      * @param turnoId turno
-     * @return el turno bloqueado, abierto y de la sesión
+     * @return el turno bloqueado y abierto, que la sesión puede operar: el suyo, o el de otra persona si tiene el
+     *         permiso {@code TURNO_OPERAR_AJENO} (spec 048)
+     * @throws AccesoDenegadoException si es de otra persona y la sesión no tiene el permiso
+     * @throws NegocioException        {@code TURNO_NO_ABIERTO} si ya está cerrado
      */
-    private TurnoCaja abiertoDeLaSesion(Long turnoId) {
+    private TurnoCaja abiertoOperable(Long turnoId) {
         TurnoCaja t = turnoRepository.bloquear(turnoId).orElseThrow(() -> new NoEncontradoException("Turno no encontrado"));
-        if (!t.getCajeroUsuarioId().equals(SesionActual.usuario().id())) {
-            throw new AccesoDenegadoException("Solo el cajero del turno registra movimientos y lo cierra");
+        if (esAjeno(t)) {
+            if (!SesionActual.usuario().tienePermiso(Permisos.TURNO_OPERAR_AJENO)) {
+                throw new AccesoDenegadoException("Solo el cajero del turno registra movimientos y lo cierra");
+            }
+        } else if (!SesionActual.usuario().tienePermiso(Permisos.TURNO_OPERAR)) {
+            throw new AccesoDenegadoException("PERMISO_REQUERIDO", "No tiene permisos para esta operación");
         }
         if (t.getEstado() != EstadoTurno.ABIERTO) {
             throw new NegocioException("TURNO_NO_ABIERTO", "El turno ya está cerrado");
         }
         return t;
+    }
+
+    /**
+     * @param t turno
+     * @return {@code true} si el turno es de otra persona distinta de la sesión
+     */
+    private static boolean esAjeno(TurnoCaja t) {
+        return !t.getCajeroUsuarioId().equals(SesionActual.usuario().id());
+    }
+
+    /**
+     * @param t turno
+     * @return texto para la auditoría cuando la acción es sobre un turno ajeno; vacío si es el propio
+     */
+    private static String notaAjeno(TurnoCaja t) {
+        return esAjeno(t) ? "; turnoAjeno=true; cajero=" + t.getCajeroUsuarioId() : "";
     }
 
     /**
@@ -420,6 +472,7 @@ public class TurnoService {
         Set<Long> ids = new HashSet<>();
         ids.add(t.getCajeroUsuarioId());
         ids.add(t.getAprobadoPorUsuarioId());
+        ids.add(t.getCerradoPorUsuarioId());
         movimientos.forEach(m -> {
             ids.add(m.getUsuarioId());
             ids.add(m.getAutorizadoPorUsuarioId());
@@ -495,7 +548,9 @@ public class TurnoService {
                 t.getCerradoEn(), esperado, contado, cerrado ? deJson(t.getDiferencias()) : null,
                 cerrado ? t.getDiferencia() : null, t.isRequiereAprobacion(), t.getObservacionCierre(),
                 t.getAprobadoPorUsuarioId() == null ? null : nombres.get(t.getAprobadoPorUsuarioId()), t.getAprobadoEn(),
-                t.getExplicacionAprobacion(), lista, cerrado ? conteoDeJson(t.getConteoDenominaciones()) : null);
+                t.getExplicacionAprobacion(), lista, cerrado ? conteoDeJson(t.getConteoDenominaciones()) : null,
+                t.getCerradoPorUsuarioId(),
+                t.getCerradoPorUsuarioId() == null ? null : nombres.get(t.getCerradoPorUsuarioId()));
     }
 
     /**

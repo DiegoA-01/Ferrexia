@@ -41,6 +41,13 @@ public interface TurnoCajaRepository extends JpaRepository<TurnoCaja, Long> {
     List<TurnoCaja> conCajaPorEstado(@Param("estado") EstadoTurno estado);
 
     /**
+     * @param cajeroId cajero
+     * @param estado   estado que se descarta (el abierto)
+     * @return su turno cerrado más reciente, si tiene (spec 048)
+     */
+    Optional<TurnoCaja> findFirstByCajeroUsuarioIdAndEstadoNotOrderByCerradoEnDescIdDesc(Long cajeroId, EstadoTurno estado);
+
+    /**
      * @param id turno
      * @return el turno bloqueado para cerrarlo o aprobarlo sin carreras
      */

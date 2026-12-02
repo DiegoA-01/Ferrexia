@@ -1,7 +1,7 @@
 # 048 - Cerrar cualquier turno con permiso y operar cajas abiertas
 
-**Estado:** Propuesta (reunión 3, 2026-12-01) · **Rama:** `feature/cerrar-cualquier-turno` · **Depende de:** 003, 021,
-023, 025 · **Responsable:** por asignar · **Puntos de la reunión 3:** 10 · **Migración:** sí (permiso nuevo)
+**Estado:** Aprobada (2026-12-02) · **Rama:** `feature/cerrar-cualquier-turno` · **Depende de:** 003, 021,
+023, 025 · **Responsable:** DiegoA-01 · **Puntos de la reunión 3:** 10 · **Migración:** sí (permiso nuevo)
 · **Decisión:** D29 (tomada)
 
 ## Objetivo
@@ -24,7 +24,7 @@ quiera (por rol propio o permiso suelto, spec 022). Cerrar el propio turno sigue
 5. Todo queda en la auditoría.
 
 ## Criterios de aceptación
-- [ ] Con el permiso se cierra el turno abierto de otra persona contando el efectivo, y queda "cerrado por".
-- [ ] Con el permiso se registra un retiro en el turno de otra persona.
-- [ ] Sin el permiso (por ejemplo el Administrador por defecto) no se puede cerrar un turno ajeno.
-- [ ] El permiso se puede dar a otra persona desde Usuarios.
+- [x] Con el permiso se cierra el turno abierto de otra persona contando el efectivo, y queda "cerrado por".
+- [x] Con el permiso se registra un retiro en el turno de otra persona.
+- [x] Sin el permiso (por ejemplo el Administrador por defecto) no se puede cerrar un turno ajeno.
+- [x] El permiso se puede dar a otra persona desde Usuarios.

@@ -166,6 +166,8 @@ export type Caja = S['CajaResponse'];
 export type CajaRequest = S['CajaRequest'];
 export type ConfiguracionCaja = S['ConfiguracionCaja'];
 export type Turno = S['TurnoResponse'];
+/** Caja con turno abierto, para quien opera turnos de otros (spec 048). */
+export type TurnoAbierto = S['TurnoAbiertoResponse'];
 export type EstadoTurno = NonNullable<Turno['estado']>;
 export type MovimientoCaja = S['MovimientoCajaResponse'];
 export type MedioPago = NonNullable<MovimientoCaja['medioPago']>;
