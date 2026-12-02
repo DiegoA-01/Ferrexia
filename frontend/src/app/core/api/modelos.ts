@@ -126,6 +126,11 @@ export type Producto = S['ProductoResponse'];
 export type ProductoNuevo = S['ProductoRequest'];
 /** Spec 029: pagos nuevos de una factura, motivo y autorización. */
 export type CambiarPago = S['CambiarPagoRequest'];
+/** Spec 049: reporte de ventas anuladas (por fecha de anulación), con sus filas, totales y anulaciones por persona. */
+export type AnulacionesReporte = S['AnulacionesReporte'];
+export type AnulacionFila = S['AnulacionFila'];
+export type AnulacionPorPersona = S['AnulacionPorPersona'];
+export type AnulacionOpcion = S['AnulacionOpcion'];
 /** Spec 030: una venta sin existencia con su faltante pendiente. */
 export type VentaSinExistencia = S['VentaSinExistenciaFila'];
 /** Spec 032: domicilios. */

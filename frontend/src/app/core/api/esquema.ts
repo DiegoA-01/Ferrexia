@@ -8042,6 +8042,72 @@ export interface components {
             /** Format: int32 */
             totalPaginas?: number;
         };
+        /** Spec 049 (a mano hasta regenerar los tipos con el backend arriba). */
+        AnulacionesReporte: {
+            /** Format: date */
+            desde?: string;
+            /** Format: date */
+            hasta?: string;
+            pagina?: components["schemas"]["PageResponseAnulacionFila"];
+            totales?: components["schemas"]["AnulacionTotales"];
+            porPersona?: components["schemas"]["AnulacionPorPersona"][];
+            cajas?: components["schemas"]["AnulacionOpcion"][];
+            cajeros?: components["schemas"]["AnulacionOpcion"][];
+            anuladores?: components["schemas"]["AnulacionOpcion"][];
+        };
+        PageResponseAnulacionFila: {
+            contenido?: components["schemas"]["AnulacionFila"][];
+            /** Format: int32 */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /** Format: int64 */
+            totalElementos?: number;
+            /** Format: int32 */
+            totalPaginas?: number;
+        };
+        AnulacionFila: {
+            /** Format: int64 */
+            ventaId?: number;
+            consecutivo?: string;
+            /** Format: date-time */
+            ventaEn?: string;
+            /** Format: date-time */
+            anuladaEn?: string;
+            /** Format: int64 */
+            cajaId?: number;
+            caja?: string;
+            /** Format: int64 */
+            cajeroId?: number;
+            cajero?: string;
+            /** Format: int64 */
+            anuladaPorId?: number;
+            anuladaPor?: string;
+            autorizadaPor?: string;
+            motivo?: string;
+            total?: number;
+            origen?: string;
+        };
+        AnulacionTotales: {
+            /** Format: int64 */
+            anulaciones?: number;
+            total?: number;
+            /** Format: int64 */
+            deTurnoCerrado?: number;
+        };
+        AnulacionPorPersona: {
+            /** Format: int64 */
+            usuarioId?: number;
+            nombre?: string;
+            /** Format: int64 */
+            anulaciones?: number;
+            total?: number;
+        };
+        AnulacionOpcion: {
+            /** Format: int64 */
+            id?: number;
+            nombre?: string;
+        };
         AnulacionCajaReporte: {
             /** Format: int64 */
             ventaId?: number;

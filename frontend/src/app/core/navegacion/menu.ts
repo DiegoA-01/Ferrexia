@@ -60,6 +60,8 @@ export const ROLES_PEDIDOS_VENTA = conPermiso(['VENDEDOR', 'CAJERO', 'SUPERVISOR
 export const ROLES_CARTERA = conPermiso(['CAJERO', 'SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUDITOR'], 'CARTERA_VER');
 /** Roles que ven cajas y turnos (mismos que {@code GET /api/turnos}). */
 export const ROLES_CAJA = conPermiso(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUDITOR'], 'TURNO_BUSCAR');
+/** Roles que ven el reporte de ventas anuladas (mismos que {@code GET /api/reportes/ventas/anuladas}, spec 049). */
+export const ROLES_ANULACIONES = conPermiso(['ADMIN_SISTEMA', 'AUDITOR'], 'REPORTE_VENTAS_DUENO');
 /** Roles que ven el tablero del dueño (mismos que {@code GET /api/reportes/tablero}). */
 export const ROLES_TABLERO = conPermiso(['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'AUDITOR'], 'TABLERO_VER');
 /** Roles que leen los reportes de gasto. */
@@ -153,6 +155,7 @@ export const MENU: SeccionMenu[] = [
       { texto: 'Tablero del dueño', icono: 'monitoring', ruta: '/app/tablero', roles: ROLES_TABLERO, modulo: 'REPORTES' },
       { texto: 'Reportes de compras', icono: 'bar_chart', ruta: '/app/reportes', roles: ROLES_REPORTES, modulo: 'REPORTES', exacta: true },
       { texto: 'Reportes de ventas', icono: 'query_stats', ruta: '/app/reportes/ventas', roles: ROLES_REPORTES_VENTAS, modulo: 'VENTAS' },
+      { texto: 'Anulaciones', icono: 'block', ruta: '/app/reportes/anulaciones', roles: ROLES_ANULACIONES, modulo: 'VENTAS' },
       { texto: 'Rotación de productos', icono: 'trending_up', ruta: '/app/inventario/rotacion', roles: ROLES_ROTACION, modulo: 'REPORTES' },
       { texto: 'Informe de compras', icono: 'summarize', ruta: '/app/informes', roles: ROLES_INFORMES, modulo: 'COMPRAS' },
     ],

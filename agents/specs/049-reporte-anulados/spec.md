@@ -1,7 +1,7 @@
 # 049 - Reporte de ventas anuladas
 
-**Estado:** Propuesta (reunión 3, 2026-12-01) · **Rama:** `feature/reporte-anulados` · **Depende de:** 019, 029, 034
-· **Responsable:** por asignar · **Puntos de la reunión 3:** 11 · **Migración:** no
+**Estado:** Aprobada (2026-12-02) · **Rama:** `feature/reporte-anulados` · **Depende de:** 019, 029, 034
+· **Responsable:** DiegoA-01 · **Puntos de la reunión 3:** 11 · **Migración:** no
 
 ## Objetivo
 Tener en Reportes un historial de las ventas anuladas para revisarlas por fecha, persona y motivo.
@@ -16,6 +16,6 @@ Tener en Reportes un historial de las ventas anuladas para revisarlas por fecha,
 6. **Permiso:** quien tiene `REPORTE_VENTAS_DUENO` (o el permiso de reportes de ventas que corresponda).
 
 ## Criterios de aceptación
-- [ ] Se listan las anulaciones del periodo con sus filtros y totales.
-- [ ] Cada anulación dice quién anuló, quién autorizó y el motivo.
-- [ ] Se exporta a Excel y PDF.
+- [x] Se listan las anulaciones del periodo con sus filtros y totales.
+- [x] Cada anulación dice quién anuló, quién autorizó y el motivo.
+- [x] Se exporta a Excel y PDF.

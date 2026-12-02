@@ -33,6 +33,7 @@ const PERMISOS: Record<string, { roles?: string[]; modulo?: string }> = {
   // spec 032: domicilios (gestiona, reparte o cobra la contraentrega)
   '/app/domicilios': { roles: ['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'CAJERO'], modulo: 'VENTAS' },
   '/app/reportes/ventas': { roles: ['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUDITOR', 'VENDEDOR', 'CAJERO'], modulo: 'VENTAS' },
+  '/app/reportes/anulaciones': { roles: ['ADMIN_SISTEMA', 'AUDITOR'], modulo: 'VENTAS' },
   '/app/clientes': { roles: ['CAJERO', 'VENDEDOR', 'SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUDITOR'], modulo: 'VENTAS' },
   '/app/cartera': { roles: ['CAJERO', 'SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUDITOR'], modulo: 'CARTERA' },
   '/app/caja': { roles: ['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUDITOR'], modulo: 'CAJA' },
@@ -56,10 +57,10 @@ describe('Menú lateral por categorías (spec 011)', () => {
     expect(MENU[0].opciones.map(o => o.ruta)).toEqual(['/app/inicio']);
   });
 
-  it('conserva las 35 opciones sin repetir rutas (34 + Categorías de la spec 044)', () => {
+  it('conserva las 36 opciones sin repetir rutas (34 + Categorías de la spec 044 + Anulaciones de la spec 049)', () => {
     const rutas = opciones().map(o => o.ruta);
-    expect(rutas.length).toBe(35);
-    expect(new Set(rutas).size).toBe(35);
+    expect(rutas.length).toBe(36);
+    expect(new Set(rutas).size).toBe(36);
     expect([...rutas].sort()).toEqual(Object.keys(PERMISOS).sort());
   });
 
@@ -87,7 +88,7 @@ describe('Menú lateral por categorías (spec 011)', () => {
     const titulos = (t: string) => MENU.find(s => s.titulo === t)!.opciones.map(o => o.texto);
     expect(titulos('Ventas')).toContain('Precios y margen');
     expect(titulos('Reportes')).not.toContain('Precios y margen');
-    expect(titulos('Reportes')).toEqual(['Tablero del dueño', 'Reportes de compras', 'Reportes de ventas', 'Rotación de productos', 'Informe de compras']);
+    expect(titulos('Reportes')).toEqual(['Tablero del dueño', 'Reportes de compras', 'Reportes de ventas', 'Anulaciones', 'Rotación de productos', 'Informe de compras']);
     expect(titulos('Ventas').some(t => t.toLowerCase().includes('reporte'))).toBe(false);
     // "Reportes de compras" no queda marcada al abrir los reportes de ventas, que cuelgan de su ruta
     expect(opciones().find(o => o.ruta === '/app/reportes')?.exacta).toBe(true);

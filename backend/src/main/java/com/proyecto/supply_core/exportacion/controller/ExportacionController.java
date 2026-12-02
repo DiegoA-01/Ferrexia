@@ -74,6 +74,30 @@ public class ExportacionController {
     }
 
     /**
+     * Descarga las ventas anuladas (spec 049) en Excel o PDF, con el mismo filtro de la pantalla.
+     *
+     * @param formato      {@code xlsx} o {@code pdf}
+     * @param desde        primer día de anulación (vacío = primer día del mes)
+     * @param hasta        último día de anulación (vacío = hoy)
+     * @param cajaId       solo esa caja (opcional)
+     * @param cajeroId     solo ese cajero (opcional)
+     * @param anuladaPorId solo quien anuló (opcional)
+     * @param sedeId       solo esa sede (opcional)
+     * @return archivo adjunto
+     */
+    @GetMapping("/reportes/ventas/anuladas")
+    @RequiereModulo(Modulos.VENTAS)
+    @RequierePermiso(Permisos.REPORTE_VENTAS_DUENO)
+    public ResponseEntity<byte[]> ventasAnuladas(@RequestParam(required = false) String formato,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(required = false) Long cajaId, @RequestParam(required = false) Long cajeroId,
+            @RequestParam(required = false) Long anuladaPorId, @RequestParam(required = false) Long sedeId) {
+        return descarga(exportacionService.ventasAnuladas(formato, desde, hasta, cajaId, cajeroId, anuladaPorId,
+                sedeId, DestinoExportacion.DESCARGA));
+    }
+
+    /**
      * Descarga el reporte de caja (spec 009): Excel con los cierres o PDF con todas las secciones.
      *
      * @param formato {@code xlsx} o {@code pdf}
