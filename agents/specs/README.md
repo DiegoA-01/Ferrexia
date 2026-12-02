@@ -105,6 +105,7 @@ referencias cruzadas; catálogos de proveedor en PDF leídos con IA; correo real
 | D21 | ¿Las alertas de presupuesto excedido y solicitud duplicada se pueden saltar con justificación? (revisa la 18-a) | Solo quien tenga el permiso `SOLICITUD_EXCEPCION` (por defecto el Dueño); los demás quedan bloqueados. | Tomada (2026-11-26: opción recomendada, se aplicó al empezar la 033; se puede cambiar a bloquear siempre) | 033 |
 | D22 | ¿Cómo se pasa de un pedido interno a una compra? | Botón "Crear solicitud" en el pedido (con `PEDIDO_INTERNO_GESTIONAR`): formulario prellenado, la solicitud queda a nombre de quien pulsa, el pedido sin producto elige uno del catálogo, y el pedido se cierra solo con la recepción total (vuelve a Pendiente si la solicitud se rechaza o cancela). | Tomada (2026-11-30) | 038 |
 | D23 | ¿Quién aprueba la diferencia del turno del Dueño? (revisa la regla "nadie aprueba lo suyo" de la 003) | El Dueño (`ADMIN_SISTEMA`) aprueba la diferencia de su propio turno con observación obligatoria; queda en auditoría como autoaprobación. Los demás siguen sin poder aprobar lo suyo. | Tomada (2026-11-30, pedida por el dueño del negocio) | 003 |
+| D25 | ¿Qué permisos tiene el Dueño? | Todos los del catálogo (V64), salvo `PORTAL_PROVEEDOR`. Las reglas de control siguen: nadie aprueba su propia solicitud; las excepciones del Dueño son D23 y D24. Toda migración que cree un permiso nuevo debe dárselo también a ADMIN_SISTEMA. |
 
 Una decisión **Recomendada** pasa a **Tomada** cuando la aprueba el equipo; se anota aquí antes de aprobar la spec.
 
@@ -148,7 +149,8 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | V61 | `feature/pedido-crear-solicitud` | Compras y el Dueño gestionan y cancelan solicitudes (spec 038) |
 | V62 | `feature/pedido-varios-productos` | Líneas del pedido interno (spec 039) |
 | V63 | `feature/tablero-nuevo` | Meta de ventas diaria de la empresa (spec 040) |
-| V64 en adelante | libre | Se reserva al empezar cada spec |
+| V64 | `fix/dueno-productos` | El Dueño (ADMIN_SISTEMA) tiene todos los permisos del catálogo (D25); el Administrador suma `PRODUCTO_GESTIONAR` |
+| V65 en adelante | libre | Se reserva al empezar cada spec |
 
 **Numeración propuesta en los planes 018 a 035 (no es reserva):** V41 (020), V42 (021), V43 y V44 (022), V45 (023),
 V46 (025), V47 (026), V48 (028), V49 (029), V50 (030), V51 (031), V52 (032), V53 (033), V54 (035). Las specs 018, 019,

@@ -92,8 +92,9 @@ class EmpresaModuloControllerTest extends WebTestBase {
     }
 
     @Test
+    // D25: el Dueño ya tiene todos los permisos; quien no es de administración de compras (COMPRADOR) sigue sin poder
     void soloAdminComprasDefinePoliticas() throws Exception {
-        mvc.perform(post("/api/politicas-aprobacion").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
+        mvc.perform(post("/api/politicas-aprobacion").header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"tipo":"SOLICITUD","rolAprobador":"APROBADOR","montoDesde":0}"""))
                 .andExpect(status().isForbidden());
