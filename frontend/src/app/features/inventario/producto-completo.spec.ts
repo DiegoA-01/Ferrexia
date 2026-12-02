@@ -45,7 +45,8 @@ describe('Producto completo', () => {
     const r = backend.expectOne(x => x.url === '/api/productos' && x.method === 'POST');
     expect(r.request.body.tarifaImpuestoId).toBe(5);
     expect(r.request.body.proveedorReferenciaId).toBe(7);
-    expect(r.request.body.costoReferenciaFecha).toBe('2026-11-20');
+    // spec 043: la fecha del costo ya no se envía desde la pantalla (la fija el servidor)
+    expect('costoReferenciaFecha' in r.request.body).toBe(false);
     r.flush({ id: 20, codigo: 'BRK-30' });
     backend.match(() => true).forEach(x => x.flush([]));
   });

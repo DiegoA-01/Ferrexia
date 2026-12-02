@@ -61,11 +61,13 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     /**
      * Búsqueda paginada con filtros opcionales ({@code null} = no filtrar).
      *
-     * @param texto       coincidencia parcial en código o nombre; los que empiezan por el texto salen primero (spec 039)
+     * @param texto       coincidencia parcial en código, nombre o código de barras; los que empiezan por el texto salen
+     *                    primero (spec 039, spec 043)
      * @param categoriaId categoría
      * @param activo      estado
      * @param agrupadores {@code false} deja fuera los productos generales que agrupan variantes (spec 028) y los servicios
      *                    (spec 032): lo que se compra o se mueve
+     * @param bajoMinimo  {@code true} deja solo los activos cuyo stock total está por debajo del mínimo (spec 043)
      * @param pageable    página y orden
      * @return página de productos
      */
@@ -73,15 +75,31 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     @Query("""
             select p from Producto p
             where (:texto is null or lower(p.codigo) like lower(concat('%', :texto, '%'))
-                                  or lower(p.nombre) like lower(concat('%', :texto, '%')))
+                                  or lower(p.nombre) like lower(concat('%', :texto, '%'))
+                                  or lower(p.codigoBarras) like lower(concat('%', :texto, '%')))
               and (:categoriaId is null or p.categoria.id = :categoriaId)
               and (:activo is null or p.activo = :activo)
               and (:agrupadores is null or :agrupadores = true or (p.esAgrupador = false and p.esServicio = false))
+              and (:bajoMinimo is null or :bajoMinimo = false
+                   or (p.activo = true and p.stockMinimo > (select coalesce(sum(s.cantidad), 0) from StockProductoBodega s
+                                                            where s.producto = p)))
             order by case when :texto is not null and (lower(p.codigo) like lower(concat(:texto, '%'))
-                                                     or lower(p.nombre) like lower(concat(:texto, '%'))) then 0 else 1 end
+                                                     or lower(p.nombre) like lower(concat(:texto, '%'))
+                                                     or lower(p.codigoBarras) like lower(concat(:texto, '%'))) then 0 else 1 end
             """)
     Page<Producto> buscar(@Param("texto") String texto, @Param("categoriaId") Long categoriaId,
-            @Param("activo") Boolean activo, @Param("agrupadores") Boolean agrupadores, Pageable pageable);
+            @Param("activo") Boolean activo, @Param("agrupadores") Boolean agrupadores,
+            @Param("bajoMinimo") Boolean bajoMinimo, Pageable pageable);
+
+    /**
+     * Códigos de la empresa que empiezan por un prefijo y un guion (para armar el consecutivo, spec 043, D26).
+     * {@code @TenantId} deja fuera los de otras empresas.
+     *
+     * @param prefijo prefijo en mayúsculas, solo letras (sin el guion)
+     * @return códigos tal como están guardados
+     */
+    @Query("select p.codigo from Producto p where upper(p.codigo) like concat(:prefijo, '-%')")
+    List<String> codigosConPrefijo(@Param("prefijo") String prefijo);
 
     /**
      * Variantes de un producto general (spec 028), activas e inactivas.

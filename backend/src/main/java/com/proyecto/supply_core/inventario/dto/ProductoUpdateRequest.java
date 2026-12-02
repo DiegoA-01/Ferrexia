@@ -2,8 +2,6 @@ package com.proyecto.supply_core.inventario.dto;
 
 import java.math.BigDecimal;
 
-import com.proyecto.supply_core.catalogo.validation.CategoriaActiva;
-import com.proyecto.supply_core.catalogo.validation.UnidadMedidaActiva;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Digits;
@@ -21,8 +19,8 @@ import jakarta.validation.constraints.Size;
  * @param codigo          código (se guarda en mayúsculas)
  * @param nombre          nombre visible
  * @param descripcion     descripción opcional
- * @param categoriaId     categoría activa
- * @param unidadMedidaId  unidad activa
+ * @param categoriaId     categoría activa (o la que el producto ya tiene aunque se haya desactivado)
+ * @param unidadMedidaId  unidad activa (o la que el producto ya tiene aunque se haya desactivado)
  * @param stockMinimo     total mínimo entre bodegas (≥ 0)
  * @param stockMaximo     total máximo opcional (≥ mínimo)
  * @param costoReferencia precio de referencia opcional (≥ 0)
@@ -44,12 +42,10 @@ public record ProductoUpdateRequest(
 
         @NotNull(message = "es obligatoria")
         @Positive(message = "debe ser un id válido")
-        @CategoriaActiva
         Long categoriaId,
 
         @NotNull(message = "es obligatoria")
         @Positive(message = "debe ser un id válido")
-        @UnidadMedidaActiva
         Long unidadMedidaId,
 
         @NotNull(message = "es obligatorio")

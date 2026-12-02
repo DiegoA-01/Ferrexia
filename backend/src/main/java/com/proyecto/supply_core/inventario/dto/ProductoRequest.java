@@ -18,7 +18,8 @@ import jakarta.validation.constraints.Size;
 /**
  * Alta de producto (UC-02).
  *
- * @param codigo          código único (letras, números, '.', '-', '_'; se guarda en mayúsculas)
+ * @param codigo          código único (letras, números, '.', '-', '_'; se guarda en mayúsculas); opcional: vacío = lo
+ *                        arma el sistema con el prefijo de la categoría y un consecutivo por empresa (spec 043, D26)
  * @param nombre          nombre visible
  * @param descripcion     descripción opcional
  * @param categoriaId     categoría activa
@@ -31,8 +32,7 @@ import jakarta.validation.constraints.Size;
  * @param costoReferenciaFecha  fecha del costo de referencia (spec 026); vacío con costo = hoy
  */
 public record ProductoRequest(
-        @NotBlank(message = "es obligatorio")
-        @Pattern(regexp = "^[A-Za-z0-9._-]{1,50}$", message = "de 1 a 50 caracteres: letras, números, '.', '-' o '_'")
+        @Pattern(regexp = "^([A-Za-z0-9._-]{1,50})?$", message = "de 1 a 50 caracteres: letras, números, '.', '-' o '_'")
         @CodigoProductoUnico
         String codigo,
 

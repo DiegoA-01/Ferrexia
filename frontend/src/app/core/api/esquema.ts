@@ -6326,7 +6326,7 @@ export interface components {
             telefono?: string;
         };
         ProductoRequest: {
-            codigo: string;
+            codigo?: string;
             nombre: string;
             descripcion?: string;
             /** Format: int64 */
@@ -11731,6 +11731,7 @@ export interface operations {
                 categoriaId?: number;
                 activo?: boolean;
                 agrupadores?: boolean;
+                bajoMinimo?: boolean;
                 pageable: components["schemas"]["Pageable"];
             };
             header?: never;

@@ -634,6 +634,52 @@ class AislamientoEmpresasTest {
                 .andExpect(jsonPath("$.contenido[0].nombre").value("Cable de la empresa B"));
     }
 
+    /** Spec 043 (D26): el consecutivo del código generado es por empresa; las dos pueden tener ELE-0001 a la vez. */
+    @Test
+    void elCodigoGeneradoSinCodigoLlevaSuConsecutivoPorEmpresa() throws Exception {
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        String comprasA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        String comprasB = token(empresaB, usuarioB, "ADMIN_COMPRAS");
+        Long unidad = jdbc.queryForObject("SELECT unidad_medida_id FROM producto WHERE id = ?", Long.class, productoA);
+        String sinCodigo = "{\"nombre\":\"Sin codigo\",\"categoriaId\":%d,\"unidadMedidaId\":%d,\"stockMinimo\":0}";
+        try {
+            // la categoría "Eléctricos" da el prefijo ELE; en cada empresa el primero es 0001
+            mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, comprasA).contentType(json)
+                            .content(sinCodigo.formatted(categoriaA, unidad)))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.codigo").value("ELE-0001"));
+            mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, comprasB).contentType(json)
+                            .content(sinCodigo.formatted(categoriaB, unidad)))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.codigo").value("ELE-0001"));
+            // el segundo de A sigue la cuenta de A, sin contar el de B
+            mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, comprasA).contentType(json)
+                            .content(sinCodigo.formatted(categoriaA, unidad)))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.codigo").value("ELE-0002"));
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM producto WHERE empresa_id = ? AND codigo LIKE 'ELE-%'",
+                    Integer.class, empresaA));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM producto WHERE empresa_id = ? AND codigo LIKE 'ELE-%'",
+                    Integer.class, empresaB));
+        } finally {
+            jdbc.update("DELETE FROM producto WHERE codigo LIKE 'ELE-%'");
+        }
+    }
+
+    /** Spec 043: el texto busca también por código de barras, solo dentro de la empresa, y el tamaño de página tiene tope. */
+    @Test
+    void laBusquedaPorCodigoDeBarrasEsDeLaEmpresaYLaPaginaTieneTope() throws Exception {
+        jdbc.update("UPDATE producto SET codigo_barras = '7700043001' WHERE id = ?", productoB);
+        try {
+            mvc.perform(get("/api/productos?texto=700043").header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "ADMIN_COMPRAS")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(1))
+                    .andExpect(jsonPath("$.contenido[0].id").value(productoB));
+            mvc.perform(get("/api/productos?texto=700043").header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ADMIN_COMPRAS")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(0));
+        } finally {
+            jdbc.update("UPDATE producto SET codigo_barras = NULL WHERE id = ?", productoB);
+        }
+        mvc.perform(get("/api/productos?size=1000").header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ADMIN_COMPRAS")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tamano").value(100));
+    }
+
     @Test
     void laApiRespondeNoEncontradoAlPedirPorIdUnDatoDeOtraEmpresa() throws Exception {
         mvc.perform(get("/api/productos/" + productoB)

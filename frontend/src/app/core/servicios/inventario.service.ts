@@ -35,10 +35,11 @@ export class InventarioService {
    * @param filtros texto, categoría y estado (por defecto solo los activos); {@code agrupadores: false} deja fuera los
    *                productos generales con variantes (spec 028), para elegir lo que se compra, mueve o vende
    */
-  productos(filtros: { texto?: string | null; categoriaId?: number | null; tamano?: number; activo?: boolean; agrupadores?: boolean }): Observable<Pagina<Producto>> {
+  productos(filtros: { texto?: string | null; categoriaId?: number | null; tamano?: number; activo?: boolean; agrupadores?: boolean;
+    pagina?: number; bajoMinimo?: boolean }): Observable<Pagina<Producto>> {
     return this.http.get<Pagina<Producto>>(api('/api/productos'), {
       params: parametros({ texto: filtros.texto, categoriaId: filtros.categoriaId, activo: filtros.activo ?? true, agrupadores: filtros.agrupadores,
-        size: filtros.tamano ?? 100, sort: 'nombre,asc' }),
+        bajoMinimo: filtros.bajoMinimo || undefined, page: filtros.pagina, size: filtros.tamano ?? 100, sort: 'nombre,asc' }),
     });
   }
 

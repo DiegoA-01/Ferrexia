@@ -23,10 +23,12 @@
   </div>
 
   @if (panel() === 'nuevo') {
-    <section class="tarjeta">
-      <h2>{{ editandoId() ? 'Editar producto' : 'Nuevo producto' }}</h2>
-      <form [formGroup]="nuevo" (ngSubmit)="crearProducto()" class="formulario dos">
-        <div class="campo"><label for="codigo">Código</label><input id="codigo" class="entrada" formControlName="codigo"></div>
+    <sc-ventana-vidrio [abierta]="true" [titulo]="editandoId() ? 'Editar producto' : 'Nuevo producto'" idTitulo="t-producto-form"
+      [bloquearCierre]="trabajando() || nuevo.dirty" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
+      <form id="form-producto" [formGroup]="nuevo" (ngSubmit)="guardar()" class="formulario dos">
+        <div class="campo"><label for="codigo">Código</label>
+          <input id="codigo" class="entrada" formControlName="codigo" autocomplete="off"
+            [placeholder]="editandoId() || conVariantes() ? '' : 'Se genera solo si lo dejas vacío'"></div>
         <div class="campo"><label for="nombre">Nombre</label><input id="nombre" class="entrada" formControlName="nombre"></div>
         @if (!editandoId()) {
           <label class="campo completo interruptor">
@@ -44,14 +46,14 @@
           <div class="con-boton">
             <select id="cat" class="entrada" formControlName="categoriaId">
               <option [ngValue]="0" disabled>Elige</option>
-              @for (c of categorias(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+              @for (c of categoriasForm(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
             </select>
             <button type="button" class="boton chico" (click)="abrirAlVuelo('categoria')">Nueva</button>
           </div></div>
         <div class="campo"><label for="uni">Unidad</label>
           <select id="uni" class="entrada" formControlName="unidadMedidaId">
             <option [ngValue]="0" disabled>Elige</option>
-            @for (u of unidades(); track u.id) { <option [ngValue]="u.id">{{ u.nombre }} ({{ u.codigo }})</option> }
+            @for (u of unidadesForm(); track u.id) { <option [ngValue]="u.id">{{ u.nombre }} ({{ u.codigo }})</option> }
           </select></div>
         @if (!sinStockPropio()) {
         <div class="campo"><label for="min">Stock mínimo</label><input scCifra [decimales]="4" id="min" min="0" class="entrada num" formControlName="stockMinimo"></div>
@@ -74,9 +76,11 @@
             </select>
             <button type="button" class="boton chico" (click)="abrirAlVuelo('proveedor')">Nuevo</button>
           </div></div>
-        <div class="campo"><label for="fcosto">Fecha del costo</label>
-          <input id="fcosto" type="date" class="entrada" [max]="hoy" formControlName="costoReferenciaFecha">
-          <span class="ayuda">Si la dejas vacía y hay costo, se toma la de hoy. Las recepciones la actualizan.</span></div>
+        @if (editandoId()) {
+          <div class="campo"><label for="fcosto">Fecha del costo</label>
+            <input id="fcosto" type="date" class="entrada" readonly formControlName="costoReferenciaFecha">
+            <span class="ayuda">Solo lectura: las recepciones la actualizan.</span></div>
+        }
         }
         @if (alVuelo(); as tipo) {
           <div class="al-vuelo" role="group" [attr.aria-label]="tipo === 'categoria' ? 'Nueva categoría' : 'Nuevo proveedor'">
@@ -95,21 +99,23 @@
             </div>
           </div>
         }
-        @if (!(conVariantes() && !editandoId())) {
-          <div class="fila fin"><button type="submit" class="boton primario" [disabled]="trabajando()">{{ editandoId() ? 'Guardar cambios' : 'Crear producto' }}</button>
-            <button type="button" class="boton" (click)="panel.set('ninguno')">Cancelar</button></div>
+        @if (intentoGuardar() && pendientes().length) {
+          <div class="aviso rojo faltantes" role="alert">
+            <div><strong>No se puede guardar todavía. Corrige:</strong>
+            <ul>@for (p of pendientes(); track p) { <li>{{ p }}</li> }</ul></div>
+          </div>
         }
       </form>
       @if (conVariantes() && !editandoId()) {
         <sc-producto-variantes [codigoBase]="codigoActual()" />
-        <div class="fila fin"><button type="button" class="boton primario" [disabled]="trabajando()" (click)="crearConVariantes()">Crear producto con variantes</button>
-          <button type="button" class="boton" (click)="panel.set('ninguno')">Cancelar</button></div>
       }
       @if (editando()?.esAgrupador && editandoId(); as id) {
         <sc-producto-variantes [productoId]="id" [codigoBase]="editando()?.codigo ?? ''" (guardado)="alGuardarVariantes()" />
       }
-      <p class="texto-chico texto-2">{{ editandoId() ? 'El stock no se cambia aquí: solo cambia con recepciones, ajustes con motivo y traslados.' : 'El producto nace con stock 0: el stock entra con una recepción o un ajuste con motivo.' }}</p>
-    </section>
+      <p class="texto-chico texto-2 sin-margen">{{ editandoId() ? 'El stock no se cambia aquí: solo cambia con recepciones, ajustes con motivo y traslados.' : 'El producto nace con stock 0: el stock entra con una recepción o un ajuste con motivo.' }}</p>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
+      <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="guardar()">{{ editandoId() ? 'Guardar cambios' : conVariantes() ? 'Crear producto con variantes' : 'Crear producto' }}</button>
+    </sc-ventana-vidrio>
   }
 
   @if (panel() === 'inactivos') {
@@ -194,6 +200,12 @@
   }
 
   <section class="tarjeta sin-relleno">
+    <div class="buscador">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input class="entrada" type="search" aria-label="Buscar por código, nombre o código de barras"
+        placeholder="Buscar por código, nombre o código de barras" autocomplete="off"
+        [ngModel]="texto()" (ngModelChange)="escribir($event)">
+    </div>
     <div class="filtros">
       <div class="pastillas">
         <button type="button" class="pastilla" [class.activa]="!soloBajo() && !soloSobreMaximo()" (click)="soloSobreMaximo.set(false); filtrarBajo(false)">Todos</button>
@@ -226,7 +238,7 @@
               <td class="oculto-movil">@if (!f.esAgrupador) { <div class="barra ancha"><span [style.width.%]="ancho(f)"></span></div> }</td>
               <td class="num negrita">{{ f.stock | numero }}</td>
               <td class="num">{{ f.esAgrupador ? '—' : (f.stockMinimo | numero) }}</td>
-              @if (resumen()) { <td class="num">{{ f.esAgrupador ? '—' : (f.valor | pesos) }}</td> }
+              @if (resumen()) { <td class="num">{{ f.esAgrupador ? '—' : (valorDe(f) | pesos) }}</td> }
               <td><span class="chip" [class]="'chip ' + estado(f).tono">{{ estado(f).texto }}</span></td>
               @if (puedeGestionar()) {
                 <td class="num"><div class="fila fin">
@@ -236,10 +248,17 @@
               }
             </tr>
           } @empty {
-            <tr><td colspan="9" class="vacio">{{ filas() ? 'No hay productos con este filtro.' : 'Cargando…' }}</td></tr>
+            <tr><td colspan="9" class="vacio">{{ filas() ? (hayFiltro() ? 'No hay productos con este filtro.' : 'Todavía no hay productos.') : 'Cargando…' }}</td></tr>
           }
         </tbody>
       </table>
     </div>
+    @if (filas() && totalElementos() > 0) {
+      <div class="fila paginacion">
+        <button type="button" class="boton chico" [disabled]="pagina() === 0" (click)="irA(pagina() - 1)">Anterior</button>
+        <span class="texto-chico texto-2">Página {{ pagina() + 1 }} de {{ totalPaginas() }} · {{ totalElementos() | numero }} productos</span>
+        <button type="button" class="boton chico" [disabled]="pagina() + 1 >= totalPaginas()" (click)="irA(pagina() + 1)">Siguiente</button>
+      </div>
+    }
   </section>
 </div>

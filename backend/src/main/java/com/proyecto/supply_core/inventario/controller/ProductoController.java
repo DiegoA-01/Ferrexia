@@ -58,11 +58,12 @@ public class ProductoController {
     /**
      * Lista productos con su stock total.
      *
-     * @param texto       coincidencia en código o nombre
+     * @param texto       coincidencia en código, nombre o código de barras
      * @param categoriaId categoría
      * @param activo      estado
      * @param agrupadores {@code false} deja fuera los productos generales con variantes (selectores, spec 028)
-     * @param pageable    página (máximo 100) y orden (codigo, nombre)
+     * @param bajoMinimo  {@code true} deja solo los activos bajo su stock mínimo (spec 043)
+     * @param pageable    página (máximo 100, tope fijado en {@code spring.data.web.pageable.max-page-size}) y orden (codigo, nombre)
      * @return página de productos
      */
     @GetMapping
@@ -71,8 +72,9 @@ public class ProductoController {
             @RequestParam(required = false) @Positive(message = "debe ser un id válido") Long categoriaId,
             @RequestParam(required = false) Boolean activo,
             @RequestParam(required = false) Boolean agrupadores,
+            @RequestParam(required = false) Boolean bajoMinimo,
             @PageableDefault(size = 20, sort = "codigo", direction = Sort.Direction.ASC) Pageable pageable) {
-        return productoService.buscar(texto, categoriaId, activo, agrupadores, pageable);
+        return productoService.buscar(texto, categoriaId, activo, agrupadores, bajoMinimo, pageable);
     }
 
     /**

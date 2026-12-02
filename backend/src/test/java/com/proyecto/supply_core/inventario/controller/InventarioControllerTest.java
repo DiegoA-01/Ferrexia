@@ -193,4 +193,61 @@ class InventarioControllerTest extends WebTestBase {
                         .contentType(MediaType.APPLICATION_JSON).content(alta))
                 .andExpect(status().isCreated());
     }
+
+    // ------------------------------------------------------------- spec 043: productos ágiles
+
+    @Test
+    void elAltaAceptaElCodigoVacioOAusentePeroValidaElQueSeEscribe() throws Exception {
+        String sinCodigo = """
+                {"nombre":"Cable","categoriaId":1,"unidadMedidaId":1,"stockMinimo":0}""";
+        mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_COMPRAS"))
+                        .contentType(MediaType.APPLICATION_JSON).content(sinCodigo))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_COMPRAS"))
+                        .contentType(MediaType.APPLICATION_JSON).content(sinCodigo.replace("{", "{\"codigo\":\"\",")))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_COMPRAS"))
+                        .contentType(MediaType.APPLICATION_JSON).content(sinCodigo.replace("{", "{\"codigo\":\"con espacio\",")))
+                .andExpect(status().isBadRequest());
+        // el código repetido sigue rechazado
+        when(productoRepository.existsByCodigoIgnoreCase("CAB-1")).thenReturn(true);
+        mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_COMPRAS"))
+                        .contentType(MediaType.APPLICATION_JSON).content(sinCodigo.replace("{", "{\"codigo\":\"cab-1\",")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detalles", hasItem("codigo: ya está registrado por otro producto")));
+    }
+
+    @Test
+    void editarUnProductoPideProductoGestionarYNoValidaLaCategoriaSiNoCambia() throws Exception {
+        String edicion = """
+                {"codigo":"CAB-1","nombre":"Cable 12","categoriaId":7,"unidadMedidaId":1,"stockMinimo":2}""";
+        // la categoría 7 no está "activa" para el validador de altas: al editar la decide el Service
+        mvc.perform(put("/api/productos/10").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_COMPRAS"))
+                        .contentType(MediaType.APPLICATION_JSON).content(edicion))
+                .andExpect(status().isOk());
+        // V43/V64: los roles con PRODUCTO_GESTIONAR (compras, dueño y administrador) editan
+        for (String rol : List.of("ADMIN_SISTEMA", "ADMINISTRADOR")) {
+            mvc.perform(put("/api/productos/10").header(HttpHeaders.AUTHORIZATION, bearer(rol))
+                            .contentType(MediaType.APPLICATION_JSON).content(edicion))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(put("/api/productos/10").header(HttpHeaders.AUTHORIZATION, bearer("ALMACENISTA"))
+                        .contentType(MediaType.APPLICATION_JSON).content(edicion))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/productos/10").header(HttpHeaders.AUTHORIZATION, bearer("AUDITOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content(edicion))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elListadoPasaTextoYBajoMinimoYLimitaElTamanoDePaginaACien() throws Exception {
+        mvc.perform(get("/api/productos?texto=cable&bajoMinimo=true&size=1000&page=2")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("ALMACENISTA")))
+                .andExpect(status().isOk());
+        var pagina = org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        org.mockito.Mockito.verify(productoService).buscar(org.mockito.ArgumentMatchers.eq("cable"), any(), any(), any(),
+                org.mockito.ArgumentMatchers.eq(true), pagina.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(100, pagina.getValue().getPageSize());
+        org.junit.jupiter.api.Assertions.assertEquals(2, pagina.getValue().getPageNumber());
+    }
 }

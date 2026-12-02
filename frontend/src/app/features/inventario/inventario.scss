@@ -18,3 +18,9 @@ h2 { display: flex; align-items: center; gap: 8px; }
 .desplegar { border: 0; background: none; padding: 0 4px 0 0; cursor: pointer; vertical-align: middle; color: inherit; }
 tr.variante td:first-child { padding-left: 32px; }
 .interruptor { display: flex; gap: 8px; align-items: flex-start; flex-direction: row; }
+
+// spec 043: buscador, páginas y lo que falta para guardar (dentro de la ventana de vidrio)
+.buscador { display: flex; align-items: center; gap: 8px; padding: 16px 20px 0; .entrada { flex: 1 1 auto; max-width: 480px; } .material-symbols-outlined { color: var(--sc-texto-2); } }
+.paginacion { justify-content: center; align-items: center; gap: 12px; padding: 12px; }
+.faltantes { grid-column: 1 / -1; ul { margin: 6px 0 0; padding-left: 18px; } }
+.sin-margen { margin: 0; }
