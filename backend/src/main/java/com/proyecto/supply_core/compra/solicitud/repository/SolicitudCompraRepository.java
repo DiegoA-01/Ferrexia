@@ -125,22 +125,25 @@ public interface SolicitudCompraRepository extends JpaRepository<SolicitudCompra
 
     /**
      * Solicitudes PENDIENTE_APROBACION cuya política exige uno de los roles dados,
-     * sin las del propio usuario (segregación de funciones).
+     * sin las del propio usuario (segregación de funciones), salvo que sea el Dueño (D30): sus propias
+     * solicitudes pendientes siempre le aparecen, porque las decide él.
      *
      * @param roles     códigos de rol del aprobador
      * @param usuarioId aprobador (se excluyen sus propias solicitudes)
+     * @param esDueno   si la sesión es del Dueño (ADMIN_SISTEMA): incluye las propias
      * @param pageable  página y orden
      * @return página de pendientes
      */
     @Query("""
             select s from SolicitudCompra s
             where s.estado = com.proyecto.supply_core.compra.solicitud.enums.EstadoSolicitud.PENDIENTE_APROBACION
-              and s.usuarioSolicitanteId <> :usuarioId
-              and ((s.apruebaDueno = false and s.politicaAprobacionId in (
-                        select p.id from PoliticaAprobacion p where p.rolAprobador.codigo in :roles))
-                   or (s.apruebaDueno = true and exists (
-                        select r.id from Rol r where r.codigo = 'ADMIN_SISTEMA' and r.codigo in :roles)))
+              and ((s.usuarioSolicitanteId <> :usuarioId
+                    and ((s.apruebaDueno = false and s.politicaAprobacionId in (
+                              select p.id from PoliticaAprobacion p where p.rolAprobador.codigo in :roles))
+                         or (s.apruebaDueno = true and exists (
+                              select r.id from Rol r where r.codigo = 'ADMIN_SISTEMA' and r.codigo in :roles))))
+                   or (s.usuarioSolicitanteId = :usuarioId and :esDueno = true))
             """)
     Page<SolicitudCompra> pendientesPara(@Param("roles") Collection<String> roles,
-            @Param("usuarioId") Long usuarioId, Pageable pageable);
+            @Param("usuarioId") Long usuarioId, @Param("esDueno") boolean esDueno, Pageable pageable);
 }

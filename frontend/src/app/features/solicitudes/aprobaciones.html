@@ -63,7 +63,7 @@
           <div><span>A quién se le pide</span><strong>{{ aQuien() }}</strong></div>
           <div><span>Monto estimado</span><strong>{{ s.montoEstimado | pesos }}</strong></div>
           @if (s.apruebaDueno) {
-            <div class="ancho"><span>Quién la aprueba</span><strong>El dueño de la empresa (quien la pidió aprueba con ese rol y nadie aprueba lo suyo)</strong></div>
+            <div class="ancho"><span>Quién la aprueba</span><strong>{{ esMia() && sesion.tieneRol(['ADMIN_SISTEMA']) ? 'Tú, como dueño de la empresa (autoaprobación)' : 'El dueño de la empresa' }}</strong></div>
           } @else if (politica(); as p) {
             <div><span>Política aplicada</span><strong>{{ p.rolAprobadorNombre ?? p.rolAprobador }} · desde {{ p.montoDesde | pesos }}</strong></div>
           }
@@ -127,17 +127,21 @@
         @if (puedeDecidir()) {
           <div class="bloque">
             <h3>Tu decisión <span class="texto-chico texto-2">Se registra en la auditoría con tu usuario y la hora</span></h3>
+            @if (esAutoaprobacion()) {
+              <div class="aviso ambar" role="note"><span class="material-symbols-outlined">info</span>
+                <div><strong>Es tuya: al aprobarla queda como autoaprobación.</strong>Escribe el motivo en las observaciones para poder decidir.</div></div>
+            }
             <div class="campo">
               <label for="obs">Observaciones</label>
               <textarea id="obs" class="entrada" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"
-                        placeholder="Obligatorias si devuelves o rechazas"></textarea>
+                        [placeholder]="esAutoaprobacion() ? 'Obligatorias: explica por qué la apruebas tú' : 'Obligatorias si devuelves o rechazas'"></textarea>
             </div>
             <div class="fila margen-arriba">
-              <button type="button" class="boton primario" [disabled]="enviando()" (click)="decidir('APROBADA')">
+              <button type="button" class="boton primario" [disabled]="enviando() || faltaObservacion()" (click)="decidir('APROBADA')">
                 <span class="material-symbols-outlined">check</span> Aprobar
               </button>
-              <button type="button" class="boton" [disabled]="enviando()" (click)="decidir('DEVUELTA')">Devolver al solicitante</button>
-              <button type="button" class="boton peligro" [disabled]="enviando()" (click)="decidir('RECHAZADA')">Rechazar</button>
+              <button type="button" class="boton" [disabled]="enviando() || faltaObservacion()" (click)="decidir('DEVUELTA')">Devolver al solicitante</button>
+              <button type="button" class="boton peligro" [disabled]="enviando() || faltaObservacion()" (click)="decidir('RECHAZADA')">Rechazar</button>
             </div>
             <p class="texto-chico texto-2"><span class="material-symbols-outlined pequeno">shield</span>
               Si nadie decide en {{ horasLimite() }} h, la solicitud se escala a la política de mayor monto.</p>

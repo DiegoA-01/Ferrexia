@@ -1,7 +1,7 @@
 # 050 - El Dueño aprueba su propia solicitud de compra
 
-**Estado:** Propuesta (reunión 3, 2026-12-01) · **Rama:** `feature/dueno-aprueba-su-solicitud` · **Depende de:** 033
-· **Responsable:** por asignar · **Puntos de la reunión 3:** 18 · **Migración:** no · **Decisión:** D30 (tomada)
+**Estado:** Aprobada (2026-12-02) · **Rama:** `feature/dueno-aprueba-su-solicitud` · **Depende de:** 033
+· **Responsable:** DiegoA-01 · **Puntos de la reunión 3:** 18 · **Migración:** no · **Decisión:** D30 (tomada)
 
 ## Objetivo
 Que una solicitud de compra creada por el Dueño no quede trabada esperando a otra persona.
@@ -18,5 +18,5 @@ que nadie aprueba su propia solicitud. Si la creó el Dueño y nadie más tiene 
    autoaprobación".
 
 ## Criterios de aceptación
-- [ ] El Dueño aprueba su propia solicitud con observación y queda marcada como autoaprobación.
-- [ ] Otro rol sigue recibiendo el 403 al aprobar lo suyo.
+- [x] El Dueño aprueba su propia solicitud con observación y queda marcada como autoaprobación.
+- [x] Otro rol sigue recibiendo el 403 al aprobar lo suyo.

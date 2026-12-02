@@ -2018,6 +2018,80 @@ class AislamientoEmpresasTest {
         }
     }
 
+    /**
+     * Spec 050 (D30): la solicitud del Dueño le aparece en sus pendientes aunque la política sea de otro rol; la decide
+     * con observación (sin ella 400), queda como autoaprobación en la auditoría, otro rol sigue con 403 y el Dueño de
+     * otra empresa no la ve ni la decide (404).
+     */
+    @Test
+    void elDuenoApruebaSuPropiaSolicitudConObservacionYNoFugaEntreEmpresas() throws Exception {
+        Long centroA = centroDe(empresaA);
+        Long unidad = jdbc.queryForObject("SELECT unidad_medida_id FROM producto WHERE id = ?", Long.class, productoA);
+        java.math.BigDecimal costoOriginal = jdbc.queryForObject("SELECT costo_referencia FROM producto WHERE id = ?",
+                java.math.BigDecimal.class, productoA);
+        Long centroUsuarioA = jdbc.queryForObject("SELECT centro_costo_id FROM usuario WHERE id = ?", Long.class, usuarioA);
+        Long centroUsuarioA2 = jdbc.queryForObject("SELECT centro_costo_id FROM usuario WHERE id = ?", Long.class, usuarioA2);
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        String duenoA = token(empresaA, usuarioA, "SOLICITANTE", "ADMIN_SISTEMA");
+        String duenoB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
+        String comprasA = token(empresaA, usuarioA2, "ADMIN_COMPRAS");
+        try {
+            jdbc.update("UPDATE producto SET costo_referencia = 1000 WHERE id = ?", productoA);
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroA, usuarioA);
+            crearPoliticaSolicitud(empresaA, "ADMIN_COMPRAS", "0", null);
+
+            Long s1 = crearSolicitud(duenoA, productoA, unidad, 4, "2097-06-06");
+            mvc.perform(post("/api/solicitudes/" + s1 + "/enviar").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.estado").value("PENDIENTE_APROBACION"))
+                    .andExpect(jsonPath("$.apruebaDueno").value(true));
+
+            // le aparece al Dueño; al de otra empresa y al jefe de compras no
+            mvc.perform(get("/api/solicitudes/pendientes-aprobacion").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(jsonPath("$.contenido[?(@.id==" + s1 + ")]").isNotEmpty());
+            mvc.perform(get("/api/solicitudes/pendientes-aprobacion").header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(jsonPath("$.contenido[?(@.id==" + s1 + ")]").isEmpty());
+            mvc.perform(get("/api/solicitudes/pendientes-aprobacion").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(jsonPath("$.contenido[?(@.id==" + s1 + ")]").isEmpty());
+
+            // sin observación: 400 con código claro; la solicitud sigue pendiente
+            mvc.perform(post("/api/solicitudes/" + s1 + "/decision").header(HttpHeaders.AUTHORIZATION, duenoA)
+                            .contentType(json).content("{\"decision\":\"APROBADA\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.codigo").value("OBSERVACION_AUTOAPROBACION"));
+            // otro Dueño (otra empresa) no la encuentra
+            mvc.perform(post("/api/solicitudes/" + s1 + "/decision").header(HttpHeaders.AUTHORIZATION, duenoB)
+                            .contentType(json).content(decision("APROBADA")))
+                    .andExpect(status().isNotFound());
+            // con observación, aprueba
+            mvc.perform(post("/api/solicitudes/" + s1 + "/decision").header(HttpHeaders.AUTHORIZATION, duenoA)
+                            .contentType(json).content(decision("APROBADA")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.estado").value("APROBADA"));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE entidad = 'SOLICITUD_COMPRA' "
+                    + "AND entidad_id = ? AND accion = 'SOLICITUD_DECIDIR' AND detalle LIKE '%autoaprobacion=true%'",
+                    Integer.class, s1));
+
+            // quien no es el Dueño sigue sin aprobar lo suyo
+            String solicitanteA2 = token(empresaA, usuarioA2, "SOLICITANTE", "ADMIN_COMPRAS");
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroA, usuarioA2);
+            jdbc.update("UPDATE solicitud_compra SET estado = 'CANCELADA' WHERE id = ?", s1); // evita el aviso de duplicada
+            Long s2 = crearSolicitud(solicitanteA2, productoA, unidad, 5, "2097-07-07");
+            mvc.perform(post("/api/solicitudes/" + s2 + "/enviar").header(HttpHeaders.AUTHORIZATION, solicitanteA2))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/solicitudes/" + s2 + "/decision").header(HttpHeaders.AUTHORIZATION, solicitanteA2)
+                            .contentType(json).content(decision("APROBADA")))
+                    .andExpect(status().isForbidden());
+        } finally {
+            jdbc.update("UPDATE politica_aprobacion SET activo = 0 WHERE empresa_id = ?", empresaA);
+            jdbc.update("UPDATE solicitud_compra SET estado = 'CANCELADA' WHERE centro_costo_id = ? "
+                    + "AND estado IN ('PENDIENTE_APROBACION', 'APROBADA', 'ADJUDICADA')", centroA);
+            jdbc.update("UPDATE producto SET costo_referencia = ? WHERE id = ?", costoOriginal, productoA);
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroUsuarioA, usuarioA);
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroUsuarioA2, usuarioA2);
+        }
+    }
+
     /** Hace que la solicitud parezca enviada hace las horas indicadas. */
     private void ponerEnviadoHace(Long solicitud, int horas) {
         jdbc.update("UPDATE solicitud_compra SET enviado_en = ? WHERE id = ?",

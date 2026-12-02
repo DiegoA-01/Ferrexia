@@ -182,7 +182,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(ParametroInvalidoException.class)
     public ResponseEntity<ErrorResponse> parametroInvalido(ParametroInvalidoException ex) {
-        return responder(HttpStatus.BAD_REQUEST, ErrorResponse.of("PETICION_INVALIDA", ex.getMessage()));
+        return responder(HttpStatus.BAD_REQUEST, ErrorResponse.of(ex.getCodigo(), ex.getMessage()));
     }
 
     /**

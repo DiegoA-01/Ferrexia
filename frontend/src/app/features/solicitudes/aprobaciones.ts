@@ -59,7 +59,13 @@ export class Aprobaciones implements OnInit {
   protected readonly soloPide = computed(() => this.esSolicitante() && !this.sesion.tieneRol(['APROBADOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR', 'ADMIN_SISTEMA']));
   /** La solicitud abierta es del usuario de la sesión. */
   protected readonly esMia = computed(() => this.seleccionada()?.usuarioSolicitanteId === this.sesion.usuario()?.id);
-  protected readonly puedeDecidir = computed(() => this.seleccionada()?.estado === 'PENDIENTE_APROBACION' && !this.esMia() && !this.sesion.soloLectura());
+  /** D30 (spec 050): es del Dueño de la sesión y está pendiente; la decide él mismo como autoaprobación. */
+  protected readonly esAutoaprobacion = computed(() => this.seleccionada()?.estado === 'PENDIENTE_APROBACION'
+    && this.esMia() && this.sesion.tieneRol(['ADMIN_SISTEMA']));
+  protected readonly puedeDecidir = computed(() => this.seleccionada()?.estado === 'PENDIENTE_APROBACION'
+    && (!this.esMia() || this.esAutoaprobacion()) && !this.sesion.soloLectura());
+  /** En la autoaprobación toda decisión exige observación: el botón queda deshabilitado hasta escribirla. */
+  protected readonly faltaObservacion = computed(() => this.esAutoaprobacion() && !this.observaciones().trim());
   protected readonly puedeEditar = computed(() => this.esMia() && this.esSolicitante()
     && (this.seleccionada()?.estado === 'BORRADOR' || this.seleccionada()?.estado === 'DEVUELTA'));
   protected readonly puedeCancelar = computed(() => {
@@ -159,6 +165,10 @@ export class Aprobaciones implements OnInit {
   protected decidir(d: DecisionSolicitud): void {
     const sol = this.seleccionada();
     if (!sol?.id) {
+      return;
+    }
+    if (this.faltaObservacion()) {
+      this.avisos.ok('Escribe las observaciones: al decidir tu propia solicitud explicar el motivo es obligatorio.');
       return;
     }
     if (d !== 'APROBADA' && !this.observaciones().trim()) {
