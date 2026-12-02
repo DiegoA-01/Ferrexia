@@ -334,8 +334,8 @@ class AislamientoEmpresasTest {
             for (String rol : ROLES) {
                 boolean podia = rolesAntes.contains(rol);
                 boolean puede = porRol.getOrDefault(rol, Set.of()).contains(d[0]);
-                if (!podia && puede && CONCEDIDOS_DESPUES_022.contains(rol + ":" + d[0])) {
-                    continue; // cambio decidido después de la 022 (ver la constante)
+                if (!podia && puede && (rol.equals("ADMIN_SISTEMA") || CONCEDIDOS_DESPUES_022.contains(rol + ":" + d[0]))) {
+                    continue; // el Dueño tiene todos los permisos (V64, D25); el resto, cambios decididos después de la 022
                 }
                 if (podia != puede) {
                     diferencias.add(endpoint + " · " + rol + ": antes " + podia + ", ahora " + puede + " (" + d[0] + ")");
@@ -1347,12 +1347,12 @@ class AislamientoEmpresasTest {
                     .andExpect(jsonPath("$.contenido.resumen.solicitudes").isNumber());
             assertEquals(empresaA, jdbc.queryForObject("SELECT empresa_id FROM informe_compras WHERE id = ?", Long.class, informeA));
             assertEquals("PEDIDO", jdbc.queryForObject("SELECT estado FROM informe_compras WHERE id = ?", String.class, informeB));
-            // el jefe de compras no pide ni marca leído; el dueño no envía
+            // el jefe de compras no pide ni marca leído; el dueño (D25, todos los permisos) también puede preparar el informe
             mvc.perform(post("/api/informes-compras/" + informeA + "/leido").header(HttpHeaders.AUTHORIZATION, jefeA))
                     .andExpect(status().isForbidden());
             mvc.perform(get("/api/informes-compras/vista-previa?desde=2026-11-01&hasta=2026-11-30")
                             .header(HttpHeaders.AUTHORIZATION, duenoA))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isOk());
         } finally {
             jdbc.update("DELETE FROM notificacion WHERE evento IN ('INFORME_PEDIDO', 'INFORME_RECIBIDO')");
             jdbc.update("DELETE FROM informe_compras WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -2821,6 +2821,14 @@ class AislamientoEmpresasTest {
                     .andExpect(jsonPath("$.proveedorReferencia").value("Fuga 026 A"))
                     .andExpect(jsonPath("$.costoReferenciaFecha").exists())
                     .andReturn().getResponse().getContentAsString()).get("id").asLong();
+            // V64: el Dueño crea productos; sin PRODUCTO_GESTIONAR (almacén) recibe 403
+            mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ADMIN_SISTEMA"))
+                            .contentType(json).content(nuevo026.replace("FUGA-026", "FUGA-064").formatted(proveedorA026)))
+                    .andExpect(status().isCreated());
+            jdbc.update("DELETE FROM producto WHERE codigo = ?", "FUGA-064"); // no contamina otras pruebas
+            mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ALMACENISTA"))
+                            .contentType(json).content(nuevo026.replace("FUGA-026", "FUGA-065").formatted(proveedorA026)))
+                    .andExpect(status().isForbidden());
             // D17: con más stock que el máximo, el producto sale en "sobre el máximo" de A y nunca en B
             jdbc.update("INSERT INTO stock_producto_bodega (empresa_id, producto_id, bodega_id, cantidad) VALUES (?, ?, ?, 9)",
                     empresaA, producto026, bodegaA);
