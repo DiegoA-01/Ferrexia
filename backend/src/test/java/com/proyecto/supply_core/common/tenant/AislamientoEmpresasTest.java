@@ -663,6 +663,55 @@ class AislamientoEmpresasTest {
         }
     }
 
+    /**
+     * Spec 044: el conteo de productos activos por categoría es solo de la empresa de la sesión, y la regla de
+     * desactivar cuenta solo sus productos; la categoría de otra empresa responde 404.
+     */
+    @Test
+    void elConteoDeProductosPorCategoriaEsDeLaEmpresaYDesactivarRespetaLaRegla() throws Exception {
+        EmpresaContexto.como(empresaB, () -> {
+            for (int i = 1; i <= 3; i++) {
+                Producto p = new Producto();
+                p.setCodigo("CNT-" + i);
+                p.setNombre("Conteo " + i);
+                p.setCategoria(categorias.findById(categoriaB).orElseThrow());
+                p.setUnidadMedida(unidades.findAll().get(0));
+                p.setActivo(i != 3); // el tercero inactivo no cuenta
+                productos.save(p);
+            }
+            return null;
+        });
+        String comprasA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        String comprasB = token(empresaB, usuarioB, "ADMIN_COMPRAS");
+        try {
+            // A solo cuenta su producto; B cuenta el suyo más dos activos
+            mvc.perform(get("/api/categorias").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id == " + categoriaA + ")].productosActivos").value(org.hamcrest.Matchers.contains(1)))
+                    .andExpect(jsonPath("$[?(@.id == " + categoriaB + ")]").isEmpty());
+            mvc.perform(get("/api/categorias").header(HttpHeaders.AUTHORIZATION, comprasB))
+                    .andExpect(jsonPath("$[?(@.id == " + categoriaB + ")].productosActivos").value(org.hamcrest.Matchers.contains(3)))
+                    .andExpect(jsonPath("$[?(@.id == " + categoriaA + ")]").isEmpty());
+            // la categoría de B no existe para A
+            mvc.perform(get("/api/categorias/" + categoriaB).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isNotFound());
+            mvc.perform(patch("/api/categorias/" + categoriaB + "/desactivar").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isNotFound());
+            // con productos activos no se desactiva, y el mensaje dice cuántos son
+            mvc.perform(patch("/api/categorias/" + categoriaB + "/desactivar").header(HttpHeaders.AUTHORIZATION, comprasB))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CATEGORIA_CON_PRODUCTOS"))
+                    .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("3 productos activos")));
+            // sin productos activos sí se puede
+            jdbc.update("UPDATE producto SET activo = 0 WHERE categoria_producto_id = ?", categoriaB);
+            mvc.perform(patch("/api/categorias/" + categoriaB + "/desactivar").header(HttpHeaders.AUTHORIZATION, comprasB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(false));
+        } finally {
+            jdbc.update("UPDATE categoria_producto SET activo = 1 WHERE id = ?", categoriaB);
+            jdbc.update("UPDATE producto SET activo = 1 WHERE id = ?", productoB);
+            jdbc.update("DELETE FROM producto WHERE codigo LIKE 'CNT-%'");
+        }
+    }
+
     /** Spec 043: el texto busca también por código de barras, solo dentro de la empresa, y el tamaño de página tiene tope. */
     @Test
     void laBusquedaPorCodigoDeBarrasEsDeLaEmpresaYLaPaginaTieneTope() throws Exception {

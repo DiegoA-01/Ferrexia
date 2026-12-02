@@ -1,0 +1,65 @@
+<div class="pagina">
+  <div>
+    <p class="migas"><a routerLink="/app/inicio">Inicio</a> / <a routerLink="/app/inventario">Inventario</a> / Categorías</p>
+    <div class="encabezado">
+      <div>
+        <h1>Categorías</h1>
+        <p>Agrupan los productos. Una categoría con productos activos no se puede desactivar.</p>
+      </div>
+      <div class="acciones">
+        @if (puedeGestionar()) {
+          <button type="button" class="boton primario" (click)="nueva()"><span class="material-symbols-outlined">add</span> Nueva categoría</button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <section class="tarjeta">
+    <div class="buscador">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input class="entrada" type="search" aria-label="Buscar categoría" placeholder="Buscar categoría"
+        [ngModel]="texto()" (ngModelChange)="texto.set($event)">
+    </div>
+    @if (errorFila()) {
+      <p class="aviso rojo" role="alert">{{ errorFila() }}</p>
+    }
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Nombre</th><th class="num">Productos activos</th><th>Estado</th>@if (puedeGestionar()) { <th></th> }</tr></thead>
+        <tbody>
+          @for (c of filtradas(); track c.id) {
+            <tr>
+              <td><strong>{{ c.nombre }}</strong></td>
+              <td class="num">{{ c.productosActivos ?? 0 }}</td>
+              <td><span class="chip" [class.verde]="c.activo">{{ c.activo ? 'Activa' : 'Inactiva' }}</span></td>
+              @if (puedeGestionar()) {
+                <td class="num acciones-fila">
+                  <button type="button" class="boton chico" (click)="editar(c)">Renombrar</button>
+                  <button type="button" class="boton chico" [class.primario]="!c.activo" (click)="cambiarEstado(c)">{{ c.activo ? 'Desactivar' : 'Activar' }}</button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td [attr.colspan]="puedeGestionar() ? 4 : 3" class="vacio">{{ lista() ? 'No hay categorías que coincidan.' : 'Cargando…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (editandoId() !== null) {
+    <sc-ventana-vidrio [abierta]="true" [titulo]="editandoId() ? 'Renombrar categoría' : 'Nueva categoría'" idTitulo="t-categoria-form"
+      [bloquearCierre]="trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cerrar()">
+      <form id="form-categoria" class="formulario" (ngSubmit)="guardar()">
+        <div class="campo"><label for="nombre-categoria">Nombre</label>
+          <input id="nombre-categoria" name="nombre" class="entrada" autocomplete="off" maxlength="150"
+            [ngModel]="nombre()" (ngModelChange)="nombre.set($event)"></div>
+        @if (errorVentana()) {
+          <p class="aviso rojo" role="alert">{{ errorVentana() }}</p>
+        }
+      </form>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrar()">Cancelar</button>
+      <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="guardar()">Guardar</button>
+    </sc-ventana-vidrio>
+  }
+</div>

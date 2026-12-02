@@ -92,6 +92,31 @@ export class InventarioService {
     return this.http.post<Categoria>(api('/api/categorias'), { nombre });
   }
 
+  /** Spec 044: todas las categorías (activas e inactivas) con su conteo de productos activos. */
+  categoriasConConteo(): Observable<Categoria[]> {
+    return this.http.get<Categoria[]>(api('/api/categorias'));
+  }
+
+  /**
+   * Spec 044: cambia el nombre de una categoría.
+   *
+   * @param id categoría
+   * @param nombre nombre nuevo
+   */
+  renombrarCategoria(id: number, nombre: string): Observable<Categoria> {
+    return this.http.put<Categoria>(api(`/api/categorias/${id}`), { nombre });
+  }
+
+  /**
+   * Spec 044: activa o desactiva una categoría (el servidor responde 409 si tiene productos activos).
+   *
+   * @param id categoría
+   * @param activo estado nuevo
+   */
+  cambiarEstadoCategoria(id: number, activo: boolean): Observable<Categoria> {
+    return this.http.patch<Categoria>(api(`/api/categorias/${id}/${activo ? 'activar' : 'desactivar'}`), {});
+  }
+
   /** Proveedores habilitados para elegir el del costo de referencia (spec 026). */
   proveedoresHabilitados(): Observable<Pagina<Proveedor>> {
     return this.http.get<Pagina<Proveedor>>(api('/api/proveedores'),

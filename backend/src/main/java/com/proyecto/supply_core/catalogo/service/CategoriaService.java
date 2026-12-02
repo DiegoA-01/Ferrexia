@@ -1,6 +1,8 @@
 package com.proyecto.supply_core.catalogo.service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +17,7 @@ import com.proyecto.supply_core.catalogo.entity.CategoriaProducto;
 import com.proyecto.supply_core.catalogo.repository.CategoriaProductoRepository;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
+import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 
 /**
  * Administración de categorías de producto. Nombre único; nunca se borran.
@@ -26,18 +29,22 @@ public class CategoriaService {
 
     private final CategoriaProductoRepository categoriaRepository;
     private final AuditoriaService auditoriaService;
+    private final ProductoRepository productoRepository;
 
     /**
      * @param categoriaRepository acceso a categorías
      * @param auditoriaService    registro de cambios
+     * @param productoRepository  conteo de productos activos por categoría
      */
-    public CategoriaService(CategoriaProductoRepository categoriaRepository, AuditoriaService auditoriaService) {
+    public CategoriaService(CategoriaProductoRepository categoriaRepository, AuditoriaService auditoriaService,
+            ProductoRepository productoRepository) {
         this.categoriaRepository = categoriaRepository;
         this.auditoriaService = auditoriaService;
+        this.productoRepository = productoRepository;
     }
 
     /**
-     * Lista las categorías.
+     * Lista las categorías con su conteo de productos activos (una sola consulta agrupada, sin N+1).
      *
      * @param activo filtro por estado ({@code null} = todas)
      * @return categorías ordenadas por nombre
@@ -47,7 +54,11 @@ public class CategoriaService {
         List<CategoriaProducto> categorias = activo == null
                 ? categoriaRepository.findAllByOrderByNombreAsc()
                 : categoriaRepository.findByActivoOrderByNombreAsc(activo);
-        return categorias.stream().map(CategoriaResponse::of).toList();
+        Map<Long, Long> conteo = new HashMap<>();
+        for (Object[] fila : productoRepository.contarActivosPorCategoria()) {
+            conteo.put((Long) fila[0], (Long) fila[1]);
+        }
+        return categorias.stream().map(c -> CategoriaResponse.of(c, conteo.getOrDefault(c.getId(), 0L))).toList();
     }
 
     /**
@@ -59,7 +70,8 @@ public class CategoriaService {
      */
     @Transactional(readOnly = true)
     public CategoriaResponse obtener(Long id) {
-        return CategoriaResponse.of(buscar(id));
+        CategoriaProducto c = buscar(id);
+        return CategoriaResponse.of(c, productoRepository.countByCategoriaIdAndActivoTrue(id));
     }
 
     /**
@@ -98,7 +110,7 @@ public class CategoriaService {
         c.setNombre(nombre);
         auditoriaService.exito(AccionAuditoria.CATEGORIA_EDITAR, EntidadAuditada.CATEGORIA_PRODUCTO, id,
                 "nombre: " + antes + " -> " + nombre);
-        return CategoriaResponse.of(c);
+        return CategoriaResponse.of(c, productoRepository.countByCategoriaIdAndActivoTrue(id));
     }
 
     /**
@@ -108,14 +120,20 @@ public class CategoriaService {
      * @param activo nuevo estado
      * @return categoría actualizada
      * @throws NoEncontradoException si no existe
+     * @throws NegocioException      {@code CATEGORIA_CON_PRODUCTOS} si se desactiva con productos activos
      */
     @Transactional
     public CategoriaResponse cambiarEstado(Long id, boolean activo) {
         CategoriaProducto c = buscar(id);
+        long productos = productoRepository.countByCategoriaIdAndActivoTrue(id);
+        if (!activo && productos > 0) {
+            throw new NegocioException("CATEGORIA_CON_PRODUCTOS", "No se puede desactivar la categoría " + c.getNombre()
+                    + ": tiene " + productos + (productos == 1 ? " producto activo" : " productos activos"));
+        }
         c.setActivo(activo);
         auditoriaService.exito(AccionAuditoria.CATEGORIA_CAMBIAR_ESTADO, EntidadAuditada.CATEGORIA_PRODUCTO, id,
                 "nombre=" + c.getNombre() + ", activo=" + activo);
-        return CategoriaResponse.of(c);
+        return CategoriaResponse.of(c, productos);
     }
 
     /**

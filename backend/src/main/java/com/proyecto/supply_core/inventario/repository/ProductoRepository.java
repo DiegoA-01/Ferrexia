@@ -102,6 +102,23 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     List<String> codigosConPrefijo(@Param("prefijo") String prefijo);
 
     /**
+     * Cuenta los productos activos de cada categoría en una sola consulta agrupada (spec 044).
+     * {@code @TenantId} deja fuera los de otras empresas; las categorías sin productos activos no aparecen.
+     *
+     * @return filas {@code [categoriaId, cantidad]}
+     */
+    @Query("select p.categoria.id, count(p) from Producto p where p.activo = true group by p.categoria.id")
+    List<Object[]> contarActivosPorCategoria();
+
+    /**
+     * Productos activos de una categoría de la empresa (spec 044, regla de desactivar).
+     *
+     * @param categoriaId categoría
+     * @return cantidad de productos activos
+     */
+    long countByCategoriaIdAndActivoTrue(Long categoriaId);
+
+    /**
      * Variantes de un producto general (spec 028), activas e inactivas.
      *
      * @param agrupadorId producto general

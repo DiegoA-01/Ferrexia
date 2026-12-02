@@ -5167,6 +5167,8 @@ export interface components {
             id?: number;
             nombre?: string;
             activo?: boolean;
+            /** Format: int64 */
+            productosActivos?: number;
         };
         ProveedorResponse: {
             /** Format: int64 */

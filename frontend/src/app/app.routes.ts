@@ -257,6 +257,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/inventario/traslados-grupo').then(m => m.TrasladosGrupo),
       },
       {
+        path: 'inventario/categorias',
+        title: 'Categorías · Supply-Core',
+        canActivate: [permisoGuard],
+        data: { roles: INTERNOS, modulo: 'INVENTARIO' },
+        loadComponent: () => import('./features/inventario/categorias').then(m => m.Categorias),
+      },
+      {
         path: 'inventario/movimientos',
         title: 'Movimientos de stock · Supply-Core',
         canActivate: [permisoGuard],
