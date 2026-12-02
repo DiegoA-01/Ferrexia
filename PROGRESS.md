@@ -1,14 +1,13 @@
 # Ferrexia (antes Supply-Core) — Progreso
 
-> **Última actualización: 2026-11-28.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó como
-> histórico). Estado: **specs 000 a 037 mezcladas en `develop`** (`3baa2db`, PR #42), más los ajustes de Ventas y Mi
-> turno del 2026-11-27 (PR #42). Todas las specs de la reunión 2 están hechas; a la 028 a la 032 y de la 034 a la 037 les
-> falta la revisión en Docker (lista en `agents/revision-docker-2026-11-27.md`). **Mezcladas pero sin cerrar: 023 a 027** (PR #29, de Martin): les
-> faltan la revisión en Docker, la aprobación y marcar sus criterios, y la 026 tiene una decisión abierta (ver la
-> **sección 8**, que manda sobre las anteriores). Migraciones: 58 (V1 a V58), **próxima V59**.
-> Pruebas (`develop`): backend 1046 en verde (1 omitida, Gemini en vivo); frontend 387; e2e con 4 pruebas en el CI (en
-> verde en el PR #42).
-> Las secciones 0 a 7 se dejan como historia.
+> **Última actualización: 2026-12-02.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó como
+> histórico). Estado: **specs 000 a 041 mezcladas en `develop`** (`beaa03c`, PR #68), con los arreglos de permisos del
+> Dueño (V59, V61, V64, D23, D25), el riel de íconos con vidrio y el estilo suave en toda la app. **Abierto: PR #66**
+> (D24, el Dueño sin PIN de supervisor). **Propuestas de la reunión 3: specs 043 a 052** (D26 a D32), por aprobar y
+> asignar. Migraciones: 64 (V1 a V64), **próxima V65**.
+> Pruebas (`develop`): backend 1074 en verde (1 omitida, Gemini en vivo); frontend 458; e2e con 5 pruebas en el CI
+> (corre con "reducir movimiento" desde el PR #65).
+> **Manda la sección 9.** Las secciones 0 a 8 se dejan como historia.
 
 > Estado al 2026-11-19 (historia): **Ventas y Caja en construcción por specs: hechas la 000 (CI), 001 (catálogo de venta), 002 (clientes) y 003 (cajas y turnos); sigue la 004, la venta (ver sección 7)**. Antes: frontend completo (fases 0 a 8), stack de Docker e informe de compras para el dueño (V25). Antes: **pasos 0 a 18, 18-a a 18-d, SaaS fase 2 y SaaS fase 3 completos + 11-bis (despachos) + giro a SaaS multiempresa: seguridad de sesión (V16), aislamiento por empresa (V17), recepción con calidad (V18), factura con cruce de tres vías (V19) y presupuesto por centro de costo (V20), contratos con orden directa (V21), delegación con SLA de aprobación (V22), reorden sugerida con carga masiva por Excel (sin migración), consola de plataforma con planes y módulos (V23), seguridad restante de SaaS 3: sesiones que se cortan, recuperación de clave y MFA de administradores (V24), exportación a Excel y PDF con archivos legibles, y cruce de totales de la IA con Gemini como proveedor de lectura (sin migración)**.
 > **796 pruebas del backend en verde** (1 omitida: la prueba en vivo contra Gemini), Javadoc sin advertencias (`doclint=all`), 33 migraciones Flyway (próxima V34); **166 pruebas del frontend** (Vitest, 29 archivos). CI con GitHub Actions en cada PR (spec 000), con la zona horaria de Bogotá. Specs de ventas en `agents/specs/`: 000 a 003 hechas. Al 2026-11-17 eran 714 pruebas del backend y 24 migraciones.
@@ -630,7 +629,7 @@ de aceptación verificados → rama propia desde `develop` → PR que crea y mez
 
 ---
 
-## 8. Ferrexia: estado al 2026-11-26 y lo que sigue (esta sección manda sobre las anteriores)
+## 8. Ferrexia: estado al 2026-11-26 y lo que sigue (historia hasta el 2026-11-28; manda la sección 9)
 
 ### Repositorio y forma de trabajo
 - El proyecto pasó a **`https://github.com/DiegoA-01/Ferrexia`** (rama de trabajo `develop`; `main` sigue en el commit
@@ -778,3 +777,95 @@ No queda ninguna decisión abierta en `agents/specs/README.md` (D1 a D21 tomadas
   `credenciales-docker.local.*`).
 - **Registros del CI:** GitHub no muestra los registros sin sesión; para ver un fallo hay que abrir el job desde el
   navegador del usuario o reproducirlo en Docker.
+
+## 9. Ferrexia: estado al 2026-12-02 y plan a futuro (esta sección manda sobre las anteriores)
+
+### Repositorio
+- `develop` en `beaa03c` (PR #68). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
+- **Abierto:** PR #66 `fix/dueno-sin-pin` (D24). Ojo: agrega la fila D24 en `agents/specs/README.md` entre D23 y D25,
+  y el PR #68 cambió esa tabla después; si GitHub marca conflicto, se resuelve dejando D23, D24, D25, D26… en orden.
+- La rama `feature/pedidos-formulario` (8d600f3) quedó obsoleta (la reemplazó `fix/pedidos-compacto`): se cierra sin
+  mezclar.
+
+### Hecho desde el 2026-11-28 (PR #43 a #68)
+| Cambio | Qué quedó | Migración | PR |
+|---|---|---|---|
+| Inicio | Tarjetas de categoría en cuadros de vidrio (3 columnas) y "Requiere tu atención" pequeño debajo | — | #44 |
+| Ventas | Abre solo con las ventas de hoy; el consecutivo busca en todos los días si no se tocan las fechas; botón "Hoy" (rojo cuando está activo); filtros del mismo alto | — | #45 |
+| Reabastecimiento | El detalle del plan se abre en la ventana flotante de vidrio | — | #46 |
+| Pedidos internos | El Dueño los atiende (`PEDIDO_INTERNO_GESTIONAR`); botones por permiso; arreglo del 500 cuando quien atiende es quien pidió | V59 | #47 |
+| 038 | "Crear solicitud" desde el pedido interno (formulario prellenado, a nombre de quien pulsa); el pedido se cierra solo con la recepción total y vuelve a Pendiente si la solicitud se rechaza o cancela (D22); compras y el Dueño gestionan y cancelan solicitudes | V60, V61 | #48 |
+| 039 | Pedido interno con varios productos (hasta 20 líneas) y buscador de productos propio (abre al hacer clic, "empieza por" primero) en Pedidos y Movimientos | V62 | #49 |
+| Permisos | Usuarios y roles: tabla a todo el ancho; "Permisos" en ventana flotante con un interruptor por permiso (por su rol, sumado o quitado a mano) | — | #50 |
+| Pedidos internos | Formulario compacto en línea; el buscador muestra el catálogo al hacer clic | — | #51 |
+| Centro de costo | Aviso para quien puede hacer solicitudes sin centro de costo (chip en la tabla) y mensaje que dice dónde asignarlo | — | #52 |
+| Solicitudes | Tarjetas a todo el ancho y detalle en la ventana flotante; la ventana compartida tiene encabezado (con la X) y pie de acciones fijos | — | #53 |
+| Dependencias | jacoco 0.8.16, anthropic-java 2.75, openpdf 2.4.0, dependency-review v5; Dependabot ignora las versiones mayores de openpdf y anthropic-java (las 3.x rompen la compilación) | — | #54, #57 a #60 |
+| D23 | El Dueño aprueba la diferencia de su propio turno, con explicación, como autoaprobación auditada | — | #61 |
+| 041 | Menú en riel de íconos oscuro y barra superior en píldora en toda la app | — | #62 |
+| 040 | Tablero nuevo en Reportes: Hoy/Semana/Mes, medidor contra la meta diaria (o el promedio de 30 días), ventas por hora o por día con filtro por medio, compras e inventario y panel de pendientes; meta en Gestión › Configuración | V63 | #63 |
+| Riel | Ícono de Inicio; el panel de módulos se abre al pasar por el logo y empuja el contenido; módulos en acordeón; "Cerrar sesión" al pie; sin menú expandido fijo; vidrio líquido; animaciones (con `prefers-reduced-motion`) | — | #64 |
+| Estilo suave | Bordes tenues, chips e íconos sin borde y botones suaves en toda la app; el e2e corre con "reducir movimiento" (las animaciones lo volvían intermitente en el CI) | — | #65 |
+| D25 | El Dueño tiene todos los permisos del catálogo (menos `PORTAL_PROVEEDOR`); "Nuevo producto" e "Importar desde Excel" salen por `PRODUCTO_GESTIONAR` | V64 | #67 |
+| Reunión 3 | Specs 043 a 052 con plan y tareas; decisiones D26 a D32 | — | #68 |
+
+Mockups de referencia (artifact "Inicio Ferrexia", privado del dueño): propuesta del tablero, Inicio con borde negro y
+las variantes "suave" y "mosaico".
+
+### Reunión N.° 3 (2026-12-01): specs propuestas (por aprobar y asignar)
+043 productos ágiles, 044 categorías, 045 presentaciones por producto, 046 eliminar productos y proveedores sin perder
+el historial, 047 permisos "Todos" por módulo, 048 cerrar cualquier turno y operar cajas abiertas (D29, tomada),
+049 reporte de anulados, 050 el Dueño aprueba su propia solicitud (D30, tomada), 051 cotizaciones y avisos al
+proveedor, 052 léxico de indicadores (D32, tomada). D26, D27, D28 y D31 están "Recomendadas".
+
+### Análisis del 2026-12-01: permisos que todavía dependen del rol
+Salió de un caso real: un administrador con todos los permisos no pudo cerrar caja. Causa: el servidor solo deja cerrar
+un turno a quien lo abrió (`TurnoService.java:404`) y no existe un permiso para cerrar el turno de otro (lo resuelve la
+**048**, D29). El barrido encontró además:
+- **Pantallas:** unas 75 decisiones con `tieneRol([...])` literal en vez de `tienePermiso` (aprobar diferencia de caja,
+  editar cajas, límites y cuadre en Ventas, clientes y cartera, RFQ, catálogos, lectura de cotizaciones, aprobaciones,
+  órdenes, factura y pago, recepción, movimientos de stock, despachos, reabastecimiento, informes y casi todas las
+  tarjetas de Configuración). El menú y las rutas ya van por permiso.
+- **Servidor:** precios exige el rol Dueño o Admin. compras aunque se tenga `PRECIO_GESTIONAR`; el tope de descuento
+  sale del rol (sin rol de venta queda en 0 %); el centro de costo obligatorio solo para el rol Solicitante; D23 por el
+  rol literal; aprobaciones, delegaciones y bandejas van por el rol aprobador de la política (diseño, sin permiso de
+  "aprobar"); ~25 avisos (`notificarRol`) solo llegan a los roles de fábrica.
+- Reglas de control que se mantienen: nadie aprueba lo suyo, el cajero cierra su turno (salvo la 048), el último
+  administrador, y las excepciones del Dueño (D23, D24, D30).
+
+### Qué sigue, en orden
+1. **Mezclar el PR #66** (D24) resolviendo el conflicto de la tabla de decisiones si aparece.
+2. **Revisión en Docker** de 038 a 041, el estilo suave y los arreglos del Dueño; marcar los criterios pendientes
+   ("falta revisión en Docker" en el índice).
+3. **Aprobar y asignar las specs de la reunión 3**, empezando por la **048** (cerrar turnos de otros, el caso real) y la
+   **047** (permisos por módulo). Tomar D26, D27, D28 y D31 antes de aprobar su spec.
+4. **Spec nueva: pantallas y servidor por permiso** (resto de la 022, con el análisis de arriba): cambiar las ~75
+   decisiones de pantalla a `tienePermiso`, precios por `PRECIO_GESTIONAR`, un permiso de descuento sin tope para el
+   Dueño, centro de costo por `SOLICITUD_GESTIONAR`, D23 por permiso y avisos a quien tiene el permiso de la función.
+   Va después de la 047 para no pisarse.
+5. **Cerrar lo heredado:** 023 a 027 (revisión en Docker, aprobar la 025, decidir la unidad de la 026) y la revisión en
+   Docker de 028 a 032 y 034 a 037 (`agents/revision-docker-2026-11-27.md`).
+6. **Siguen abiertos:** paso 19 del backend (SMTP real y dejar de registrar los cuerpos de correo, archivos por empresa,
+   `permisos.sql`, OWASP, HTTPS, copias de seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y
+   anthropic-java 3 (con su spec) y mezclar `develop` en `main`.
+
+**Regla vigente:** toda migración que cree un permiso nuevo se lo da también a `ADMIN_SISTEMA` (D25).
+
+### Entorno local de DiegoA-01 (2026-12-02)
+- Copia local en `develop`. Stack `ferrexia` en el 8088 (apagado), con la V64 aplicada; la demo sigue con las cuentas
+  que desactivó el administrador; usuarios creados en Docker: `diegoalejandro@gmail.com` y `yehiron@gmail.com`
+  (todos los roles). Base local `supply_core` con la V64 (cuentas en `credenciales-local.local.txt`).
+- Se puede borrar la copia aparte `.claude/worktrees/agent-a0ca16d7bbca6c98a` (se usó para la 041 y para reproducir el
+  e2e) y las ramas locales ya mezcladas.
+- `backend/mvnw.cmd` sigue apareciendo modificado solo por el fin de línea: no se sube.
+
+### Trampas nuevas de este entorno
+- **E2E en local:** si Playwright pide otra versión del navegador, se corre con una configuración temporal que apunte a
+  `%LOCALAPPDATA%/ms-playwright/chromium-1248/chrome-win64/chrome.exe` (`launchOptions.executablePath`), sin subirla.
+  Para no tocar el stack del 8088: segundo stack `docker compose -p ferrexia-e2e` con `WEB_PORT=8098` y un `.env` de
+  `scripts/env_de_prueba.py` en una copia aparte; al terminar `down -v`.
+- **Borrar una migración no ejecutada:** correr `./mvnw clean`; si no, `target/classes` conserva la vieja y Flyway falla
+  con "Found more than one migration with version N".
+- **Docker con una rama a medias:** si la web se construye desde una rama y la API desde otra, pantallas como Pedidos
+  internos fallan (formatos distintos); reconstruir las dos desde `develop` tras mezclar.
+- **Permisos nuevos en la sesión:** tras una migración que da permisos, la persona debe cerrar sesión y volver a entrar.
