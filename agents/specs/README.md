@@ -77,8 +77,8 @@ decisiones y se aprueban antes de escribir el plan.
 | [046-eliminar-productos-proveedores](046-eliminar-productos-proveedores/spec.md) | 5 | Eliminar productos y proveedores sin perder el historial (borrado lógico) | `feature/eliminar-sin-perder-historial` | 001, 031 | por asignar | Propuesta (reunión 3) |
 | [047-permisos-por-modulo](047-permisos-por-modulo/spec.md) | 5 | Permisos: "Todos" por módulo en roles y por persona | `feature/permisos-por-modulo` | 022 | DiegoA-01 | Hecha (PR #71), revisada en Docker 2026-12-02 |
 | [048-cajas-del-dueno](048-cajas-del-dueno/spec.md) | 5 | Cerrar cualquier turno y operar cajas abiertas con permiso (por defecto el Dueño) | `feature/cerrar-cualquier-turno` | 003, 021, 023, 025 | DiegoA-01 | Hecha (V65, PR #70), revisada en Docker 2026-12-02 |
-| [049-reporte-anulados](049-reporte-anulados/spec.md) | 5 | Reporte de ventas anuladas con filtros de fecha, persona y motivo | `feature/reporte-anulados` | 019, 029, 034 | DiegoA-01 | Aprobada, en curso |
-| [050-dueno-aprueba-su-solicitud](050-dueno-aprueba-su-solicitud/spec.md) | 5 | El Dueño aprueba su propia solicitud como autoaprobación | `feature/dueno-aprueba-su-solicitud` | 033 | por asignar | Propuesta (reunión 3) |
+| [049-reporte-anulados](049-reporte-anulados/spec.md) | 5 | Reporte de ventas anuladas con filtros de fecha, persona y motivo | `feature/reporte-anulados` | 019, 029, 034 | DiegoA-01 | Hecha (PR #76), revisada en Docker 2026-12-02 |
+| [050-dueno-aprueba-su-solicitud](050-dueno-aprueba-su-solicitud/spec.md) | 5 | El Dueño aprueba su propia solicitud como autoaprobación | `feature/dueno-aprueba-su-solicitud` | 033 | DiegoA-01 | Hecha (PR #75), revisada en Docker 2026-12-02 |
 | [051-cotizaciones-y-avisos-al-proveedor](051-cotizaciones-y-avisos-al-proveedor/spec.md) | 5 | Flujo de cotizaciones revisado y avisos al proveedor (invitación, cancelación, adjudicación) | `feature/cotizaciones-avisos` | 031, 033 | por asignar | Propuesta (reunión 3) |
 | [052-lexico](052-lexico/spec.md) | 5 | Léxico de indicadores, balances y títulos con glosario | `fix/lexico-indicadores` | 009, 019, 034, 040 | por asignar | Propuesta (reunión 3) |
 
