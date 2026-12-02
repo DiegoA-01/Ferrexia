@@ -26,5 +26,5 @@ public record DevolucionRequest(
         @NotNull(message = "es obligatoria") FormaReembolso formaReembolso,
         @NotEmpty(message = "elija al menos una línea") @Size(max = 300, message = "admite hasta 300 líneas")
         List<@Valid DevolucionLineaRequest> lineas,
-        @NotBlank(message = "es obligatoria") @Size(max = 100, message = "no es una autorización válida") String autorizacion) {
+        @Size(max = 100, message = "no es una autorización válida") String autorizacion) {
 }

@@ -58,7 +58,7 @@ export const TIPOS_MOVIMIENTO: Record<TipoMovimiento, string> = {
       } @else if (pidiendo()) {
         <sc-autorizacion-pin [accion]="accion()" [turnoId]="turnoId()" (autorizado)="registrar($event.token)" (cancelado)="pidiendo.set(false)" />
       } @else {
-        <button type="button" class="boton" [disabled]="!valido()" (click)="pidiendo.set(true)">Registrar (pide PIN)</button>
+        <button type="button" class="boton" [disabled]="!valido()" (click)="pidiendo.set(true)">{{ esDueno() ? 'Registrar' : 'Registrar (pide PIN)' }}</button>
       }
     </section>
   `,
@@ -101,6 +101,8 @@ export class MovimientoCaja implements AfterViewInit {
   }
 
   /** Spec 025 (D15): con el permiso del tipo, el movimiento no pide el PIN del supervisor. */
+  /** D24: el Dueño no escribe PIN (el botón no lo anuncia). */
+  protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']));
   protected readonly sinPin = computed(() => this.sesion.tienePermiso(PERMISO_SIN_PIN[this.tipo()]));
   protected readonly enviando = signal(false);
 

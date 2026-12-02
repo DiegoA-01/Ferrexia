@@ -28,6 +28,7 @@ import com.proyecto.supply_core.caja.repository.TurnoCajaRepository;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.security.context.Permisos;
+import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.usuario.entity.Usuario;
@@ -148,6 +149,7 @@ public class AutorizacionService {
     /**
      * Consume un permiso: debe ser de quien lo pidió, para esa acción, ese turno y esa referencia, sin usar y vigente.
      * Se llama dentro de la transacción de la acción, así que si la acción falla el permiso no se gasta.
+     * Si la sesión es el Dueño ({@code ADMIN_SISTEMA}) y no trae token, se autoriza a sí mismo sin PIN (D24) y se audita.
      *
      * @param token        token recibido
      * @param accion       acción que se ejecuta
@@ -159,6 +161,15 @@ public class AutorizacionService {
     @Transactional
     public Long consumir(String token, AccionAutorizada accion, Long turnoId, Long referenciaId) {
         if (token == null || token.isBlank()) {
+            UsuarioAutenticado yo = SesionActual.usuario();
+            if (yo.roles().contains(Roles.ADMIN_SISTEMA)) {
+                // D24: el Dueño autoriza lo suyo sin PIN; queda marcado en auditoría
+                auditoriaService.exito(AccionAuditoria.AUTORIZACION_OTORGAR, EntidadAuditada.TURNO_CAJA, turnoId,
+                        "accion=" + accion + "; turno=" + turnoId + "; supervisor=" + yo.id() + "; solicitante=" + yo.id()
+                                + (referenciaId == null ? "" : "; referencia=" + referenciaId)
+                                + "; autorizado por el dueño (él mismo)");
+                return yo.id();
+            }
             throw new NegocioException("AUTORIZACION_REQUERIDA", "Esta acción necesita la autorización de un supervisor");
         }
         AutorizacionSupervisor a = autorizacionRepository.bloquearPorToken(hash(token.trim())).orElse(null);

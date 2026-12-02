@@ -11,5 +11,5 @@ import jakarta.validation.constraints.Size;
  */
 public record AnularVentaRequest(
         @NotBlank(message = "es obligatorio") @Size(min = 5, max = 300, message = "debe tener entre 5 y 300 caracteres") String motivo,
-        @NotBlank(message = "es obligatoria") @Size(max = 100, message = "no es una autorización válida") String autorizacion) {
+        @Size(max = 100, message = "no es una autorización válida") String autorizacion) {
 }
