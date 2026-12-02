@@ -1,0 +1,4 @@
+// Spec 044: buscador y acciones por fila, con el mismo estilo suave del resto de Inventario
+.buscador { display: flex; align-items: center; gap: 8px; padding: 16px 20px 8px; .entrada { flex: 1 1 auto; max-width: 480px; } .material-symbols-outlined { color: var(--sc-texto-2); } }
+.acciones-fila { white-space: nowrap; display: flex; gap: 6px; justify-content: flex-end; }
+.aviso.rojo { margin: 8px 20px; }

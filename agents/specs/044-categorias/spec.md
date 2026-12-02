@@ -1,7 +1,7 @@
 # 044 - Apartado de categorías
 
-**Estado:** Propuesta (reunión 3, 2026-12-01) · **Rama:** `feature/categorias` · **Depende de:** 001, 026
-· **Responsable:** por asignar · **Puntos de la reunión 3:** 5, 6 · **Migración:** no
+**Estado:** Aprobada (2026-12-02) · **Rama:** `feature/categorias` · **Depende de:** 001, 026
+· **Responsable:** DiegoA-01 · **Puntos de la reunión 3:** 5, 6 · **Migración:** no
 
 ## Objetivo
 Manejar las categorías en su propia pantalla, sin tener que estar creando un producto.
@@ -19,9 +19,9 @@ Manejar las categorías en su propia pantalla, sin tener que estar creando un pr
 4. **Permiso:** quien tiene `CATALOGO_BASE_GESTIONAR` crea y edita; quien solo ve inventario la ve en solo lectura.
 
 ## Criterios de aceptación
-- [ ] Existe Inventario › Categorías en el menú, con su lista y conteo de productos.
-- [ ] Se crea una categoría sin abrir el formulario de producto y queda disponible en el producto.
-- [ ] No se desactiva una categoría con productos activos.
+- [x] Existe Inventario › Categorías en el menú, con su lista y conteo de productos.
+- [x] Se crea una categoría sin abrir el formulario de producto y queda disponible en el producto.
+- [x] No se desactiva una categoría con productos activos.
 
 ## Fuera de alcance
 - Subcategorías.

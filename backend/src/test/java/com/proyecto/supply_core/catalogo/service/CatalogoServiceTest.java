@@ -2,6 +2,7 @@ package com.proyecto.supply_core.catalogo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -25,13 +27,15 @@ import com.proyecto.supply_core.catalogo.repository.CategoriaProductoRepository;
 import com.proyecto.supply_core.catalogo.repository.UnidadMedidaRepository;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
+import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 
 class CatalogoServiceTest {
 
     private final CategoriaProductoRepository categorias = mock(CategoriaProductoRepository.class);
     private final UnidadMedidaRepository unidades = mock(UnidadMedidaRepository.class);
     private final AuditoriaService auditoria = mock(AuditoriaService.class);
-    private final CategoriaService categoriaService = new CategoriaService(categorias, auditoria);
+    private final ProductoRepository productos = mock(ProductoRepository.class);
+    private final CategoriaService categoriaService = new CategoriaService(categorias, auditoria, productos);
     private final UnidadMedidaService unidadService = new UnidadMedidaService(unidades, auditoria);
 
     private static final UnidadMedida UND = unidad(1L, "UND", Magnitud.CANTIDAD, "1");
@@ -126,6 +130,53 @@ class CatalogoServiceTest {
         c.setId(7L);
         when(categorias.findById(7L)).thenReturn(Optional.of(c));
         assertFalse(categoriaService.cambiarEstado(7L, false).activo());
+    }
+
+    /** Spec 044: el listado trae los productos activos de cada categoría; sin productos, cero. */
+    @Test
+    void elListadoTraeElConteoDeProductosActivosPorCategoria() {
+        CategoriaProducto a = new CategoriaProducto();
+        a.setId(1L);
+        a.setNombre("Aseo");
+        CategoriaProducto b = new CategoriaProducto();
+        b.setId(2L);
+        b.setNombre("Pinturas");
+        when(categorias.findAllByOrderByNombreAsc()).thenReturn(List.of(a, b));
+        when(productos.contarActivosPorCategoria()).thenReturn(java.util.Collections.singletonList(new Object[] { 1L, 3L }));
+
+        List<com.proyecto.supply_core.catalogo.dto.CategoriaResponse> lista = categoriaService.listar(null);
+
+        assertEquals(3L, lista.get(0).productosActivos());
+        assertEquals(0L, lista.get(1).productosActivos());
+    }
+
+    /** Spec 044: no se desactiva una categoría con productos activos; el mensaje dice cuántos tiene. */
+    @Test
+    void noSeDesactivaUnaCategoriaConProductosActivos() {
+        CategoriaProducto c = new CategoriaProducto();
+        c.setId(5L);
+        c.setNombre("Aseo");
+        when(categorias.findById(5L)).thenReturn(Optional.of(c));
+        when(productos.countByCategoriaIdAndActivoTrue(5L)).thenReturn(2L);
+
+        NegocioException ex = assertThrows(NegocioException.class, () -> categoriaService.cambiarEstado(5L, false));
+
+        assertEquals("CATEGORIA_CON_PRODUCTOS", ex.getCodigo());
+        assertTrue(ex.getMessage().contains("2 productos activos"));
+        assertTrue(c.isActivo());
+        verifyNoInteractions(auditoria);
+    }
+
+    /** Spec 044: activar una categoría con productos activos sí se permite. */
+    @Test
+    void activarUnaCategoriaConProductosNoSeBloquea() {
+        CategoriaProducto c = new CategoriaProducto();
+        c.setId(6L);
+        c.setActivo(false);
+        when(categorias.findById(6L)).thenReturn(Optional.of(c));
+        when(productos.countByCategoriaIdAndActivoTrue(6L)).thenReturn(4L);
+
+        assertTrue(categoriaService.cambiarEstado(6L, true).activo());
     }
 
     private static UnidadMedida unidad(Long id, String codigo, Magnitud magnitud, String factor) {
