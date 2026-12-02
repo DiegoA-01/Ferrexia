@@ -53,10 +53,12 @@ import com.proyecto.supply_core.notificacion.email.Adjunto;
 import com.proyecto.supply_core.notificacion.email.EmailClient;
 import com.proyecto.supply_core.proveedor.dto.ProveedorResponse;
 import com.proyecto.supply_core.proveedor.service.ProveedorService;
+import com.proyecto.supply_core.reporte.dto.AnulacionesReporte;
 import com.proyecto.supply_core.reporte.dto.CajaReporte;
 import com.proyecto.supply_core.reporte.dto.VentaReporte;
 import com.proyecto.supply_core.reporte.dto.VentasTurnoReporte;
 import com.proyecto.supply_core.reporte.enums.AgrupacionVenta;
+import com.proyecto.supply_core.reporte.service.AnulacionesReporteService;
 import com.proyecto.supply_core.reporte.service.CajaReporteService;
 import com.proyecto.supply_core.reporte.service.VentaReporteService;
 import com.proyecto.supply_core.security.context.Permisos;
@@ -97,6 +99,16 @@ public class ExportacionService {
     private final VentaReporteService ventaReporte;
     private final CajaReporteService cajaReporte;
     private final TablaPdfGenerador tablaPdf;
+    /** Ventas anuladas (spec 049). */
+    private AnulacionesReporteService anulaciones;
+
+    /**
+     * @param anulaciones reporte de ventas anuladas (spec 049)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void setAnulaciones(AnulacionesReporteService anulaciones) {
+        this.anulaciones = anulaciones;
+    }
 
     /**
      * @param movimientoService  existencias y kardex
@@ -220,6 +232,52 @@ public class ExportacionService {
         ArchivoExportado archivo = new ArchivoExportado(nombre("reporte-ventas", f), f, bytes, filas.size());
         return entregar(archivo, destino, null, "REPORTE_VENTAS; desde=" + r.desde() + "; hasta=" + r.hasta()
                 + "; agrupar=" + r.agrupar() + (sedeId == null ? "" : "; sede=" + sedeId));
+    }
+
+    /**
+     * Ventas anuladas en Excel o PDF (spec 049), con el mismo filtro y los mismos datos que la pantalla.
+     *
+     * @param formato      {@code xlsx} o {@code pdf}
+     * @param desde        primer día de anulación (vacío = primer día del mes)
+     * @param hasta        último día de anulación (vacío = hoy)
+     * @param cajaId       solo esa caja ({@code null} = todas)
+     * @param cajeroId     solo ese cajero ({@code null} = todos)
+     * @param anuladaPorId solo quien anuló ({@code null} = todos)
+     * @param sedeId       solo esa sede ({@code null} = todas)
+     * @param destino      descarga o correo
+     * @return archivo generado
+     * @throws FormatoNoSoportadoException si el formato no es xlsx ni pdf
+     * @throws ParametroInvalidoException  si supera {@link #MAX_FILAS}
+     */
+    public ArchivoExportado ventasAnuladas(String formato, LocalDate desde, LocalDate hasta, Long cajaId, Long cajeroId,
+            Long anuladaPorId, Long sedeId, DestinoExportacion destino) {
+        FormatoExportacion f = exigir(formato, EXCEL_Y_PDF, "El reporte de ventas anuladas");
+        AnulacionesReporte r = anulaciones.todas(desde, hasta, cajaId, cajeroId, anuladaPorId, sedeId);
+        exigirTope(r.totales().anulaciones());
+        List<String> columnas = List.of("Venta", "Fecha de venta", "Fecha de anulación", "Caja", "Cajero", "Anuló",
+                "Autorizó", "Motivo", "Total", "Turno");
+        List<List<Object>> filas = r.pagina().contenido().stream().<List<Object>>map(x -> Arrays.asList(x.consecutivo(),
+                x.ventaEn(), x.anuladaEn(), x.caja(), x.cajero(), x.anuladaPor(), x.autorizadaPor(), x.motivo(),
+                x.total(), "TURNO_CERRADO".equals(x.origen()) ? "Turno cerrado" : "Mismo turno")).toList();
+        byte[] bytes;
+        if (f == FormatoExportacion.PDF) {
+            AnulacionesReporte.Totales tt = r.totales();
+            String periodo = "Anuladas del " + r.desde() + " al " + r.hasta() + ". " + tt.anulaciones()
+                    + " anulaciones por " + tt.total().toPlainString() + " (" + tt.deTurnoCerrado()
+                    + " de turno cerrado).";
+            bytes = tablaPdf.generar("Ventas anuladas", periodo, empresa(), usuario().nombre(), List.of(
+                    new TablaPdfGenerador.Seccion("Anulaciones", columnas, filas),
+                    new TablaPdfGenerador.Seccion("Por persona", List.of("Persona", "Anulaciones", "Valor"),
+                            r.porPersona().stream().<List<Object>>map(x -> Arrays.asList(x.nombre(), x.anulaciones(),
+                                    x.total())).toList())));
+        } else {
+            bytes = excel.generar("Ventas anuladas " + r.desde() + " a " + r.hasta(), empresa(), usuario().nombre(),
+                    columnas, filas);
+        }
+        ArchivoExportado archivo = new ArchivoExportado(nombre("ventas-anuladas", f), f, bytes, filas.size());
+        return entregar(archivo, destino, null, "VENTAS_ANULADAS; desde=" + r.desde() + "; hasta=" + r.hasta()
+                + "; cajaId=" + cajaId + "; cajeroId=" + cajeroId + "; anuladaPorId=" + anuladaPorId + "; sedeId="
+                + sedeId);
     }
 
     /**

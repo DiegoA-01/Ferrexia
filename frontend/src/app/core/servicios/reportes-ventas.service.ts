@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  AgrupacionVenta, CajaReporte, Cuadre, Pagina, PeriodoTablero, TableroVentas, TableroVentasResumen, VentaReporte, VentaSinExistencia, VentasTurnoReporte,
+  AgrupacionVenta, AnulacionesReporte, CajaReporte, Cuadre, Pagina, PeriodoTablero, TableroVentas, TableroVentasResumen, VentaReporte, VentaSinExistencia, VentasTurnoReporte,
 } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
@@ -20,6 +20,21 @@ export class ReportesVentasService {
   /** @param desde fecha ISO; @param hasta fecha ISO */
   caja(desde: string | null, hasta: string | null): Observable<CajaReporte> {
     return this.http.get<CajaReporte>(api('/api/reportes/caja'), { params: parametros({ desde, hasta }) });
+  }
+
+  /**
+   * Ventas anuladas (spec 049): el periodo va por la fecha de la anulación.
+   *
+   * @param f      filtro (fechas ISO, caja, cajero, quien anuló y sede; null = todos)
+   * @param pagina página (desde 0)
+   */
+  anuladas(f: FiltroAnuladas, pagina = 0): Observable<AnulacionesReporte> {
+    return this.http.get<AnulacionesReporte>(api('/api/reportes/ventas/anuladas'), { params: parametros({ ...f, page: pagina, size: 15 }) });
+  }
+
+  /** @param formato xlsx o pdf; @param f mismo filtro de la pantalla */
+  exportarAnuladas(formato: 'xlsx' | 'pdf', f: FiltroAnuladas): Observable<Blob> {
+    return this.http.get(api('/api/exportaciones/reportes/ventas/anuladas'), { params: parametros({ formato, ...f }), responseType: 'blob' });
   }
 
   /** @param desde fecha ISO; @param hasta fecha ISO; @param estado PENDIENTE, REGULARIZADA o ANULADA (null = todos) (spec 030) */
@@ -75,4 +90,14 @@ export class ReportesVentasService {
   exportarCaja(formato: 'xlsx' | 'pdf', desde: string | null, hasta: string | null): Observable<Blob> {
     return this.http.get(api('/api/exportaciones/reportes/caja'), { params: parametros({ formato, desde, hasta }), responseType: 'blob' });
   }
+}
+
+/** Filtro del reporte de ventas anuladas (spec 049); lo que va vacío no se envía. */
+export interface FiltroAnuladas {
+  desde: string | null;
+  hasta: string | null;
+  cajaId: number | null;
+  cajeroId: number | null;
+  anuladaPorId: number | null;
+  sedeId: number | null;
 }

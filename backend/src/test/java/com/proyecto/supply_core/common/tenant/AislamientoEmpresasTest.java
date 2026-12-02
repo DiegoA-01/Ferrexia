@@ -5050,6 +5050,71 @@ class AislamientoEmpresasTest {
             assertEquals(turno, porTurno.get("turnos").get(0).get("id").asLong());
             assertEquals(0, new java.math.BigDecimal("10000").compareTo(dinero.apply(porTurno.get("turnos").get(0).get("anulaciones"))));
 
+            // 4-bis) spec 049: reporte de anuladas, por fecha de anulación, con totales, personas y permisos
+            com.fasterxml.jackson.databind.JsonNode anu = leer.apply("/api/reportes/ventas/anuladas");
+            assertEquals(1, anu.get("totales").get("anulaciones").asLong());
+            assertEquals(0, new java.math.BigDecimal("10000").compareTo(dinero.apply(anu.get("totales").get("total"))));
+            assertEquals(0, anu.get("totales").get("deTurnoCerrado").asLong());
+            com.fasterxml.jackson.databind.JsonNode filaAnu = anu.get("pagina").get("contenido").get(0);
+            assertEquals("Se registró dos veces", filaAnu.get("motivo").asText());
+            assertEquals("MISMO_TURNO", filaAnu.get("origen").asText());
+            assertEquals(venta3, filaAnu.get("ventaId").asLong());
+            assertEquals(caja, filaAnu.get("cajaId").asLong());
+            assertEquals(usuarioA2.longValue(), filaAnu.get("anuladaPorId").asLong());
+            assertFalse(filaAnu.get("autorizadaPor").isNull(), "dice quién autorizó con su PIN");
+            assertEquals(1, anu.get("porPersona").size());
+            assertEquals(1, anu.get("porPersona").get(0).get("anulaciones").asLong());
+            // una venta del mes pasado anulada hoy sale hoy; el filtro va por la fecha de anulación
+            java.sql.Timestamp confirmadaVenta3 = jdbc.queryForObject("SELECT confirmada_en FROM venta WHERE id = ?",
+                    java.sql.Timestamp.class, venta3);
+            try {
+                jdbc.update("UPDATE venta SET confirmada_en = ? WHERE id = ?",
+                        java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusDays(40)), venta3);
+                assertEquals(1, leer.apply("/api/reportes/ventas/anuladas?desde=" + hoy + "&hasta=" + hoy)
+                        .get("totales").get("anulaciones").asLong());
+                // hoy fue anulada: ayer no cuenta aunque la venta sea de hace 40 días
+                String ayer = java.time.LocalDate.now().minusDays(1).toString();
+                assertEquals(0, leer.apply("/api/reportes/ventas/anuladas?desde=" + ayer + "&hasta=" + ayer)
+                        .get("totales").get("anulaciones").asLong());
+            } finally {
+                jdbc.update("UPDATE venta SET confirmada_en = ? WHERE id = ?", confirmadaVenta3, venta3);
+            }
+            // filtros de caja, cajero y quien anuló; los selectores no dependen de ellos
+            assertEquals(1, leer.apply("/api/reportes/ventas/anuladas?cajaId=" + caja + "&cajeroId=" + usuarioA2
+                    + "&anuladaPorId=" + usuarioA2 + "&sedeId=" + sedeA).get("totales").get("anulaciones").asLong());
+            com.fasterxml.jackson.databind.JsonNode otroCajero = leer.apply("/api/reportes/ventas/anuladas?cajeroId=" + usuarioA);
+            assertEquals(0, otroCajero.get("totales").get("anulaciones").asLong());
+            assertEquals(1, otroCajero.get("cajeros").size());
+            assertEquals(0, leer.apply("/api/reportes/ventas/anuladas?anuladaPorId=" + usuarioA).get("pagina").get("contenido").size());
+            assertEquals(1, leer.apply("/api/reportes/ventas/anuladas?size=1").get("pagina").get("tamano").asInt());
+            mvc.perform(get("/api/reportes/ventas/anuladas").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/reportes/ventas/anuladas?desde=" + hoy + "&hasta=2020-01-01")
+                    .header(HttpHeaders.AUTHORIZATION, duenoA)).andExpect(status().isBadRequest());
+            // fuga: la sede de B es 404 para A; B no ve nada de A ni exportando
+            Long sedeBAnulaciones = jdbc.queryForObject("SELECT sede_id FROM bodega WHERE id = ?", Long.class, bodegaB);
+            mvc.perform(get("/api/reportes/ventas/anuladas?sedeId=" + sedeBAnulaciones).header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/reportes/ventas/anuladas").header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totales.anulaciones").value(0))
+                    .andExpect(jsonPath("$.pagina.contenido.length()").value(0))
+                    .andExpect(jsonPath("$.porPersona.length()").value(0)).andExpect(jsonPath("$.cajas.length()").value(0));
+            mvc.perform(get("/api/reportes/ventas/anuladas?cajaId=" + caja).header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(jsonPath("$.totales.anulaciones").value(0));
+            // exportación con el mismo filtro (Excel y PDF); formato inválido, sin permiso y de otra empresa
+            mvc.perform(get("/api/exportaciones/reportes/ventas/anuladas?formato=xlsx").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string(HttpHeaders.CONTENT_TYPE, org.hamcrest.Matchers.containsString("spreadsheetml")));
+            mvc.perform(get("/api/exportaciones/reportes/ventas/anuladas?formato=pdf").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string(HttpHeaders.CONTENT_TYPE, org.hamcrest.Matchers.containsString("pdf")));
+            mvc.perform(get("/api/exportaciones/reportes/ventas/anuladas?formato=csv").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().is4xxClientError());
+            mvc.perform(get("/api/exportaciones/reportes/ventas/anuladas?formato=xlsx").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/exportaciones/reportes/ventas/anuladas?formato=xlsx&sedeId=" + sedeBAnulaciones)
+                    .header(HttpHeaders.AUTHORIZATION, duenoA)).andExpect(status().isNotFound());
+
             // 5) tablero del dueño: lo de hoy
             com.fasterxml.jackson.databind.JsonNode tablero = leer.apply("/api/reportes/tablero/ventas");
             assertEquals(0, new java.math.BigDecimal("40000").compareTo(dinero.apply(tablero.get("ventasHoy"))));

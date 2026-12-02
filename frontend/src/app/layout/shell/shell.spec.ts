@@ -389,7 +389,7 @@ describe('Marco de la empresa: campana y menú', () => {
       await ir('/app/tablero');
       // Spec 019: "Precios y margen" pasó a Ventas
       expect(textos()).toEqual([
-        'Tablero del dueño', 'Reportes de compras', 'Reportes de ventas', 'Rotación de productos',
+        'Tablero del dueño', 'Reportes de compras', 'Reportes de ventas', 'Anulaciones', 'Rotación de productos',
       ]);
       const activa = html().querySelector('main nav.pestanas .pestana.activa');
       expect(activa?.getAttribute('href')).toBe('/app/tablero');
@@ -401,7 +401,7 @@ describe('Marco de la empresa: campana y menú', () => {
       backend.match(r => r.url === '/api/proveedores').forEach(r => r.flush(pagina([])));
       await ir('/app/tablero');
       expect(textos()).toEqual([
-        'Tablero del dueño', 'Reportes de ventas', 'Rotación de productos', 'Informe de compras',
+        'Tablero del dueño', 'Reportes de ventas', 'Anulaciones', 'Rotación de productos', 'Informe de compras',
       ]);
     });
 

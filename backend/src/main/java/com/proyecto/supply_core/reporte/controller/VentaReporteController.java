@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.proyecto.supply_core.common.dto.PageResponse;
+import com.proyecto.supply_core.reporte.dto.AnulacionesReporte;
 import com.proyecto.supply_core.reporte.dto.CajaReporte;
 import com.proyecto.supply_core.reporte.dto.CuadreResponse;
 import com.proyecto.supply_core.reporte.dto.TableroVentas;
@@ -22,6 +23,7 @@ import com.proyecto.supply_core.reporte.dto.VentaReporte;
 import com.proyecto.supply_core.reporte.dto.VentasTurnoReporte;
 import com.proyecto.supply_core.reporte.enums.AgrupacionVenta;
 import com.proyecto.supply_core.reporte.enums.PeriodoTablero;
+import com.proyecto.supply_core.reporte.service.AnulacionesReporteService;
 import com.proyecto.supply_core.reporte.service.CajaReporteService;
 import com.proyecto.supply_core.reporte.service.CuadreDiarioService;
 import com.proyecto.supply_core.reporte.service.TableroVentasService;
@@ -48,6 +50,7 @@ public class VentaReporteController {
     private final TableroVentasService tablero;
     private final TableroVentasResumenService resumenTablero;
     private final CuadreDiarioService cuadre;
+    private final AnulacionesReporteService anulaciones;
     private final com.proyecto.supply_core.reporte.service.VentaSinExistenciaService sinExistencia;
 
     /**
@@ -57,10 +60,13 @@ public class VentaReporteController {
      * @param resumenTablero resumen de ventas del tablero por periodo (spec 040)
      * @param cuadre        cuadre diario
      * @param sinExistencia ventas sin existencia (spec 030)
+     * @param anulaciones   ventas anuladas (spec 049)
      */
     public VentaReporteController(VentaReporteService ventaReporte, CajaReporteService cajaReporte,
             TableroVentasService tablero, TableroVentasResumenService resumenTablero, CuadreDiarioService cuadre,
-            com.proyecto.supply_core.reporte.service.VentaSinExistenciaService sinExistencia) {
+            com.proyecto.supply_core.reporte.service.VentaSinExistenciaService sinExistencia,
+            AnulacionesReporteService anulaciones) {
+        this.anulaciones = anulaciones;
         this.sinExistencia = sinExistencia;
         this.ventaReporte = ventaReporte;
         this.cajaReporte = cajaReporte;
@@ -104,6 +110,30 @@ public class VentaReporteController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @RequestParam(required = false) AgrupacionVenta agrupar, @RequestParam(required = false) Long sedeId) {
         return ventaReporte.reporte(desde, hasta, agrupar, sedeId);
+    }
+
+    /**
+     * Ventas anuladas (spec 049). El periodo va por la fecha de la anulación, no por la de la venta. Los totales y las
+     * anulaciones por persona son de todo el filtro; las filas van paginadas.
+     *
+     * @param desde        primer día de anulación (vacío = primer día del mes)
+     * @param hasta        último día de anulación (vacío = hoy)
+     * @param cajaId       solo esa caja (opcional)
+     * @param cajeroId     solo las ventas de ese cajero (opcional)
+     * @param anuladaPorId solo las anuladas por esa persona (opcional)
+     * @param sedeId       solo las cajas de esa sede (opcional; una sede de otra empresa da 404)
+     * @param pageable     página (por defecto 20 filas)
+     * @return reporte calculado por Java
+     */
+    @GetMapping("/ventas/anuladas")
+    @RequierePermiso(Permisos.REPORTE_VENTAS_DUENO)
+    public AnulacionesReporte anuladas(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(required = false) Long cajaId, @RequestParam(required = false) Long cajeroId,
+            @RequestParam(required = false) Long anuladaPorId, @RequestParam(required = false) Long sedeId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return anulaciones.reporte(desde, hasta, cajaId, cajeroId, anuladaPorId, sedeId, pageable);
     }
 
     /**

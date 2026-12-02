@@ -356,6 +356,50 @@ class ExportacionServiceTest {
         }
     }
 
+    /** Ventas anuladas (spec 049): el archivo trae las filas del filtro, quién anuló y autorizó, y queda auditado. */
+    @Test
+    void ventasAnuladasSalenEnExcelYPdfConElMismoFiltro() throws Exception {
+        var reporteAnulaciones = mock(com.proyecto.supply_core.reporte.service.AnulacionesReporteService.class);
+        service.setAnulaciones(reporteAnulaciones);
+        var fila = new com.proyecto.supply_core.reporte.dto.AnulacionesReporte.Fila(8L, "R1-000003",
+                LocalDateTime.of(2026, 11, 1, 9, 0), LocalDateTime.of(2026, 12, 2, 10, 0), 2L, "Caja 1", 5L, "Carlos",
+                6L, "Diana", "Supervisor Sergio", "Se registró dos veces", new BigDecimal("10000.00"), "TURNO_CERRADO");
+        var reporte = new com.proyecto.supply_core.reporte.dto.AnulacionesReporte(LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 2), new PageResponse<>(List.of(fila), 0, 1, 1, 1),
+                new com.proyecto.supply_core.reporte.dto.AnulacionesReporte.Totales(1, new BigDecimal("10000.00"), 1),
+                List.of(new com.proyecto.supply_core.reporte.dto.AnulacionesReporte.PorPersona(6L, "Diana", 1,
+                        new BigDecimal("10000.00"))), List.of(), List.of(), List.of());
+        LocalDate desde = LocalDate.of(2026, 12, 1);
+        LocalDate hasta = LocalDate.of(2026, 12, 2);
+        when(reporteAnulaciones.todas(desde, hasta, 2L, 5L, 6L, null)).thenReturn(reporte);
+
+        ArchivoExportado xlsx = service.ventasAnuladas("xlsx", desde, hasta, 2L, 5L, 6L, null,
+                DestinoExportacion.DESCARGA);
+
+        assertEquals(1, xlsx.filas());
+        assertTrue(xlsx.nombre().startsWith("ventas-anuladas-") && xlsx.nombre().endsWith(".xlsx"));
+        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(xlsx.contenido()))) {
+            Sheet hoja = libro.getSheetAt(0);
+            assertEquals("Venta", hoja.getRow(4).getCell(0).getStringCellValue());
+            assertEquals("R1-000003", hoja.getRow(5).getCell(0).getStringCellValue());
+            assertEquals("Diana", hoja.getRow(5).getCell(5).getStringCellValue());
+            assertEquals("Supervisor Sergio", hoja.getRow(5).getCell(6).getStringCellValue());
+            assertEquals(10000.0, hoja.getRow(5).getCell(8).getNumericCellValue());
+            assertEquals("Turno cerrado", hoja.getRow(5).getCell(9).getStringCellValue());
+        }
+        ArchivoExportado pdf = service.ventasAnuladas("pdf", desde, hasta, 2L, 5L, 6L, null,
+                DestinoExportacion.DESCARGA);
+        String texto;
+        try (PDDocument doc = Loader.loadPDF(pdf.contenido())) {
+            texto = new PDFTextStripper().getText(doc);
+        }
+        assertTrue(texto.contains("Ventas anuladas") && texto.contains("R1-000003") && texto.contains("Diana"), texto);
+        verify(auditoria, times(2)).exito(eq(AccionAuditoria.EXPORTAR_ARCHIVO), eq(EntidadAuditada.EXPORTACION),
+                isNull(), contains("VENTAS_ANULADAS"));
+        assertThrows(FormatoNoSoportadoException.class, () -> service.ventasAnuladas("csv", desde, hasta, null, null,
+                null, null, DestinoExportacion.DESCARGA));
+    }
+
     private static UsuarioResponse usuario(Long id, String nombre) {
         return new UsuarioResponse(id, nombre, "u" + id + "@ferreteria.com", true, Set.of("COMPRADOR"), null, null,
                 null, null, false, com.proyecto.supply_core.usuario.enums.TipoCredencial.CLAVE);

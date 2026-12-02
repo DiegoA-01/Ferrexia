@@ -1,0 +1,116 @@
+<div class="pagina">
+  <div class="encabezado"><div><h1>Anulaciones</h1>
+    <p>Ventas anuladas por la fecha en que se anularon (no la de la venta): quién anuló, quién autorizó y el motivo.</p></div>
+    <div class="exportar">
+      <button type="button" class="boton" (click)="exportar('xlsx')">Exportar Excel</button>
+      <button type="button" class="boton" (click)="exportar('pdf')">Exportar PDF</button>
+    </div></div>
+
+  <section class="tarjeta sin-relleno">
+    <div class="filtros">
+      <div class="campo"><label for="an-desde">Desde</label>
+        <input id="an-desde" type="date" class="entrada" [ngModel]="desde()" (ngModelChange)="desde.set($event)"></div>
+      <div class="campo"><label for="an-hasta">Hasta</label>
+        <input id="an-hasta" type="date" class="entrada" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)"></div>
+      <div class="campo"><label for="an-caja">Caja</label>
+        <select id="an-caja" class="entrada" [ngModel]="cajaId()" (ngModelChange)="cajaId.set($event)">
+          <option [ngValue]="null">Todas</option>
+          @for (o of reporte()?.cajas ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nombre }}</option> }
+        </select></div>
+      <div class="campo"><label for="an-cajero">Cajero</label>
+        <select id="an-cajero" class="entrada" [ngModel]="cajeroId()" (ngModelChange)="cajeroId.set($event)">
+          <option [ngValue]="null">Todos</option>
+          @for (o of reporte()?.cajeros ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nombre }}</option> }
+        </select></div>
+      <div class="campo"><label for="an-anulo">Quién anuló</label>
+        <select id="an-anulo" class="entrada" [ngModel]="anuladaPorId()" (ngModelChange)="anuladaPorId.set($event)">
+          <option [ngValue]="null">Todos</option>
+          @for (o of reporte()?.anuladores ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nombre }}</option> }
+        </select></div>
+      <sc-selector-sede [(sede)]="sedeId" />
+      <button type="button" class="boton primario" (click)="consultar()">Buscar</button>
+      <button type="button" class="boton" (click)="limpiar()">Limpiar</button>
+    </div>
+    <div class="rapidos" role="group" aria-label="Periodo de anulación">
+      @for (r of rapidos; track r.clave) {
+        <button type="button" class="boton chico" [class.activo]="activo() === r.clave" [attr.aria-pressed]="activo() === r.clave" (click)="elegir(r.clave)">{{ r.texto }}</button>
+      }
+    </div>
+  </section>
+
+  @if (reporte(); as r) {
+    <div class="kpis">
+      <div class="tarjeta kpi"><div class="etiqueta">Anulaciones</div><div class="valor">{{ r.totales?.anulaciones }}</div></div>
+      <div class="tarjeta kpi"><div class="etiqueta">Valor anulado</div><div class="valor">{{ r.totales?.total | pesos }}</div></div>
+      <div class="tarjeta kpi"><div class="etiqueta">De turno cerrado</div><div class="valor">{{ r.totales?.deTurnoCerrado }}</div></div>
+    </div>
+
+    @if ((r.porPersona ?? []).length) {
+      <section class="tarjeta">
+        <h2>Anulaciones por persona</h2>
+        <ul class="personas">@for (p of r.porPersona; track p.usuarioId) {
+          <li>{{ p.nombre }}<strong>{{ p.anulaciones }}</strong> <span class="sub" style="display: inline">· {{ p.total | pesos }}</span></li>
+        }</ul>
+      </section>
+    }
+
+    <section class="tarjeta sin-relleno">
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead><tr><th>Venta</th><th>Fecha de venta</th><th>Anulada</th><th>Caja</th><th>Cajero</th><th>Anuló</th><th>Autorizó</th><th>Motivo</th><th class="num">Total</th><th>Turno</th><th></th></tr></thead>
+          <tbody>
+            @for (f of r.pagina?.contenido ?? []; track f.ventaId) {
+              <tr>
+                <td><strong>{{ f.consecutivo }}</strong></td>
+                <td>{{ f.ventaEn | fecha: 'hora' }}</td>
+                <td>{{ f.anuladaEn | fecha: 'hora' }}</td>
+                <td>{{ f.caja }}</td><td>{{ f.cajero }}</td><td>{{ f.anuladaPor ?? '—' }}</td>
+                <td>{{ f.autorizadaPor ?? '—' }}</td>
+                <td class="motivo">{{ f.motivo }}</td>
+                <td class="num">{{ f.total | pesos }}</td>
+                <td><span class="chip" [class.ambar]="f.origen === 'TURNO_CERRADO'" [class.gris]="f.origen !== 'TURNO_CERRADO'">{{ f.origen === 'TURNO_CERRADO' ? 'Turno cerrado' : 'Mismo turno' }}</span></td>
+                <td class="num"><button type="button" class="boton chico" (click)="ver(f)">Detalle</button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="11" class="vacio">{{ cargando() ? 'Cargando…' : 'No hay anulaciones con estos filtros.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (totalPaginas() > 1) {
+        <div class="fila paginacion">
+          <button type="button" class="boton chico" [disabled]="paginaActual() === 0" (click)="consultar(paginaActual() - 1)">Anterior</button>
+          <span>Página {{ paginaActual() + 1 }} de {{ totalPaginas() }}</span>
+          <button type="button" class="boton chico" [disabled]="paginaActual() + 1 >= totalPaginas()" (click)="consultar(paginaActual() + 1)">Siguiente</button>
+        </div>
+      }
+    </section>
+  } @else {
+    <p class="sub">Cargando…</p>
+  }
+
+  @if (detalle(); as d) {
+    <sc-ventana-vidrio [abierta]="true" [titulo]="'Venta ' + d.consecutivo" idTitulo="t-detalle-anulada" (cerrar)="detalle.set(null)">
+      <span etiqueta class="chip gris">Anulada</span>
+      <ng-container acciones><button type="button" class="boton chico" (click)="detalle.set(null)">Cerrar</button></ng-container>
+      <p class="datos-venta">{{ d.caja }} · {{ d.confirmadaEn | fecha: 'hora' }} · cajero {{ d.cajero }}@if (d.vendedor) { · vendedor {{ d.vendedor }} } · {{ d.cliente }} ({{ d.clienteDocumento }})</p>
+      <p class="aviso gris">Anulada {{ d.anuladaEn | fecha: 'hora' }}: {{ d.motivoAnulacion }}@if (d.autorizadaPor) { · autorizó {{ d.autorizadaPor }} }</p>
+      <div class="tabla-contenedor"><table class="tabla">
+        <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio lista</th><th class="num">Desc.</th><th class="num">Total</th></tr></thead>
+        <tbody>@for (l of d.lineas ?? []; track $index) {
+          <tr><td>{{ l.nombre }}<span class="sub">{{ l.codigo }}</span></td>
+            <td class="num">{{ l.cantidad | numero }} {{ l.unidad }}</td><td class="num">{{ l.precioLista | pesos }}</td>
+            <td class="num">{{ (l.descuentoPct ?? 0) > 0 ? (l.descuentoPct | numero) + ' %' : '—' }}</td>
+            <td class="num">{{ l.totalLinea | pesos }}</td></tr>
+        }</tbody>
+      </table></div>
+      <dl class="totales">
+        <div><dt>Subtotal</dt><dd>{{ d.subtotal | pesos }}</dd></div>
+        <div><dt>Descuentos</dt><dd>{{ d.descuentoTotal | pesos }}</dd></div>
+        <div><dt>Impuestos</dt><dd>{{ d.impuestos | pesos }}</dd></div>
+        <div><dt>Total</dt><dd>{{ d.totalAPagar | pesos }}</dd></div>
+      </dl>
+      <ul class="sin-margen">@for (p of d.pagos ?? []; track $index) { <li>{{ textoMedio(p.medio) }}: {{ p.monto | pesos }}</li> }</ul>
+    </sc-ventana-vidrio>
+  }
+</div>
