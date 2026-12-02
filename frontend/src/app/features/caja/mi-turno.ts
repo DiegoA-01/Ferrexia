@@ -115,6 +115,11 @@ type Vista = 'CARGANDO' | 'SIN_TURNO' | 'ABIERTO' | 'RECIEN_CERRADO';
         }
         @case ('SIN_TURNO') {
           <section class="tarjeta">
+            @if (cerroOtro()) {
+              <p class="texto-chico texto-2 aviso-suave" data-prueba="cerrado-por-otro" role="status">
+                <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                Su último turno lo cerró {{ ultimo()!.cerradoPor }} el {{ ultimo()!.cerradoEn | fecha }}.</p>
+            }
             <h2>Abrir turno</h2>
             @if (cajasCargadas() && !cajasLibres().length) {
               <div class="sin-cajas" role="alert">
@@ -148,6 +153,8 @@ type Vista = 'CARGANDO' | 'SIN_TURNO' | 'ABIERTO' | 'RECIEN_CERRADO';
   `,
   styles: `
     h2 { margin: 0 0 8px; }
+    .aviso-suave { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px;
+      background: rgba(255, 255, 255, .6); border: 1px solid var(--sc-borde-tinta); .material-symbols-outlined { font-size: 18px; } }
     .sin-cajas { padding: 14px 16px; border-radius: 12px; background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12;
       p { margin: 6px 0; } ul { margin: 6px 0 0; padding-left: 18px; } }
     .turno-abierto { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
@@ -174,6 +181,13 @@ export class MiTurno implements OnInit {
   protected readonly cerrado = signal<Turno | null>(null);
   protected readonly cajas = signal<Caja[]>([]);
   protected readonly cajasCargadas = signal(false);
+  /** Último turno cerrado de la persona, para avisar si lo cerró otra (spec 048). */
+  protected readonly ultimo = signal<Turno | null>(null);
+  /** Si el último turno lo cerró una persona distinta de su cajero. */
+  protected readonly cerroOtro = computed(() => {
+    const u = this.ultimo();
+    return u != null && u.cerradoPorId != null && u.cerradoPorId !== u.cajeroId;
+  });
   /** Cajas sin turno abierto: las únicas que se pueden elegir (spec 015). */
   protected readonly cajasLibres = computed(() => this.cajas().filter(c => !c.turnoAbierto));
   protected readonly cajaId = signal<number | null>(null);
@@ -217,6 +231,7 @@ export class MiTurno implements OnInit {
           this.avisos.error(e);
         }
         this.cargarCajas();
+        this.cargarUltimo();
       },
     });
   }
@@ -293,6 +308,11 @@ export class MiTurno implements OnInit {
     return c.turnoAbierto
       ? `${base} · ocupada por ${c.turnoAbiertoPor ?? 'otra persona'} desde ${this.fecha.transform(c.turnoAbiertoDesde, 'hora')}`
       : base;
+  }
+
+  /** Lee el último turno cerrado de la persona (spec 048); un fallo no estorba para abrir turno. */
+  private cargarUltimo(): void {
+    this.caja.ultimoCerrado().subscribe({ next: t => this.ultimo.set(t), error: () => undefined });
   }
 
   private cargarCajas(): void {

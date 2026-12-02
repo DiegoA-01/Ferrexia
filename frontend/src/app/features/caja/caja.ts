@@ -12,6 +12,7 @@ import { Avisos } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
+import { CajasAbiertas } from './cajas-abiertas';
 import { CategoriasCaja } from './categorias-caja';
 /** Nombre de cada medio de pago. */
 export const MEDIOS: Record<MedioPago, string> = {
@@ -37,7 +38,7 @@ interface EdicionCaja {
  */
 @Component({
   selector: 'sc-caja',
-  imports: [Cifra, FormsModule, RouterLink, PesosPipe, FechaPipe, CategoriasCaja, VentanaVidrio],
+  imports: [Cifra, FormsModule, RouterLink, PesosPipe, FechaPipe, CategoriasCaja, VentanaVidrio, CajasAbiertas],
   templateUrl: './caja.html',
   styleUrl: './caja.scss',
 })
@@ -50,7 +51,7 @@ export class CajasTurnos implements OnInit {
 
   protected readonly medios = MEDIOS;
   protected readonly ordenMedios = Object.keys(MEDIOS) as MedioPago[];
-  protected readonly pestana = signal<'turnos' | 'cajas' | 'pin'>('turnos');
+  protected readonly pestana = signal<'turnos' | 'abiertas' | 'cajas' | 'pin'>('turnos');
   protected readonly turnos = signal<Pagina<Turno> | null>(null);
   protected readonly soloPendientes = signal(true);
   protected readonly detalle = signal<Turno | null>(null);
@@ -75,6 +76,8 @@ export class CajasTurnos implements OnInit {
   protected readonly guardando = signal(false);
 
   protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']) && !this.sesion.soloLectura());
+  /** Spec 048: ve las cajas abiertas y opera turnos de otros quien tiene ese permiso. */
+  protected readonly puedeOperarAjenos = computed(() => this.sesion.tienePermiso('TURNO_OPERAR_AJENO') && !this.sesion.soloLectura());
   protected readonly puedeAprobar = computed(() =>
     this.sesion.tieneRol(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA']) && !this.sesion.soloLectura());
   protected readonly sedeDeBodega = computed(() => {
@@ -128,6 +131,14 @@ export class CajasTurnos implements OnInit {
   protected esPropio(t: Turno): boolean {
     const yo = this.sesion.usuario()?.id;
     return yo != null && t.cajeroId === yo && this.sesion.tieneRol(['ADMIN_SISTEMA']);
+  }
+
+  /**
+   * @param t turno
+   * @returns si lo cerró una persona distinta de su cajero (spec 048); los turnos anteriores a la spec no lo guardan
+   */
+  protected cerroOtro(t: Turno): boolean {
+    return t.cerradoPorId != null && t.cerradoPorId !== t.cajeroId;
   }
 
   protected aprobar(): void {

@@ -1,4 +1,5 @@
 # Acceso antes de la spec 022: endpoint, roles (o -) y |I si exige usuario interno
+# Spec 048: TurnoController#cerrar y #registrarMovimiento ya no llevan permiso en el controlador (antes CAJERO,SUPERVISOR_VENTAS); el servicio exige TURNO_OPERAR en el turno propio y TURNO_OPERAR_AJENO en el ajeno.
 AdjudicacionController#adjudicar(Long,AdjudicarRequest)	COMPRADOR|I
 AdjudicacionController#deRfq(Long)	ADMIN_COMPRAS,APROBADOR,AUDITOR,COMPRADOR|I
 AdjudicacionController#decidir(Long,DecisionAdjudicacionRequest)	-|I
@@ -277,10 +278,10 @@ TurnoController#abrir(AbrirTurnoRequest)	CAJERO,SUPERVISOR_VENTAS|I
 TurnoController#actual()	CAJERO,SUPERVISOR_VENTAS|I
 TurnoController#aprobar(Long,AprobarTurnoRequest)	ADMIN_SISTEMA,SUPERVISOR_VENTAS|I
 TurnoController#buscar(EstadoTurno,boolean,Long,Pageable)	ADMIN_SISTEMA,AUDITOR,SUPERVISOR_VENTAS|I
-TurnoController#cerrar(Long,CerrarTurnoRequest)	CAJERO,SUPERVISOR_VENTAS|I
+TurnoController#cerrar(Long,CerrarTurnoRequest)	-|I
 TurnoController#esperado(Long)	ADMIN_SISTEMA,SUPERVISOR_VENTAS|I
 TurnoController#obtener(Long)	ADMIN_SISTEMA,AUDITOR,CAJERO,SUPERVISOR_VENTAS|I
-TurnoController#registrarMovimiento(Long,MovimientoCajaRequest)	CAJERO,SUPERVISOR_VENTAS|I
+TurnoController#registrarMovimiento(Long,MovimientoCajaRequest)	-|I
 UnidadMedidaController#activar(Long)	ADMIN_COMPRAS,ADMIN_SISTEMA|I
 UnidadMedidaController#actualizar(Long,UnidadMedidaUpdateRequest)	ADMIN_COMPRAS,ADMIN_SISTEMA|I
 UnidadMedidaController#convertir(BigDecimal,Long,Long)	-|I

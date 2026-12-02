@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import {
   AccionAutorizada, Autorizacion, Caja, CajaRequest, CategoriaMovimientoCaja, ConfiguracionCaja, ConteoDenominacion, EsperadoTurno, EstadoTurno, MedioPago,
-  Pagina, TipoCategoriaMovimiento, Turno, UsuarioCaja,
+  Pagina, TipoCategoriaMovimiento, Turno, TurnoAbierto, UsuarioCaja,
 } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
@@ -84,6 +84,16 @@ export class CajaService {
   /** Turno abierto de la sesión (404 si no tiene). */
   actual(): Observable<Turno> {
     return this.http.get<Turno>(api('/api/turnos/actual'));
+  }
+
+  /** Spec 048: último turno cerrado de la sesión (la API responde 204 si no tiene ninguno, y llega null). */
+  ultimoCerrado(): Observable<Turno | null> {
+    return this.http.get<Turno | null>(api('/api/turnos/ultimo-cerrado'));
+  }
+
+  /** Spec 048: cajas con turno abierto de la empresa, con su esperado en efectivo (permiso de operar turnos de otros). */
+  abiertos(): Observable<TurnoAbierto[]> {
+    return this.http.get<TurnoAbierto[]>(api('/api/turnos/abiertos'));
   }
 
   /** @param cajaId caja; @param baseApertura efectivo contado al abrir */

@@ -6028,6 +6028,23 @@ export interface components {
             explicacionAprobacion?: string;
             movimientos?: components["schemas"]["MovimientoCajaResponse"][];
             conteo?: components["schemas"]["ConteoDenominacion"][];
+            /** Format: int64 */
+            cerradoPorId?: number;
+            cerradoPor?: string;
+        };
+        TurnoAbiertoResponse: {
+            /** Format: int64 */
+            turnoId?: number;
+            /** Format: int64 */
+            cajaId?: number;
+            caja?: string;
+            /** Format: int64 */
+            cajeroId?: number;
+            cajero?: string;
+            /** Format: date-time */
+            abiertoEn?: string;
+            baseApertura?: number;
+            esperadoEfectivo?: number;
         };
         MovimientoCajaRequest: {
             /** @enum {string} */

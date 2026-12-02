@@ -169,6 +169,8 @@ public final class Permisos {
     public static final String TURNO_SUPERVISAR = "TURNO_SUPERVISAR";
     /** Ver el detalle de un turno. */
     public static final String TURNO_VER = "TURNO_VER";
+    /** Cerrar y operar turnos de otros: ver las cajas abiertas y mover efectivo o cerrar en ellas (spec 048, D29). */
+    public static final String TURNO_OPERAR_AJENO = "TURNO_OPERAR_AJENO";
     // ----------------------------------------------------------------- cartera
     /** Recibir abonos de clientes. */
     public static final String CARTERA_ABONAR = "CARTERA_ABONAR";

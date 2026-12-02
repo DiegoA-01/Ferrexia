@@ -35,11 +35,14 @@ import com.proyecto.supply_core.caja.enums.MedioPago;
  * @param explicacionAprobacion explicación del supervisor o {@code null}
  * @param movimientos           libro de caja (al cajero con el turno abierto, solo base, retiros, gastos e ingresos)
  * @param conteo                billetes y monedas contados al cerrar (spec 023) o {@code null} si se escribió el total
+ * @param cerradoPorId          quien cerró el turno (spec 048) o {@code null} si sigue abierto o es anterior a la spec
+ * @param cerradoPor            nombre de quien lo cerró o {@code null}
  */
 public record TurnoResponse(Long id, Long cajaId, String caja, String bodega, Long cajeroId, String cajero,
         EstadoTurno estado, LocalDateTime abiertoEn, BigDecimal baseApertura, boolean debeRetirar,
         LocalDateTime cerradoEn, Map<MedioPago, BigDecimal> esperado, Map<MedioPago, BigDecimal> contado,
         Map<MedioPago, BigDecimal> diferencias, BigDecimal diferencia, boolean requiereAprobacion, String observacion,
         String aprobadoPor, LocalDateTime aprobadoEn, String explicacionAprobacion,
-        List<MovimientoCajaResponse> movimientos, List<ConteoDenominacion> conteo) {
+        List<MovimientoCajaResponse> movimientos, List<ConteoDenominacion> conteo, Long cerradoPorId,
+        String cerradoPor) {
 }

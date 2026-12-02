@@ -431,4 +431,112 @@ class TurnoServiceTest {
             EmpresaContexto.limpiar();
         }
     }
+
+    // ------------------------------------------------------------------ turnos de otros (spec 048)
+
+    /**
+     * @param id  usuario de la sesión
+     * @param rol rol de la persona
+     */
+    private static void sesionComo(long id, String rol) {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setAttribute(SesionActual.ATRIBUTO,
+                new UsuarioAutenticado(id, "otra@x.com", "Otra", Set.of(rol), null, 1L));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(req));
+    }
+
+    /** Con el permiso (el Dueño) se cierra el turno de otro contando, y queda cerrado por quien lo cerró. */
+    @Test
+    void conElPermisoSeCierraElTurnoAjenoYQuedaCerradoPorQuienLoCerro() {
+        TurnoCaja t = turnoConBase();
+        sesionComo(9L, "ADMIN_SISTEMA");
+        try {
+            servicio.cerrar(5L, new CerrarTurnoRequest(null, null, null,
+                    List.of(fila(TipoDenominacion.BILLETE, 50_000, 1))));
+
+            assertThat(t.getEstado()).isEqualTo(EstadoTurno.CERRADO);
+            assertThat(t.getCerradoPorUsuarioId()).isEqualTo(9L);
+            var detalle = org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(auditoriaService).exito(any(), any(), any(), detalle.capture());
+            assertThat(detalle.getValue()).contains("turnoAjeno=true").contains("cajero=7");
+        } finally {
+            EmpresaContexto.limpiar();
+        }
+    }
+
+    /** Sin el permiso (el Administrador por defecto) el turno de otro responde 403 y no se toca. */
+    @Test
+    void sinElPermisoNoSeCierraNiSeMueveElTurnoAjeno() {
+        turnoAbierto();
+        TurnoCaja t = turnoRepository.bloquear(5L).orElseThrow();
+        sesionComo(9L, "ADMINISTRADOR");
+        try {
+            assertThat(catchThrowableOfType(com.proyecto.supply_core.common.exception.AccesoDenegadoException.class,
+                    () -> servicio.cerrar(5L, new CerrarTurnoRequest(new BigDecimal("50000"), null, null, null))))
+                    .isNotNull();
+            assertThat(catchThrowableOfType(com.proyecto.supply_core.common.exception.AccesoDenegadoException.class,
+                    () -> servicio.registrarMovimiento(5L, new MovimientoCajaRequest(TipoMovimientoCaja.RETIRO,
+                            new BigDecimal("1000"), "Bóveda", null, null, null)))).isNotNull();
+            assertThat(t.getEstado()).isEqualTo(EstadoTurno.ABIERTO);
+            assertThat(t.getCerradoPorUsuarioId()).isNull();
+            verify(movimientoRepository, never()).save(any());
+        } finally {
+            EmpresaContexto.limpiar();
+        }
+    }
+
+    /** El cierre propio deja al mismo cajero como quien cerró, sin marca de turno ajeno. */
+    @Test
+    void elCierrePropioQuedaCerradoPorElMismoCajero() {
+        TurnoCaja t = turnoConBase();
+        try {
+            servicio.cerrar(5L, new CerrarTurnoRequest(new BigDecimal("50000"), null, null, null));
+
+            assertThat(t.getCerradoPorUsuarioId()).isEqualTo(7L);
+            var detalle = org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(auditoriaService).exito(any(), any(), any(), detalle.capture());
+            assertThat(detalle.getValue()).doesNotContain("turnoAjeno");
+        } finally {
+            EmpresaContexto.limpiar();
+        }
+    }
+
+    /** El retiro en el turno de otro queda a nombre de quien lo registra y en la auditoría como turno ajeno. */
+    @Test
+    void elRetiroEnUnTurnoAjenoQuedaANombreDeQuienLoRegistra() {
+        turnoConEfectivo();
+        sesionComo(9L, "ADMIN_SISTEMA");
+
+        servicio.registrarMovimiento(5L, new MovimientoCajaRequest(TipoMovimientoCaja.RETIRO, new BigDecimal("20000"),
+                "A la bóveda", null, null, null));
+
+        var guardado = org.mockito.ArgumentCaptor.forClass(MovimientoCaja.class);
+        verify(movimientoRepository).save(guardado.capture());
+        assertThat(guardado.getValue().getUsuarioId()).isEqualTo(9L);
+        var detalle = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(auditoriaService).exito(any(), any(), any(), detalle.capture());
+        assertThat(detalle.getValue()).contains("turnoAjeno=true");
+    }
+
+    /** Sin TURNO_OPERAR ni siendo del turno ajeno, el turno propio tampoco se mueve: el permiso se exige en el servicio. */
+    @Test
+    void elTurnoPropioExigeTurnoOperar() {
+        turnoAbierto();
+        sesionComo(7L, "COMPRADOR");
+
+        var e = catchThrowableOfType(com.proyecto.supply_core.common.exception.AccesoDenegadoException.class,
+                () -> servicio.registrarMovimiento(5L, new MovimientoCajaRequest(TipoMovimientoCaja.RETIRO,
+                        new BigDecimal("1000"), "Bóveda", null, null, null)));
+
+        assertThat(e.getCodigo()).isEqualTo("PERMISO_REQUERIDO");
+    }
+
+    /** El último turno cerrado de la sesión sale del repositorio con quién lo cerró; sin ninguno, vacío. */
+    @Test
+    void elUltimoCerradoSaleDelRepositorio() {
+        when(turnoRepository.findFirstByCajeroUsuarioIdAndEstadoNotOrderByCerradoEnDescIdDesc(7L, EstadoTurno.ABIERTO))
+                .thenReturn(Optional.empty());
+
+        assertThat(servicio.ultimoCerrado()).isEmpty();
+    }
 }

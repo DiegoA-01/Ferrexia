@@ -25,7 +25,7 @@ describe('Mi turno', () => {
    * @param opciones  módulo de cartera y acción pedida en la URL
    */
   const crear = (turno: Turno | null, cajas: Caja[] = [{ id: 1, nombre: 'Caja 1', sede: 'Centro' }],
-    opciones: { cartera?: boolean; accion?: string } = {}) => {
+    opciones: { cartera?: boolean; accion?: string; ultimo?: Turno | null } = {}) => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
@@ -44,6 +44,7 @@ describe('Mi turno', () => {
     } else {
       actual.flush({}, { status: 404, statusText: 'Not Found' });
       backend.expectOne(r => r.url === '/api/cajas/mias').flush(cajas);
+      backend.expectOne('/api/turnos/ultimo-cerrado').flush(opciones.ultimo ?? null);
     }
     fixture.detectChanges();
   };
@@ -305,6 +306,25 @@ describe('Mi turno', () => {
       expect(texto()).toContain('Caja 1 mostrador: ocupada por Cajero desde 20 nov, 11:01');
       expect(raiz().querySelector('#ab-caja')).toBeNull();
       expect([...raiz().querySelectorAll('button')].some(b => b.textContent?.includes('Abrir turno'))).toBe(false);
+    });
+  });
+
+  describe('aviso del último turno (spec 048)', () => {
+    const cerradoPorOtro: Turno = { id: 3, cajeroId: 7, estado: 'CERRADO', cerradoEn: '2026-12-02T18:30:00', cerradoPorId: 1, cerradoPor: 'Diana Dueña' };
+
+    it('avisa quién cerró el último turno cuando no fue el cajero', () => {
+      crear(null, undefined, { ultimo: cerradoPorOtro });
+      expect(texto()).toContain('Su último turno lo cerró Diana Dueña el');
+    });
+
+    it('no avisa si lo cerró el mismo cajero', () => {
+      crear(null, undefined, { ultimo: { ...cerradoPorOtro, cerradoPorId: 7 } });
+      expect(texto()).not.toContain('Su último turno');
+    });
+
+    it('sin turno previo no muestra nada', () => {
+      crear(null);
+      expect(texto()).not.toContain('Su último turno');
     });
   });
 });

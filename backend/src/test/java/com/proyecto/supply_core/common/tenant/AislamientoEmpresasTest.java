@@ -343,7 +343,7 @@ class AislamientoEmpresasTest {
             }
         });
         assertEquals(List.of(), diferencias);
-        assertEquals(119, jdbc.queryForObject("SELECT COUNT(*) FROM permiso", Integer.class)); // 107 + 3 (V47) + 2 (V51) + 1 (V52) + 2 (V53) + 1 (V55) + 1 (V56) + 2 (V57)
+        assertEquals(120, jdbc.queryForObject("SELECT COUNT(*) FROM permiso", Integer.class)); // 107 + 3 (V47) + 2 (V51) + 1 (V52) + 2 (V53) + 1 (V55) + 1 (V56) + 2 (V57) + 1 (V65)
         assertEquals(13, jdbc.queryForObject("SELECT COUNT(*) FROM rol WHERE es_plantilla AND empresa_id IS NULL", Integer.class));
     }
 
@@ -3330,6 +3330,120 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("UPDATE usuario SET pin_supervisor_hash = NULL, pin_intentos_fallidos = 0, pin_bloqueado_hasta = NULL "
                     + "WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    /** Spec 048 (D29): operar y cerrar turnos de otros solo con el permiso, con "cerrado por", auditoría y sin cruzar empresas. */
+    @Test
+    void cerrarYOperarTurnosAjenosExigeElPermisoQuedaCerradoPorYNoCruzaEmpresas() throws Exception {
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        com.fasterxml.jackson.databind.ObjectMapper lector = new com.fasterxml.jackson.databind.ObjectMapper();
+        String duenoA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String duenoB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
+        String cajeroA = token(empresaA, usuarioA2, "CAJERO");
+        String administradorA = token(empresaA, usuarioA, "ADMINISTRADOR");
+        Long sedeA = jdbc.queryForObject("SELECT sede_id FROM bodega WHERE id = ?", Long.class, bodegaA);
+        Long permiso = jdbc.queryForObject("SELECT id FROM permiso WHERE codigo = 'TURNO_OPERAR_AJENO'", Long.class);
+        try {
+            long cajaId = lector.readTree(mvc.perform(post("/api/cajas").header(HttpHeaders.AUTHORIZATION, duenoA)
+                            .contentType(json).content("{\"nombre\":\"Caja ajena\",\"sedeId\":" + sedeA + ",\"bodegaId\":" + bodegaA
+                                    + ",\"prefijoConsecutivo\":\"CJ\",\"topeEfectivo\":0}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            String abrir = "{\"cajaId\":" + cajaId + ",\"baseApertura\":50000}";
+            long turno = lector.readTree(mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, cajeroA)
+                            .contentType(json).content(abrir))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            String retiro = "{\"tipo\":\"RETIRO\",\"monto\":10000,\"motivo\":\"A la bóveda\"}";
+            String cierre = "{\"conteo\":[{\"tipo\":\"BILLETE\",\"valor\":20000,\"cantidad\":2}]}";
+
+            // sin el permiso (el Administrador no lo trae): ni ve las cajas abiertas ni opera el turno de otro
+            mvc.perform(get("/api/turnos/abiertos").header(HttpHeaders.AUTHORIZATION, administradorA))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("PERMISO_REQUERIDO"));
+            mvc.perform(post("/api/turnos/" + turno + "/movimientos").header(HttpHeaders.AUTHORIZATION, administradorA)
+                    .contentType(json).content(retiro)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/turnos/" + turno + "/cerrar").header(HttpHeaders.AUTHORIZATION, administradorA)
+                    .contentType(json).content(cierre)).andExpect(status().isForbidden());
+
+            // el Dueño sí: ve la caja con su esperado, registra el retiro a su nombre y cierra contando
+            mvc.perform(get("/api/turnos/abiertos").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.turnoId==" + turno + ")].esperadoEfectivo").value(50000.0))
+                    .andExpect(jsonPath("$[?(@.turnoId==" + turno + ")].cajeroId").value(usuarioA2.intValue()));
+            mvc.perform(post("/api/turnos/" + turno + "/movimientos").header(HttpHeaders.AUTHORIZATION, duenoA)
+                    .contentType(json).content(retiro)).andExpect(status().isOk());
+            assertEquals(usuarioA, jdbc.queryForObject("SELECT usuario_id FROM movimiento_caja WHERE turno_id = ? AND tipo = 'RETIRO'",
+                    Long.class, turno));
+
+            // fuga entre empresas: B no ve el turno de A ni lo mueve ni lo cierra (404)
+            mvc.perform(get("/api/turnos/abiertos").header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.turnoId==" + turno + ")]").isEmpty());
+            mvc.perform(post("/api/turnos/" + turno + "/movimientos").header(HttpHeaders.AUTHORIZATION, duenoB)
+                    .contentType(json).content(retiro)).andExpect(status().isNotFound());
+            mvc.perform(post("/api/turnos/" + turno + "/cerrar").header(HttpHeaders.AUTHORIZATION, duenoB)
+                    .contentType(json).content(cierre)).andExpect(status().isNotFound());
+
+            mvc.perform(post("/api/turnos/" + turno + "/cerrar").header(HttpHeaders.AUTHORIZATION, duenoA)
+                            .contentType(json).content(cierre))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CERRADO"))
+                    .andExpect(jsonPath("$.cerradoPorId").value(usuarioA.intValue())).andExpect(jsonPath("$.cerradoPor").exists());
+            assertEquals(usuarioA, jdbc.queryForObject("SELECT cerrado_por_usuario_id FROM turno_caja WHERE id = ?", Long.class, turno));
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? AND entidad_id = ? "
+                    + "AND accion IN ('TURNO_MOVIMIENTO', 'TURNO_CERRAR') AND detalle LIKE '%turnoAjeno=true%'", Integer.class,
+                    empresaA, turno));
+
+            // cierre propio: queda cerrado por el mismo cajero
+            long propio = lector.readTree(mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, cajeroA)
+                            .contentType(json).content(abrir))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            mvc.perform(post("/api/turnos/" + propio + "/cerrar").header(HttpHeaders.AUTHORIZATION, cajeroA)
+                            .contentType(json).content("{\"contadoEfectivo\":50000}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.cerradoPorId").value(usuarioA2.intValue()));
+
+            // spec 022: dado como permiso suelto, el Administrador ya cierra el turno de otro
+            long suelto = lector.readTree(mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, cajeroA)
+                            .contentType(json).content(abrir))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            jdbc.update("INSERT INTO usuario_permiso (usuario_id, permiso_id, empresa_id, concedido) VALUES (?, ?, ?, TRUE)",
+                    usuarioA, permiso, empresaA);
+            permisosService.limpiar();
+            mvc.perform(get("/api/turnos/abiertos").header(HttpHeaders.AUTHORIZATION, administradorA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.turnoId==" + suelto + ")]").isNotEmpty());
+            mvc.perform(post("/api/turnos/" + suelto + "/cerrar").header(HttpHeaders.AUTHORIZATION, administradorA)
+                            .contentType(json).content("{\"contadoEfectivo\":50000}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.cerradoPorId").value(usuarioA.intValue()));
+
+            // solo con TURNO_OPERAR_AJENO (suelto, sin rol de caja) alcanza para mover y cerrar el turno de otro,
+            // pero no para abrir uno propio ni para ver el propio
+            long soloAjeno = lector.readTree(mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, cajeroA)
+                            .contentType(json).content(abrir))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            String compradorA = token(empresaA, usuarioA, "COMPRADOR");
+            Long sinPinRetiro = jdbc.queryForObject("SELECT id FROM permiso WHERE codigo = 'CAJA_RETIRO_SIN_PIN'", Long.class);
+            jdbc.update("INSERT INTO usuario_permiso (usuario_id, permiso_id, empresa_id, concedido) VALUES (?, ?, ?, TRUE)",
+                    usuarioA, sinPinRetiro, empresaA);
+            permisosService.limpiar();
+            mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, compradorA).contentType(json)
+                    .content("{\"cajaId\":" + cajaId + ",\"baseApertura\":0}")).andExpect(status().isForbidden());
+            mvc.perform(get("/api/turnos/actual").header(HttpHeaders.AUTHORIZATION, compradorA)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/turnos/" + soloAjeno + "/movimientos").header(HttpHeaders.AUTHORIZATION, compradorA)
+                    .contentType(json).content(retiro)).andExpect(status().isOk());
+            mvc.perform(post("/api/turnos/" + soloAjeno + "/cerrar").header(HttpHeaders.AUTHORIZATION, compradorA)
+                            .contentType(json).content("{\"contadoEfectivo\":40000}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.cerradoPorId").value(usuarioA.intValue()));
+
+            // el último turno cerrado del cajero dice quién lo cerró; sin turnos cerrados responde 204
+            mvc.perform(get("/api/turnos/ultimo-cerrado").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(soloAjeno))
+                    .andExpect(jsonPath("$.cerradoPorId").value(usuarioA.intValue()));
+            mvc.perform(get("/api/turnos/ultimo-cerrado").header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "CAJERO")))
+                    .andExpect(status().isNoContent());
+        } finally {
+            jdbc.update("DELETE FROM usuario_permiso WHERE usuario_id = ? AND permiso_id IN (SELECT id FROM permiso WHERE codigo IN (?, ?))", usuarioA, "TURNO_OPERAR_AJENO", "CAJA_RETIRO_SIN_PIN");
+            permisosService.limpiar();
+            jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM caja_usuario WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
         }
     }
 

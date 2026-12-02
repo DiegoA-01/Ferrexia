@@ -1,8 +1,11 @@
 package com.proyecto.supply_core.caja.controller;
 
+import java.util.List;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +20,7 @@ import com.proyecto.supply_core.caja.dto.AprobarTurnoRequest;
 import com.proyecto.supply_core.caja.dto.CerrarTurnoRequest;
 import com.proyecto.supply_core.caja.dto.EsperadoTurnoResponse;
 import com.proyecto.supply_core.caja.dto.MovimientoCajaRequest;
+import com.proyecto.supply_core.caja.dto.TurnoAbiertoResponse;
 import com.proyecto.supply_core.caja.dto.TurnoResponse;
 import com.proyecto.supply_core.caja.enums.EstadoTurno;
 import com.proyecto.supply_core.caja.service.TurnoService;
@@ -32,13 +36,14 @@ import jakarta.validation.constraints.Positive;
 
 /**
  * Turnos de caja (spec 003): abrir, retiros, gastos e ingresos, cierre ciego y aprobación de diferencias. Abren y
- * cierran su turno el cajero y el supervisor; supervisión, el dueño y auditoría consultan todos.
+ * cierran su turno el cajero y el supervisor; supervisión, el dueño y auditoría consultan todos. Mover efectivo y cerrar
+ * no llevan permiso en el controlador: el servicio exige {@code TURNO_OPERAR} en el turno propio y
+ * {@code TURNO_OPERAR_AJENO} en el de otra persona (spec 048), que por sí solo basta para operar turnos ajenos.
  */
 @RequiereModulo(Modulos.CAJA)
 @RestController
 @RequestMapping("/api/turnos")
 @UsuarioInterno
-@RequierePermiso(Permisos.TURNO_OPERAR)
 public class TurnoController {
 
     private final TurnoService turnoService;
@@ -55,6 +60,7 @@ public class TurnoController {
      * @return turno abierto (HTTP 201)
      */
     @PostMapping
+    @RequierePermiso(Permisos.TURNO_OPERAR)
     @ResponseStatus(HttpStatus.CREATED)
     public TurnoResponse abrir(@Valid @RequestBody AbrirTurnoRequest request) {
         return turnoService.abrir(request);
@@ -64,8 +70,32 @@ public class TurnoController {
      * @return el turno abierto de la sesión (404 si no tiene)
      */
     @GetMapping("/actual")
+    @RequierePermiso(Permisos.TURNO_OPERAR)
     public TurnoResponse actual() {
         return turnoService.actual();
+    }
+
+    /**
+     * Último turno cerrado de la sesión (spec 048), para avisar al cajero si lo cerró otra persona.
+     *
+     * @return el turno cerrado más reciente, o 204 si no tiene ninguno
+     */
+    @GetMapping("/ultimo-cerrado")
+    @RequierePermiso(Permisos.TURNO_OPERAR)
+    public ResponseEntity<TurnoResponse> ultimoCerrado() {
+        return turnoService.ultimoCerrado().map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /**
+     * Cajas con turno abierto de la empresa, con cajero, apertura y efectivo esperado (spec 048, D29). Solo quien puede
+     * operar turnos de otros.
+     *
+     * @return turnos abiertos
+     */
+    @GetMapping("/abiertos")
+    @RequierePermiso(Permisos.TURNO_OPERAR_AJENO)
+    public List<TurnoAbiertoResponse> abiertos() {
+        return turnoService.abiertos();
     }
 
     /**
