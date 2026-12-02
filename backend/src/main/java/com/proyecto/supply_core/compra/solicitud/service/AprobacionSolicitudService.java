@@ -14,6 +14,7 @@ import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.common.dto.PageResponse;
 import com.proyecto.supply_core.common.exception.AccesoDenegadoException;
 import com.proyecto.supply_core.common.exception.NegocioException;
+import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.common.util.Ordenamiento;
 import com.proyecto.supply_core.compra.solicitud.dto.DecisionRequest;
 import com.proyecto.supply_core.compra.solicitud.dto.SolicitudResponse;
@@ -87,7 +88,9 @@ public class AprobacionSolicitudService {
      * @param req decisión validada (observaciones obligatorias al rechazar o devolver)
      * @return solicitud con su nuevo estado e historial
      * @throws NegocioException        si no está pendiente de aprobación
-     * @throws AccesoDenegadoException si es el solicitante o no tiene el rol aprobador de la política ni una
+     * @throws ParametroInvalidoException si el Dueño decide su propia solicitud sin observaciones (400,
+     *                                 {@code OBSERVACION_AUTOAPROBACION})
+     * @throws AccesoDenegadoException si es el solicitante (salvo el Dueño, D30) o no tiene el rol aprobador de la política ni una
      *                                 delegación vigente que se lo dé
      */
     @Transactional
@@ -98,15 +101,24 @@ public class AprobacionSolicitudService {
             throw new NegocioException("TRANSICION_INVALIDA",
                     "La solicitud está " + s.getEstado() + "; solo se decide en PENDIENTE_APROBACION");
         }
-        if (s.getUsuarioSolicitanteId().equals(sesion.id())) {
+        boolean propia = s.getUsuarioSolicitanteId().equals(sesion.id());
+        // D30: solo el Dueño decide lo suyo (autoaprobación), explicándolo; los demás siguen sin poder
+        boolean autoaprobacion = propia && sesion.roles().contains(Roles.ADMIN_SISTEMA);
+        if (propia && !autoaprobacion) {
             throw new AccesoDenegadoException("No puede aprobar su propia solicitud (segregación de funciones)");
+        }
+        if (autoaprobacion && (req.observaciones() == null || req.observaciones().isBlank())) {
+            throw new ParametroInvalidoException("OBSERVACION_AUTOAPROBACION",
+                    "Para decidir su propia solicitud explique el motivo en las observaciones");
         }
         String rolAprobador = s.isApruebaDueno() ? Roles.ADMIN_SISTEMA
                 : politicaRepository.findWithRolById(s.getPoliticaAprobacionId())
                         .map(p -> p.getRolAprobador().getCodigo())
                         .orElseThrow(() -> new IllegalStateException("Solicitud " + id + " sin política asignada"));
         // con su propio rol o por una delegación vigente (nunca la de quien pidió la solicitud)
-        Long delegacionId = delegaciones.autorizar(sesion, rolAprobador, s.getUsuarioSolicitanteId()).orElse(null);
+        // el Dueño que decide lo suyo no necesita el rol de la política: lo respalda ser el dueño de la empresa
+        Long delegacionId = autoaprobacion ? null
+                : delegaciones.autorizar(sesion, rolAprobador, s.getUsuarioSolicitanteId()).orElse(null);
 
         DecisionAprobacion decision = req.decision();
         String observaciones = req.observaciones() == null || req.observaciones().isBlank()
@@ -117,7 +129,9 @@ public class AprobacionSolicitudService {
 
         auditoriaService.exito(AccionAuditoria.SOLICITUD_DECIDIR, EntidadAuditada.SOLICITUD_COMPRA, id,
                 s.getConsecutivo() + "; decision=" + decision + (observaciones == null ? "" : "; obs=" + observaciones)
-                        + (delegacionId == null ? "" : "; porDelegacion=" + delegacionId));
+                        + (delegacionId == null ? "" : "; porDelegacion=" + delegacionId)
+                        + (autoaprobacion ? (decision == DecisionAprobacion.APROBADA ? "; autoaprobacion=true"
+                                : "; autodecision=true") : ""));
         notificacionService.notificar(s.getUsuarioSolicitanteId(), EventoNotificacion.SOLICITUD_DECIDIDA,
                 "Su solicitud " + s.getConsecutivo() + " fue " + decision
                         + (observaciones == null ? "" : ": " + observaciones));
@@ -134,7 +148,7 @@ public class AprobacionSolicitudService {
 
     /**
      * Bandeja del aprobador: solicitudes pendientes cuya política exige alguno de sus roles,
-     * sin incluir las propias.
+     * sin incluir las propias, salvo las del Dueño, que decide lo suyo (D30).
      *
      * @param pageable página y orden
      * @return página de pendientes
@@ -143,6 +157,7 @@ public class AprobacionSolicitudService {
     public PageResponse<SolicitudResumenResponse> pendientes(Pageable pageable) {
         UsuarioAutenticado sesion = SesionActual.usuario();
         return PageResponse.of(solicitudRepository.pendientesPara(delegaciones.rolesEfectivos(sesion), sesion.id(),
+                sesion.roles().contains(Roles.ADMIN_SISTEMA),
                 Ordenamiento.validar(pageable, CAMPOS_ORDENABLES)), SolicitudResumenResponse::of);
     }
 }

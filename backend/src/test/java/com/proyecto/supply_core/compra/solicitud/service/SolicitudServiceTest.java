@@ -217,8 +217,8 @@ class SolicitudServiceTest {
     }
 
     @Test
-    void siQuienPideEsElDuenoLaDecideOtraPersonaConElRolDeLaPolitica() {
-        // el dueño también tiene el rol aprobador: subirla al dueño la dejaría trancada (nadie aprueba lo suyo)
+    void siQuienPideEsElDuenoLaDecideElMismoComoAutoaprobacion() {
+        // D30 (spec 050): el dueño decide lo suyo, así que le aparece a él y no a otra persona con el rol de la política
         request.setAttribute(SesionActual.ATRIBUTO, new UsuarioAutenticado(10L, "dueno@x.com", "Dueño",
                 Set.of("SOLICITANTE", "APROBADOR", "ADMIN_SISTEMA"), null, 1L));
         SolicitudCompra s = existente(EstadoSolicitud.BORRADOR, 10L, linea(100L, 2L, "2"));
@@ -227,9 +227,9 @@ class SolicitudServiceTest {
 
         var r = service.enviar(1L);
 
-        assertFalse(s.isApruebaDueno());
-        assertFalse(r.apruebaDueno());
-        verify(notificaciones).notificarRol(eq("APROBADOR"), eq(EventoNotificacion.SOLICITUD_PENDIENTE_APROBACION),
+        assertTrue(s.isApruebaDueno());
+        assertTrue(r.apruebaDueno());
+        verify(notificaciones).notificarRol(eq("ADMIN_SISTEMA"), eq(EventoNotificacion.SOLICITUD_PENDIENTE_APROBACION),
                 anyString());
     }
 

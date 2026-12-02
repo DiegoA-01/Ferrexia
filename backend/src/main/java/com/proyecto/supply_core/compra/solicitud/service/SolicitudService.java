@@ -257,10 +257,9 @@ public class SolicitudService {
             s.setPoliticaAprobacionId(p.getId());
             s.setEstado(EstadoSolicitud.PENDIENTE_APROBACION);
             // Si quien pide aprueba con ese mismo rol (p. ej. el jefe de compras), la decide el dueño de la empresa.
-            // Si quien pide ES el dueño, no hay a quién subirla: la decide otra persona con el rol de la política
-            // (nadie aprueba lo suyo, lo garantiza la aprobación).
+            // Si quien pide ES el dueño, la decide él mismo como autoaprobación con observación (D30, spec 050).
             var roles = SesionActual.usuario().roles();
-            s.setApruebaDueno(roles.contains(p.getRolAprobador().getCodigo()) && !roles.contains(Roles.ADMIN_SISTEMA));
+            s.setApruebaDueno(roles.contains(Roles.ADMIN_SISTEMA) || roles.contains(p.getRolAprobador().getCodigo()));
             notificacionService.notificarRol(s.isApruebaDueno() ? Roles.ADMIN_SISTEMA : p.getRolAprobador().getCodigo(),
                     EventoNotificacion.SOLICITUD_PENDIENTE_APROBACION, "La solicitud " + s.getConsecutivo()
                             + " por " + describirMonto(e) + " espera su aprobación");

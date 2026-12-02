@@ -116,12 +116,12 @@ class AprobacionSolicitudServiceTest {
     }
 
     @Test
-    void nadieApruebaLaSuyaNiElDuenoNiUnCompradorQueAdemasEsAprobador() {
-        // quien pidió la solicitud (id 10) no la decide, ni siendo el Dueño que la aprueba, ni con el rol de la política
+    void nadieSalvoElDuenoApruebaLaSuyaNiConElRolDeLaPolitica() {
+        // quien pidió la solicitud (id 10) no la decide ni con el rol de la política ni como jefe aprobado por el Dueño
         s.setApruebaDueno(true);
-        sesion(10L, "ADMIN_SISTEMA");
+        sesion(10L, "ADMIN_COMPRAS");
         assertThrows(AccesoDenegadoException.class,
-                () -> service.decidir(1L, new DecisionRequest(DecisionAprobacion.APROBADA, null)));
+                () -> service.decidir(1L, new DecisionRequest(DecisionAprobacion.APROBADA, "Yo la apruebo")));
         s.setApruebaDueno(false);
         sesion(10L, "APROBADOR");
         assertThrows(AccesoDenegadoException.class,
@@ -197,12 +197,12 @@ class AprobacionSolicitudServiceTest {
     void laBandejaIncluyeLoQueSeRecibePorDelegacion() {
         sesion(20L, "COMPRADOR");
         when(delegacionRepo.rolesDelegados(eq(20L), any())).thenReturn(Set.of("APROBADOR"));
-        when(solicitudes.pendientesPara(any(), eq(20L), any())).thenReturn(org.springframework.data.domain.Page.empty());
+        when(solicitudes.pendientesPara(any(), eq(20L), eq(false), any())).thenReturn(org.springframework.data.domain.Page.empty());
 
         service.pendientes(org.springframework.data.domain.PageRequest.of(0, 10));
 
         ArgumentCaptor<java.util.Collection<String>> roles = ArgumentCaptor.forClass(java.util.Collection.class);
-        verify(solicitudes).pendientesPara(roles.capture(), eq(20L), any());
+        verify(solicitudes).pendientesPara(roles.capture(), eq(20L), eq(false), any());
         assertEquals(Set.of("COMPRADOR", "APROBADOR"), Set.copyOf(roles.getValue()));
     }
 
@@ -225,6 +225,77 @@ class AprobacionSolicitudServiceTest {
         sesion(30L, "ADMIN_SISTEMA");
         assertThrows(AccesoDenegadoException.class,
                 () -> service.decidir(1L, new DecisionRequest(DecisionAprobacion.APROBADA, null)));
+    }
+
+    @Test
+    void elDuenoApruebaLoSuyoConObservacionYQuedaMarcadoComoAutoaprobacion() {
+        s.setUsuarioSolicitanteId(30L);
+        s.setApruebaDueno(true);
+        sesion(30L, "ADMIN_SISTEMA");
+
+        var r = service.decidir(1L, new DecisionRequest(DecisionAprobacion.APROBADA, "  Compra urgente de la obra "));
+
+        assertEquals(EstadoSolicitud.APROBADA, r.estado());
+        ArgumentCaptor<AprobacionSolicitud> captor = ArgumentCaptor.forClass(AprobacionSolicitud.class);
+        verify(aprobaciones).save(captor.capture());
+        assertEquals(30L, captor.getValue().getUsuarioAprobadorId());
+        assertEquals("Compra urgente de la obra", captor.getValue().getObservaciones());
+        assertEquals(null, captor.getValue().getDelegacionId());
+        ArgumentCaptor<String> detalle = ArgumentCaptor.forClass(String.class);
+        verify(auditoria).exito(eq(AccionAuditoria.SOLICITUD_DECIDIR), eq(EntidadAuditada.SOLICITUD_COMPRA), eq(1L),
+                detalle.capture());
+        org.junit.jupiter.api.Assertions.assertTrue(detalle.getValue().contains("autoaprobacion=true"));
+    }
+
+    @Test
+    void elDuenoSinObservacionNoApruebaLoSuyoYRecibe400ConCodigoClaro() {
+        s.setUsuarioSolicitanteId(30L);
+        s.setApruebaDueno(true);
+        sesion(30L, "ADMIN_SISTEMA");
+
+        var e = assertThrows(com.proyecto.supply_core.common.exception.ParametroInvalidoException.class,
+                () -> service.decidir(1L, new DecisionRequest(DecisionAprobacion.APROBADA, "   ")));
+
+        assertEquals("OBSERVACION_AUTOAPROBACION", e.getCodigo());
+        verify(aprobaciones, never()).save(any());
+        assertEquals(EstadoSolicitud.PENDIENTE_APROBACION, s.getEstado());
+    }
+
+    @Test
+    void elDuenoTambienPuedeRechazarLoSuyoYSeMarcaComoAutodecision() {
+        s.setUsuarioSolicitanteId(30L);
+        s.setApruebaDueno(true);
+        sesion(30L, "ADMIN_SISTEMA");
+
+        var r = service.decidir(1L, new DecisionRequest(DecisionAprobacion.RECHAZADA, "Ya no hace falta"));
+
+        assertEquals(EstadoSolicitud.RECHAZADA, r.estado());
+        ArgumentCaptor<String> detalle = ArgumentCaptor.forClass(String.class);
+        verify(auditoria).exito(eq(AccionAuditoria.SOLICITUD_DECIDIR), eq(EntidadAuditada.SOLICITUD_COMPRA), eq(1L),
+                detalle.capture());
+        org.junit.jupiter.api.Assertions.assertTrue(detalle.getValue().contains("autodecision=true"));
+        org.junit.jupiter.api.Assertions.assertFalse(detalle.getValue().contains("autoaprobacion"));
+    }
+
+    @Test
+    void otroRolSigueSinAprobarLoSuyoConObservacionIncluida() {
+        sesion(10L, "APROBADOR"); // es el solicitante de la solicitud
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.decidir(1L, new DecisionRequest(DecisionAprobacion.APROBADA, "Yo la apruebo")));
+        verify(aprobaciones, never()).save(any());
+    }
+
+    @Test
+    void laBandejaDelDuenoIncluyeLoSuyoYLaDeOtrosNo() {
+        sesion(30L, "ADMIN_SISTEMA");
+        when(solicitudes.pendientesPara(any(), eq(30L), eq(true), any())).thenReturn(org.springframework.data.domain.Page.empty());
+        service.pendientes(org.springframework.data.domain.PageRequest.of(0, 10));
+        verify(solicitudes).pendientesPara(any(), eq(30L), eq(true), any());
+
+        sesion(20L, "APROBADOR");
+        when(solicitudes.pendientesPara(any(), eq(20L), eq(false), any())).thenReturn(org.springframework.data.domain.Page.empty());
+        service.pendientes(org.springframework.data.domain.PageRequest.of(0, 10));
+        verify(solicitudes).pendientesPara(any(), eq(20L), eq(false), any());
     }
 
     @Test

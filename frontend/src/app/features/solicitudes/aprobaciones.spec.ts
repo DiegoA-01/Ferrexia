@@ -76,6 +76,34 @@ describe('Solicitudes: lista de tarjetas y detalle en ventana (spec 033)', () =>
     expect(dialogo.textContent).toContain('Rechazar');
   });
 
+  it('el Dueño ve el aviso en lo suyo y no puede aprobar sin escribir la observación (D30)', () => {
+    const fixture = montar(['ADMIN_SISTEMA', 'APROBADOR'], 'PENDIENTE_APROBACION', 10);
+    abrirTarjeta(fixture, 'PENDIENTE_APROBACION');
+    backend.expectOne('/api/usuarios/10').flush({ id: 10, nombreCompleto: 'Sara' }); // el Dueño consulta el nombre
+    fixture.detectChanges();
+    const html = fixture.nativeElement as HTMLElement;
+    const dialogo = html.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialogo.textContent).toContain('Es tuya: al aprobarla queda como autoaprobación');
+    const botones = [...dialogo.querySelectorAll('button')] as HTMLButtonElement[];
+    const aprobar = botones.find(b => b.textContent?.includes('Aprobar'))!;
+    expect(aprobar.disabled).toBe(true);
+    expect(botones.find(b => b.textContent?.includes('Rechazar'))!.disabled).toBe(true);
+
+    const caja = dialogo.querySelector('#obs') as HTMLTextAreaElement;
+    caja.value = 'Compra urgente de la obra';
+    caja.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(aprobar.disabled).toBe(false);
+  });
+
+  it('quien no es el Dueño no ve acciones de decisión sobre lo suyo ni el aviso', () => {
+    const fixture = montar(['APROBADOR'], 'PENDIENTE_APROBACION', 10);
+    abrirTarjeta(fixture, 'PENDIENTE_APROBACION');
+    const dialogo = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialogo.textContent).not.toContain('Es tuya');
+    expect(dialogo.textContent).not.toContain('Devolver al solicitante');
+  });
+
   it('el solicitante ve a qué proveedores pidió y el recorrido hasta la orden', () => {
     const roles = ['SOLICITANTE'];
     TestBed.configureTestingModule({

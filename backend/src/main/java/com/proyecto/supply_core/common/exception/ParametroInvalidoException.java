@@ -6,12 +6,32 @@ package com.proyecto.supply_core.common.exception;
  */
 public class ParametroInvalidoException extends RuntimeException {
 
+    private final String codigo;
+
     /**
      * Crea la excepción.
      *
      * @param mensaje texto legible para el usuario
      */
     public ParametroInvalidoException(String mensaje) {
+        this("PETICION_INVALIDA", mensaje);
+    }
+
+    /**
+     * Crea la excepción con un código estable que el frontend puede interpretar.
+     *
+     * @param codigo  identificador corto en mayúsculas (p. ej. {@code OBSERVACION_AUTOAPROBACION})
+     * @param mensaje texto legible para el usuario
+     */
+    public ParametroInvalidoException(String codigo, String mensaje) {
         super(mensaje);
+        this.codigo = codigo;
+    }
+
+    /**
+     * @return código estable del error
+     */
+    public String getCodigo() {
+        return codigo;
     }
 }
