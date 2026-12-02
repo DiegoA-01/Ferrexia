@@ -3268,6 +3268,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/turnos/ultimo-cerrado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ultimoCerrado"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/turnos/actual": {
         parameters: {
             query?: never;
@@ -3276,6 +3292,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["actual"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/turnos/abiertos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["abiertos"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5866,7 +5898,7 @@ export interface components {
         };
         AnularVentaRequest: {
             motivo: string;
-            autorizacion: string;
+            autorizacion?: string;
         };
         AnularOtroTurnoRequest: {
             motivo: string;
@@ -6033,20 +6065,6 @@ export interface components {
             /** Format: int64 */
             cerradoPorId?: number;
             cerradoPor?: string;
-        };
-        TurnoAbiertoResponse: {
-            /** Format: int64 */
-            turnoId?: number;
-            /** Format: int64 */
-            cajaId?: number;
-            caja?: string;
-            /** Format: int64 */
-            cajeroId?: number;
-            cajero?: string;
-            /** Format: date-time */
-            abiertoEn?: string;
-            baseApertura?: number;
-            esperadoEfectivo?: number;
         };
         MovimientoCajaRequest: {
             /** @enum {string} */
@@ -6648,8 +6666,8 @@ export interface components {
             bodegaId?: number;
             observaciones?: string;
             lineas: components["schemas"]["LineaRecepcionRequest"][];
-            conMovimiento?: boolean;
             lineasSinRepetir?: boolean;
+            conMovimiento?: boolean;
         };
         RecepcionResponse: {
             /** Format: int64 */
@@ -7146,7 +7164,7 @@ export interface components {
             /** @enum {string} */
             formaReembolso: "EFECTIVO" | "MISMO_MEDIO" | "SALDO_A_FAVOR";
             lineas: components["schemas"]["DevolucionLineaRequest"][];
-            autorizacion: string;
+            autorizacion?: string;
         };
         DevolucionLineaResponse: {
             /** Format: int64 */
@@ -7226,8 +7244,8 @@ export interface components {
             /** Format: date */
             vigenteHasta: string;
             precios: components["schemas"]["PrecioRequest"][];
-            vigenciaEnOrden?: boolean;
             productosSinRepetir?: boolean;
+            vigenciaEnOrden?: boolean;
         };
         PrecioRequest: {
             /** Format: int64 */
@@ -7610,6 +7628,20 @@ export interface components {
                 [key: string]: number;
             };
             total?: number;
+        };
+        TurnoAbiertoResponse: {
+            /** Format: int64 */
+            turnoId?: number;
+            /** Format: int64 */
+            cajaId?: number;
+            caja?: string;
+            /** Format: int64 */
+            cajeroId?: number;
+            cajero?: string;
+            /** Format: date-time */
+            abiertoEn?: string;
+            baseApertura?: number;
+            esperadoEfectivo?: number;
         };
         PageResponseTrasladoResumenResponse: {
             contenido?: components["schemas"]["TrasladoResumenResponse"][];
@@ -15267,6 +15299,26 @@ export interface operations {
             };
         };
     };
+    ultimoCerrado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TurnoResponse"];
+                };
+            };
+        };
+    };
     actual: {
         parameters: {
             query?: never;
@@ -15283,6 +15335,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TurnoResponse"];
+                };
+            };
+        };
+    };
+    abiertos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TurnoAbiertoResponse"][];
                 };
             };
         };

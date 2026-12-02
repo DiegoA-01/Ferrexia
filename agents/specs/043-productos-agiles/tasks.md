@@ -9,4 +9,4 @@
 - [x] T5: Crear y editar en la ventana flotante (arregla "Editar"); pruebas
 - [x] T6: Quitar "Fecha del costo" del alta; pruebas
 - [x] T7: Revisar editar con cada rol que tiene `PRODUCTO_GESTIONAR`, productos generales y variantes
-- [ ] T8: `./mvnw verify`, `npm test`, revisión en Docker y actualizar el índice
+- [x] T8: `./mvnw verify`, `npm test`, revisión en Docker y actualizar el índice (revisada en Docker el 2026-12-02)
