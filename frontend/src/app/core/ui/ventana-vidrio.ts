@@ -51,7 +51,7 @@ export const ESTILO_TOTALES = `
       .velo-vidrio { background: rgba(15, 23, 42, .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
     }
     .modal-vidrio { display: flex; flex-direction: column; width: fit-content; min-width: min(420px, 100%); max-width: min(860px, 100%); max-height: 100%; overflow: hidden; margin: auto; outline: none;
-      padding: 0; border-radius: 24px; color: var(--sc-texto); border: 1px solid rgba(255, 255, 255, .55);
+      padding: 0; border-radius: 24px; color: var(--sc-texto); border: 1px solid var(--sc-borde-tinta);
       background: rgba(255, 255, 255, .97);
       box-shadow: 0 24px 60px rgba(15, 23, 42, .28), 0 4px 14px rgba(15, 23, 42, .12), inset 0 1px 0 rgba(255, 255, 255, .9);
       animation: abre-vidrio .16s ease-out; }

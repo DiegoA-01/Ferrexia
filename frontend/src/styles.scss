@@ -15,10 +15,11 @@ html {
   --sc-primario-claro: #ec5e31;
   --sc-primario-suave: #fdeee8;
   --sc-texto: #111111;
-  --sc-texto-2: #5c5c5c;
+  --sc-texto-2: #57534e;
   --sc-texto-3: #8a8a8a;
   --sc-borde: #e6e6e6;
-  --sc-borde-fuerte: #cfcfcf;
+  --sc-borde-fuerte: #d6d3d1;
+  --sc-borde-tinta: rgba(28, 25, 23, .10);
   --sc-fondo: #f1f1f1;
   --sc-tarjeta: #ffffff;
   --sc-verde: #15703f;
@@ -28,9 +29,10 @@ html {
   --sc-rojo: #b93127;
   --sc-rojo-fondo: #fde3df;
   --sc-gris-fondo: #ececec;
-  --sc-radio: 14px;
+  --sc-radio: 22px;
   --sc-radio-chico: 10px;
-  --sc-sombra: 0 1px 2px rgb(0 0 0 / 4%), 0 4px 16px rgb(0 0 0 / 4%);
+  --sc-sombra: 0 1px 2px rgba(28, 25, 23, .04), 0 12px 30px rgba(120, 60, 30, .07);
+  --sc-borde-hover: rgba(196, 56, 11, .25);
 
   // Material con los colores del mockup
   --mat-sys-primary: var(--sc-primario);
@@ -80,7 +82,7 @@ a { color: var(--sc-primario); }
 // ---------------------------------------------------------------- tarjetas y rejillas
 .tarjeta {
   background: var(--sc-tarjeta);
-  border: 1px solid var(--sc-borde);
+  border: 1px solid var(--sc-borde-tinta);
   border-radius: var(--sc-radio);
   box-shadow: var(--sc-sombra);
   padding: 20px;
@@ -88,7 +90,7 @@ a { color: var(--sc-primario); }
 }
 .tarjeta.sin-relleno { padding: 0; overflow: hidden; }
 .tarjeta.suave { background: #f6f6f6; box-shadow: none; }
-.tarjeta.destacada { border-color: #f3b49c; background: #fff8f5; }
+.tarjeta.destacada { border-color: var(--sc-borde-hover); background: #fff8f5; }
 .tarjeta h2, .tarjeta h3 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
 .tarjeta-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .tarjeta-cabecera h2, .tarjeta-cabecera h3 { margin: 0; }
@@ -112,18 +114,18 @@ a { color: var(--sc-primario); }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 42px; padding: 0 18px;
   border-radius: var(--sc-radio-chico);
-  border: 1px solid var(--sc-borde-fuerte);
-  background: #fff; color: var(--sc-texto);
+  border: 1px solid transparent;
+  background: rgba(28, 25, 23, .05); color: var(--sc-texto);
   font: inherit; font-weight: 600; font-size: 15px;
   cursor: pointer; text-decoration: none; white-space: nowrap;
   transition: background .15s, border-color .15s, color .15s;
 }
-.boton:hover:not(:disabled) { background: #f6f6f6; }
+.boton:hover:not(:disabled) { background: rgba(28, 25, 23, .09); }
 .boton:focus-visible { outline: 3px solid #f6b9a3; outline-offset: 1px; }
 .boton:disabled { opacity: .55; cursor: not-allowed; }
 .boton.primario { background: var(--sc-primario); border-color: var(--sc-primario); color: #fff; }
 .boton.primario:hover:not(:disabled) { background: var(--sc-primario-hover); }
-.boton.peligro { color: var(--sc-rojo); border-color: #f0b7b0; }
+.boton.peligro { color: var(--sc-rojo); border-color: rgba(185, 49, 39, .3); }
 .boton.peligro:hover:not(:disabled) { background: var(--sc-rojo-fondo); }
 .boton.oscuro { background: #111; border-color: #111; color: #fff; }
 .boton.chico { min-height: 34px; padding: 0 12px; font-size: 14px; }
@@ -142,12 +144,12 @@ a { color: var(--sc-primario); }
   display: inline-flex; align-items: center; gap: 4px;
   padding: 3px 10px; border-radius: 999px;
   font-size: 13px; font-weight: 500; line-height: 1.4; white-space: nowrap;
-  background: var(--sc-gris-fondo); color: #3d3d3d;
+  background: #f1efee; color: #57534e;
 }
-.chip.verde { background: var(--sc-verde-fondo); color: var(--sc-verde); }
-.chip.ambar { background: var(--sc-ambar-fondo); color: var(--sc-ambar); }
-.chip.rojo { background: var(--sc-rojo-fondo); color: var(--sc-rojo); }
-.chip.naranja { background: var(--sc-primario-suave); color: var(--sc-primario); }
+.chip.verde { background: #dcfce7; color: #15803d; }
+.chip.ambar { background: #fef3c7; color: #92400e; }
+.chip.rojo { background: #fde2e2; color: #b91c1c; }
+.chip.naranja { background: #ffedd5; color: #c2410c; }
 
 // ---------------------------------------------------------------- avisos
 .aviso {
@@ -211,7 +213,7 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 15px; }
   border: 1px solid var(--sc-borde-fuerte); border-radius: var(--sc-radio-chico);
   font: inherit; color: var(--sc-texto); background: #fff;
 }
-.entrada:focus { outline: 2px solid #f6b9a3; border-color: var(--sc-primario); }
+.entrada:focus { outline: 3px solid rgba(217, 58, 11, .18); border-color: var(--sc-primario); }
 .entrada.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 // Spec 017: ningún campo de número muestra flechas (los de la aplicación usan scCifra; esto cubre lo que quede)

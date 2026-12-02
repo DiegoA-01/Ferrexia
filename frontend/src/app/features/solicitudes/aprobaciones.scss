@@ -2,7 +2,7 @@
 .rejilla > .vacio, .rejilla > .cargando { grid-column: 1 / -1; }
 .tarjeta-sol {
   display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 16px 18px;
-  border: 1px solid #efefef; border-radius: 16px; background: #fff; font: inherit; color: inherit; cursor: pointer;
+  border: 1px solid rgba(28, 25, 23, .10); border-radius: 16px; background: #fff; box-shadow: var(--sc-sombra); font: inherit; color: inherit; cursor: pointer;
   box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
   &:hover { background: #fcfaf9; border-color: var(--sc-primario); }
   &:focus-visible { outline: 2px solid var(--sc-primario); outline-offset: 2px; }
