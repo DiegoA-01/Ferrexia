@@ -92,6 +92,52 @@ describe('Usuarios: ventana de permisos con interruptores', () => {
     r.flush(FICHA);
   });
 
+  const todos = (modulo: string) => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`#grupo-todos-${modulo} + button`)!;
+
+  const guardarYLeer = () => {
+    const guardar = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')]
+      .find(b => b.textContent?.includes('Guardar permisos'))!;
+    guardar.click();
+    const r = backend.expectOne('/api/usuarios/5/permisos');
+    r.flush(FICHA);
+    return r.request.body.ajustes as { permiso: string; concedido: boolean }[];
+  };
+
+  it('"Todos" concede lo que el rol no da y no repite lo que ya trae; al repetirlo quita todo', () => {
+    abrir();
+    // CAJA_VER lo da el rol y CAJA_ABRIR no: estado intermedio
+    expect(todos('CAJA').getAttribute('aria-checked')).toBe('mixed');
+    todos('CAJA').click();
+    fixture.detectChanges();
+    expect(todos('CAJA').getAttribute('aria-checked')).toBe('true');
+    expect(interruptor('Abrir turno').getAttribute('aria-checked')).toBe('true');
+    expect(interruptor('Ver cajas').getAttribute('aria-checked')).toBe('true');
+
+    todos('CAJA').click();
+    fixture.detectChanges();
+    expect(todos('CAJA').getAttribute('aria-checked')).toBe('false');
+    expect(interruptor('Ver cajas').getAttribute('aria-checked')).toBe('false');
+    expect(interruptor('Abrir turno').getAttribute('aria-checked')).toBe('false');
+    // el del rol se quita y el que el rol no daba queda como el rol
+    expect(guardarYLeer()).toEqual([{ permiso: 'CAJA_VER', concedido: false }]);
+  });
+
+  it('"Todos" devuelve los permisos que el rol traía y se habían quitado a mano', () => {
+    abrir();
+    interruptor('Ver cajas').click();
+    fixture.detectChanges();
+    expect(todos('CAJA').getAttribute('aria-checked')).toBe('false');
+    todos('CAJA').click();
+    fixture.detectChanges();
+    expect(interruptor('Ver cajas').getAttribute('aria-checked')).toBe('true');
+    expect(guardarYLeer()).toEqual([{ permiso: 'CAJA_ABRIR', concedido: true }]);
+  });
+
+  it('en la ficha de la propia sesión "Todos" queda deshabilitado', () => {
+    abrir(true);
+    expect(todos('CAJA').disabled).toBe(true);
+  });
+
   it('en la ficha de la propia sesión los interruptores quedan deshabilitados', () => {
     abrir(true);
     expect(interruptor('Ver cajas').disabled).toBe(true);

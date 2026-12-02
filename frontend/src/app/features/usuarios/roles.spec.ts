@@ -85,6 +85,48 @@ describe('Permisos en la pantalla (spec 022)', () => {
     backend.expectOne('/api/roles').flush(roles);
   });
 
+  it('"Todos" marca y quita un grupo, muestra el estado intermedio y guarda la lista final (spec 047)', () => {
+    const sesion = preparar();
+    sesion.usuario.set({ id: 1, roles: ['ADMIN_SISTEMA'] });
+    sesion.permisos.set(new Set(['ROL_GESTIONAR', 'USUARIO_VER']));
+    const f = TestBed.createComponent(Roles);
+    f.detectChanges();
+    backend.expectOne('/api/roles').flush(roles);
+    backend.expectOne('/api/roles/permisos').flush(catalogo);
+    f.detectChanges();
+    const c = f.componentInstance as unknown as Record<string, any>;
+    const raiz = f.nativeElement as HTMLElement;
+    const todos = () => raiz.querySelector<HTMLInputElement>('.permiso.todos input')!;
+
+    // rol propio con un solo permiso de caja: estado intermedio
+    c['nuevo'](roles[1]);
+    f.detectChanges();
+    expect(todos().indeterminate).toBe(true);
+    expect(todos().getAttribute('aria-checked')).toBe('mixed');
+
+    // primer clic: marca todo el grupo
+    todos().click();
+    f.detectChanges();
+    expect(todos().checked).toBe(true);
+    expect(todos().indeterminate).toBe(false);
+    expect(c['edicion']().permisos).toEqual(new Set(['TURNO_OPERAR', 'CAJA_VER']));
+
+    // segundo clic: los quita todos
+    todos().click();
+    f.detectChanges();
+    expect(todos().checked).toBe(false);
+    expect(c['edicion']().permisos.size).toBe(0);
+
+    // vuelve a marcar y guarda: un solo envío con la lista final
+    todos().click();
+    c['cambiar']('nombre', 'Caja total');
+    c['guardar']();
+    const r = backend.expectOne(x => x.url === '/api/roles' && x.method === 'POST');
+    expect(r.request.body.permisos.sort()).toEqual(['CAJA_VER', 'TURNO_OPERAR']);
+    r.flush({ id: 11, nombre: 'Caja total' });
+    backend.expectOne('/api/roles').flush(roles);
+  });
+
   it('la ficha del trabajador suma y quita permisos sueltos', () => {
     const sesion = preparar();
     sesion.usuario.set({ id: 1, roles: ['ADMIN_SISTEMA'] });

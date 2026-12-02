@@ -1,7 +1,7 @@
 # 047 - Permisos: marcar todos los de un módulo de una vez
 
-**Estado:** Propuesta (reunión 3, 2026-12-01) · **Rama:** `feature/permisos-por-modulo` · **Depende de:** 022
-· **Responsable:** por asignar · **Puntos de la reunión 3:** 2 · **Migración:** no
+**Estado:** Aprobada (2026-12-02) · **Rama:** `feature/permisos-por-modulo` · **Depende de:** 022
+· **Responsable:** DiegoA-01 · **Puntos de la reunión 3:** 2 · **Migración:** no
 
 ## Objetivo
 Dar o quitar todos los permisos de una categoría (módulo) con un solo clic, en roles y en permisos por persona.
@@ -14,6 +14,6 @@ Dar o quitar todos los permisos de una categoría (módulo) con un solo clic, en
 4. Los permisos que el rol trae de base se siguen viendo como hoy (en permisos por persona, "Todos" ajusta sobre el rol).
 
 ## Criterios de aceptación
-- [ ] "Todos" en un grupo marca todos sus permisos; volver a pulsarlo los quita.
-- [ ] Un grupo con algunos marcados se ve en estado intermedio.
-- [ ] Funciona en roles propios y en permisos por persona.
+- [x] "Todos" en un grupo marca todos sus permisos; volver a pulsarlo los quita.
+- [x] Un grupo con algunos marcados se ve en estado intermedio.
+- [x] Funciona en roles propios y en permisos por persona.

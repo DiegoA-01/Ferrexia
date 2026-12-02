@@ -288,6 +288,28 @@ export class Usuarios implements OnInit {
     this.ajustar(p.codigo!, nuevo === !!p.delRol ? 'ROL' : nuevo ? 'SUMADO' : 'QUITADO');
   }
 
+  /** @param permisos permisos de un grupo de la ficha; @returns si la persona los tiene todos, ninguno o algunos (efectivos) */
+  protected estadoGrupo(permisos: PermisoUsuario[]): 'todos' | 'ninguno' | 'algunos' {
+    const con = permisos.filter(p => this.tiene(p)).length;
+    return con === 0 ? 'ninguno' : con === permisos.length ? 'todos' : 'algunos';
+  }
+
+  /**
+   * @param permisos permisos de un grupo de la ficha; si la persona ya los tiene todos se le quitan todos, y si no se le
+   * conceden todos. Cada permiso queda como su rol si ya coincide con lo pedido; si no, sumado o quitado.
+   */
+  protected alternarGrupo(permisos: PermisoUsuario[]): void {
+    if (!this.puedeCambiarPermisos()) {
+      return;
+    }
+    const nuevo = this.estadoGrupo(permisos) !== 'todos';
+    this.ajustes.update(a => {
+      const copia = { ...a };
+      permisos.forEach(p => (copia[p.codigo!] = nuevo === !!p.delRol ? 'ROL' : nuevo ? 'SUMADO' : 'QUITADO'));
+      return copia;
+    });
+  }
+
   /** @returns si la ficha abierta es la de la propia sesión (nadie cambia sus propios permisos) */
   protected esPropia(): boolean {
     const p = this.panel();

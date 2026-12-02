@@ -170,7 +170,15 @@
         @if (fichaPermisos()) {
           @for (g of gruposPermisos(); track g.modulo) {
             <section class="bloque-permisos">
-              <h3>{{ g.titulo }}</h3>
+              <div class="cabecera-grupo">
+                <h3 [id]="'grupo-' + g.modulo">{{ g.titulo }}</h3>
+                <span class="sub" [id]="'grupo-todos-' + g.modulo">Todos</span>
+                <button type="button" class="interruptor" role="switch" [class.encendido]="estadoGrupo(g.permisos) === 'todos'"
+                  [class.mixto]="estadoGrupo(g.permisos) === 'algunos'"
+                  [attr.aria-checked]="estadoGrupo(g.permisos) === 'algunos' ? 'mixed' : estadoGrupo(g.permisos) === 'todos'"
+                  [attr.aria-labelledby]="'grupo-todos-' + g.modulo + ' grupo-' + g.modulo"
+                  [disabled]="!puedeCambiarPermisos()" (click)="alternarGrupo(g.permisos)"><span></span></button>
+              </div>
               @for (p of g.permisos; track p.codigo) {
                 <div class="permiso">
                   <div class="permiso-texto">
