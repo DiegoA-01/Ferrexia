@@ -53,6 +53,7 @@ export class Proveedores implements OnInit {
   protected readonly telefono = signal('');
   protected readonly direccion = signal('');
   protected readonly categoriaIds = signal<number[]>([]);
+  protected readonly todasMarcadas = computed(() => this.categorias().length > 0 && this.categoriaIds().length === this.categorias().length);
 
   // Cambio de estado con motivo (rechazar o suspender)
   protected readonly motivoPara = signal<'rechazar' | 'suspender' | null>(null);
@@ -95,7 +96,8 @@ export class Proveedores implements OnInit {
     }
     this.trabajando.set(true);
     this.inventario.crearProveedor({ razonSocial, nit: this.nuevoNit().trim() || undefined,
-      correo: this.nuevoCorreo().trim() || undefined, telefono: this.nuevoTelefono().trim() || undefined }).subscribe({
+      correo: this.nuevoCorreo().trim() || undefined, telefono: this.nuevoTelefono().trim() || undefined,
+      categoriaIds: this.categoriaIds().length ? this.categoriaIds() : undefined }).subscribe({
       next: p => {
         this.trabajando.set(false);
         this.nuevoAbierto.set(false);
@@ -103,6 +105,7 @@ export class Proveedores implements OnInit {
         this.nuevoNit.set('');
         this.nuevoCorreo.set('');
         this.nuevoTelefono.set('');
+        this.categoriaIds.set([]);
         this.avisos.ok(`Proveedor ${p.razonSocial} creado.`);
         this.cargar();
         this.abrir(p);
@@ -123,6 +126,7 @@ export class Proveedores implements OnInit {
 
   /** Abre la ventana de alta de un proveedor (no alterna: solo abre). */
   protected abrirNuevo(): void {
+    this.categoriaIds.set([]);
     this.nuevoAbierto.set(true);
   }
 
@@ -263,6 +267,16 @@ export class Proveedores implements OnInit {
   /** @param id categoría; la marca o la desmarca */
   protected alternarCategoria(id: number): void {
     this.categoriaIds.update(l => (l.includes(id) ? l.filter(x => x !== id) : [...l, id]));
+  }
+
+  /** Marca todas las categorías activas. */
+  protected marcarTodas(): void {
+    this.categoriaIds.set(this.categorias().map(c => c.id!));
+  }
+
+  /** Desmarca todas para empezar a elegir a mano. */
+  protected desmarcarTodas(): void {
+    this.categoriaIds.set([]);
   }
 
   protected guardar(): void {

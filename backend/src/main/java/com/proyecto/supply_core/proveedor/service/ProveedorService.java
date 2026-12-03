@@ -117,11 +117,13 @@ public class ProveedorService {
 
     /**
      * Alta interna y corta de un proveedor (spec 026): solo el nombre es obligatorio. Queda HABILITADO, revisado por
-     * quien lo crea y sin usuario del portal (cotiza por otros medios o se le crea el acceso después).
+     * quien lo crea y sin usuario del portal (cotiza por otros medios o se le crea el acceso después). Si llegan
+     * categorías se guardan de una vez, para que ya salga invitado a las RFQ de esas categorías.
      *
-     * @param req nombre y, si se tienen, NIT, correo y teléfono
+     * @param req nombre y, si se tienen, NIT, correo, teléfono y categorías
      * @return proveedor creado
-     * @throws NegocioException {@code NIT_DUPLICADO} si otro proveedor de la empresa ya tiene ese NIT
+     * @throws NegocioException {@code NIT_DUPLICADO} si otro proveedor de la empresa ya tiene ese NIT, o
+     *                          {@code CATEGORIA_INVALIDA} si alguna categoría no existe o está inactiva
      */
     @Transactional
     public ProveedorResponse crearInterno(com.proyecto.supply_core.proveedor.dto.ProveedorNuevoRequest req) {
@@ -134,12 +136,16 @@ public class ProveedorService {
         p.setNit(nit);
         p.setCorreoContacto(req.correo() == null || req.correo().isBlank() ? null : normalizarCorreo(req.correo()));
         p.setTelefono(textoOpcional(req.telefono()));
+        if (req.categoriaIds() != null && !req.categoriaIds().isEmpty()) {
+            p.setCategorias(resolverCategorias(req.categoriaIds()));
+        }
         p.setEstado(EstadoProveedor.HABILITADO);
         p.setRevisadoPorUsuarioId(SesionActual.usuario().id());
         p.setRevisadoEn(LocalDateTime.now());
         Proveedor guardado = proveedorRepository.save(p);
         auditoriaService.exito(AccionAuditoria.PROVEEDOR_REGISTRAR, EntidadAuditada.PROVEEDOR, guardado.getId(),
-                "alta interna (spec 026): razonSocial=" + guardado.getRazonSocial() + "; nit=" + guardado.getNit());
+                "alta interna (spec 026): razonSocial=" + guardado.getRazonSocial() + "; nit=" + guardado.getNit()
+                        + "; categorias=" + req.categoriaIds());
         return ProveedorResponse.of(guardado);
     }
 

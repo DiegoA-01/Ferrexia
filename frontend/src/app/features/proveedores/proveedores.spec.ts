@@ -169,6 +169,49 @@ describe('Proveedores', () => {
       expect(dialogos().length).toBe(0);
     });
 
+    it('el alta trae las categorías con "Marcar todas" y "Desmarcar todas" y las manda al crear', () => {
+      montar(['ADMIN_COMPRAS'], proveedor(), ['PROVEEDOR_GESTIONAR']);
+      c()['detalle'].set(null);
+      fixture.detectChanges();
+      boton('Nuevo proveedor').click();
+      fixture.detectChanges();
+      const casillas = () => [...dialogos()[0].querySelectorAll<HTMLInputElement>('fieldset input[type="checkbox"]')];
+      expect(casillas().length).toBe(2);
+      expect(texto()).toContain('Sin categorías no le llegan invitaciones');
+
+      boton('Marcar todas').click();
+      fixture.detectChanges();
+      expect(casillas().every(x => x.checked)).toBe(true);
+      expect(texto()).toContain('2 de 2 marcadas');
+      expect(boton('Marcar todas').disabled).toBe(true);
+
+      boton('Desmarcar todas').click();
+      fixture.detectChanges();
+      expect(casillas().some(x => x.checked)).toBe(false);
+
+      casillas()[1].click();   // a mano: solo Ferretería
+      c()['nuevoNombre'].set('Cementos del Sur');
+      fixture.detectChanges();
+      boton('Crear proveedor').click();
+      const alta = backend.expectOne(r => r.method === 'POST' && r.url === '/api/proveedores');
+      expect(alta.request.body).toEqual(expect.objectContaining({ razonSocial: 'Cementos del Sur', categoriaIds: [3] }));
+      const creado = proveedor({ id: 9, razonSocial: 'Cementos del Sur' });
+      alta.flush(creado);
+      backend.expectOne(r => r.method === 'GET' && r.url === '/api/proveedores').flush({ contenido: [creado], pagina: 0, tamano: 100, totalElementos: 1, totalPaginas: 1 });
+      backend.expectOne('/api/proveedores/9').flush(creado);
+      backend.expectOne(r => r.url === '/api/proveedores/9/evaluaciones').flush(paginaEval);
+      expect(c()['categoriaIds']()).toEqual([]);
+    });
+
+    it('"Marcar todas" también sirve al editar las categorías', () => {
+      montar(['ADMIN_COMPRAS'], proveedor(), ['PROVEEDOR_GESTIONAR']);
+      boton('Editar datos').click();
+      fixture.detectChanges();
+      boton('Marcar todas').click();
+      fixture.detectChanges();
+      expect(c()['categoriaIds']()).toEqual([2, 3]);
+    });
+
     it('"Eliminar" desde la ficha cierra la ficha y deja una sola ventana', () => {
       montar(['ADMIN_COMPRAS'], proveedor(), ['PROVEEDOR_GESTIONAR']);
       boton('Eliminar').click();

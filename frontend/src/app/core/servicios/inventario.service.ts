@@ -143,7 +143,7 @@ export class InventarioService {
   }
 
   /** @param datos alta corta de un proveedor desde el producto (spec 026): solo el nombre es obligatorio */
-  crearProveedor(datos: { razonSocial: string; nit?: string; correo?: string; telefono?: string }): Observable<Proveedor> {
+  crearProveedor(datos: { razonSocial: string; nit?: string; correo?: string; telefono?: string; categoriaIds?: number[] }): Observable<Proveedor> {
     return this.http.post<Proveedor>(api('/api/proveedores'), datos);
   }
 

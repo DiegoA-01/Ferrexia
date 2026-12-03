@@ -264,4 +264,36 @@ class ProveedorServiceTest {
         assertEquals("NIT_DUPLICADO", e.getCodigo());
         verify(proveedores, never()).save(any());
     }
+
+    /** Las categorías elegidas en el alta se guardan de una vez (sin tener que editar después). */
+    @Test
+    void elAltaInternaGuardaLasCategoriasElegidas() {
+        CategoriaProducto c1 = new CategoriaProducto();
+        c1.setId(3L);
+        c1.setNombre("Construcción");
+        CategoriaProducto c2 = new CategoriaProducto();
+        c2.setId(7L);
+        c2.setNombre("Pinturas");
+        when(categorias.findByIdInAndActivoTrue(java.util.Set.of(3L, 7L))).thenReturn(java.util.List.of(c1, c2));
+
+        service.crearInterno(new com.proyecto.supply_core.proveedor.dto.ProveedorNuevoRequest(
+                "Cementos del Sur", null, null, null, java.util.Set.of(3L, 7L)));
+
+        var guardado = org.mockito.ArgumentCaptor.forClass(Proveedor.class);
+        verify(proveedores).save(guardado.capture());
+        assertEquals(java.util.Set.of(3L, 7L), guardado.getValue().getCategorias().stream()
+                .map(CategoriaProducto::getId).collect(java.util.stream.Collectors.toSet()));
+    }
+
+    /** Una categoría inactiva o inexistente en el alta se rechaza y no guarda nada. */
+    @Test
+    void elAltaInternaConUnaCategoriaInvalidaSeRechaza() {
+        when(categorias.findByIdInAndActivoTrue(java.util.Set.of(99L))).thenReturn(java.util.List.of());
+
+        var e = assertThrows(NegocioException.class, () -> service.crearInterno(
+                new com.proyecto.supply_core.proveedor.dto.ProveedorNuevoRequest("Otro", null, null, null, java.util.Set.of(99L))));
+
+        assertEquals("CATEGORIA_INVALIDA", e.getCodigo());
+        verify(proveedores, never()).save(any());
+    }
 }

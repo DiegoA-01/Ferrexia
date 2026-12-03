@@ -17,6 +17,8 @@
 .form-vidrio { display: flex; flex-direction: column; gap: 16px; min-width: min(640px, 100%); }
 .datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
 .datos .ancho { grid-column: 1 / -1; }
+.categorias-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px;
+  span { margin-right: auto; } }
 .categorias-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
 .sin-margen { margin: 0; }
 .sin-auto { margin-right: 0 !important; }
