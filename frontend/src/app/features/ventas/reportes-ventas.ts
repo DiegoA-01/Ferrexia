@@ -11,6 +11,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos, descargar } from '../../core/ui/avisos';
 import { SelectorSede } from '../../core/ui/selector-sede';
 import { MEDIOS } from '../caja/caja';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /** Pestañas de la pantalla. */
 type Pestana = 'ventas' | 'caja' | 'turnos' | 'cuadre' | 'sinExistencia';
@@ -70,8 +71,8 @@ export class ReportesVentas implements OnInit {
   protected readonly estadosSinExistencia = ESTADOS_SIN_EXISTENCIA;
 
   protected readonly veCaja = computed(() => this.sesion.tieneRol(SUPERVISION));
-  protected readonly veCuadre = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA', 'AUDITOR']));
-  protected readonly puedeRevisar = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']) && !this.sesion.soloLectura());
+  protected readonly veCuadre = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA', 'AUDITOR'], 'REPORTE_VENTAS_DUENO')));
+  protected readonly puedeRevisar = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA'], 'CUADRE_REVISAR')) && !this.sesion.soloLectura());
   /** Costo y margen solo se muestran con el permiso REPORTE_MARGEN (spec 034); el backend ya los quita sin él. */
   protected readonly verMargen = computed(() => this.sesion.tienePermiso('REPORTE_MARGEN'));
   protected readonly porMedio = computed(() => this.ventas()?.agrupar === 'MEDIO_PAGO');

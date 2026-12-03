@@ -10,6 +10,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 import { BuscadorProducto } from '../../core/ui/buscador-producto';
 import { ESTADOS } from '../inventario/reabastecimiento';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /** Texto y color de cada estado de equivalencia. */
 const EQUIVALENCIAS: Record<EstadoEquivalencia, { texto: string; tono: string }> = {
@@ -46,7 +47,7 @@ export class CatalogosProveedores implements OnInit {
   protected readonly equivalencias = Object.keys(EQUIVALENCIAS) as EstadoEquivalencia[];
 
   /** Confirman equivalencias el jefe de compras y el comprador. */
-  protected readonly decide = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS', 'COMPRADOR']) && !this.sesion.soloLectura());
+  protected readonly decide = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS', 'COMPRADOR'], 'CATALOGO_PROVEEDOR_DECIDIR')) && !this.sesion.soloLectura());
 
   ngOnInit(): void {
     this.cargarOportunidades();

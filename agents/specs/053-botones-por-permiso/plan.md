@@ -104,3 +104,27 @@ endpoint que llama el botón. Todos conservan `!soloLectura()`, `tieneModulo(...
 3. analisis.ts:50 junta tres acciones con permisos distintos (`RFQ_GESTIONAR`, `ADJUDICACION_CREAR`,
    `ANALISIS_GENERAR`): se separa en tres señales.
 4. `POST /api/ventas/{id}/cambiar-pago` pide `VENTA_VER` (solo ver): revisar si debería ser un permiso de cobro.
+
+## Lo que se hizo (2026-12-02)
+- **Cómo:** cada botón usa `sesion.tieneRol(conPermiso([roles de siempre], 'PERMISO'))`, el patrón que ya usan las rutas y
+  el menú (`ROLES_*`). Con los permisos de la sesión cargados decide **solo el permiso** (el Dueño, los roles propios y los
+  permisos sueltos de la spec 047); el rol queda como respaldo mientras los permisos no han cargado. En las plantillas se
+  usa un campo `acceso…` del componente.
+- Resueltos los huecos de los botones: plazo de reabastecimiento `PRODUCTO_GESTIONAR` (`PATCH /api/productos/{id}/plazo`),
+  condiciones de crédito del cliente `VENTA_SUPERVISAR` (lo exige `ClienteService`), exportar clientes `EXPORTAR_CLIENTES`.
+- `analisis.ts`: `esComprador` se separó en `puedeGestionarRfq` (`RFQ_GESTIONAR`), `puedeAdjudicar`
+  (`ADJUDICACION_CREAR`), `puedeEmitirOrden` (`ORDEN_GESTIONAR`) y `puedeGenerarAnalisis` (`ANALISIS_GENERAR`).
+- `ventas.ts`: los límites de descuento usan `puedeLimites` (`VENTA_LIMITES_GESTIONAR`); `esDueno` queda solo para el PIN.
+- Enlace "Cambiar los valores de la empresa" en reabastecimiento: `EMPRESA_GESTIONAR`.
+- Textos de ayuda que nombraban roles ("Solo bodega (ALMACENISTA)…", "Solo COMPRADOR o ADMIN_COMPRAS…") ahora dicen
+  "No tienes permiso para…".
+- Quedan con rol solo las 5 excepciones de arriba (8 usos).
+- `sembrar_demo.py` asigna el centro de costo de la demo al Dueño (`GET /api/auth/me` + `PUT /api/usuarios/{id}`).
+- Pruebas nuevas: `rfq-lista.spec.ts` (Dueño, rol propio con y sin `RFQ_GESTIONAR`) y en `proveedores.spec.ts` (Dueño y rol
+  propio con y sin `PROVEEDOR_GESTIONAR`). `tsc` sin errores y `ng test` 524 en verde.
+- Docker: el Dueño de la demo ya ve "Nueva RFQ" y, en el proveedor, "Editar datos" y "Suspender".
+  El cajero sigue viendo "Mi turno" con sus acciones (retiro, gasto, ingreso, abono, cerrar turno). El jefe de compras
+  no se revisó en Docker.
+- **Sin hacer (backend, fuera de esta spec):** huecos 1 (endpoints sin `@RequierePermiso` que decide el servicio) y 4
+  (`cambiar-pago` con `VENTA_VER`); quedan anotados para revisarlos aparte.
+

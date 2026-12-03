@@ -21,10 +21,13 @@ describe('Proveedores', () => {
   const c = () => fixture.componentInstance as unknown as Record<string, any>;
   const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const montar = (roles: string[], p: Proveedor = proveedor()) => {
+  const montar = (roles: string[], p: Proveedor = proveedor(), permisos?: string[]) => {
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
     backend = TestBed.inject(HttpTestingController);
     TestBed.inject(SesionService).usuario.set({ id: 3, nombre: 'Compras', correo: 'c@x.co', roles });
+    if (permisos) {
+      TestBed.inject(SesionService).permisos.set(new Set(permisos));
+    }
     fixture = TestBed.createComponent(Proveedores);
     fixture.detectChanges();
     backend.expectOne(r => r.url === '/api/categorias').flush([{ id: 2, nombre: 'Eléctrico', activo: true }, { id: 3, nombre: 'Ferretería', activo: true }]);
@@ -143,5 +146,25 @@ describe('Proveedores', () => {
     expect(texto()).toContain('Calificaciones');
     expect(texto()).not.toContain('Suspender');
     expect(texto()).not.toContain('Editar datos');
+  });
+
+  describe('spec 053: los botones los decide el permiso, no el nombre del rol', () => {
+    it('el Dueño (ADMIN_SISTEMA, con PROVEEDOR_GESTIONAR) ve "Editar datos" y "Suspender"', () => {
+      montar(['ADMIN_SISTEMA'], proveedor(), ['PROVEEDOR_VER', 'PROVEEDOR_GESTIONAR']);
+
+      expect(texto()).toContain('Editar datos');
+      expect(texto()).toContain('Suspender');
+    });
+
+    it('un rol propio con PROVEEDOR_GESTIONAR ve los botones; sin el permiso no', () => {
+      montar(['COMPRAS_SEDE'], proveedor(), ['PROVEEDOR_VER', 'PROVEEDOR_GESTIONAR']);
+      expect(texto()).toContain('Editar datos');
+      backend.verify();
+
+      TestBed.resetTestingModule();
+      montar(['ADMIN_COMPRAS'], proveedor(), ['PROVEEDOR_VER']);
+      expect(texto()).not.toContain('Editar datos');
+      expect(texto()).not.toContain('Suspender');
+    });
   });
 });

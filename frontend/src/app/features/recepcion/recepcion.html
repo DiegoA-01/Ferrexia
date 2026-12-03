@@ -120,8 +120,8 @@
             </div>
             <button type="button" class="boton primario bloque margen-arriba" [disabled]="trabajando()" (click)="registrar()">Registrar recepción</button>
             <a class="boton bloque margen-arriba" routerLink="/app/recepcion">Cancelar</a>
-          } @else if (!sesion.tieneRol(['ALMACENISTA'])) {
-            <p class="texto-chico texto-2">Solo bodega (ALMACENISTA) registra recepciones.</p>
+          } @else if (!sesion.tieneRol(accesoRecibir)) {
+            <p class="texto-chico texto-2">No tienes permiso para registrar recepciones.</p>
           }
         </section>
 
@@ -141,7 +141,7 @@
                 }
               </div>
             }
-            @if (!puedeResolver()) { <p class="texto-chico texto-2">Solo COMPRADOR o ADMIN_COMPRAS pueden resolver.</p> }
+            @if (!puedeResolver()) { <p class="texto-chico texto-2">No tienes permiso para resolver la mercancía de más.</p> }
           </section>
         }
 

@@ -81,7 +81,7 @@ decisiones y se aprueban antes de escribir el plan.
 | [050-dueno-aprueba-su-solicitud](050-dueno-aprueba-su-solicitud/spec.md) | 5 | El Dueño aprueba su propia solicitud como autoaprobación | `feature/dueno-aprueba-su-solicitud` | 033 | DiegoA-01 | Hecha (PR #75), revisada en Docker 2026-12-02 |
 | [051-cotizaciones-y-avisos-al-proveedor](051-cotizaciones-y-avisos-al-proveedor/spec.md) | 5 | Flujo de cotizaciones revisado y avisos al proveedor (invitación, cancelación, adjudicación) | `feature/cotizaciones-avisos` | 031, 033 | por asignar | Hecha (V66); falta revisión en Docker |
 | [052-lexico](052-lexico/spec.md) | 5 | Léxico de indicadores, balances y títulos con glosario | `fix/lexico-indicadores` | 009, 019, 034, 040 | por asignar | Hecha (sin migración); falta revisión en Docker |
-| [053-botones-por-permiso](053-botones-por-permiso/spec.md) | 5 | Botones y acciones por permiso, no por nombre de rol (reunión 4, punto 2) | `feature/reunion-4` | 022, 047, 050 | por asignar | En construcción (sin migración) |
+| [053-botones-por-permiso](053-botones-por-permiso/spec.md) | 5 | Botones y acciones por permiso, no por nombre de rol (reunión 4, punto 2) | `feature/reunion-4` | 022, 047, 050 | por asignar | Hecha (sin migración), revisada en Docker 2026-12-02 |
 | [054-antibot-en-docker](054-antibot-en-docker/spec.md) | 5 | Anti-bot del enlace del proveedor configurado en Docker y la demo | `feature/reunion-4` | 031, 051 | por asignar | Hecha (sin migración), probada en Docker 2026-12-02; falta decidir T6 |
 | [055-correo-y-whatsapp](055-correo-y-whatsapp/spec.md) | 5 | Correo y WhatsApp reales para los avisos (reunión 4, punto 1) | `feature/reunion-4` | 051 | por asignar | Por aprobar (D34; V69 reservada) |
 
@@ -127,7 +127,7 @@ referencias cruzadas; catálogos de proveedor en PDF leídos con IA; correo real
 | D30 | ¿El Dueño puede aprobar su propia solicitud? (revisa D25) (050) | Sí: si el Dueño hace la solicitud, la aprueba él mismo, como autoaprobación con observación y registro en la auditoría (igual que D23); los demás siguen sin aprobar lo suyo. | Tomada (2026-12-01) | 050 |
 | D31 | ¿Qué avisos le llegan al proveedor? (051) | Correo y texto para WhatsApp al invitarlo (ya existe), al cancelar la RFQ o su solicitud (el enlace deja de servir) y al adjudicar (ganó / no seleccionado). | Tomada (2026-12-02; además los avisos de órdenes, que iban al portal desactivado) | 051 |
 | D32 | ¿Qué léxico se corrige? (052) | El de indicadores, balances y títulos (tablero, reportes, caja y ventas), con un glosario único; ver la tabla de la spec 052. | Tomada (2026-12-01) | 052 |
-| D33 | ¿Los botones se muestran por rol o por permiso? (053) | Por el permiso que exige el endpoint que llaman; solo se quedan con rol las reglas de quién es el usuario (D23, D24, D29, D30) y los textos que dependen de eso. | Recomendada | 053 |
+| D33 | ¿Los botones se muestran por rol o por permiso? (053) | Por el permiso que exige el endpoint que llaman; solo se quedan con rol las reglas de quién es el usuario (D23, D24, D29, D30) y los textos que dependen de eso. | Tomada (2026-12-02) | 053 |
 | D34 | ¿Con qué servicio salen el correo y WhatsApp? (055) | Correo por SMTP estándar (sirve con Gmail, Brevo, SendGrid, SES); WhatsApp por la Cloud API de Meta con plantillas; sin credenciales sigue simulado. | Abierta | 055 |
 
 Una decisión **Recomendada** pasa a **Tomada** cuando la aprueba el equipo; se anota aquí antes de aprobar la spec.

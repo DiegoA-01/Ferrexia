@@ -5,6 +5,7 @@ import { CategoriaMovimientoCaja, TipoCategoriaMovimiento } from '../../core/api
 import { CajaService } from '../../core/servicios/caja.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /** Texto de cada tipo de categoría. */
 const TIPOS: Record<TipoCategoriaMovimiento, string> = { EGRESO: 'Egreso (gastos y retiros)', INGRESO: 'Ingreso' };
@@ -81,7 +82,7 @@ export class CategoriasCaja implements OnInit {
 
   /** Las administran el dueño y el supervisor de ventas; auditoría solo las ve. */
   protected readonly puedeEditar = computed(() =>
-    this.sesion.tieneRol(['ADMIN_SISTEMA', 'SUPERVISOR_VENTAS']) && !this.sesion.soloLectura());
+    this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA', 'SUPERVISOR_VENTAS'], 'CAJA_CATEGORIAS_GESTIONAR')) && !this.sesion.soloLectura());
 
   ngOnInit(): void {
     this.cargar();

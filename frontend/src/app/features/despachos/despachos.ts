@@ -12,6 +12,7 @@ import { Avisos } from '../../core/ui/avisos';
 import { BuscadorProducto } from '../../core/ui/buscador-producto';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /** Línea del formulario: un producto, su unidad y la cantidad. */
 interface LineaForm {
   buscador: BuscadorProducto;
@@ -60,8 +61,8 @@ export class Despachos implements OnInit {
   protected readonly anulando = signal(false);
   protected readonly motivo = signal('');
 
-  protected readonly puedeArmar = computed(() => this.sesion.tieneRol(['ALMACENISTA']) && !this.sesion.soloLectura());
-  protected readonly puedeAnular = computed(() => this.sesion.tieneRol(['ALMACENISTA', 'ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeArmar = computed(() => this.sesion.tieneRol(conPermiso(['ALMACENISTA'], 'DESPACHO_GESTIONAR')) && !this.sesion.soloLectura());
+  protected readonly puedeAnular = computed(() => this.sesion.tieneRol(conPermiso(['ALMACENISTA', 'ADMIN_COMPRAS'], 'DESPACHO_ANULAR')) && !this.sesion.soloLectura());
   protected readonly enBorrador = computed(() => this.detalle()?.estado === 'BORRADOR');
 
   ngOnInit(): void {

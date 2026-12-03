@@ -13,9 +13,9 @@
           }
           <sc-estado [valor]="r.estado" />
           @if (puedeCancelarRfq()) { <button type="button" class="boton chico peligro" [disabled]="trabajando()" (click)="cancelarRfq()">Cancelar RFQ</button> }
-          @if (esComprador() && r.estado === 'BORRADOR') {
+          @if (puedeGestionarRfq() && r.estado === 'BORRADOR') {
             <button type="button" class="boton primario chico" [disabled]="trabajando()" (click)="cambiarRfq('abrir')">Abrir y enviar invitaciones</button>
-          } @else if (esComprador() && r.estado === 'ABIERTA') {
+          } @else if (puedeGestionarRfq() && r.estado === 'ABIERTA') {
             <button type="button" class="boton chico" [disabled]="trabajando()" (click)="cambiarRfq('cerrar')">Cerrar ahora</button>
           }
         </div>
@@ -52,7 +52,7 @@
         <span class="material-symbols-outlined grande">auto_awesome</span>
         <h2>Aún no hay análisis</h2>
         <p class="texto-2">El sistema calcula el puntaje de cada cotización con los pesos vigentes. La IA luego explica el resultado.</p>
-        @if (esComprador() && r.estado === 'CERRADA') {
+        @if (puedeGenerarAnalisis() && r.estado === 'CERRADA') {
           <button type="button" class="boton primario" [disabled]="trabajando()" (click)="generar()">Calcular análisis</button>
         } @else if (r.estado === 'ABIERTA') {
           <p class="texto-chico texto-2">La RFQ sigue abierta: el análisis se hace cuando cierre.</p>
@@ -119,7 +119,7 @@
               <p>{{ analisis()!.explicacionGeneral }}</p>
             } @else {
               <p class="texto-2">Todavía no hay explicación.</p>
-              @if (esComprador() && !publicado() && sesion.tieneModulo('IA')) {
+              @if (puedeGenerarAnalisis() && !publicado() && sesion.tieneModulo('IA')) {
                 <button type="button" class="boton chico" [disabled]="trabajando()" (click)="explicar()">Pedir explicación a la IA</button>
               }
             }
@@ -147,7 +147,7 @@
                 <div class="par"><span>Sigue la recomendación</span><span>{{ adj.sigueRecomendacion ? 'Sí' : 'No' }}</span></div>
               </div>
               @if (adj.justificacion) { <p class="texto-chico">Justificación: {{ adj.justificacion }}</p> }
-              @if (adj.estado === 'APROBADA' && esComprador()) {
+              @if (adj.estado === 'APROBADA' && puedeEmitirOrden()) {
                 <h3 class="margen-arriba">Emitir la orden</h3>
                 <div class="formulario">
                   <div class="campo">
@@ -170,7 +170,7 @@
                 <p class="aviso">Por el monto, un aprobador debe confirmar la adjudicación antes de emitir la orden.</p>
               }
             </section>
-          } @else if (esComprador()) {
+          } @else if (puedeAdjudicar()) {
             <section class="tarjeta">
               <h3>Tu decisión</h3>
               @if (!publicado()) {

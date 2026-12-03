@@ -10,6 +10,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 /**
@@ -48,7 +49,7 @@ export class Presupuestos implements OnInit {
   protected readonly monto = signal<number | null>(null);
   protected readonly trabajando = signal(false);
 
-  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'PRESUPUESTO_GESTIONAR')) && !this.sesion.soloLectura());
 
   ngOnInit(): void {
     this.compras.centros().subscribe({ next: l => this.centros.set(l.filter(c => c.activo)), error: () => undefined });

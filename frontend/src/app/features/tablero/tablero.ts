@@ -238,7 +238,7 @@ export class TableroDueno implements OnInit {
       }
       this.compras.pendientes(1).subscribe({ next: p => this.solicitudesPorAprobar.set(p.totalElementos), error: () => undefined });
     }
-    if (this.sesion.tieneRol(['ADMINISTRATIVO', 'ADMIN_COMPRAS', 'AUDITOR']) && this.sesion.tieneModulo('ORDENES_PAGOS')) {
+    if (this.sesion.tieneRol(conPermiso(['ADMINISTRATIVO', 'ADMIN_COMPRAS', 'AUDITOR'], 'FACTURA_BUSCAR')) && this.sesion.tieneModulo('ORDENES_PAGOS')) {
       this.ordenes.facturasPorEstado('EN_REVISION').subscribe({ next: p => this.facturasRevision.set(p.totalElementos), error: () => undefined });
     }
   }

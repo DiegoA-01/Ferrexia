@@ -10,6 +10,7 @@ import { ComprasService } from '../../core/servicios/compras.service';
 import { Avisos, descargar } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
+import { conPermiso } from '../../core/sesion/acceso';
 
 type Pestana = 'pendientes' | 'APROBADA' | 'todas';
 
@@ -75,7 +76,7 @@ export class Aprobaciones implements OnInit {
       && (this.esMia() || this.sesion.tienePermiso('SOLICITUD_CANCELAR_AJENA'));
   });
   protected readonly puedeCrearRfq = computed(() => this.seleccionada()?.estado === 'APROBADA'
-    && this.sesion.tieneRol(['COMPRADOR']) && this.sesion.tieneModulo('RFQ_COTIZACIONES') && !this.sesion.soloLectura());
+    && this.sesion.tieneRol(conPermiso(['COMPRADOR'], 'RFQ_GESTIONAR')) && this.sesion.tieneModulo('RFQ_COTIZACIONES') && !this.sesion.soloLectura());
 
   ngOnInit(): void {
     this.compras.centros().subscribe({ next: l => this.centros.set(new Map(l.map(c => [c.id!, c]))), error: () => undefined });
@@ -141,7 +142,7 @@ export class Aprobaciones implements OnInit {
       next: sol => {
         this.seleccionada.set(sol);
         this.cargarPresupuesto(sol);
-        if (this.sesion.tieneRol(['ADMIN_SISTEMA', 'AUDITOR'])) {
+        if (this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA', 'AUDITOR'], 'USUARIO_VER'))) {
           this.compras.usuario(sol.usuarioSolicitanteId!).pipe(catchError(() => of(null)))
             .subscribe(u => this.solicitante.set(u?.nombreCompleto ?? null));
         }
@@ -244,7 +245,7 @@ export class Aprobaciones implements OnInit {
   }
 
   private cargarPresupuesto(sol: Solicitud): void {
-    if (!sol.centroCostoId || !sol.fechaRequerida || !this.sesion.tieneRol(['ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'ADMINISTRATIVO', 'AUDITOR'])) {
+    if (!sol.centroCostoId || !sol.fechaRequerida || !this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'ADMINISTRATIVO', 'AUDITOR'], 'PRESUPUESTO_VER'))) {
       return;
     }
     const [anio, mes] = sol.fechaRequerida.split('-').map(Number);

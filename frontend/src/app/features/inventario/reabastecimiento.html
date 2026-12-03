@@ -24,7 +24,7 @@
       <p class="sin-margen texto-chico">
         Por defecto un pedido tarda <strong>{{ d.plazoEntregaDefecto }} días hábiles</strong>, con <strong>{{ d.seguridadDefecto }} días hábiles</strong> de seguridad,
         y lo que se pide debe alcanzar <strong>{{ d.coberturaDefecto }} días</strong> después de llegar. El consumo es el promedio de los últimos {{ d.diasConsumo }} días.
-        @if (sesion.tieneRol(['ADMIN_SISTEMA'])) { <a routerLink="/app/configuracion/empresa">Cambiar los valores de la empresa</a>. }
+        @if (sesion.tieneRol(accesoEmpresa)) { <a routerLink="/app/configuracion/empresa">Cambiar los valores de la empresa</a>. }
         @if (puedeAjustar()) { Cada producto puede tener su propio plazo. }
         @if (sede() !== null) { <br><strong>Vista de una sede:</strong> cuentan el stock y las salidas de sus bodegas y las órdenes que llegan a ellas. No se descuentan las solicitudes (no tienen sede) ni se aplica el mínimo del producto, que es de toda la empresa. }
       </p>

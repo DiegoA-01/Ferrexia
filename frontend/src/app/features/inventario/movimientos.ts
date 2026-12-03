@@ -11,6 +11,7 @@ import { BuscadorProductoComponent } from '../../core/ui/buscador-producto.compo
 import { Avisos, descargar } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /** Tipos que el almacenista puede registrar a mano (el resto los generan recepción y despachos). */
 const MANUALES: readonly TipoMovimiento[] = ['SALIDA_CONSUMO', 'AJUSTE_POSITIVO', 'AJUSTE_NEGATIVO', 'TRASLADO'];
 const USAN_ORIGEN: readonly TipoMovimiento[] = ['SALIDA_CONSUMO', 'AJUSTE_NEGATIVO', 'TRASLADO'];
@@ -73,7 +74,7 @@ export class Movimientos implements OnInit {
   protected readonly motivo = signal('');
   protected readonly resultado = signal<RegistroMovimiento | null>(null);
 
-  protected readonly puedeRegistrar = computed(() => this.sesion.tieneRol(['ALMACENISTA']) && !this.sesion.soloLectura());
+  protected readonly puedeRegistrar = computed(() => this.sesion.tieneRol(conPermiso(['ALMACENISTA'], 'INVENTARIO_MOVER')) && !this.sesion.soloLectura());
   protected readonly usaOrigen = computed(() => USAN_ORIGEN.includes(this.tipo()));
   protected readonly usaDestino = computed(() => USAN_DESTINO.includes(this.tipo()));
   protected readonly exigeMotivo = computed(() => EXIGEN_MOTIVO.includes(this.tipo()));

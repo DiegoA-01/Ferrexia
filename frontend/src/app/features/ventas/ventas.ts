@@ -19,6 +19,7 @@ import { imprimirTiquete } from '../pos/tiquete';
 
 import { Cifra } from '../../core/ui/cifra';
 import { ESTILO_TOTALES, VentanaVidrio } from '../../core/ui/ventana-vidrio';
+import { conPermiso } from '../../core/sesion/acceso';
 /** @returns la fecha de hoy en hora local del navegador, como la pide el input date (yyyy-MM-dd) */
 function fechaHoy(): string {
   const d = new Date();
@@ -105,7 +106,9 @@ export class Ventas implements OnInit {
   protected readonly enviando = signal(false);
 
   protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']) && !this.sesion.soloLectura());
-  protected readonly veLimites = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA', 'SUPERVISOR_VENTAS', 'AUDITOR']));
+  /** Spec 053: guardar los límites de descuento por rol. */
+  protected readonly puedeLimites = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA'], 'VENTA_LIMITES_GESTIONAR')) && !this.sesion.soloLectura());
+  protected readonly veLimites = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA', 'SUPERVISOR_VENTAS', 'AUDITOR'], 'VENTA_LIMITES_VER')));
   /** Quien puede cobrar (anular en su turno) o recibir devoluciones necesita saber su turno abierto; lo decide el permiso, no el rol. */
   protected readonly cobra = computed(() => this.sesion.tienePermiso('VENTA_COBRAR') && !this.sesion.soloLectura());
   /** Permiso de devolver (el backend pide DEVOLUCION_REGISTRAR). */

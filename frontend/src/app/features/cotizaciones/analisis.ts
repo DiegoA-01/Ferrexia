@@ -14,6 +14,7 @@ import { CotizacionesService } from '../../core/servicios/cotizaciones.service';
 import { iso } from '../../core/servicios/reportes.service';
 import { Avisos } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /**
  * Vista 4 · Análisis de cotizaciones (UC-08 y UC-09). Java calcula puntajes y totales; la IA solo explica.
@@ -47,13 +48,20 @@ export class AnalisisRfq implements OnInit {
   protected readonly justificacion = signal('');
   protected readonly orden = signal({ bodegaDestinoId: 0, lugarEntrega: '', fechaEntregaEsperada: '' });
 
-  protected readonly esComprador = computed(() => this.sesion.tieneRol(['COMPRADOR']) && !this.sesion.soloLectura());
+  /** Spec 053: abrir, cerrar y editar la RFQ. */
+  protected readonly puedeGestionarRfq = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR'], 'RFQ_GESTIONAR')) && !this.sesion.soloLectura());
+  /** Spec 053: decidir la adjudicación. */
+  protected readonly puedeAdjudicar = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR'], 'ADJUDICACION_CREAR')) && !this.sesion.soloLectura());
+  /** Spec 053: emitir la orden de la adjudicación aprobada. */
+  protected readonly puedeEmitirOrden = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR'], 'ORDEN_GESTIONAR')) && !this.sesion.soloLectura());
+  /** Spec 053: calcular el análisis y pedir la explicación a la IA. */
+  protected readonly puedeGenerarAnalisis = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR'], 'ANALISIS_GENERAR')) && !this.sesion.soloLectura());
   /** Spec 031: quien gestiona RFQ ve y copia los enlaces para cotizar sin cuenta. */
   protected readonly puedeVerEnlaces = computed(() => this.sesion.tienePermiso('RFQ_GESTIONAR') && this.rfq()?.estado === 'ABIERTA');
-  protected readonly puedeCancelarRfq = computed(() => this.esComprador() && ['BORRADOR', 'ABIERTA'].includes(this.rfq()?.estado ?? ''));
+  protected readonly puedeCancelarRfq = computed(() => this.puedeGestionarRfq() && ['BORRADOR', 'ABIERTA'].includes(this.rfq()?.estado ?? ''));
   protected readonly leidasPorIa = computed(() => this.cotizaciones().filter(c => c.origen === 'ARCHIVO'));
-  protected readonly puedeVerLectura = computed(() => this.sesion.tieneRol(['COMPRADOR', 'ADMIN_COMPRAS', 'AUDITOR']));
-  protected readonly puedeEditarLectura = computed(() => this.sesion.tieneRol(['COMPRADOR', 'ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeVerLectura = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR', 'ADMIN_COMPRAS', 'AUDITOR'], 'COTIZACION_LECTURA_VER')));
+  protected readonly puedeEditarLectura = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR', 'ADMIN_COMPRAS'], 'COTIZACION_LECTURA_CONFIRMAR')) && !this.sesion.soloLectura());
   protected readonly resultados = computed(() => [...(this.analisis()?.resultados ?? [])].sort((a, b) => (a.posicion ?? 99) - (b.posicion ?? 99)));
   protected readonly recomendada = computed(() => this.resultados()[0]?.cotizacionId ?? null);
   protected readonly criterios = computed(() => this.resultados()[0]?.criterios ?? []);

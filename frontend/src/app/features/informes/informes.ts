@@ -10,6 +10,7 @@ import { InformesService } from '../../core/servicios/informes.service';
 import { rangoMes } from '../../core/servicios/reportes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /**
  * Informe de compras. El dueño de la empresa (ADMIN_SISTEMA) lo pide y lo lee; el jefe de compras (ADMIN_COMPRAS)
@@ -27,8 +28,8 @@ export class Informes implements OnInit {
   private readonly avisos = inject(Avisos);
   private readonly sesion = inject(SesionService);
 
-  protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']) && !this.sesion.soloLectura());
-  protected readonly esCompras = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly esDueno = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA'], 'INFORME_COMPRAS_PEDIR')) && !this.sesion.soloLectura());
+  protected readonly esCompras = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'INFORME_COMPRAS_ENVIAR')) && !this.sesion.soloLectura());
 
   protected readonly pagina = signal<Pagina<InformeCompras> | null>(null);
   protected readonly pedidosPendientes = computed(() => (this.pagina()?.contenido ?? []).filter(i => i.estado === 'PEDIDO'));

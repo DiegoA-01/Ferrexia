@@ -9,6 +9,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /**
  * Pesos de evaluación: qué tanto cuenta cada criterio (precio, plazo, garantía…) en el puntaje de una cotización. Deben
  * estar todos y sumar 100. Cada cambio crea una versión nueva y cierra la anterior; los análisis ya hechos guardan los
@@ -30,7 +31,7 @@ export class PesosConfig implements OnInit {
   protected readonly valores = signal<Record<string, number>>({});
   protected readonly trabajando = signal(false);
 
-  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'PESOS_EVALUACION_GESTIONAR')) && !this.sesion.soloLectura());
   /** Suma de lo escrito: se muestra para que quien edita vea cuánto falta o sobra (el backend exige 100). */
   protected readonly suma = computed(() => Object.values(this.valores()).reduce((a, b) => a + (Number(b) || 0), 0));
   protected readonly suma100 = computed(() => Math.abs(this.suma() - 100) < 0.0001);

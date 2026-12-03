@@ -15,6 +15,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /** Producto pedido en la solicitud. */
 interface LineaPedida {
   producto: Producto;
@@ -66,7 +67,7 @@ export class SolicitudForm implements OnInit {
   protected readonly nuevaCategoria = signal<number | null>(null);
   protected readonly nuevaUnidad = signal<number | null>(null);
   protected readonly nuevoCosto = signal<number | null>(null);
-  protected readonly puedeCrear = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']));
+  protected readonly puedeCrear = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'PRODUCTO_GESTIONAR')));
   protected readonly sinGuardar = signal(false);
   /** El envío respondió que excede el presupuesto o que está duplicada: se puede reenviar con justificación. */
   protected readonly excede = signal<string | null>(null);

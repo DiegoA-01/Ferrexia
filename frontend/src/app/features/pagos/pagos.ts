@@ -10,6 +10,7 @@ import { ReportesService } from '../../core/servicios/reportes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 import { PagoAcciones } from '../ordenes/pago-acciones';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /**
  * Pagos de todas las órdenes: quién cobró, cuánto, con qué comprobante y cuáles faltan por documentar. Supply-Core no
@@ -37,7 +38,7 @@ export class Pagos implements OnInit {
   protected readonly desde = signal('');
   protected readonly hasta = signal('');
 
-  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(['ADMINISTRATIVO']) && !this.sesion.soloLectura());
+  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(conPermiso(['ADMINISTRATIVO'], 'PAGO_REGISTRAR')) && !this.sesion.soloLectura());
 
   ngOnInit(): void {
     this.reportes.proveedores('HABILITADO').subscribe({ next: p => this.proveedores.set(p.contenido ?? []), error: () => undefined });

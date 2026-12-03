@@ -1,8 +1,8 @@
 # 053 - Botones por permiso, no por rol
 
-**Estado:** En construcción · **Rama:** `feature/reunion-4` · **Depende de:** 022, 047, 050
+**Estado:** Hecha (2026-12-02, revisada en Docker con el Dueño) · **Rama:** `feature/reunion-4` · **Depende de:** 022, 047, 050
 · **Responsable:** por asignar · **Punto de la reunión 4:** 2 · **Migración:** ninguna
-· **Decisión:** D33 (recomendada)
+· **Decisión:** D33 (tomada)
 
 ## Objetivo
 Que cada botón y acción de la aplicación aparezca según el **permiso** que tiene el usuario, no según el **nombre de su
@@ -28,12 +28,12 @@ Casos encontrados en la revisión del 2026-12-02:
 4. La demo le asigna centro de costo al Dueño para que pueda pedir desde el principio.
 
 ## Criterios de aceptación
-- [ ] Tabla completa de `tieneRol([...])` del frontend con endpoint, permiso y cambio (en `plan.md`).
-- [ ] Ningún botón de acción depende del nombre del rol, salvo las excepciones listadas.
-- [ ] El Dueño ve Nueva RFQ, Crear RFQ, Editar proveedor (con categorías), Pagar, Registrar recepción y demás.
-- [ ] Un rol propio con el permiso ve el botón y uno sin el permiso no (pruebas).
-- [ ] El Dueño de la demo tiene centro de costo y puede crear solicitudes.
-- [ ] Revisado en Docker con el Dueño, el jefe de compras y el cajero.
+- [x] Tabla completa de `tieneRol([...])` del frontend con endpoint, permiso y cambio (en `plan.md`).
+- [x] Ningún botón de acción depende del nombre del rol, salvo las excepciones listadas.
+- [x] El Dueño ve Nueva RFQ, Crear RFQ, Editar proveedor (con categorías), Pagar, Registrar recepción y demás.
+- [x] Un rol propio con el permiso ve el botón y uno sin el permiso no (pruebas).
+- [x] El Dueño de la demo tiene centro de costo y puede crear solicitudes.
+- [x] Revisado en Docker con el Dueño y el cajero (el jefe de compras queda cubierto por las pruebas; falta verlo en Docker).
 
 ## Fuera de alcance
 - Cambiar qué permisos tiene cada rol plantilla (eso es de la spec 047 y de las migraciones de permisos).

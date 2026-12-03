@@ -102,6 +102,10 @@ def main():
     sede = exigir('sede', llamar('POST', '/api/sedes', {'nombre': 'Sede principal', 'direccion': 'Calle 10 # 20-30'}, tok_admin))
     cc = exigir('centro de costo', llamar('POST', '/api/centros-costo', {'codigo': 'OBRAS', 'nombre': 'Obras y mantenimiento'}, tok_admin))
     bodega = exigir('bodega', llamar('POST', '/api/bodegas', {'nombre': 'Bodega principal', 'direccion': 'Sede principal', 'sedeId': sede['id']}, tok_admin))
+    # Spec 053: el dueño se crea con la empresa, antes que el centro de costo; sin él no puede hacer solicitudes
+    yo = exigir('sesión del dueño', llamar('GET', '/api/auth/me', None, tok_admin))
+    exigir('centro de costo del dueño', llamar('PUT', f"/api/usuarios/{yo['id']}", {
+        'nombreCompleto': yo['nombre'], 'correo': yo['correo'], 'roles': sorted(yo['roles']), 'centroCostoId': cc['id']}, tok_admin))
 
     # 4. Usuarios por rol
     cuentas = [

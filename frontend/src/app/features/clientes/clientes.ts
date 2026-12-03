@@ -9,6 +9,7 @@ import { VentasService } from '../../core/servicios/ventas.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos, descargar } from '../../core/ui/avisos';
 import { ClienteFormulario } from './cliente-formulario';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /**
  * Clientes de la empresa (spec 002): búsqueda por documento o nombre, alta y edición. El consumidor final aparece
@@ -35,10 +36,10 @@ export class Clientes implements OnInit {
   protected readonly editando = signal<Cliente | 'nuevo' | null>(null);
 
   protected readonly puedeEditar = computed(() =>
-    this.sesion.tieneRol(['CAJERO', 'VENDEDOR', 'SUPERVISOR_VENTAS', 'ADMIN_SISTEMA']) && !this.sesion.soloLectura());
+    this.sesion.tieneRol(conPermiso(['CAJERO', 'VENDEDOR', 'SUPERVISOR_VENTAS', 'ADMIN_SISTEMA'], 'CLIENTE_GESTIONAR')) && !this.sesion.soloLectura());
   protected readonly puedeCondiciones = computed(() =>
-    this.sesion.tieneRol(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA']) && !this.sesion.soloLectura());
-  protected readonly puedeExportar = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA', 'AUDITOR']));
+    this.sesion.tieneRol(conPermiso(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA'], 'VENTA_SUPERVISAR')) && !this.sesion.soloLectura());
+  protected readonly puedeExportar = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA', 'AUDITOR'], 'EXPORTAR_CLIENTES')));
 
   ngOnInit(): void {
     this.cargar();

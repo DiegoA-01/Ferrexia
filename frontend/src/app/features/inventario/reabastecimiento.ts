@@ -13,6 +13,7 @@ import { SelectorSede } from '../../core/ui/selector-sede';
 
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /** Texto, color y explicación de cada estado del plan. */
 export const ESTADOS: Record<EstadoReabastecimiento, { texto: string; tono: string; ayuda: string }> = {
   URGENTE: { texto: 'Urgente', tono: 'rojo', ayuda: 'Aun pidiendo hoy, se acaba antes de que llegue el pedido.' },
@@ -41,6 +42,8 @@ interface EdicionPlazo {
   styleUrl: './reabastecimiento.scss',
 })
 export class PlanReabastecimiento implements OnInit {
+  /** Spec 053: el enlace a los valores de la empresa lo decide EMPRESA_GESTIONAR. */
+  protected readonly accesoEmpresa = conPermiso(['ADMIN_SISTEMA'], 'EMPRESA_GESTIONAR');
   private readonly inventario = inject(InventarioService);
   private readonly avisos = inject(Avisos);
   private readonly router = inject(Router);
@@ -64,8 +67,8 @@ export class PlanReabastecimiento implements OnInit {
   protected readonly sede = signal<number | null>(null);
 
   /** El SOLICITANTE convierte el plan en una solicitud; el ADMIN_COMPRAS ajusta los plazos. */
-  protected readonly puedePedir = computed(() => this.sesion.tieneRol(['SOLICITANTE']) && !this.sesion.soloLectura());
-  protected readonly puedeAjustar = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedePedir = computed(() => this.sesion.tieneRol(conPermiso(['SOLICITANTE'], 'REABASTECIMIENTO_SOLICITAR')) && !this.sesion.soloLectura());
+  protected readonly puedeAjustar = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'PRODUCTO_GESTIONAR')) && !this.sesion.soloLectura());
 
   protected readonly items = computed(() => {
     const f = this.filtro();

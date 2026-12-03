@@ -7,6 +7,7 @@ import { FechaPipe } from '../../core/formato/formato';
 import { CotizacionesService } from '../../core/servicios/cotizaciones.service';
 import { Avisos } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /** Lista de RFQ: desde aquí se abre el análisis de cada una. */
 @Component({
@@ -60,7 +61,7 @@ export class RfqLista implements OnInit {
   private readonly sesion = inject(SesionService);
 
   /** Crea RFQ quien tiene el rol COMPRADOR. */
-  protected readonly esComprador = computed(() => this.sesion.tieneRol(['COMPRADOR']) && !this.sesion.soloLectura());
+  protected readonly esComprador = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR'], 'RFQ_GESTIONAR')) && !this.sesion.soloLectura());
 
   /** Texto que llega desde el buscador del encabezado. */
   readonly texto = input<string>();

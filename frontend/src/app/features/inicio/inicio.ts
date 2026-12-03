@@ -10,6 +10,7 @@ import { OrdenesService } from '../../core/servicios/ordenes.service';
 import { ReportesService } from '../../core/servicios/reportes.service';
 import { Avisos } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /** Pendiente que pide una acción de quien entra. */
 interface Atencion {
@@ -40,6 +41,8 @@ interface Pendiente {
   styleUrl: './inicio.scss',
 })
 export class Inicio implements OnInit {
+  /** Spec 053: habilitar proveedores lo decide PROVEEDOR_GESTIONAR. */
+  protected readonly accesoProveedores = conPermiso(['ADMIN_COMPRAS'], 'PROVEEDOR_GESTIONAR');
   protected readonly sesion = inject(SesionService);
   private readonly reportes = inject(ReportesService);
   private readonly compras = inject(ComprasService);
@@ -139,10 +142,10 @@ export class Inicio implements OnInit {
     if (this.sesion.tieneModulo('INVENTARIO')) {
       this.inventario.alertas().subscribe({ next: l => this.bajoMinimo.set(l), error: () => undefined });
     }
-    if (this.sesion.tieneRol(['ADMIN_COMPRAS', 'COMPRADOR', 'ALMACENISTA', 'SOLICITANTE', 'AUDITOR']) && this.sesion.tieneModulo('COMPRAS')) {
+    if (this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS', 'COMPRADOR', 'ALMACENISTA', 'SOLICITANTE', 'AUDITOR'], 'REORDEN_VER')) && this.sesion.tieneModulo('COMPRAS')) {
       this.inventario.sugerencias().subscribe({ next: l => this.sugerencias.set(l), error: () => undefined });
     }
-    if (this.sesion.tieneRol(['ADMINISTRATIVO', 'ADMIN_COMPRAS', 'AUDITOR']) && this.sesion.tieneModulo('ORDENES_PAGOS')) {
+    if (this.sesion.tieneRol(conPermiso(['ADMINISTRATIVO', 'ADMIN_COMPRAS', 'AUDITOR'], 'FACTURA_BUSCAR')) && this.sesion.tieneModulo('ORDENES_PAGOS')) {
       this.ordenes.facturasPorEstado('EN_REVISION').subscribe({ next: p => this.facturasRevision.set(p.contenido ?? []), error: () => undefined });
     }
     if (this.sesion.tieneRol(ROLES_PROVEEDORES) && this.sesion.tieneModulo('PROVEEDORES')) {
