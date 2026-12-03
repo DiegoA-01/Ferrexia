@@ -5459,6 +5459,8 @@ export interface components {
             descuentoPct?: number;
             sinExistencia?: boolean;
             motivoSinExistencia?: string;
+            /** Format: int64 */
+            presentacionId?: number;
             motivoSinExistenciaValido?: boolean;
         };
         PedidoVentaRequest: {
@@ -5477,6 +5479,8 @@ export interface components {
             unidad?: string;
             cantidad?: number;
             descuentoPct?: number;
+            /** Format: int64 */
+            presentacionId?: number;
         };
         PedidoVentaResponse: {
             /** Format: int64 */
@@ -6202,6 +6206,23 @@ export interface components {
             /** Format: int64 */
             solicitudId: number;
             datos: components["schemas"]["RfqDatosRequest"];
+        };
+        AvisoProveedorResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            proveedorId?: number;
+            proveedor?: string;
+            evento?: string;
+            /** @enum {string} */
+            medio?: "EMAIL" | "SIN_CORREO" | "CORREO_DESACTIVADO";
+            destino?: string;
+            asunto?: string;
+            mensaje?: string;
+            /** Format: int64 */
+            ordenId?: number;
+            /** Format: date-time */
+            creadoEn?: string;
         };
         EnlaceResponse: {
             /** Format: int64 */
@@ -7589,6 +7610,39 @@ export interface components {
             precio?: number;
             otrasUnidades?: components["schemas"]["PrecioEnUnidad"][];
             stock?: number;
+            presentaciones?: components["schemas"]["PresentacionParaVender"][];
+            /** Format: int64 */
+            presentacionLeida?: number;
+        };
+        PresentacionParaVender: {
+            /** Format: int64 */
+            id?: number;
+            nombre?: string;
+            cantidad?: number;
+            precio?: number;
+            codigoBarras?: string;
+        };
+        PresentacionRequest: {
+            nombre: string;
+            cantidad: number;
+            codigoBarras?: string;
+            precioVenta?: number;
+        };
+        PresentacionResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            productoId?: number;
+            nombre?: string;
+            cantidad?: number;
+            codigoBarras?: string;
+            precioVenta?: number;
+            precioUnidad?: number;
+            precioSugerido?: number;
+            precioEfectivo?: number;
+            valorPorUnidad?: number;
+            costoPresentacion?: number;
+            activo?: boolean;
         };
         PreciosResponse: {
             lista?: components["schemas"]["ListaPrecioResponse"];

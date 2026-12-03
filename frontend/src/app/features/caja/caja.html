@@ -54,7 +54,7 @@
           [bloquearCierre]="explicacion().trim().length > 0" (cerrar)="detalle.set(null)">
           <p class="texto-chico texto-2 sin-margen">Abrió {{ d.abiertoEn | fecha }} con base {{ d.baseApertura | pesos }}@if (d.cerradoEn) { · cerró {{ d.cerradoEn | fecha }} }</p>
           @if (d.estado === 'ABIERTO' && esperado(); as e) {
-            <h3>Lo que debería haber ahora</h3>
+            <h3>Saldo esperado en caja</h3>
             <table class="tabla cuadre">
               <thead><tr><th>Medio</th><th class="num">Esperado</th></tr></thead>
               <tbody>
@@ -76,7 +76,7 @@
               </tbody>
             </table>
             @if (d.conteo?.length) {
-              <h3>Conteo del efectivo</h3>
+              <h3>Arqueo de efectivo</h3>
               <table class="tabla cuadre conteo">
                 <thead><tr><th>Billete o moneda</th><th class="num">Cantidad</th><th class="num">Subtotal</th><th>Referencia</th></tr></thead>
                 <tbody>
@@ -104,7 +104,7 @@
               </div>
             }
           }
-          <h3>Libro de caja</h3>
+          <h3>Movimientos de caja</h3>
           <table class="tabla movimientos">
             <thead><tr><th>Hora</th><th>Tipo</th><th>Medio</th><th class="num">Monto</th><th>Motivo</th><th>Autorizó</th></tr></thead>
             <tbody>

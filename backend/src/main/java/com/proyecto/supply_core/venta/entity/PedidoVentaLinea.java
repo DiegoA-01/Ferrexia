@@ -37,6 +37,10 @@ public class PedidoVentaLinea {
     @Column(name = "unidad_medida_id", nullable = false)
     private Long unidadMedidaId;
 
+    /** Spec 045: presentación pedida ({@code null} = unidad). */
+    @Column(name = "presentacion_id")
+    private Long presentacionId;
+
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal cantidad;
 

@@ -55,6 +55,8 @@ describe('Inventario: productos ágiles (spec 043)', () => {
     catalogos();
     backend.expectOne('/api/productos/5').flush(p);
     fixture.detectChanges();
+    // spec 045: la ventana de edición trae las presentaciones del producto (no en los productos generales)
+    backend.match('/api/productos/5/presentaciones').forEach(r => r.flush([]));
   };
 
   beforeEach(() => vi.useFakeTimers());

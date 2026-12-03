@@ -111,7 +111,7 @@
   }
   @if (c.recortado) { <p class="aviso ambar texto-chico">El periodo tiene muchos registros: cada lista muestra los 200 más recientes; las cifras cuentan todo.</p> }
 
-  <h3>Qué se pidió</h3>
+  <h3>Productos solicitados</h3>
   <div class="tabla-contenedor"><table class="tabla">
     <thead><tr><th>Solicitud</th><th>Quién</th><th class="oculto-movil">Para qué</th><th>Qué pidió y cuánto</th><th>Estado</th><th class="num">Monto estimado</th></tr></thead>
     <tbody>
@@ -136,7 +136,7 @@
       } @empty { <tr><td colspan="6" class="vacio">No se enviaron solicitudes en el periodo.</td></tr> }
     </tbody></table></div>
 
-  <h3>Qué se cotizó</h3>
+  <h3>Cotizaciones recibidas</h3>
   <div class="tabla-contenedor"><table class="tabla">
     <thead><tr><th>RFQ</th><th>Estado</th><th class="num">Invitados</th><th class="num">Cotizaciones</th></tr></thead>
     <tbody>
@@ -157,7 +157,7 @@
       </tbody></table></div>
   }
 
-  <h3>Qué se adjudicó</h3>
+  <h3>Adjudicación</h3>
   <div class="tabla-contenedor"><table class="tabla">
     <thead><tr><th>RFQ</th><th>Proveedor</th><th>Recomendación</th><th class="num">Monto</th></tr></thead>
     <tbody>
@@ -190,7 +190,7 @@
       margen {{ v.margen | pesos }}@if (v.margenPct != null) { ({{ v.margenPct | numero }} %)}</p>
     @if (v.masVendidos?.length) {
       <div class="tabla-contenedor"><table class="tabla">
-        <thead><tr><th>Más vendidos</th><th class="num">Unidades</th><th class="num">Neto</th></tr></thead>
+        <thead><tr><th>Productos más vendidos</th><th class="num">Unidades</th><th class="num">Neto</th></tr></thead>
         <tbody>@for (p of v.masVendidos; track p.clave) { <tr><td>{{ p.nombre }}</td><td class="num">{{ p.unidades | numero }}</td><td class="num">{{ p.neto | pesos }}</td></tr> }</tbody>
       </table></div>
     }

@@ -542,6 +542,23 @@ class AislamientoEmpresasTest {
         }
     }
 
+    @Autowired private com.proyecto.supply_core.proveedor.repository.AvisoProveedorRepository avisosProveedor;
+
+    @Test
+    void losAvisosAlProveedorSoloLosVeSuEmpresa() {
+        jdbc.update("INSERT INTO aviso_proveedor (empresa_id, proveedor_id, evento, medio, asunto, mensaje) "
+                + "VALUES (?, ?, 'RFQ_CANCELADA', 'SIN_CORREO', 'Solicitud de cotización cancelada', 'Aviso de A')",
+                empresaA, proveedorA);
+        try {
+            assertTrue(EmpresaContexto.como(empresaA, () -> avisosProveedor.findAll()).stream()
+                    .anyMatch(x -> "Aviso de A".equals(x.getMensaje())));
+            assertTrue(EmpresaContexto.como(empresaB, () -> avisosProveedor.findAll()).stream()
+                    .noneMatch(x -> "Aviso de A".equals(x.getMensaje())));
+        } finally {
+            jdbc.update("DELETE FROM aviso_proveedor WHERE empresa_id = ?", empresaA);
+        }
+    }
+
     @Test
     void cadaEmpresaSoloVeSusProductosYNoPuedeLeerPorIdLosDeLaOtra() {
         List<Producto> deA = EmpresaContexto.como(empresaA, () -> productos.findAll());
@@ -3714,6 +3731,29 @@ class AislamientoEmpresasTest {
                     .andExpect(jsonPath("$.limiteDescuentoPct").value(5.0));
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM venta WHERE empresa_id = ?", Integer.class, empresaA));
 
+            // spec 045: presentación "Caja de 12" sin precio propio: se cobra la unidad x 12 y descuenta 12 del stock
+            jdbc.update("INSERT INTO producto_presentacion (empresa_id, producto_id, nombre, cantidad, codigo_barras) "
+                    + "VALUES (?, ?, 'Caja de 12', 12, 'CAJA-045')", empresaA, productoA);
+            Long caja = jdbc.queryForObject("SELECT id FROM producto_presentacion WHERE empresa_id = ? AND codigo_barras = 'CAJA-045'",
+                    Long.class, empresaA);
+            mvc.perform(post("/api/ventas/cotizar").header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"lineas\":[{\"productoId\":" + productoA + ",\"presentacionId\":" + caja
+                                    + ",\"cantidad\":1,\"descuentoPct\":0}]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lineas[0].unidad").value("Caja de 12"))
+                    .andExpect(jsonPath("$.total").value(143160.0)); // 12 x 11.930
+            // leer el código de barras de la caja trae el producto con la caja elegida
+            mvc.perform(get("/api/ventas/productos?q=CAJA-045").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].productoId").value(productoA))
+                    .andExpect(jsonPath("$[0].presentacionLeida").value(caja))
+                    .andExpect(jsonPath("$[0].presentaciones[0].precio").value(143160.0));
+            // otra empresa no puede usar la presentación de A
+            mvc.perform(post("/api/ventas/cotizar").header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "CAJERO"))
+                            .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoB + ",\"presentacionId\":" + caja
+                                    + ",\"cantidad\":1,\"descuentoPct\":0}]}"))
+                    .andExpect(status().isNotFound());
+
             // tiquete: el original y luego COPIA, cada impresión auditada; otra empresa no lo ve
             mvc.perform(get("/api/ventas/" + venta1 + "/tiquete").header(HttpHeaders.AUTHORIZATION, cajeroA))
                     .andExpect(status().isOk())
@@ -3973,6 +4013,8 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("UPDATE venta_linea SET presentacion_id = NULL WHERE presentacion_id IS NOT NULL");
+            jdbc.update("DELETE FROM producto_presentacion WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("UPDATE stock_producto_bodega SET cantidad = ? WHERE producto_id = ? AND bodega_id = ?", stockAntes,
                     productoA, bodegaA);

@@ -99,6 +99,17 @@ public class ExportacionService {
     private final VentaReporteService ventaReporte;
     private final CajaReporteService cajaReporte;
     private final TablaPdfGenerador tablaPdf;
+    /** Spec 051: avisos al correo del proveedor y su registro ({@code null} en pruebas sin Spring). */
+    private com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor;
+
+    /**
+     * @param avisoProveedor avisos al proveedor (spec 051)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setAvisoProveedor(com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor) {
+        this.avisoProveedor = avisoProveedor;
+    }
+
     /** Ventas anuladas (spec 049). */
     private AnulacionesReporteService anulaciones;
 
@@ -547,6 +558,12 @@ public class ExportacionService {
             throw new NegocioException("CORREO_NO_ENVIADO", "No se pudo enviar el correo; intente de nuevo más tarde");
         }
         auditoriaService.exito(AccionAuditoria.ORDEN_ENVIAR_PROVEEDOR, EntidadAuditada.ORDEN_COMPRA, id, detalle);
+        if (avisoProveedor != null) {
+            avisoProveedor.registrarDe(orden.proveedorId(),
+                    com.proyecto.supply_core.notificacion.enums.EventoNotificacion.ORDEN_PDF_ENVIADO, null, id, true,
+                    "Orden de compra " + orden.consecutivo(), "Se envió en PDF la orden de compra " + orden.consecutivo()
+                            + " (versión " + orden.version() + ").");
+        }
         return para;
     }
 

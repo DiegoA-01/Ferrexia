@@ -1,8 +1,8 @@
 # 045 - Presentaciones por producto (cajas) y precio por unidad
 
-**Estado:** Propuesta (reunión 3, 2026-12-01) · **Rama:** `feature/presentaciones` · **Depende de:** 001, 029, 042
-(unidades según el material, pendiente de unir) · **Responsable:** por asignar · **Puntos de la reunión 3:** 8, 9
-· **Migración:** sí (se reserva al empezar) · **Decisión:** D27
+**Estado:** En construcción (2026-12-02): hecha la parte de producto y venta; falta comprar y recibir por presentación · **Rama:** `feature/presentaciones` · **Depende de:** 001, 029, 042
+(no hizo falta: las presentaciones no dependen de las unidades comunes) · **Responsable:** por asignar · **Puntos de la reunión 3:** 8, 9
+· **Migración:** V67 (la V66 es de la spec 051) · **Decisión:** D27 (tomada)
 
 ## Objetivo
 Que cada producto diga cuántas unidades trae su caja (o bolsa, paquete, rollo) y que el sistema calcule solo el valor por
@@ -22,9 +22,9 @@ paquete de 10 no se pueden representar sin crear unidades nuevas para todos.
 4. Las unidades comunes (UND, KG, M…) siguen como están.
 
 ## Criterios de aceptación
-- [ ] Un producto tiene una o varias presentaciones con su cantidad propia.
-- [ ] El precio de una caja muestra el valor por unidad calculado por el servidor.
-- [ ] Vender o recibir una caja mueve el stock en unidades del producto.
+- [x] Un producto tiene una o varias presentaciones con su cantidad propia.
+- [x] El precio de una caja muestra el valor por unidad calculado por el servidor.
+- [ ] Vender o recibir una caja mueve el stock en unidades del producto (vender: hecho y probado en MySQL real; recibir: pendiente).
 
 ## Fuera de alcance
 - Presentaciones dentro de presentaciones (caja de 10 paquetes de 50).

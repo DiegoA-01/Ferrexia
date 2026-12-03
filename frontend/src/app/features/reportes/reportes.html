@@ -37,7 +37,7 @@
           <div class="tarjeta kpi"><div class="etiqueta">Total ordenado</div><div class="valor">{{ c.totalOrdenado | pesos }}</div><div class="nota">{{ c.ordenes?.length ?? 0 }} órdenes vigentes</div></div>
           <div class="tarjeta kpi"><div class="etiqueta">Facturado</div><div class="valor">{{ c.totalFacturado | pesos }}</div><div class="nota">facturas no anuladas</div></div>
           <div class="tarjeta kpi"><div class="etiqueta">Pagado</div><div class="valor">{{ c.totalPagado | pesos }}</div><div class="nota">anticipos y pagos finales</div></div>
-          <div class="tarjeta kpi destacada"><div class="etiqueta">Saldo a pagar</div><div class="valor naranja">{{ c.saldo | pesos }}</div><div class="nota">lo que se le debe hoy</div></div>
+          <div class="tarjeta kpi destacada"><div class="etiqueta">Saldo a pagar</div><div class="valor naranja">{{ c.saldo | pesos }}</div><div class="nota">saldo pendiente a la fecha</div></div>
         </div>
         <section class="tarjeta sin-relleno">
           <div class="separado titulo-tabla"><strong>{{ c.razonSocial }} · NIT {{ c.nit }}</strong></div>

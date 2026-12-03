@@ -81,6 +81,17 @@ public class RfqService {
     private final NotificacionService notificacionService;
     private final EnlaceCotizacionService enlaceService;
 
+    /** Spec 051: avisos al correo del proveedor y su registro ({@code null} en pruebas sin Spring). */
+    private com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor;
+
+    /**
+     * @param avisoProveedor avisos al proveedor (spec 051)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setAvisoProveedor(com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor) {
+        this.avisoProveedor = avisoProveedor;
+    }
+
     /**
      * @param rfqRepository       RFQ
      * @param solicitudRepository solicitudes de origen
@@ -263,6 +274,14 @@ public class RfqService {
         if (anterior == EstadoRfq.ABIERTA) {
             avisarInvitados(rfq, EventoNotificacion.RFQ_CANCELADA,
                     "La " + rfq.getConsecutivo() + " fue cancelada; ya no se reciben cotizaciones");
+            if (avisoProveedor != null) {
+                // spec 051: al correo de cada invitado; su enlace ya no sirve porque la RFQ dejó de estar abierta
+                for (RfqProveedor invitado : rfq.getInvitados()) {
+                    avisoProveedor.avisar(invitado.getProveedor(), EventoNotificacion.RFQ_CANCELADA, rfq.getId(), null,
+                            "La solicitud de cotización " + rfq.getConsecutivo() + " fue cancelada. Ya no es necesario "
+                                    + "responderla y el enlace que recibió dejó de funcionar. Gracias por su tiempo.");
+                }
+            }
         }
         auditoriaService.exito(AccionAuditoria.RFQ_CANCELAR, EntidadAuditada.RFQ, id,
                 rfq.getConsecutivo() + "; estado anterior=" + anterior);

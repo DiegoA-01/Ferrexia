@@ -18,7 +18,7 @@ const CLASES: Record<ClaseRotacion, { texto: string; tono: string; ayuda: string
   ALTA: { texto: 'Rota rápido', tono: 'verde', ayuda: 'El stock alcanza pocos días al ritmo del período.' },
   MEDIA: { texto: 'Rotación normal', tono: 'gris', ayuda: 'El stock alcanza un tiempo razonable.' },
   BAJA: { texto: 'Rota lento', tono: 'ambar', ayuda: 'Hay mucho más stock del que se consume.' },
-  SIN_MOVIMIENTO: { texto: 'Sin movimiento', tono: 'rojo', ayuda: 'Hay stock pero no salió nada en el período: dinero parado.' },
+  SIN_MOVIMIENTO: { texto: 'Sin movimiento', tono: 'rojo', ayuda: 'Hay stock pero no salió nada en el período: capital inmovilizado.' },
   AGOTADO: { texto: 'Agotado', tono: 'rojo', ayuda: 'Se vendió o consumió y hoy no queda nada: hay que reponer.' },
   SIN_ACTIVIDAD: { texto: 'Sin actividad', tono: 'gris', ayuda: 'Sin stock y sin salidas en el período.' },
 };

@@ -45,6 +45,17 @@ public class EnlaceCotizacionService {
     private final AuditoriaService auditoriaService;
     private final String urlPublica;
 
+    /** Spec 051: avisos al correo del proveedor y su registro ({@code null} en pruebas sin Spring). */
+    private com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor;
+
+    /**
+     * @param avisoProveedor avisos al proveedor (spec 051)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setAvisoProveedor(com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor) {
+        this.avisoProveedor = avisoProveedor;
+    }
+
     /**
      * @param enlaceRepository    enlaces
      * @param rfqRepository       RFQ
@@ -176,7 +187,17 @@ public class EnlaceCotizacionService {
      * @param e   enlace guardado
      */
     private void enviarCorreo(Rfq rfq, Proveedor p, EnlaceCotizacion e) {
-        if (p.getCorreoContacto() == null || p.getCorreoContacto().isBlank()) {
+        boolean tieneCorreo = p.getCorreoContacto() != null && !p.getCorreoContacto().isBlank();
+        if (avisoProveedor != null) {
+            // spec 051: queda en el registro de la RFQ, sin el enlace (es una credencial de un solo uso)
+            avisoProveedor.registrar(p, com.proyecto.supply_core.notificacion.enums.EventoNotificacion.RFQ_INVITACION,
+                    rfq.getId(), null, tieneCorreo, "Solicitud de cotización " + rfq.getConsecutivo(),
+                    "Lo invitamos a cotizar la " + rfq.getConsecutivo() + " (" + rfq.getLineas().size()
+                            + " productos) hasta el " + rfq.getFechaLimite() + ". "
+                            + (tieneCorreo ? "El enlace para cotizar salió en el correo."
+                                    : "El proveedor no tiene correo: copie el enlace en \"Enlaces para cotizar\"."));
+        }
+        if (!tieneCorreo) {
             return;
         }
         emailClient.enviar(p.getCorreoContacto(), "Solicitud de cotización " + rfq.getConsecutivo(),

@@ -20,3 +20,18 @@ Rama `feature/cotizaciones-avisos`, sacada de `develop`.
 ## Pruebas
 - Cancelar invalida enlaces y avisa; adjudicar avisa a ganador y no seleccionados; sin correo no falla (queda para
   WhatsApp); fuga entre empresas.
+
+## Lo que se hizo (2026-12-02)
+- **V66** `aviso_proveedor` (empresa, proveedor, rfq u orden, evento, medio EMAIL / SIN_CORREO / CORREO_DESACTIVADO,
+  destino, asunto, mensaje). Nunca guarda el enlace para cotizar.
+- `AvisoProveedorService.avisar`: correo al contacto del proveedor si tiene y si la empresa no apagó el correo del evento
+  (`NotificacionService.correoActivo`), al confirmar la transacción y sin deshacer nada si falla; siempre registra.
+  `registrar` / `registrarDe` para lo que ya se envió por otro lado (invitación con su enlace, PDF de la orden).
+- Se usa en: invitación (`EnlaceCotizacionService`), RFQ cancelada (`RfqService.cancelar`), cotización seleccionada y no
+  seleccionada (`AdjudicacionService.aplicarEfectos`), orden emitida, actualizada y cancelada
+  (`OrdenCompraService.avisarProveedor`) y PDF enviado (`ExportacionService.enviarOrdenAlProveedor`).
+- Eventos nuevos: `COTIZACION_NO_SELECCIONADA` y `ORDEN_PDF_ENVIADO` (la columna de eventos es texto: sin migración para
+  ellos). Los avisos internos al portal se conservan.
+- `GET /api/rfqs/{rfqId}/avisos` (`RFQ_VER`, usuario interno): avisos de la RFQ y de las órdenes que salieron de ella.
+- Pantalla: `sc-avisos-rfq` en el análisis de la RFQ, con el medio de cada aviso, "Copiar texto" y WhatsApp.
+- La revisión del flujo está en `revision-flujo-cotizaciones.md` (hecha leyendo el código; Docker estaba apagado).
