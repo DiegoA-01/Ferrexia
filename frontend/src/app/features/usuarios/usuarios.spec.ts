@@ -206,6 +206,46 @@ describe('Usuarios: aviso de centro de costo', () => {
     expect(texto()).toContain(AVISO);
   });
 
+  const dialogo = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="dialog"]');
+  const boton = (t: string) => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t))!;
+
+  it('"Nuevo usuario" abre una ventana con el formulario y Cancelar la cierra; la tabla queda a todo el ancho', () => {
+    montar();
+    expect(dialogo()).toBeNull();
+    boton('Nuevo usuario').click();
+    fixture.detectChanges();
+    expect(dialogo()?.querySelector('h2')?.textContent).toContain('Nuevo usuario');
+    expect(dialogo()?.querySelector('form#form-usuario')).toBeTruthy();
+    expect(dialogo()?.querySelector('button[type="submit"][form="form-usuario"]')?.textContent).toContain('Crear usuario');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.rejilla.principal')).toBeNull();
+    boton('Cancelar').click();
+    fixture.detectChanges();
+    expect(dialogo()).toBeNull();
+  });
+
+  it('"Editar" abre la ventana "Editar usuario" y "Restablecer contraseña", la suya; ninguna cierra mientras guarda', () => {
+    montar([{ id: 1, nombreCompleto: 'Sin', correo: 's@x.co', roles: ['CAJERO'], activo: true }]);
+    boton('Editar').click();
+    backend.expectOne(r => r.url.endsWith('/permisos')).flush([]);
+    fixture.detectChanges();
+    expect(dialogo()?.querySelector('h2')?.textContent).toContain('Editar usuario');
+    comp()['trabajando'].set(true);
+    comp()['cerrarPanel']();
+    expect(comp()['panel']().tipo).toBe('editar');
+    comp()['trabajando'].set(false);
+    comp()['cerrarPanel']();
+    fixture.detectChanges();
+    expect(dialogo()).toBeNull();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Restablecer contraseña"]')!.click();
+    fixture.detectChanges();
+    expect(dialogo()?.querySelector('h2')?.textContent).toContain('Restablecer clave o PIN');
+    expect(dialogo()?.textContent).toContain('Para Sin');
+    boton('Cancelar').click();
+    fixture.detectChanges();
+    expect(dialogo()).toBeNull();
+  });
+
   it('el chip de la tabla sale solo si puede solicitar y no tiene centro', () => {
     montar([
       { id: 1, nombreCompleto: 'Sin', correo: 's@x.co', roles: ['COMPRADOR'], activo: true },

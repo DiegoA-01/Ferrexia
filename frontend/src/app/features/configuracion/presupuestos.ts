@@ -10,6 +10,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -20,7 +21,7 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
  */
 @Component({
   selector: 'sc-presupuestos',
-  imports: [Cifra, FormsModule, RouterLink, PesosPipe, NumeroPipe],
+  imports: [Cifra, FormsModule, RouterLink, PesosPipe, NumeroPipe, VentanaVidrio],
   templateUrl: './presupuestos.html',
   styleUrl: './presupuestos.scss',
 })
@@ -75,6 +76,13 @@ export class Presupuestos implements OnInit {
         this.avisos.error(e);
       },
     });
+  }
+
+  /** Cierra el formulario, salvo que haya un guardado en curso. */
+  protected cerrarFormulario(): void {
+    if (!this.trabajando()) {
+      this.abierto.set(false);
+    }
   }
 
   protected nuevo(): void {

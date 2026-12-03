@@ -38,7 +38,7 @@
     <button type="button" class="boton" (click)="cargar()">Buscar</button>
   </section>
 
-  <div class="rejilla" [class.principal]="lateral()">
+  <div class="rejilla">
     <section class="tarjeta sin-relleno">
       <div class="tabla-contenedor">
         <table class="tabla">
@@ -77,86 +77,85 @@
         </table>
       </div>
     </section>
-
-    @switch (panel().tipo) {
-      @case ('clave') {
-        <section class="tarjeta">
-          <h2>Restablecer clave o PIN</h2>
-          <p class="texto-2">Para {{ $any(panel()).usuario.nombreCompleto }}. Entrégasela por un canal seguro: después nadie la puede ver.</p>
-          <div class="campo">
-            <label for="clave">Clave o PIN nuevo</label>
-            <div class="con-ojo">
-              <input id="clave" class="entrada" [type]="verClave() ? 'text' : 'password'" autocomplete="new-password" [ngModel]="claveNueva()" (ngModelChange)="claveNueva.set($event)">
-              <button type="button" class="ojo" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
-                <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span></button>
-            </div>
-            <span class="ayuda">Personal: PIN de 6 dígitos. Quien administra usuarios: 12 a 72 caracteres con mayúscula, minúscula, número y símbolo.</span>
-          </div>
-          <div class="fila margen">
-            <button type="button" class="boton primario" [disabled]="trabajando()" (click)="guardarClave()">Guardar</button>
-            <button type="button" class="boton" (click)="panel.set({ tipo: 'ninguno' })">Cancelar</button>
-          </div>
-        </section>
-      }
-      @case ('permisos') {}
-      @case ('ninguno') {}
-      @default {
-        <section class="tarjeta">
-          <h2>{{ editando() ? 'Editar usuario' : 'Nuevo usuario' }}</h2>
-          <form [formGroup]="form" (ngSubmit)="guardar()" class="formulario">
-            <div class="campo"><label for="nom">Nombre completo</label><input id="nom" class="entrada" formControlName="nombreCompleto"></div>
-            <div class="campo"><label for="cor">Correo</label><input id="cor" type="email" class="entrada" formControlName="correo">
-              @if (form.controls.correo.invalid && form.controls.correo.touched) { <span class="error">Escribe un correo válido.</span> }</div>
-            @if (!editando()) {
-              <div class="campo">
-                <label for="pw">PIN o clave inicial</label>
-                <div class="con-ojo">
-                  <input id="pw" class="entrada" [type]="verClave() ? 'text' : 'password'" formControlName="password" autocomplete="new-password">
-                  <button type="button" class="ojo" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
-                    <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span></button>
-                </div>
-                <span class="ayuda" [class.error]="form.controls.password.invalid && form.controls.password.touched">Personal: PIN de 6 dígitos (no lo puede cambiar). Quien administra usuarios: 12 a 72 caracteres con mayúscula, minúscula, número y símbolo.</span>
-              </div>
-            }
-            <fieldset class="campo grupo-roles">
-              <legend>Roles</legend>
-              @for (r of asignables(); track r.codigo) {
-                <label class="rol-opcion">
-                  <input type="checkbox" [checked]="form.controls.roles.value.includes(r.codigo!)" (change)="alternarRol(r.codigo!)">
-                  <span><strong>{{ r.nombre }}</strong>@if (r.descripcion) { <span class="sub">{{ r.descripcion }}</span> }</span>
-                </label>
-              }
-            </fieldset>
-            <div class="campo">
-              <label for="cc">Centro de costo</label>
-              <select id="cc" class="entrada" formControlName="centroCostoId">
-                <option [ngValue]="null">Sin centro de costo</option>
-                @for (c of centros(); track c.id) { <option [ngValue]="c.id">{{ c.codigo }} · {{ c.nombre }}</option> }
-              </select>
-              @if (faltaCentro()) {
-                <span class="error" role="alert">El rol Solicitante necesita un centro de costo: ahí se cargan sus solicitudes.</span>
-              } @else if (avisoCentroSolicitudes()) {
-                <span class="aviso ambar" role="status">Este usuario puede hacer solicitudes de compra: asígnale un centro de costo, ahí se cargan.</span>
-              } @else {
-                <span class="ayuda">Obligatorio para quien hace solicitudes: el gasto se carga a ese centro.</span>
-              }
-            </div>
-            @if (editando() && cajasDelUsuario(); as cajas) {
-              <div class="campo cajas-usuario">
-                <span class="etiqueta">Cajas que puede usar</span>
-                <span>{{ cajas.length ? cajas.join(', ') : 'Todas (no tiene cajas asignadas)' }}</span>
-                <span class="ayuda">Se cambian en <a routerLink="/app/caja">Cajas y turnos</a>, editando cada caja.</span>
-              </div>
-            }
-            <div class="fila">
-              <button type="submit" class="boton primario" [disabled]="trabajando()">{{ editando() ? 'Guardar cambios' : 'Crear usuario' }}</button>
-              <button type="button" class="boton" (click)="panel.set({ tipo: 'ninguno' })">Cancelar</button>
-            </div>
-          </form>
-        </section>
-      }
-    }
   </div>
+
+  @if (panel().tipo === 'clave') {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-clave-usuario" titulo="Restablecer clave o PIN"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarPanel()">
+      <form id="form-clave" class="form-vidrio" (ngSubmit)="guardarClave()">
+        <p class="texto-2 sin-margen">Para {{ $any(panel()).usuario.nombreCompleto }}. Entrégasela por un canal seguro: después nadie la puede ver.</p>
+        <div class="campo">
+          <label for="clave">Clave o PIN nuevo</label>
+          <div class="con-ojo">
+            <input id="clave" name="clave" class="entrada" [type]="verClave() ? 'text' : 'password'" autocomplete="new-password" [ngModel]="claveNueva()" (ngModelChange)="claveNueva.set($event)">
+            <button type="button" class="ojo" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
+              <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span></button>
+          </div>
+          <span class="ayuda">Personal: PIN de 6 dígitos. Quien administra usuarios: 12 a 72 caracteres con mayúscula, minúscula, número y símbolo.</span>
+        </div>
+      </form>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarPanel()">Cancelar</button>
+      <button pie type="submit" form="form-clave" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
+    </sc-ventana-vidrio>
+  }
+
+  @if (panel().tipo === 'nuevo' || panel().tipo === 'editar') {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-form-usuario" [titulo]="editando() ? 'Editar usuario' : 'Nuevo usuario'"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarPanel()">
+      <form id="form-usuario" [formGroup]="form" (ngSubmit)="guardar()" class="form-vidrio">
+        <div class="datos">
+          <div class="campo"><label for="nom">Nombre completo</label><input id="nom" class="entrada" formControlName="nombreCompleto"></div>
+          <div class="campo"><label for="cor">Correo</label><input id="cor" type="email" class="entrada" formControlName="correo">
+            @if (form.controls.correo.invalid && form.controls.correo.touched) { <span class="error">Escribe un correo válido.</span> }</div>
+          @if (!editando()) {
+            <div class="campo ancho">
+              <label for="pw">PIN o clave inicial</label>
+              <div class="con-ojo">
+                <input id="pw" class="entrada" [type]="verClave() ? 'text' : 'password'" formControlName="password" autocomplete="new-password">
+                <button type="button" class="ojo" (click)="verClave.set(!verClave())" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
+                  <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span></button>
+              </div>
+              <span class="ayuda" [class.error]="form.controls.password.invalid && form.controls.password.touched">Personal: PIN de 6 dígitos (no lo puede cambiar). Quien administra usuarios: 12 a 72 caracteres con mayúscula, minúscula, número y símbolo.</span>
+            </div>
+          }
+          <div class="campo ancho">
+            <label for="cc">Centro de costo</label>
+            <select id="cc" class="entrada" formControlName="centroCostoId">
+              <option [ngValue]="null">Sin centro de costo</option>
+              @for (c of centros(); track c.id) { <option [ngValue]="c.id">{{ c.codigo }} · {{ c.nombre }}</option> }
+            </select>
+            @if (faltaCentro()) {
+              <span class="error" role="alert">El rol Solicitante necesita un centro de costo: ahí se cargan sus solicitudes.</span>
+            } @else if (avisoCentroSolicitudes()) {
+              <span class="aviso ambar" role="status">Este usuario puede hacer solicitudes de compra: asígnale un centro de costo, ahí se cargan.</span>
+            } @else {
+              <span class="ayuda">Obligatorio para quien hace solicitudes: el gasto se carga a ese centro.</span>
+            }
+          </div>
+        </div>
+        <fieldset class="campo grupo-roles">
+          <legend>Roles</legend>
+          <div class="roles-rejilla">
+            @for (r of asignables(); track r.codigo) {
+              <label class="rol-opcion">
+                <input type="checkbox" [checked]="form.controls.roles.value.includes(r.codigo!)" (change)="alternarRol(r.codigo!)">
+                <span><strong>{{ r.nombre }}</strong>@if (r.descripcion) { <span class="sub">{{ r.descripcion }}</span> }</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        @if (editando() && cajasDelUsuario(); as cajas) {
+          <div class="campo cajas-usuario">
+            <span class="etiqueta">Cajas que puede usar</span>
+            <span>{{ cajas.length ? cajas.join(', ') : 'Todas (no tiene cajas asignadas)' }}</span>
+            <span class="ayuda">Se cambian en <a routerLink="/app/caja">Cajas y turnos</a>, editando cada caja.</span>
+          </div>
+        }
+      </form>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarPanel()">Cancelar</button>
+      <button pie type="submit" form="form-usuario" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : editando() ? 'Guardar cambios' : 'Crear usuario' }}</button>
+    </sc-ventana-vidrio>
+  }
 
   @if (panel().tipo === 'permisos') {
     <sc-ventana-vidrio [abierta]="true" [titulo]="'Permisos de ' + $any(panel()).usuario.nombreCompleto" idTitulo="t-permisos-usuario" (cerrar)="panel.set({ tipo: 'ninguno' })">

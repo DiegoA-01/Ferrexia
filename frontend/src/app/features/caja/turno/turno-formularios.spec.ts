@@ -162,6 +162,24 @@ describe('Formularios del turno', () => {
     expect(backend.expectOne(r => r.url === '/api/ventas').request.params.get('page')).toBe('1');
   });
 
+  it('el detalle de la factura abre en la ventana flotante y se cierra con la X', () => {
+    preparar();
+    const f = TestBed.createComponent(FacturasTurno);
+    f.componentRef.setInput('turnoId', 4);
+    f.detectChanges();
+    backend.expectOne(r => r.url === '/api/ventas').flush({ contenido: [], pagina: 0, tamano: 20, totalElementos: 0, totalPaginas: 0 });
+    const c = f.componentInstance as unknown as Record<string, any>;
+    c['ver']({ id: 11 });
+    backend.expectOne('/api/ventas/11').flush({ id: 11, consecutivo: 'C1-000011', cliente: 'Consumidor final', totalAPagar: 11950, lineas: [], pagos: [] });
+    f.detectChanges();
+    const raiz = f.nativeElement as HTMLElement;
+    expect(raiz.querySelector('[role=dialog] h2')?.textContent).toContain('Factura C1-000011');
+
+    raiz.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
+    f.detectChanges();
+    expect(raiz.querySelector('[role=dialog]')).toBeNull();
+  });
+
   it('el abono de un cliente va al servidor y avisa para refrescar el turno', () => {
     preparar();
     const f = TestBed.createComponent(AbonoTurno);

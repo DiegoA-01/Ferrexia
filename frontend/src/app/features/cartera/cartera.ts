@@ -7,6 +7,7 @@ import { FechaPipe, PesosPipe } from '../../core/formato/formato';
 import { CarteraService } from '../../core/servicios/cartera.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { htmlRecibo, imprimirHtml } from '../pos/tiquete';
 import { conPermiso } from '../../core/sesion/acceso';
 
@@ -17,7 +18,7 @@ import { conPermiso } from '../../core/sesion/acceso';
  */
 @Component({
   selector: 'sc-cartera',
-  imports: [FormsModule, RouterLink, PesosPipe, FechaPipe],
+  imports: [FormsModule, RouterLink, PesosPipe, FechaPipe, VentanaVidrio],
   templateUrl: './cartera.html',
   styleUrl: './cartera.scss',
 })
@@ -55,6 +56,12 @@ export class Cartera implements OnInit {
   protected ver(c: ClienteCartera): void {
     this.habilitando.set(false);
     this.cartera.detalle(c.clienteId!).subscribe({ next: d => this.detalle.set(d), error: e => this.avisos.error(e) });
+  }
+
+  /** Cierra el detalle y descarta la excepción a medio escribir. */
+  protected cerrarDetalle(): void {
+    this.habilitando.set(false);
+    this.detalle.set(null);
   }
 
   protected habilitar(): void {

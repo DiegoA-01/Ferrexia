@@ -10,6 +10,7 @@ import { iso } from '../../core/servicios/reportes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 import { mensajeError } from '../../core/http/api';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 
 /**
  * Delegación de aprobaciones: quien aprueba (solicitudes y adjudicaciones) deja a otra persona decidir por él durante unas
@@ -18,7 +19,7 @@ import { mensajeError } from '../../core/http/api';
  */
 @Component({
   selector: 'sc-delegaciones',
-  imports: [FormsModule, RouterLink, Estado, FechaPipe],
+  imports: [FormsModule, RouterLink, Estado, FechaPipe, VentanaVidrio],
   templateUrl: './delegaciones.html',
   styleUrl: './delegaciones.scss',
 })
@@ -46,6 +47,13 @@ export class Delegaciones implements OnInit {
       next: l => this.candidatos.set(l),
       error: e => this.sinPermiso.set(mensajeError(e)),
     });
+  }
+
+  /** Cierra el formulario, salvo que haya un guardado en curso. */
+  protected cerrarFormulario(): void {
+    if (!this.trabajando()) {
+      this.abierto.set(false);
+    }
   }
 
   protected nueva(): void {

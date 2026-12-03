@@ -24,9 +24,9 @@
   }
 
   @if (registrando()) {
-    <section class="tarjeta">
-      <h2>Registrar movimiento</h2>
-      <form class="formulario dos" (ngSubmit)="registrar()">
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-movimiento-form" titulo="Registrar movimiento"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarRegistro()">
+      <form id="form-movimiento" class="formulario dos form-movimiento" (ngSubmit)="registrar()">
         <div class="campo"><label for="tipo">Qué pasó</label>
           <select id="tipo" name="tipo" class="entrada" [ngModel]="tipo()" (ngModelChange)="cambiarTipo($event)">
             @for (t of tiposManuales; track t) { <option [value]="t">{{ t | etiqueta }}</option> }
@@ -55,14 +55,12 @@
         <div class="campo ancho"><label for="motivo">Motivo {{ exigeMotivo() ? '(obligatorio)' : '(opcional)' }}</label>
           <input id="motivo" name="motivo" class="entrada" maxlength="250" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"
                  placeholder="Ej. Conteo físico: faltan 3 unidades en el estante B"></div>
-        <div class="fila">
-          <button type="submit" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Registrar' }}</button>
-          <button type="button" class="boton" (click)="registrando.set(false)">Cancelar</button>
-        </div>
       </form>
-      <div class="aviso margen-arriba"><span class="material-symbols-outlined">shield</span>
+      <div class="aviso"><span class="material-symbols-outlined">shield</span>
         Las entradas por compra solo las crea la recepción de mercancía. Cada movimiento queda en la auditoría y no se puede borrar.</div>
-    </section>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarRegistro()">Cancelar</button>
+      <button pie type="submit" form="form-movimiento" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Registrar' }}</button>
+    </sc-ventana-vidrio>
   }
 
   <div class="pastillas" role="tablist">

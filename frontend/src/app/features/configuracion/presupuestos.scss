@@ -6,3 +6,5 @@
 .barra > span.rojo { background: #d6402a; }
 .margen-arriba { margin-top: 14px; }
 .aviso { margin: 12px 0; }
+/* Formulario dentro de la ventana de vidrio */
+#form-presupuesto { min-width: min(620px, 100%); }

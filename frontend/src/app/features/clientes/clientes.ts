@@ -8,6 +8,7 @@ import { ClientesService } from '../../core/servicios/clientes.service';
 import { VentasService } from '../../core/servicios/ventas.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos, descargar } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { ClienteFormulario } from './cliente-formulario';
 import { conPermiso } from '../../core/sesion/acceso';
 
@@ -17,7 +18,7 @@ import { conPermiso } from '../../core/sesion/acceso';
  */
 @Component({
   selector: 'sc-clientes',
-  imports: [NumeroPipe, FormsModule, RouterLink, PesosPipe, FechaPipe, ClienteFormulario],
+  imports: [NumeroPipe, FormsModule, RouterLink, PesosPipe, FechaPipe, ClienteFormulario, VentanaVidrio],
   templateUrl: './clientes.html',
   styleUrl: './clientes.scss',
 })

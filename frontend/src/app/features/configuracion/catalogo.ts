@@ -10,6 +10,7 @@ import { Avisos } from '../../core/ui/avisos';
 import { CampoCatalogo, CATALOGOS, ConfigCatalogo } from './catalogos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 /**
  * Pantalla de un catálogo simple de la empresa (sedes, centros de costo, bodegas, categorías, unidades de medida). Una
  * sola pantalla sirve a los cinco: lo que cambia (campos, roles, ruta de la API) sale de {@link CATALOGOS}. Desactivar no
@@ -17,7 +18,7 @@ import { Cifra } from '../../core/ui/cifra';
  */
 @Component({
   selector: 'sc-catalogo',
-  imports: [Cifra, NumeroPipe, FormsModule, RouterLink],
+  imports: [Cifra, NumeroPipe, FormsModule, RouterLink, VentanaVidrio],
   templateUrl: './catalogo.html',
   styleUrl: './catalogo.scss',
 })
@@ -125,6 +126,13 @@ export class Catalogo {
       return k.opciones?.find(o => o.valor === v)?.texto ?? String(v);
     }
     return String(v);
+  }
+
+  /** Cierra el formulario, salvo que haya un guardado en curso. */
+  protected cerrarFormulario(): void {
+    if (!this.trabajando()) {
+      this.abierto.set(false);
+    }
   }
 
   protected nuevo(): void {

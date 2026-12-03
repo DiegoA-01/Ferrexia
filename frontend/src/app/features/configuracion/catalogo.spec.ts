@@ -128,6 +128,35 @@ describe('Catálogo simple', () => {
     });
   });
 
+  it('crear y editar se abren en la ventana flotante con su título y se cierran con la X', () => {
+    crear('sedes', ['ADMIN_SISTEMA'], [{ id: 1, nombre: 'Norte', activo: true }]);
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.querySelector('[role=dialog]')).toBeNull();
+
+    c()['nuevo']();
+    fixture.detectChanges();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Nueva sede');
+    expect(html.querySelector('button[type=submit][form=form-catalogo]')).not.toBeNull();
+    html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
+    fixture.detectChanges();
+    expect(html.querySelector('[role=dialog]')).toBeNull();
+
+    c()['editar'](c()['filas']()[0]);
+    fixture.detectChanges();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Editar sede');
+  });
+
+  it('mientras guarda, la ventana no se cierra', () => {
+    crear('sedes', ['ADMIN_SISTEMA'], []);
+    c()['nuevo']();
+    c()['trabajando'].set(true);
+    c()['cerrarFormulario']();
+    expect(c()['abierto']()).toBe(true);
+    c()['trabajando'].set(false);
+    c()['cerrarFormulario']();
+    expect(c()['abierto']()).toBe(false);
+  });
+
   it('desactivar pide confirmación y activa con PATCH', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     crear('sedes', ['ADMIN_SISTEMA'], [{ id: 1, nombre: 'Norte', activo: true }]);

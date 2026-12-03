@@ -122,6 +122,26 @@ describe('Traslados entre empresas (spec 035)', () => {
     backend.expectNone(q => q.method === 'POST');
   });
 
+  it('"Nuevo traslado" y el detalle se abren en ventanas de vidrio y se cierran', () => {
+    crear(['TRASLADO_GRUPO_ENVIAR']);
+    const ventana = () => html().querySelector('[role="dialog"]');
+    expect(ventana()).toBeNull();
+
+    c()['abrirNuevo']();
+    backend.expectOne('/api/traslados-grupo/destinos').flush([]);
+    fixture.detectChanges();
+    expect(ventana()?.querySelector('h2')?.textContent).toContain('Nuevo traslado');
+    c()['cerrarNuevo']();
+    fixture.detectChanges();
+    expect(ventana()).toBeNull();
+
+    abrir(1, resumen(1, 'ENVIADO', 'EN_TRANSITO'));
+    expect(ventana()?.querySelector('h2')?.textContent).toContain('Traslado TG-0001');
+    c()['cerrarDetalle']();
+    fixture.detectChanges();
+    expect(ventana()).toBeNull();
+  });
+
   it('recibir: solo la empresa destino en tránsito; cantidad enviada por defecto y manda la bodega', () => {
     crear(['TRASLADO_GRUPO_RECIBIR']);
     const r = resumen(2, 'RECIBIDO', 'EN_TRANSITO');

@@ -10,6 +10,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
 /**
  * Políticas de aprobación: según el monto, qué rol aprueba una solicitud o una adjudicación. Cada política cubre un rango
@@ -18,7 +19,7 @@ import { conPermiso } from '../../core/sesion/acceso';
  */
 @Component({
   selector: 'sc-politicas',
-  imports: [Cifra, FormsModule, RouterLink, PesosPipe],
+  imports: [Cifra, FormsModule, RouterLink, PesosPipe, VentanaVidrio],
   templateUrl: './politicas.html',
   styleUrl: './politicas.scss',
 })
@@ -57,6 +58,13 @@ export class Politicas implements OnInit {
   /** @param r código del rol; nombre para mostrar */
   protected nombre(r: string | undefined): string {
     return r ? nombreRol(r) : '';
+  }
+
+  /** Cierra el formulario, salvo que haya un guardado en curso. */
+  protected cerrarFormulario(): void {
+    if (!this.trabajando()) {
+      this.abierto.set(false);
+    }
   }
 
   /** @param t tipo con el que se abre el formulario nuevo */

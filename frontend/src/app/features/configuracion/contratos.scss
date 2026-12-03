@@ -1,13 +1,30 @@
 .filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 14px; .campo { min-width: 160px; flex: 1; } }
 .check { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; padding-bottom: 8px; }
-.campo.ancho { grid-column: 1 / -1; }
 .etiqueta-seccion { font-weight: 600; }
-.linea { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(100px, 1fr)) auto; gap: 10px; align-items: end; margin: 8px 0; }
 .nowrap { white-space: nowrap; }
-.titulo { justify-content: space-between; h2 { margin: 0; } }
 .paginacion { justify-content: center; margin-top: 12px; }
-.margen-arriba { margin-top: 14px; }
-.bloque { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: #f6f6f6; label { font-weight: 600; font-size: 13px; } }
+.bloque { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, .6); border: 1px solid rgba(255, 255, 255, .8); label { font-weight: 600; font-size: 13px; } }
 .peligro-fondo { background: #fff3f0; }
 .aviso { margin: 12px 0; }
-@media (max-width: 860px) { .linea { grid-template-columns: 1fr 1fr; } }
+
+/* Formulario dentro de la ventana de vidrio */
+.form-contrato { display: flex; flex-direction: column; gap: 16px; min-width: min(780px, 100%); }
+.datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.campo.ancho { grid-column: 1 / -1; }
+.productos { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px;
+  background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .75); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9); }
+.cabeza-productos { display: flex; justify-content: space-between; align-items: baseline; }
+.linea { display: grid; grid-template-columns: auto minmax(180px, 2fr) repeat(3, minmax(90px, 1fr)) auto; gap: 10px;
+  align-items: end; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .7);
+  border: 1px solid rgba(255, 255, 255, .85); box-shadow: 0 1px 3px rgba(15, 23, 42, .06); }
+.numero { align-self: center; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  font-size: 12px; font-weight: 700; color: var(--sc-primario); background: var(--sc-primario-suave); }
+.quitar { align-self: end; }
+.agregar { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border-radius: 14px; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--sc-texto-2); background: transparent; border: 1.5px dashed rgba(15, 23, 42, .18);
+  transition: background .15s, color .15s, border-color .15s;
+  &:hover, &:focus-visible { background: rgba(255, 255, 255, .6); color: var(--sc-primario); border-color: currentColor; } }
+@media (max-width: 720px) {
+  .datos { grid-template-columns: 1fr; }
+  .linea { grid-template-columns: auto 1fr 1fr; .campo:first-of-type { grid-column: 2 / -1; } }
+}

@@ -50,6 +50,36 @@ describe('Despachos', () => {
       expect(texto()).toContain('Confirmar y descontar stock');
     });
 
+    it('el detalle se abre en una ventana con su consecutivo y se cierra', () => {
+      const ventana = () => (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+      c()['abrir'](resumen);
+      backend.expectOne('/api/despachos/7').flush(detalle());
+      fixture.detectChanges();
+      expect(ventana()?.querySelector('h2')?.textContent).toContain('DE-000007');
+      expect(ventana()?.textContent).toContain('Descuenta del stock');
+
+      c()['cerrarDetalle']();
+      fixture.detectChanges();
+      expect(ventana()).toBeNull();
+    });
+
+    it('"Corregir" cambia la ventana de detalle por la del formulario, sin apilar dos', () => {
+      const ventanas = () => (fixture.nativeElement as HTMLElement).querySelectorAll('[role="dialog"]');
+      c()['abrir'](resumen);
+      backend.expectOne('/api/despachos/7').flush(detalle());
+      fixture.detectChanges();
+      expect(ventanas().length).toBe(1);
+
+      c()['editar']();
+      fixture.detectChanges();
+      expect(ventanas().length).toBe(1);
+      expect(ventanas()[0].textContent).toContain('Corregir borrador DE-000007');
+
+      c()['cerrarFormulario']();
+      fixture.detectChanges();
+      expect(ventanas()[0].textContent).toContain('Descuenta del stock');
+    });
+
     it('arma un despacho nuevo y manda bodega, productos, unidad y cantidad', () => {
       c()['nuevo']();
       const linea = c()['lineas']()[0];
@@ -65,6 +95,18 @@ describe('Despachos', () => {
         lineas: [{ productoId: 10, unidadMedidaId: 5, cantidad: 3 }] });
       p.flush(detalle());
       backend.expectOne(r => r.url === '/api/despachos').flush(pagina);
+    });
+
+    it('"Nuevo despacho" abre la ventana de vidrio y Cancelar la cierra', () => {
+      c()['nuevo']();
+      fixture.detectChanges();
+      const ventana = () => (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+      expect(ventana()?.textContent).toContain('Nuevo despacho');
+      expect(ventana()?.textContent).toContain('Guardar borrador');
+
+      c()['cerrarFormulario']();
+      fixture.detectChanges();
+      expect(ventana()).toBeNull();
     });
 
     it('no envía un despacho con productos repetidos, sin cantidad o sin producto elegido', () => {

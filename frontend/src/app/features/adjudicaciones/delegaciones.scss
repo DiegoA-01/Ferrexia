@@ -3,3 +3,5 @@
 .margen-arriba { margin-top: 14px; }
 .rejilla.dos { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; }
 .aviso { margin: 12px 0; }
+/* Formulario dentro de la ventana de vidrio */
+#form-delegacion { min-width: min(620px, 100%); }

@@ -72,57 +72,6 @@
                   @if (p.precio != null) { <button type="button" class="boton chico" (click)="verHistorial(p)">Historial</button> }
                 </div></td>
               </tr>
-              @if (edicion(); as e) {
-                @if (e.productoId === p.productoId) {
-                  <tr class="detalle"><td colspan="8"><div class="detalle-contenido">
-                    <div class="formulario edicion">
-                      @if (unidadesDe(p).length > 0) {
-                        <div class="campo"><label for="pu-{{ p.productoId }}">Precio por</label>
-                          <select id="pu-{{ p.productoId }}" class="entrada" [ngModel]="e.unidadId" (ngModelChange)="cambiarUnidad(p, $event)">
-                            <option [ngValue]="null">{{ p.unidad }} (unidad del producto)</option>
-                            @for (u of unidadesDe(p); track u.id) { <option [ngValue]="u.id">{{ u.codigo }} · {{ u.nombre }}</option> }
-                          </select></div>
-                      }
-                      <div class="campo"><label for="pr-{{ p.productoId }}">Precio de venta</label>
-                        <input scCifra id="pr-{{ p.productoId }}" min="0" class="entrada num" [ngModel]="e.precio" (ngModelChange)="cambiar('precio', $event)"></div>
-                      <div class="campo"><label for="pm-{{ p.productoId }}">Precio mínimo (opcional)</label>
-                        <input scCifra id="pm-{{ p.productoId }}" min="0" class="entrada num" [ngModel]="e.minimo" (ngModelChange)="cambiar('minimo', $event)"></div>
-                      <div class="campo"><label for="pi-{{ p.productoId }}">Impuesto</label>
-                        <select id="pi-{{ p.productoId }}" class="entrada" [ngModel]="e.tarifaId" (ngModelChange)="cambiar('tarifaId', $event)">
-                          <option [ngValue]="null">Sin definir</option>
-                          @for (t of impuestos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
-                        </select></div>
-                      <div class="campo"><label for="pb-{{ p.productoId }}">Código de barras (opcional)</label>
-                        <input id="pb-{{ p.productoId }}" class="entrada" maxlength="50" [ngModel]="e.barras" (ngModelChange)="cambiar('barras', $event)"></div>
-                      <label class="opcion"><input type="checkbox" [ngModel]="e.incluye" (ngModelChange)="cambiar('incluye', $event)"> El precio incluye el impuesto</label>
-                      <label class="opcion"><input type="checkbox" [ngModel]="e.vendible" (ngModelChange)="cambiar('vendible', $event)"> Se vende (desmarca si solo se consume internamente)</label>
-                      <div class="campo ancho"><label for="pmo-{{ p.productoId }}">Motivo del cambio (opcional)</label>
-                        <input id="pmo-{{ p.productoId }}" class="entrada" maxlength="300" placeholder="Ej.: alza del proveedor" [ngModel]="e.motivo" (ngModelChange)="cambiar('motivo', $event)"></div>
-                    </div>
-                    <div class="fila">
-                      <button type="button" class="boton primario" [disabled]="guardando()" (click)="guardar(p)">Guardar</button>
-                      <button type="button" class="boton" (click)="edicion.set(null)">Cancelar</button>
-                    </div>
-                    <p class="texto-chico texto-2 sin-margen">El precio anterior no se borra: queda en el historial con la fecha y quién lo cambió.</p>
-                  </div></td></tr>
-                }
-              }
-              @if (historial(); as h) {
-                @if (h.productoId === p.productoId) {
-                  <tr class="detalle"><td colspan="8"><div class="detalle-contenido">
-                    <p class="texto-chico texto-2 sin-margen">Historial del precio por {{ h.unidad }}</p>
-                    <table class="tabla historial">
-                      <thead><tr><th>Precio</th><th>Mínimo</th><th>Desde</th><th>Hasta</th><th>Quién</th><th>Motivo</th></tr></thead>
-                      <tbody>
-                        @for (x of h.filas; track $index) {
-                          <tr><td class="num">{{ x.precio | pesos }}</td><td class="num">{{ x.precioMinimo != null ? (x.precioMinimo | pesos) : '—' }}</td>
-                            <td>{{ x.vigenteDesde | fecha }}</td><td>{{ x.vigenteHasta ? (x.vigenteHasta | fecha) : 'Vigente' }}</td><td>{{ x.usuario }}</td><td>{{ x.motivo ?? '—' }}</td></tr>
-                        }
-                      </tbody>
-                    </table>
-                  </div></td></tr>
-                }
-              }
             } @empty {
               <tr><td colspan="8" class="vacio">No hay productos con este filtro.</td></tr>
             }
@@ -130,6 +79,63 @@
         </table>
       </div>
     </section>
+
+    @if (edicion(); as e) {
+      @if (filaEdicion(); as p) {
+        <sc-ventana-vidrio [abierta]="true" idTitulo="t-precio-form" [titulo]="(p.precio != null ? 'Cambiar precio' : 'Poner precio') + ' · ' + p.nombre"
+          [bloquearCierre]="true" [bloquearEscape]="guardando()" (cerrar)="cerrarEdicion()">
+          <span etiqueta class="chip">{{ p.codigo }}</span>
+          <form id="form-precio" class="form-vidrio" (ngSubmit)="guardar(p)">
+            <div class="datos">
+              @if (unidadesDe(p).length > 0) {
+                <div class="campo ancho"><label for="pu">Precio por</label>
+                  <select id="pu" name="pu" class="entrada" [ngModel]="e.unidadId" (ngModelChange)="cambiarUnidad(p, $event)">
+                    <option [ngValue]="null">{{ p.unidad }} (unidad del producto)</option>
+                    @for (u of unidadesDe(p); track u.id) { <option [ngValue]="u.id">{{ u.codigo }} · {{ u.nombre }}</option> }
+                  </select></div>
+              }
+              <div class="campo"><label for="pr">Precio de venta</label>
+                <input scCifra id="pr" name="pr" min="0" class="entrada num" [ngModel]="e.precio" (ngModelChange)="cambiar('precio', $event)"></div>
+              <div class="campo"><label for="pm">Precio mínimo (opcional)</label>
+                <input scCifra id="pm" name="pm" min="0" class="entrada num" [ngModel]="e.minimo" (ngModelChange)="cambiar('minimo', $event)"></div>
+              <div class="campo"><label for="pi">Impuesto</label>
+                <select id="pi" name="pi" class="entrada" [ngModel]="e.tarifaId" (ngModelChange)="cambiar('tarifaId', $event)">
+                  <option [ngValue]="null">Sin definir</option>
+                  @for (t of impuestos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+                </select></div>
+              <div class="campo"><label for="pb">Código de barras (opcional)</label>
+                <input id="pb" name="pb" class="entrada" maxlength="50" [ngModel]="e.barras" (ngModelChange)="cambiar('barras', $event)"></div>
+              <label class="opcion ancho"><input type="checkbox" name="incluye" [ngModel]="e.incluye" (ngModelChange)="cambiar('incluye', $event)"> El precio incluye el impuesto</label>
+              <label class="opcion ancho"><input type="checkbox" name="vendible" [ngModel]="e.vendible" (ngModelChange)="cambiar('vendible', $event)"> Se vende (desmarca si solo se consume internamente)</label>
+              <div class="campo ancho"><label for="pmo">Motivo del cambio (opcional)</label>
+                <input id="pmo" name="pmo" class="entrada" maxlength="300" placeholder="Ej.: alza del proveedor" [ngModel]="e.motivo" (ngModelChange)="cambiar('motivo', $event)"></div>
+            </div>
+            <p class="texto-chico texto-2 sin-margen">El precio anterior no se borra: queda en el historial con la fecha y quién lo cambió.</p>
+          </form>
+          <button pie type="button" class="boton" [disabled]="guardando()" (click)="cerrarEdicion()">Cancelar</button>
+          <button pie type="submit" form="form-precio" class="boton primario" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+        </sc-ventana-vidrio>
+      }
+    }
+
+    @if (historial(); as h) {
+      <sc-ventana-vidrio [abierta]="true" idTitulo="t-precio-historial" [titulo]="'Historial de precio · ' + h.nombre" (cerrar)="historial.set(null)">
+        <span etiqueta class="chip">{{ h.unidad }}</span>
+        <p class="texto-chico texto-2 sin-margen">Historial del precio por {{ h.unidad }}</p>
+        <div class="tabla-contenedor">
+          <table class="tabla historial">
+            <thead><tr><th class="num">Precio</th><th class="num">Mínimo</th><th>Desde</th><th>Hasta</th><th>Quién</th><th>Motivo</th></tr></thead>
+            <tbody>
+              @for (x of h.filas; track $index) {
+                <tr><td class="num">{{ x.precio | pesos }}</td><td class="num">{{ x.precioMinimo != null ? (x.precioMinimo | pesos) : '—' }}</td>
+                  <td>{{ x.vigenteDesde | fecha }}</td><td>{{ x.vigenteHasta ? (x.vigenteHasta | fecha) : 'Vigente' }}</td><td>{{ x.usuario }}</td><td>{{ x.motivo ?? '—' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <button pie type="button" class="boton" (click)="historial.set(null)">Cerrar</button>
+      </sc-ventana-vidrio>
+    }
 
     @if (d.puedeEditar) {
       <section class="tarjeta">

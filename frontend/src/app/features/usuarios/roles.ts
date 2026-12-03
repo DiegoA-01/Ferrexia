@@ -7,6 +7,7 @@ import { UsuariosService } from '../../core/servicios/usuarios.service';
 import { conPermiso } from '../../core/sesion/acceso';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 
 /** Nombre de cada módulo del catálogo de permisos. */
 export const MODULOS_PERMISO: Record<string, string> = {
@@ -33,7 +34,7 @@ const ROLES_GESTIONAR = conPermiso(['ADMIN_SISTEMA'], 'ROL_GESTIONAR');
  */
 @Component({
   selector: 'sc-roles',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, VentanaVidrio],
   template: `
     <div class="pagina">
       <div>
@@ -46,7 +47,7 @@ const ROLES_GESTIONAR = conPermiso(['ADMIN_SISTEMA'], 'ROL_GESTIONAR');
         </div>
       </div>
 
-      <div class="rejilla" [class.principal]="!!edicion()">
+      <div class="rejilla">
         <section class="tarjeta sin-relleno">
           <div class="tabla-contenedor"><table class="tabla">
             <thead><tr><th>Rol</th><th>Tipo</th><th class="num">Permisos</th><th></th></tr></thead>
@@ -66,46 +67,52 @@ const ROLES_GESTIONAR = conPermiso(['ADMIN_SISTEMA'], 'ROL_GESTIONAR');
           </table></div>
         </section>
 
-        @if (edicion(); as e) {
-          <section class="tarjeta">
-            <h2>{{ soloLectura() ? 'Plantilla ' + e.nombre : e.id ? 'Editar rol' : 'Nuevo rol propio' }}</h2>
+      @if (edicion(); as e) {
+        <sc-ventana-vidrio [abierta]="true" idTitulo="t-rol"
+          [titulo]="soloLectura() ? 'Plantilla ' + e.nombre : e.id ? 'Editar rol' : 'Nuevo rol propio'"
+          [bloquearCierre]="!soloLectura()" [bloquearEscape]="trabajando()" (cerrar)="cerrarEdicion()">
+          <form id="form-rol" class="form-rol" (ngSubmit)="guardar()">
             @if (!soloLectura()) {
-              <div class="formulario">
+              <div class="datos">
                 <div class="campo"><label for="rol-nombre">Nombre</label>
-                  <input id="rol-nombre" class="entrada" maxlength="100" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)"></div>
+                  <input id="rol-nombre" name="rol-nombre" class="entrada" maxlength="100" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)"></div>
                 <div class="campo"><label for="rol-desc">Descripción</label>
-                  <input id="rol-desc" class="entrada" maxlength="250" placeholder="Opcional" [ngModel]="e.descripcion" (ngModelChange)="cambiar('descripcion', $event)"></div>
+                  <input id="rol-desc" name="rol-desc" class="entrada" maxlength="250" placeholder="Opcional" [ngModel]="e.descripcion" (ngModelChange)="cambiar('descripcion', $event)"></div>
               </div>
             } @else {
-              <p class="texto-chico texto-2">Las plantillas no se cambian. Use "Copiar" para crear un rol propio a partir de esta.</p>
+              <p class="texto-chico texto-2 nota">Las plantillas no se cambian. Use "Copiar" para crear un rol propio a partir de esta.</p>
             }
-            @for (g of grupos(); track g.modulo) {
-              <fieldset class="grupo">
-                <legend>{{ g.titulo }}</legend>
-                <label class="permiso todos">
-                  <input type="checkbox" [checked]="estadoGrupo(g.permisos) === 'todos'" [indeterminate]="estadoGrupo(g.permisos) === 'algunos'"
-                    [attr.aria-checked]="estadoGrupo(g.permisos) === 'algunos' ? 'mixed' : estadoGrupo(g.permisos) === 'todos'"
-                    [disabled]="soloLectura()" (change)="alternarGrupo(g.permisos)">
-                  <span>Todos</span>
-                </label>
-                @for (p of g.permisos; track p.codigo) {
-                  <label class="permiso">
-                    <input type="checkbox" [checked]="e.permisos.has(p.codigo!)" [disabled]="soloLectura()" (change)="alternar(p.codigo!)">
-                    <span>{{ p.nombre }}</span>
+            <div class="grupos">
+              @for (g of grupos(); track g.modulo) {
+                <fieldset class="grupo">
+                  <legend>{{ g.titulo }}</legend>
+                  <label class="permiso todos">
+                    <input type="checkbox" [checked]="estadoGrupo(g.permisos) === 'todos'" [indeterminate]="estadoGrupo(g.permisos) === 'algunos'"
+                      [attr.aria-checked]="estadoGrupo(g.permisos) === 'algunos' ? 'mixed' : estadoGrupo(g.permisos) === 'todos'"
+                      [disabled]="soloLectura()" (change)="alternarGrupo(g.permisos)">
+                    <span>Todos</span>
                   </label>
-                }
-              </fieldset>
-            }
-            <div class="fila margen">
-              @if (!soloLectura()) {
-                <button type="button" class="boton primario" [disabled]="!valido() || trabajando()" (click)="guardar()">Guardar rol</button>
-                @if (e.id) { <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="borrar()">Borrar</button> }
+                  @for (p of g.permisos; track p.codigo) {
+                    <label class="permiso">
+                      <input type="checkbox" [checked]="e.permisos.has(p.codigo!)" [disabled]="soloLectura()" (change)="alternar(p.codigo!)">
+                      <span>{{ p.nombre }}</span>
+                    </label>
+                  }
+                </fieldset>
               }
-              <button type="button" class="boton" (click)="edicion.set(null)">Cerrar</button>
             </div>
-          </section>
-        }
-      </div>
+          </form>
+          <ng-container pie>
+            @if (!soloLectura()) {
+              @if (e.id) { <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="borrar()">Borrar</button> }
+              <button type="button" class="boton" [disabled]="trabajando()" (click)="cerrarEdicion()">Cancelar</button>
+              <button type="submit" form="form-rol" class="boton primario" [disabled]="!valido() || trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar rol' }}</button>
+            } @else {
+              <button type="button" class="boton" (click)="cerrarEdicion()">Cerrar</button>
+            }
+          </ng-container>
+        </sc-ventana-vidrio>
+      }
     </div>
   `,
   styles: `
@@ -113,7 +120,12 @@ const ROLES_GESTIONAR = conPermiso(['ADMIN_SISTEMA'], 'ROL_GESTIONAR');
       legend { font-weight: 600; padding: 0 4px; } }
     .permiso { display: flex; gap: 8px; align-items: flex-start; }
     .todos { font-weight: 600; color: var(--sc-texto-2); }
-    .formulario { display: grid; gap: 10px; margin-bottom: 12px; }
+    .form-rol { display: flex; flex-direction: column; gap: 14px; min-width: min(700px, 100%); }
+    .datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+    .nota { margin: 0; }
+    .grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    .grupo { margin: 0; background: rgba(255, 255, 255, .5); border-color: rgba(255, 255, 255, .8); }
+    @media (max-width: 720px) { .datos, .grupos { grid-template-columns: 1fr; } }
   `,
 })
 export class Roles implements OnInit {
@@ -204,6 +216,13 @@ export class Roles implements OnInit {
       permisos.forEach(p => (quitar ? marcados.delete(p.codigo!) : marcados.add(p.codigo!)));
       return { ...e, permisos: marcados };
     });
+  }
+
+  /** Cierra la ventana del rol salvo que haya un envío en curso. */
+  protected cerrarEdicion(): void {
+    if (!this.trabajando()) {
+      this.edicion.set(null);
+    }
   }
 
   protected guardar(): void {

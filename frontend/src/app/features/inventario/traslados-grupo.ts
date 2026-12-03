@@ -12,6 +12,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 import { BuscadorProducto } from '../../core/ui/buscador-producto';
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 
 /** Línea del envío que se está armando: el producto es de la empresa que envía. */
 interface LineaEnvio {
@@ -28,7 +29,7 @@ interface LineaEnvio {
  */
 @Component({
   selector: 'sc-traslados-grupo',
-  imports: [Cifra, FormsModule, RouterLink, Estado, FechaPipe, NumeroPipe, PesosPipe],
+  imports: [Cifra, VentanaVidrio, FormsModule, RouterLink, Estado, FechaPipe, NumeroPipe, PesosPipe],
   template: `
     <div class="pagina">
       <div>
@@ -45,9 +46,9 @@ interface LineaEnvio {
       </div>
 
       @if (nuevo()) {
-        <section class="tarjeta">
-          <h2>Nuevo traslado</h2>
-          <form class="formulario dos" (ngSubmit)="enviar()">
+        <sc-ventana-vidrio [abierta]="true" idTitulo="t-traslado-form" titulo="Nuevo traslado"
+          [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarNuevo()">
+          <form id="form-traslado" class="formulario dos form-traslado" (ngSubmit)="enviar()">
             <div class="campo"><label for="destino">Empresa destino</label>
               <select id="destino" name="destino" class="entrada" [ngModel]="destinoId()" (ngModelChange)="destinoId.set($event)">
                 <option [ngValue]="null" disabled>Elige</option>
@@ -61,54 +62,49 @@ interface LineaEnvio {
             <div class="campo ancho"><label for="nota">Nota (opcional)</label>
               <input id="nota" name="nota" class="entrada" maxlength="300" [ngModel]="nota()" (ngModelChange)="nota.set($event)"></div>
 
-            <div class="campo"><label for="prod">Producto</label>
-              <input id="prod" name="prod" class="entrada" list="productos-traslado" autocomplete="off" placeholder="Escribe código o nombre"
-                     [ngModel]="buscador.texto()" (ngModelChange)="buscador.escribir($event)">
-              <datalist id="productos-traslado">
-                @for (p of buscador.opciones(); track p.id) { <option [value]="buscador.etiqueta(p)"></option> }
-              </datalist></div>
-            <div class="campo"><label for="cant">Cantidad</label>
-              <input scCifra [decimales]="4" id="cant" name="cant" class="entrada num" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)"></div>
-            <div class="fila ancho"><button type="button" class="boton" (click)="agregarLinea()">Agregar a la lista</button></div>
-
-            @if (lineas().length) {
-              <div class="tabla-contenedor ancho">
-                <table class="tabla">
-                  <thead><tr><th>Producto</th><th class="num">Cantidad</th><th></th></tr></thead>
-                  <tbody>
-                    @for (l of lineas(); track l.productoId) {
-                      <tr><td><strong>{{ l.codigo }}</strong> <span class="texto-2">{{ l.nombre }}</span></td>
-                        <td class="num">{{ l.cantidad | numero }}</td>
-                        <td><button type="button" class="boton chico" (click)="quitarLinea(l.productoId)">Quitar</button></td></tr>
-                    }
-                  </tbody>
-                </table>
+            <div class="productos ancho">
+              <span class="etiqueta-seccion">Productos que salen</span>
+              <div class="agregar-linea">
+                <div class="campo"><label for="prod">Producto</label>
+                  <input id="prod" name="prod" class="entrada" list="productos-traslado" autocomplete="off" placeholder="Escribe código o nombre"
+                         [ngModel]="buscador.texto()" (ngModelChange)="buscador.escribir($event)">
+                  <datalist id="productos-traslado">
+                    @for (p of buscador.opciones(); track p.id) { <option [value]="buscador.etiqueta(p)"></option> }
+                  </datalist></div>
+                <div class="campo"><label for="cant">Cantidad</label>
+                  <input scCifra [decimales]="4" id="cant" name="cant" class="entrada num" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)"></div>
+                <button type="button" class="boton" (click)="agregarLinea()"><span class="material-symbols-outlined">add</span> Agregar a la lista</button>
               </div>
-            }
+
+              @for (l of lineas(); track l.productoId; let i = $index) {
+                <div class="linea">
+                  <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
+                  <span class="producto-linea"><strong>{{ l.codigo }}</strong> <span class="texto-2">{{ l.nombre }}</span></span>
+                  <span class="num">{{ l.cantidad | numero }}</span>
+                  <button type="button" class="boton chico" [attr.aria-label]="'Quitar ' + l.codigo" (click)="quitarLinea(l.productoId)">Quitar</button>
+                </div>
+              } @empty {
+                <p class="texto-chico texto-2 vacio-lista">Todavía no hay productos en la lista.</p>
+              }
+            </div>
 
             @if (errorEnvio()) { <div class="aviso ambar ancho" role="alert"><span class="material-symbols-outlined">warning</span><div>{{ errorEnvio() }}</div></div> }
-            <div class="fila ancho">
-              <button type="submit" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Enviando…' : 'Enviar traslado' }}</button>
-              <button type="button" class="boton" (click)="nuevo.set(false)">Cancelar</button>
-            </div>
           </form>
-        </section>
+          <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarNuevo()">Cancelar</button>
+          <button pie type="submit" form="form-traslado" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Enviando…' : 'Enviar traslado' }}</button>
+        </sc-ventana-vidrio>
       }
 
       @if (detalle(); as d) {
-        <section class="tarjeta">
-          <div class="fila titulo">
-            <h2>{{ d.resumen?.consecutivo }}</h2>
-            <sc-estado [valor]="d.resumen?.estado" />
-            <span class="espacio"></span>
-            <button type="button" class="boton chico" (click)="cerrarDetalle()">Cerrar</button>
-          </div>
-          <p class="texto-2">{{ d.resumen?.empresaOrigenNombre }} → {{ d.resumen?.empresaDestinoNombre }}
+        <sc-ventana-vidrio [abierta]="true" idTitulo="t-traslado-detalle" [titulo]="'Traslado ' + (d.resumen?.consecutivo ?? '')"
+          [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
+          <sc-estado etiqueta [valor]="d.resumen?.estado" />
+          <p class="texto-2 sin-margen">{{ d.resumen?.empresaOrigenNombre }} → {{ d.resumen?.empresaDestinoNombre }}
             · enviado {{ d.resumen?.enviadoEn | fecha: 'hora' }}@if (d.resumen?.recibidoEn) { · recibido {{ d.resumen?.recibidoEn | fecha: 'hora' }} }
             @if (d.resumen?.anuladoEn) { · anulado {{ d.resumen?.anuladoEn | fecha: 'hora' }} }</p>
-          @if (d.resumen?.nota) { <p>Nota: {{ d.resumen?.nota }}</p> }
-          @if (d.notaRecepcion) { <p>Nota de la recepción: {{ d.notaRecepcion }}</p> }
-          @if (d.motivoAnulacion) { <p>Motivo de la anulación: {{ d.motivoAnulacion }}</p> }
+          @if (d.resumen?.nota) { <p class="sin-margen">Nota: {{ d.resumen?.nota }}</p> }
+          @if (d.notaRecepcion) { <p class="sin-margen">Nota de la recepción: {{ d.notaRecepcion }}</p> }
+          @if (d.motivoAnulacion) { <p class="sin-margen">Motivo de la anulación: {{ d.motivoAnulacion }}</p> }
 
           <div class="tabla-contenedor">
             <table class="tabla">
@@ -129,7 +125,7 @@ interface LineaEnvio {
           </div>
 
           @if (puedeRecibirEste()) {
-            <div class="formulario dos margen">
+            <div class="formulario dos">
               <div class="campo"><label for="bdest">Bodega a la que entra</label>
                 <select id="bdest" class="entrada" [ngModel]="bodegaDestino()" (ngModelChange)="bodegaDestino.set($event)">
                   <option [ngValue]="null" disabled>Elige</option>
@@ -137,20 +133,26 @@ interface LineaEnvio {
                 </select></div>
               <div class="campo"><label for="notarec">Nota (opcional)</label>
                 <input id="notarec" class="entrada" maxlength="300" [ngModel]="notaRecepcion()" (ngModelChange)="notaRecepcion.set($event)"></div>
-              <div class="fila ancho"><button type="button" class="boton primario" [disabled]="trabajando()" (click)="recibir()">Recibir</button>
-                <span class="texto-chico texto-2">Lo que no llegue queda como faltante del traslado.</span></div>
+              <p class="texto-chico texto-2 ancho sin-margen">Lo que no llegue queda como faltante del traslado.</p>
             </div>
           }
           @if (puedeAnularEste()) {
-            <div class="formulario dos margen">
+            <div class="formulario dos">
               <div class="campo ancho"><label for="motivo">Motivo de la anulación</label>
                 <input id="motivo" class="entrada" maxlength="300" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></div>
-              <div class="fila ancho"><button type="button" class="boton peligro" [disabled]="trabajando()" (click)="anular()">Anular traslado</button>
-                <span class="texto-chico texto-2">El stock vuelve a tu bodega.</span></div>
+              <p class="texto-chico texto-2 ancho sin-margen">Al anular, el stock vuelve a tu bodega.</p>
             </div>
           }
-          @if (errorAccion()) { <div class="aviso rojo margen" role="alert">{{ errorAccion() }}</div> }
-        </section>
+          @if (errorAccion()) { <div class="aviso rojo" role="alert">{{ errorAccion() }}</div> }
+
+          @if (puedeAnularEste()) {
+            <button pie type="button" class="boton peligro" [disabled]="trabajando()" (click)="anular()">Anular traslado</button>
+          }
+          <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarDetalle()">Cerrar</button>
+          @if (puedeRecibirEste()) {
+            <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="recibir()">Recibir</button>
+          }
+        </sc-ventana-vidrio>
       }
 
       <section class="tarjeta">
@@ -195,6 +197,18 @@ interface LineaEnvio {
     .corta { width: 110px; }
     .nowrap { white-space: nowrap; }
     .paginacion { justify-content: center; margin-top: 14px; }
+    .sin-margen { margin: 0; }
+    .form-traslado { min-width: min(640px, 100%); }
+    .productos { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px;
+      background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .75); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9); }
+    .etiqueta-seccion { font-weight: 600; }
+    .agregar-linea { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(100px, 1fr) auto; gap: 10px; align-items: end; }
+    .linea { display: grid; grid-template-columns: auto 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px;
+      background: rgba(255, 255, 255, .7); border: 1px solid rgba(255, 255, 255, .85); box-shadow: 0 1px 3px rgba(15, 23, 42, .06); }
+    .numero { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+      font-size: 12px; font-weight: 700; color: var(--sc-primario); background: var(--sc-primario-suave); }
+    .vacio-lista { margin: 0; text-align: center; }
+    @media (max-width: 720px) { .agregar-linea { grid-template-columns: 1fr; } }
   `,
 })
 export class TrasladosGrupo implements OnInit {
@@ -331,9 +345,18 @@ export class TrasladosGrupo implements OnInit {
     this.servicio.obtener(t.id!).subscribe({ next: d => this.mostrar(d), error: e => this.avisos.error(e) });
   }
 
-  /** Cierra el detalle. */
+  /** Cierra la ventana del detalle (no se cierra mientras se guarda una acción). */
   protected cerrarDetalle(): void {
-    this.detalle.set(null);
+    if (!this.trabajando()) {
+      this.detalle.set(null);
+    }
+  }
+
+  /** Cierra la ventana del nuevo traslado sin enviar (no se cierra mientras se envía). */
+  protected cerrarNuevo(): void {
+    if (!this.trabajando()) {
+      this.nuevo.set(false);
+    }
   }
 
   /** @param id línea; @param valor cantidad que llegó */

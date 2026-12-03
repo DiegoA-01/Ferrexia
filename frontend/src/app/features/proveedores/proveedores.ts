@@ -121,8 +121,30 @@ export class Proveedores implements OnInit {
     this.cargar();
   }
 
-  /** @param p proveedor del detalle; abre la ventana de confirmación para eliminarlo (spec 046) */
+  /** Abre la ventana de alta de un proveedor (no alterna: solo abre). */
+  protected abrirNuevo(): void {
+    this.nuevoAbierto.set(true);
+  }
+
+  /** Cierra la ventana de alta (no mientras guarda). */
+  protected cerrarNuevo(): void {
+    if (!this.trabajando()) {
+      this.nuevoAbierto.set(false);
+    }
+  }
+
+  /** Cierra la ficha del proveedor y descarta una edición o un motivo a medias (no mientras guarda). */
+  protected cerrarDetalle(): void {
+    if (!this.trabajando()) {
+      this.editando.set(false);
+      this.cancelarMotivo();
+      this.detalle.set(null);
+    }
+  }
+
+  /** @param p proveedor del detalle; cierra la ficha y abre la ventana de confirmación para eliminarlo (spec 046) */
   protected pedirEliminar(p: Proveedor): void {
+    this.cerrarDetalle();
     this.errorEliminar.set('');
     this.porEliminar.set(p);
   }

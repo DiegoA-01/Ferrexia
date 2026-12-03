@@ -4,6 +4,7 @@ import { MedioPagoVenta, Pagina, Venta, VentaResumen } from '../../../core/api/m
 import { FechaPipe, NumeroPipe, PesosPipe } from '../../../core/formato/formato';
 import { VentaService } from '../../../core/servicios/venta.service';
 import { Avisos } from '../../../core/ui/avisos';
+import { VentanaVidrio } from '../../../core/ui/ventana-vidrio';
 import { MEDIOS_VENTA } from '../../pos/pos';
 import { CambioPago } from '../../ventas/cambio-pago';
 import { imprimirTiquete } from '../../pos/tiquete';
@@ -16,7 +17,7 @@ import { imprimirTiquete } from '../../pos/tiquete';
  */
 @Component({
   selector: 'sc-facturas-turno',
-  imports: [PesosPipe, NumeroPipe, FechaPipe, CambioPago],
+  imports: [PesosPipe, NumeroPipe, FechaPipe, CambioPago, VentanaVidrio],
   template: `
     <section class="tarjeta sin-relleno">
       <h2 class="titulo">Facturas del turno</h2>
@@ -52,9 +53,8 @@ import { imprimirTiquete } from '../../pos/tiquete';
     </section>
 
     @if (detalle(); as d) {
-      <section class="tarjeta detalle" aria-labelledby="ft-detalle">
-        <div class="fila entre"><h2 id="ft-detalle">Factura {{ d.consecutivo }}</h2>
-          <button type="button" class="boton chico" (click)="detalle.set(null)">Cerrar</button></div>
+      <sc-ventana-vidrio [abierta]="true" idTitulo="ft-detalle" [titulo]="'Factura ' + d.consecutivo"
+        [bloquearCierre]="editando()" (cerrar)="cerrarDetalle()">
         <p class="sin-margen">{{ d.confirmadaEn | fecha: 'hora' }} · {{ d.cliente }}@if (d.vendedor) { · vendió {{ d.vendedor }} }</p>
         <div class="tabla-contenedor"><table class="tabla">
           <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio</th><th class="num">Total</th></tr></thead>
@@ -73,14 +73,13 @@ import { imprimirTiquete } from '../../pos/tiquete';
         @if (editando()) {
           <sc-cambio-pago [venta]="d" [turnoId]="turnoId()" (cambiado)="alCambiar($event)" (cancelado)="editando.set(false)" />
         }
-      </section>
+      </sc-ventana-vidrio>
     }
   `,
   styles: `
     .titulo { margin: 0; padding: 14px 20px 0; }
     .acciones { white-space: nowrap; button + button { margin-left: 4px; } }
     tr.anulada td { color: var(--sc-texto-3); }
-    .detalle { display: grid; gap: 10px; h2 { margin: 0; } }
     .paginacion { padding: 10px 20px; align-items: center; }
   `,
 })
@@ -128,6 +127,12 @@ export class FacturasTurno implements OnInit {
       },
       error: e => this.avisos.error(e),
     });
+  }
+
+  /** Cierra el detalle de la factura y el formulario de cambio de pago, si estaba abierto. */
+  protected cerrarDetalle(): void {
+    this.editando.set(false);
+    this.detalle.set(null);
   }
 
   /** @param v factura con los pagos corregidos */

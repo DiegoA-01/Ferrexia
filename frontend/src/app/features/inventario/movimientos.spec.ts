@@ -92,6 +92,26 @@ describe('Movimientos de stock', () => {
     expect([...buscadores()].map(b => b.id)).toContain('kp');
   });
 
+  it('"Registrar movimiento" abre la ventana de vidrio y Cancelar la cierra', () => {
+    const ventana = () => (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+    expect(ventana()).toBeNull();
+    c()['abrirRegistro']();
+    fixture.detectChanges();
+    expect(ventana()?.querySelector('h2')?.textContent).toContain('Registrar movimiento');
+    expect(ventana()?.querySelector('sc-buscador-producto')).not.toBeNull();
+
+    c()['cerrarRegistro']();
+    fixture.detectChanges();
+    expect(ventana()).toBeNull();
+  });
+
+  it('la ventana del registro no se cierra mientras se guarda', () => {
+    c()['abrirRegistro']();
+    c()['trabajando'].set(true);
+    c()['cerrarRegistro']();
+    expect(c()['registrando']()).toBe(true);
+  });
+
   it('exportar el kardex sin producto no sale al servidor', () => {
     c()['exportarExcel']();
 

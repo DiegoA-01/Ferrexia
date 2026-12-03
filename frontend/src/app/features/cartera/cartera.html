@@ -46,9 +46,9 @@
   } @else { <p class="cargando">Cargando la cartera…</p> }
 
   @if (detalle(); as d) {
-    <section class="tarjeta detalle" aria-labelledby="t-cartera">
-      <div class="fila entre"><h2 id="t-cartera">{{ d.cliente?.nombre }}</h2><button type="button" class="boton chico" (click)="detalle.set(null)">Cerrar</button></div>
-      <dl class="cifras">
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-cartera" [titulo]="d.cliente?.nombre ?? 'Cliente'"
+      [bloquearCierre]="habilitando()" (cerrar)="cerrarDetalle()">
+      <dl class="cifras totales">
         <div><dt>Debe</dt><dd>{{ d.cliente?.saldo | pesos }}</dd></div>
         <div><dt>Disponible</dt><dd>{{ d.cliente?.disponible | pesos }}</dd></div>
         <div><dt>1–30</dt><dd>{{ d.cliente?.d1a30 | pesos }}</dd></div>
@@ -93,6 +93,6 @@
             <td class="num"><button type="button" class="boton chico" (click)="recibo(a)">Recibo</button></td></tr>
         } @empty { <tr><td colspan="5" class="vacio">Sin abonos. Los abonos se reciben en Mi turno.</td></tr> }</tbody>
       </table></div>
-    </section>
+    </sc-ventana-vidrio>
   }
 </div>

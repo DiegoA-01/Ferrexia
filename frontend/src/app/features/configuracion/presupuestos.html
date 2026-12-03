@@ -15,9 +15,9 @@
   }
 
   @if (abierto()) {
-    <section class="tarjeta">
-      <h2>{{ editando() ? 'Cambiar el monto' : 'Nuevo presupuesto' }}</h2>
-      <form class="formulario dos" (ngSubmit)="guardar()">
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-presupuesto-form" [titulo]="editando() ? 'Cambiar el monto' : 'Nuevo presupuesto'"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
+      <form id="form-presupuesto" class="formulario dos" (ngSubmit)="guardar()">
         @if (editando(); as p) {
           <div class="campo"><label>Centro de costo</label><input class="entrada" disabled [value]="centro(p.centroCostoId)"></div>
           <div class="campo"><label>Mes</label><input class="entrada" disabled [value]="nombreMes(p.mes) + ' ' + p.anio"></div>
@@ -38,13 +38,11 @@
         }
         <div class="campo"><label for="pmo">Monto</label>
           <input scCifra id="pmo" name="pmo" min="0" class="entrada num" [ngModel]="monto()" (ngModelChange)="monto.set($event)"></div>
-        <div class="fila">
-          <button type="submit" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
-          <button type="button" class="boton" (click)="abierto.set(false)">Cancelar</button>
-        </div>
       </form>
-      <div class="aviso margen-arriba"><span class="material-symbols-outlined">info</span>Si ya hay presupuesto para ese centro y mes, cámbiale el monto en vez de crear otro.</div>
-    </section>
+      <div class="aviso"><span class="material-symbols-outlined">info</span>Si ya hay presupuesto para ese centro y mes, cámbiale el monto en vez de crear otro.</div>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
+      <button pie type="submit" form="form-presupuesto" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
+    </sc-ventana-vidrio>
   }
 
   <section class="tarjeta">

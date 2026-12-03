@@ -11,9 +11,13 @@
   </div>
 
   @if (formulario() !== 'cerrado') {
-    <section class="tarjeta">
-      <h2>{{ formulario() === 'editar' ? 'Corregir borrador ' + detalle()?.consecutivo : 'Nuevo despacho' }}</h2>
-      <form class="formulario dos" (ngSubmit)="guardar()">
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-despacho-form"
+      [titulo]="formulario() === 'editar' ? 'Corregir borrador ' + detalle()?.consecutivo : 'Nuevo despacho'"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
+      <span etiqueta class="chip">Borrador</span>
+      <form id="form-despacho" class="form-despacho" (ngSubmit)="guardar()">
+        <p class="texto-chico texto-2 nota">Se guarda como borrador: no toca el stock hasta que lo confirmes.</p>
+        <div class="datos">
         <div class="campo"><label for="bod">Bodega de salida</label>
           <select id="bod" name="bod" class="entrada" [ngModel]="bodegaId()" (ngModelChange)="bodegaId.set($event)">
             <option [ngValue]="null" disabled>Elige</option>
@@ -25,11 +29,16 @@
           <input id="ref" name="ref" class="entrada" maxlength="100" [ngModel]="referencia()" (ngModelChange)="referencia.set($event)"></div>
         <div class="campo"><label for="obs">Observaciones (opcional)</label>
           <input id="obs" name="obs" class="entrada" maxlength="500" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"></div>
+        </div>
 
-        <div class="campo ancho">
-          <span class="etiqueta-seccion">Productos</span>
+        <div class="productos">
+          <div class="cabeza-productos">
+            <span class="etiqueta-seccion">Productos</span>
+            <span class="texto-chico texto-2">{{ lineas().length }} {{ lineas().length === 1 ? 'línea' : 'líneas' }}</span>
+          </div>
           @for (l of lineas(); track l; let i = $index) {
             <div class="linea">
+              <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
               <div class="campo"><label [for]="'p' + i">Producto</label>
                 <input [id]="'p' + i" [name]="'p' + i" class="entrada" [attr.list]="'lista-' + i" autocomplete="off" placeholder="Código o nombre"
                        [ngModel]="l.buscador.texto()" (ngModelChange)="l.buscador.escribir($event)">
@@ -41,22 +50,19 @@
                   <option [ngValue]="null" disabled>Elige</option>
                   @for (u of unidades(); track u.id) { <option [ngValue]="u.id">{{ u.codigo }}</option> }
                 </select></div>
-              <button type="button" class="boton chico" (click)="quitarLinea(i)" [disabled]="lineas().length === 1" aria-label="Quitar producto">
+              <button type="button" class="boton chico quitar" (click)="quitarLinea(i)" [disabled]="lineas().length === 1" aria-label="Quitar producto">
                 <span class="material-symbols-outlined">close</span></button>
             </div>
           }
-          <button type="button" class="boton chico" (click)="agregarLinea()"><span class="material-symbols-outlined">add</span> Agregar producto</button>
-        </div>
-
-        <div class="fila">
-          <button type="submit" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar borrador' }}</button>
-          <button type="button" class="boton" (click)="formulario.set('cerrado')">Cancelar</button>
+          <button type="button" class="agregar" (click)="agregarLinea()"><span class="material-symbols-outlined">add</span> Agregar producto</button>
         </div>
       </form>
-    </section>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
+      <button pie type="submit" form="form-despacho" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar borrador' }}</button>
+    </sc-ventana-vidrio>
   }
 
-  <div class="rejilla principal">
+  <div class="rejilla">
     <section class="tarjeta">
       <div class="filtros">
         <div class="campo"><label for="ft">Buscar</label>
@@ -98,10 +104,13 @@
         }
       }
     </section>
+  </div>
 
-    @if (detalle(); as d) {
-      <section class="tarjeta">
-        <div class="fila titulo"><h2>{{ d.consecutivo }}</h2><sc-estado [valor]="d.estado" /></div>
+  @if (detalle(); as d) {
+    @if (formulario() === 'cerrado') {
+      <sc-ventana-vidrio [abierta]="true" idTitulo="t-despacho-detalle" [titulo]="d.consecutivo ?? 'Despacho'"
+        [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
+        <sc-estado etiqueta [valor]="d.estado" />
         <div class="pares">
           <div class="par"><span>Bodega</span><span>{{ d.bodegaNombre }}</span></div>
           <div class="par"><span>Cliente</span><span>{{ d.cliente ?? '—' }}</span></div>
@@ -112,46 +121,52 @@
           @if (d.observaciones) { <div class="par"><span>Observaciones</span><span>{{ d.observaciones }}</span></div> }
         </div>
 
-        <h3>Productos</h3>
-        <table class="tabla">
-          <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Descuenta del stock</th></tr></thead>
-          <tbody>
-            @for (l of d.lineas ?? []; track l.id) {
-              <tr>
-                <td><strong>{{ l.productoCodigo }}</strong> <span class="texto-2">{{ l.productoNombre }}</span></td>
-                <td class="num">{{ l.cantidad | numero }} {{ l.unidadCodigo }}</td>
-                <td class="num">{{ l.cantidadBase == null ? '—' : (l.cantidadBase | numero) + ' ' + l.unidadProductoCodigo }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <div class="productos">
+          <span class="etiqueta-seccion">Productos</span>
+          <div class="tabla-contenedor">
+            <table class="tabla">
+              <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Descuenta del stock</th></tr></thead>
+              <tbody>
+                @for (l of d.lineas ?? []; track l.id) {
+                  <tr>
+                    <td><strong>{{ l.productoCodigo }}</strong> <span class="texto-2">{{ l.productoNombre }}</span></td>
+                    <td class="num">{{ l.cantidad | numero }} {{ l.unidadCodigo }}</td>
+                    <td class="num">{{ l.cantidadBase == null ? '—' : (l.cantidadBase | numero) + ' ' + l.unidadProductoCodigo }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
 
         @if (d.productosBajoMinimo?.length) {
-          <div class="aviso ambar margen-arriba"><span class="material-symbols-outlined">warning</span>
+          <div class="aviso ambar"><span class="material-symbols-outlined">warning</span>
             <div><strong>Quedaron bajo su mínimo</strong> @for (p of d.productosBajoMinimo; track p) { <div>{{ p }}</div> }</div></div>
         }
-        @if (d.motivoAnulacion) { <div class="aviso margen-arriba"><span class="material-symbols-outlined">info</span>Anulado: {{ d.motivoAnulacion }}</div> }
+        @if (d.motivoAnulacion) { <div class="aviso"><span class="material-symbols-outlined">info</span>Anulado: {{ d.motivoAnulacion }}</div> }
 
         @if (anulando()) {
-          <div class="anular margen-arriba">
+          <div class="anular">
             <label for="motivo-desp">Motivo de la anulación (obligatorio, mínimo 5 caracteres)</label>
             <input id="motivo-desp" class="entrada" maxlength="500" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" placeholder="Ej. El cliente devolvió todo">
-            <div class="fila">
-              <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="anular()">Anular despacho</button>
-              <button type="button" class="boton" (click)="cancelarAnulacion()">Cancelar</button>
-            </div>
           </div>
-        } @else {
-          <div class="fila margen-arriba">
-            @if (enBorrador() && puedeArmar()) {
-              <button type="button" class="boton primario" [disabled]="trabajando()" (click)="confirmar()">Confirmar y descontar stock</button>
-              <button type="button" class="boton" (click)="editar()">Corregir</button>
-            }
-            @if (d.estado !== 'ANULADO' && puedeAnular()) { <button type="button" class="boton peligro" (click)="anulando.set(true)">Anular</button> }
-          </div>
-          @if (d.estado === 'CONFIRMADO') { <p class="texto-chico texto-2">Un despacho confirmado ya no se edita. Si hubo un error, anúlalo y arma uno nuevo.</p> }
+        } @else if (d.estado === 'CONFIRMADO') {
+          <p class="texto-chico texto-2 nota">Un despacho confirmado ya no se edita. Si hubo un error, anúlalo y arma uno nuevo.</p>
         }
-      </section>
+
+        @if (anulando()) {
+          <button pie type="button" class="boton peligro" [disabled]="trabajando()" (click)="anular()">Anular despacho</button>
+        } @else if (d.estado !== 'ANULADO' && puedeAnular()) {
+          <button pie type="button" class="boton peligro" (click)="anulando.set(true)">Anular</button>
+        }
+        <button pie type="button" class="boton" [disabled]="trabajando()" (click)="anulando() ? cancelarAnulacion() : cerrarDetalle()">{{ anulando() ? 'Cancelar' : 'Cerrar' }}</button>
+        @if (!anulando() && enBorrador() && puedeArmar()) {
+          <button pie type="button" class="boton" (click)="editar()">Corregir</button>
+        }
+        @if (!anulando() && enBorrador() && puedeArmar()) {
+          <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="confirmar()">Confirmar y descontar stock</button>
+        }
+      </sc-ventana-vidrio>
     }
-  </div>
+  }
 </div>

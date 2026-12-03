@@ -124,6 +124,32 @@ describe('Orden: cancelar y nueva versión', () => {
     expect(texto()).not.toContain('Cancelar orden');
   });
 
+  it('cancelar, nueva versión y registrar pago se abren en ventanas de vidrio y se cierran', () => {
+    crear(['COMPRADOR', 'ADMINISTRATIVO']);
+    const ventana = () => (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+    const abrirYVer = (abrir: () => void, titulo: string) => {
+      abrir();
+      fixture.detectChanges();
+      expect(ventana()?.querySelector('h2')?.textContent).toContain(titulo);
+    };
+
+    abrirYVer(() => c()['abrirCambio']('cancelar'), 'Cancelar la orden OC-000009');
+    c()['cerrarCambio']();
+    fixture.detectChanges();
+    expect(ventana()).toBeNull();
+
+    abrirYVer(() => c()['abrirCambio']('version'), 'Nueva versión de OC-000009');
+    backend.expectOne(r => r.url === '/api/bodegas').flush([{ id: 1, nombre: 'Central', activo: true }]);
+    c()['cerrarCambio']();
+    fixture.detectChanges();
+    expect(ventana()).toBeNull();
+
+    abrirYVer(() => c()['mostrarPago'].set(true), 'Registrar pago');
+    c()['cerrarPago']();
+    fixture.detectChanges();
+    expect(ventana()).toBeNull();
+  });
+
   it('cancelar exige un motivo y lo manda como observación', () => {
     crear(['COMPRADOR']);
     c()['abrirCambio']('cancelar');

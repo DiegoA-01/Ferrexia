@@ -128,4 +128,34 @@ describe('Plan de reabastecimiento', () => {
     fixture.detectChanges();
     expect(raiz.querySelector('[role="dialog"]')).toBeNull();
   });
+  it('elegir todos y quitar todos cambian la selección de toda la lista, no solo de la página', () => {
+    crear(['SOLICITANTE']);
+    expect(c()['elegidosEnLista']()).toBe(2);
+    c()['quitarTodos']();
+    expect(c()['elegidos']().size).toBe(0);
+    c()['alternar'](2);
+    expect(c()['todosElegidos']()).toBe(false);
+    c()['alternarTodos']();
+    expect([...c()['elegidos']()].sort()).toEqual([1, 2]);   // el Martillo no tiene nada que comprar
+    c()['alternarTodos']();
+    expect(c()['elegidos']().size).toBe(0);
+  });
+
+  it('pagina la tabla y vuelve a la primera página al filtrar o buscar', () => {
+    crear(['COMPRADOR']);
+    c()['cambiarFiltro'](null);
+    c()['cambiarTamano'](2);
+    fixture.detectChanges();
+    expect(c()['totalPaginas']()).toBe(2);
+    expect(c()['visibles']().map((i: ItemReabastecimiento) => i.nombre)).toEqual(['Tornillo', 'Cable']);
+    c()['irA'](1);
+    fixture.detectChanges();
+    expect(c()['visibles']().map((i: ItemReabastecimiento) => i.nombre)).toEqual(['Martillo']);
+    expect(texto()).toContain('Página 2 de 2');
+    c()['irA'](5);
+    expect(c()['paginaActual']()).toBe(1);
+    c()['buscar']('cab');
+    expect(c()['paginaActual']()).toBe(0);
+    expect(c()['visibles']().map((i: ItemReabastecimiento) => i.nombre)).toEqual(['Cable']);
+  });
 });
