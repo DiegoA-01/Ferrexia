@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,11 +22,16 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
+import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import com.proyecto.supply_core.common.exception.AccesoDenegadoException;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
@@ -71,10 +78,11 @@ class AdjudicacionServiceTest {
     private final PoliticaAprobacionRepository politicaRepo = mock(PoliticaAprobacionRepository.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final NotificacionService notificaciones = mock(NotificacionService.class);
+    private final AuditoriaService auditoria = mock(AuditoriaService.class);
+    private final DelegacionService delegaciones = spy(new DelegacionService(mock(DelegacionRepository.class), usuarios,
+            politicaRepo, mock(AuditoriaService.class), notificaciones));
     private final AdjudicacionService service = new AdjudicacionService(adjudicaciones, analisisRepo, rfqs, solicitudes,
-            cotizaciones, politicas, politicaRepo, usuarios, mock(AuditoriaService.class), notificaciones,
-            new DelegacionService(mock(DelegacionRepository.class), usuarios, politicaRepo,
-                    mock(AuditoriaService.class), notificaciones));
+            cotizaciones, politicas, politicaRepo, usuarios, auditoria, notificaciones, delegaciones);
 
     private MockHttpServletRequest request;
     private Rfq rfq;
@@ -206,6 +214,123 @@ class AdjudicacionServiceTest {
         verify(notificaciones).notificar(eq(30L), eq(EventoNotificacion.ADJUDICACION_DECIDIDA), anyString());
     }
 
+    /** Deja una adjudicación PENDIENTE hecha por el usuario 14 y la política pidiendo APROBADOR. */
+    private void pendienteDelUsuario14(String... rolesDelDueno) {
+        Rol rol = new Rol();
+        rol.setCodigo("APROBADOR");
+        PoliticaAprobacion p = new PoliticaAprobacion();
+        p.setId(8L);
+        p.setRolAprobador(rol);
+        when(politicas.aplicable(eq(TipoPolitica.ADJUDICACION), any())).thenReturn(Optional.of(p));
+        when(politicaRepo.findWithRolById(8L)).thenReturn(Optional.of(p));
+        sesion(14L, rolesDelDueno);
+        service.adjudicar(9L, new AdjudicarRequest(1L, null));
+    }
+
+    /** Detalle de la última auditoría ADJUDICACION_DECIDIR. */
+    private String detalleDecidir() {
+        ArgumentCaptor<String> detalle = ArgumentCaptor.forClass(String.class);
+        verify(auditoria).exito(eq(AccionAuditoria.ADJUDICACION_DECIDIR), eq(EntidadAuditada.ADJUDICACION), eq(50L),
+                detalle.capture());
+        return detalle.getValue();
+    }
+
+    @Test
+    void elDuenoApruebaSuPropiaAdjudicacionComoAutoaprobacion() {
+        pendienteDelUsuario14("ADMIN_SISTEMA", "APROBADOR");
+
+        var r = service.decidir(50L, new DecisionAdjudicacionRequest(true, "Compra urgente de la obra"));
+
+        assertEquals(EstadoAdjudicacion.APROBADA, r.estado());
+        assertEquals(EstadoCotizacion.SELECCIONADA, primera.getEstado());
+        assertEquals(EstadoRfq.ADJUDICADA, rfq.getEstado());
+        assertEquals(14L, guardada.getAprobadoPorUsuarioId());
+        verify(delegaciones, never()).autorizar(any(), anyString(), any());
+        assertTrue(detalleDecidir().contains("autoaprobacion=true"));
+    }
+
+    @Test
+    void elDuenoSinObservacionRecibe400() {
+        pendienteDelUsuario14("ADMIN_SISTEMA", "APROBADOR");
+
+        var e = assertThrows(ParametroInvalidoException.class,
+                () -> service.decidir(50L, new DecisionAdjudicacionRequest(true, "  ")));
+
+        assertEquals("OBSERVACION_AUTOAPROBACION", e.getCodigo());
+        assertEquals(EstadoAdjudicacion.PENDIENTE_APROBACION, guardada.getEstado());
+        assertEquals(EstadoRfq.CERRADA, rfq.getEstado());
+    }
+
+    @Test
+    void elDuenoSinRolAprobadorTambienApruebaLoSuyo() {
+        pendienteDelUsuario14("ADMIN_SISTEMA");
+
+        var r = service.decidir(50L, new DecisionAdjudicacionRequest(true, "Aprobada por el dueño"));
+
+        assertEquals(EstadoAdjudicacion.APROBADA, r.estado());
+    }
+
+    /** El Dueño que decide lo suyo no necesita política: una adjudicación sin política no da 500 y no se consulta. */
+    @Test
+    void elDuenoApruebaLoSuyoSinPoliticaYNoLaConsulta() {
+        pendienteDelUsuario14("ADMIN_SISTEMA");
+        guardada.setPoliticaAprobacionId(null);
+        clearInvocations(politicaRepo);
+
+        var r = service.decidir(50L, new DecisionAdjudicacionRequest(true, "Aprobada por el dueño"));
+
+        assertEquals(EstadoAdjudicacion.APROBADA, r.estado());
+        verify(politicaRepo, never()).findWithRolById(any());
+        verify(delegaciones, never()).autorizar(any(), anyString(), any());
+    }
+
+    @Test
+    void elDuenoRechazaLoSuyo() {
+        pendienteDelUsuario14("ADMIN_SISTEMA");
+
+        var r = service.decidir(50L, new DecisionAdjudicacionRequest(false, "Pedir otra cotización"));
+
+        assertEquals(EstadoAdjudicacion.RECHAZADA, r.estado());
+        assertEquals(EstadoRfq.CERRADA, rfq.getEstado());
+        assertTrue(detalleDecidir().contains("autodecision=true"));
+    }
+
+    @Test
+    void unNoDuenoSigueSinAutoaprobar() {
+        pendienteDelUsuario14("APROBADOR");
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.decidir(50L, new DecisionAdjudicacionRequest(true, "Yo mismo")));
+
+        assertEquals(EstadoAdjudicacion.PENDIENTE_APROBACION, guardada.getEstado());
+        assertEquals(EstadoRfq.CERRADA, rfq.getEstado());
+    }
+
+    @Test
+    void elDuenoNoApruebaLoAjenoSinElRol() {
+        pendienteDelUsuario14("COMPRADOR");
+        sesion(1L, "ADMIN_SISTEMA");
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.decidir(50L, new DecisionAdjudicacionRequest(true, "Aprobada")));
+
+        assertEquals(EstadoAdjudicacion.PENDIENTE_APROBACION, guardada.getEstado());
+    }
+
+    @Test
+    void laBandejaSoloIncluyeLasPropiasParaElDueno() {
+        when(adjudicaciones.pendientesPara(any(), any(), eq(true), any())).thenReturn(new PageImpl<>(List.of()));
+        when(adjudicaciones.pendientesPara(any(), any(), eq(false), any())).thenReturn(new PageImpl<>(List.of()));
+
+        sesion(1L, "ADMIN_SISTEMA");
+        service.pendientes(PageRequest.of(0, 10));
+        verify(adjudicaciones).pendientesPara(any(), eq(1L), eq(true), any());
+
+        sesion(2L, "APROBADOR");
+        service.pendientes(PageRequest.of(0, 10));
+        verify(adjudicaciones).pendientesPara(any(), eq(2L), eq(false), any());
+    }
+
     @Test
     void requisitosPrevios() {
         when(adjudicaciones.existsByRfq_IdAndEstadoIn(eq(9L), any())).thenReturn(true);
@@ -242,7 +367,7 @@ class AdjudicacionServiceTest {
         return r;
     }
 
-    private void sesion(Long id, String rol) {
-        request.setAttribute(SesionActual.ATRIBUTO, new UsuarioAutenticado(id, "u@x.com", "U", Set.of(rol), null, 1L));
+    private void sesion(Long id, String... roles) {
+        request.setAttribute(SesionActual.ATRIBUTO, new UsuarioAutenticado(id, "u@x.com", "U", Set.of(roles), null, 1L));
     }
 }

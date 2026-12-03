@@ -10,6 +10,7 @@ import { Extraccion } from './extraccion';
 import { Adjudicacion, Analisis, Bodega, Cotizacion, Pesos, ResultadoAnalisis, Rfq } from '../../core/api/modelos';
 import { Estado, EtiquetaPipe, etiqueta } from '../../core/formato/etiquetas';
 import { FechaPipe, NumeroPipe, PesosPipe, PuntajePipe } from '../../core/formato/formato';
+import { AdjudicacionesService } from '../../core/servicios/adjudicaciones.service';
 import { CotizacionesService } from '../../core/servicios/cotizaciones.service';
 import { iso } from '../../core/servicios/reportes.service';
 import { Avisos } from '../../core/ui/avisos';
@@ -28,6 +29,7 @@ import { conPermiso } from '../../core/sesion/acceso';
 })
 export class AnalisisRfq implements OnInit {
   private readonly servicio = inject(CotizacionesService);
+  private readonly adjudicaciones = inject(AdjudicacionesService);
   private readonly avisos = inject(Avisos);
   private readonly router = inject(Router);
   protected readonly sesion = inject(SesionService);
@@ -47,6 +49,18 @@ export class AnalisisRfq implements OnInit {
   protected readonly elegida = signal<number | null>(null);
   protected readonly justificacion = signal('');
   protected readonly orden = signal({ bodegaDestinoId: 0, lugarEntrega: '', fechaEntregaEsperada: '' });
+  /** D35 (spec 056): observaciones con que el Dueño decide su propia adjudicación. */
+  protected readonly observacionesDueno = signal('');
+
+  /**
+   * D35 (spec 056): la adjudicación pendiente es del usuario de la sesión y este es el Dueño (rol ADMIN_SISTEMA): puede
+   * aprobarla o rechazarla aquí mismo, como autoaprobación. Quién es el usuario lo decide el rol; la regla, el backend.
+   */
+  protected readonly puedeAutoaprobar = computed(() => {
+    const a = this.adjudicacion();
+    return a?.estado === 'PENDIENTE_APROBACION' && a.usuarioId === this.sesion.usuario()?.id
+      && this.sesion.tieneRol(['ADMIN_SISTEMA']) && !this.sesion.soloLectura();
+  });
 
   /** Spec 053: abrir, cerrar y editar la RFQ. */
   protected readonly puedeGestionarRfq = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR'], 'RFQ_GESTIONAR')) && !this.sesion.soloLectura());
@@ -154,6 +168,44 @@ export class AnalisisRfq implements OnInit {
         this.trabajando.set(false);
         this.adjudicacion.set(a);
         this.avisos.ok(a.estado === 'APROBADA' ? 'Adjudicada. Ya puedes emitir la orden.' : 'Adjudicada: espera la aprobación por el monto.');
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.avisos.error(e);
+      },
+    });
+  }
+
+  /**
+   * D35 (spec 056): el Dueño aprueba o rechaza su propia adjudicación desde el análisis, con observación obligatoria.
+   * Si queda APROBADA aparece el formulario para emitir la orden.
+   *
+   * @param aprobar {@code true} la aprueba; {@code false} la rechaza
+   */
+  protected decidirPropia(aprobar: boolean): void {
+    const a = this.adjudicacion();
+    const texto = this.observacionesDueno().trim();
+    if (!a?.id) {
+      return;
+    }
+    if (!texto) {
+      this.avisos.ok('Para decidir tu propia adjudicación escribe el motivo en las observaciones.');
+      return;
+    }
+    if (!aprobar && texto.length < 5) {
+      this.avisos.ok('Para rechazar escribe el motivo (mínimo 5 caracteres).');
+      return;
+    }
+    this.trabajando.set(true);
+    this.adjudicaciones.decidir(a.id, aprobar, texto).subscribe({
+      next: r => {
+        this.trabajando.set(false);
+        this.adjudicacion.set(r);
+        this.observacionesDueno.set('');
+        if (r.estado === 'APROBADA') {
+          this.cargarBodegas();
+        }
+        this.avisos.ok(aprobar ? 'Adjudicación aprobada. Ya puedes emitir la orden.' : 'Adjudicación rechazada.');
       },
       error: e => {
         this.trabajando.set(false);

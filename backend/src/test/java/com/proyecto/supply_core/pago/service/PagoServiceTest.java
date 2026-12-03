@@ -194,6 +194,19 @@ class PagoServiceTest {
     }
 
     @Test
+    void elDuenoRegistraElPagoAunqueHayaParticipado() {
+        sesion(COMPRADOR, "ADMIN_SISTEMA", null); // adjudicó y emitió la orden
+
+        PagoResponse r = registrar("400.00");
+
+        assertEquals(EstadoPago.REGISTRADO, r.estado());
+        verify(auditoria).exito(eq(AccionAuditoria.PAGO_REGISTRAR), any(), eq(900L),
+                org.mockito.ArgumentMatchers.contains("porDueno=true"));
+        // las reglas del dinero siguen: el valor no supera el saldo
+        assertEquals("PAGO_EXCEDE_SALDO", assertThrows(NegocioException.class, () -> registrar("1000.01")).getCodigo());
+    }
+
+    @Test
     void segregacionDeFunciones() {
         for (Long involucrado : List.of(SOLICITANTE, APROBADOR_SOLICITUD, APROBADOR_ADJUDICACION, COMPRADOR)) {
             sesion(involucrado, "ADMINISTRATIVO", null);

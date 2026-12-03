@@ -46,6 +46,7 @@ import com.proyecto.supply_core.empresa.repository.PoliticaAprobacionRepository;
 import com.proyecto.supply_core.empresa.service.PoliticaAprobacionService;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
+import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
@@ -59,7 +60,8 @@ import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
  *       APROBADA.</li>
  *   <li>Al aprobarse: ganadora SELECCIONADA, demás NO_SELECCIONADA, RFQ y solicitud ADJUDICADA, avisos al
  *       comprador y al proveedor ganador. Al rechazarse, la RFQ sigue CERRADA para adjudicar de nuevo.</li>
- *   <li>Nadie aprueba su propia adjudicación; las filas se bloquean para evitar decisiones simultáneas.</li>
+ *   <li>Nadie aprueba su propia adjudicación, salvo el Dueño ({@code ADMIN_SISTEMA}, D35/spec 056), que la decide
+ *       como autoaprobación con observación obligatoria y auditada; las filas se bloquean para evitar decisiones simultáneas.</li>
  * </ul>
  */
 @Service
@@ -202,7 +204,9 @@ public class AdjudicacionService {
      * @param req decisión validada
      * @return adjudicación decidida
      * @throws NegocioException        si no está pendiente
-     * @throws AccesoDenegadoException si es quien adjudicó o no tiene el rol de la política
+     * @throws ParametroInvalidoException si el Dueño decide su propia adjudicación sin observaciones (400,
+     *                                 {@code OBSERVACION_AUTOAPROBACION})
+     * @throws AccesoDenegadoException si es quien adjudicó (salvo el Dueño, D35) o no tiene el rol de la política
      */
     @Transactional
     public AdjudicacionResponse decidir(Long id, DecisionAdjudicacionRequest req) {
@@ -213,14 +217,25 @@ public class AdjudicacionService {
         if (a.getEstado() != EstadoAdjudicacion.PENDIENTE_APROBACION) {
             throw new NegocioException("TRANSICION_INVALIDA", "La adjudicación está " + a.getEstado());
         }
-        if (a.getUsuarioId().equals(sesion.id())) {
+        boolean propia = a.getUsuarioId().equals(sesion.id());
+        // D35/056: solo el Dueño decide lo suyo (autoaprobación), explicándolo; los demás siguen sin poder
+        boolean autoaprobacion = propia && sesion.roles().contains(Roles.ADMIN_SISTEMA);
+        if (propia && !autoaprobacion) {
             throw new AccesoDenegadoException("No puede aprobar su propia adjudicación (segregación de funciones)");
         }
-        String rol = politicaRepository.findWithRolById(a.getPoliticaAprobacionId())
-                .map(p -> p.getRolAprobador().getCodigo())
-                .orElseThrow(() -> new IllegalStateException("Adjudicación " + id + " sin política"));
-        // con su propio rol o por una delegación vigente (nunca la de quien adjudicó)
-        Long delegacionId = delegaciones.autorizar(sesion, rol, a.getUsuarioId()).orElse(null);
+        if (autoaprobacion && (req.observaciones() == null || req.observaciones().isBlank())) {
+            throw new ParametroInvalidoException("OBSERVACION_AUTOAPROBACION",
+                    "Para decidir su propia adjudicación explique el motivo en las observaciones");
+        }
+        // el Dueño que decide lo suyo no necesita el rol de la política (ni siquiera que exista): lo respalda ser el dueño
+        Long delegacionId = null;
+        if (!autoaprobacion) {
+            String rol = politicaRepository.findWithRolById(a.getPoliticaAprobacionId())
+                    .map(p -> p.getRolAprobador().getCodigo())
+                    .orElseThrow(() -> new IllegalStateException("Adjudicación " + id + " sin política"));
+            // con su propio rol o por una delegación vigente (nunca la de quien adjudicó)
+            delegacionId = delegaciones.autorizar(sesion, rol, a.getUsuarioId()).orElse(null);
+        }
         a.setAprobadoPorUsuarioId(sesion.id());
         a.setDelegacionId(delegacionId);
         a.setAprobadoEn(LocalDateTime.now());
@@ -239,7 +254,8 @@ public class AdjudicacionService {
         auditoriaService.exito(AccionAuditoria.ADJUDICACION_DECIDIR, EntidadAuditada.ADJUDICACION, id,
                 a.getRfq().getConsecutivo() + "; decision=" + a.getEstado()
                         + (a.getObservacionesAprobacion() == null ? "" : "; obs=" + a.getObservacionesAprobacion())
-                        + (delegacionId == null ? "" : "; porDelegacion=" + delegacionId));
+                        + (delegacionId == null ? "" : "; porDelegacion=" + delegacionId)
+                        + (autoaprobacion ? (req.aprobar() ? "; autoaprobacion=true" : "; autodecision=true") : ""));
         return AdjudicacionResponse.of(a);
     }
 
@@ -269,7 +285,7 @@ public class AdjudicacionService {
     }
 
     /**
-     * Bandeja del aprobador: adjudicaciones pendientes de su rol, sin las propias.
+     * Bandeja del aprobador: adjudicaciones pendientes de su rol, sin las propias, salvo las del Dueño (D35).
      *
      * @param pageable página y orden
      * @return pendientes
@@ -278,7 +294,7 @@ public class AdjudicacionService {
     public PageResponse<AdjudicacionResponse> pendientes(Pageable pageable) {
         UsuarioAutenticado sesion = SesionActual.usuario();
         return PageResponse.of(adjudicacionRepository.pendientesPara(delegaciones.rolesEfectivos(sesion), sesion.id(),
-                Ordenamiento.validar(pageable, CAMPOS_ORDENABLES)), AdjudicacionResponse::of);
+                sesion.roles().contains(Roles.ADMIN_SISTEMA), Ordenamiento.validar(pageable, CAMPOS_ORDENABLES)), AdjudicacionResponse::of);
     }
 
     // ----------------------------------------------------------------- apoyo

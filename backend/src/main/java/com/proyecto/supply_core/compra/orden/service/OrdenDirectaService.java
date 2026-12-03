@@ -30,6 +30,7 @@ import com.proyecto.supply_core.contrato.service.ContratoService;
 import com.proyecto.supply_core.inventario.entity.Bodega;
 import com.proyecto.supply_core.inventario.repository.BodegaRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
+import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 
@@ -39,7 +40,8 @@ import com.proyecto.supply_core.security.context.UsuarioAutenticado;
  * factura y pago.
  * <p>Java valida todo y la persona decide emitir. La orden solo se emite si:</p>
  * <ul>
- *   <li>la solicitud está APROBADA y quien emite no es su solicitante (segregación de funciones);</li>
+ *   <li>la solicitud está APROBADA y quien emite no es su solicitante (segregación de funciones), salvo el Dueño
+ *       ({@code ADMIN_SISTEMA}, D36/spec 056), cuya excepción queda en la auditoría con {@code porDueno=true};</li>
  *   <li>el contrato es ACTIVO y está dentro de su vigencia hoy, y su proveedor sigue HABILITADO;</li>
  *   <li>el contrato incluye todos los productos de la solicitud;</li>
  *   <li>cada cantidad cabe en lo que queda del tope de su precio pactado;</li>
@@ -92,7 +94,7 @@ public class OrdenDirectaService {
      * @param req solicitud, contrato, bodega y entrega
      * @return orden EMITIDA
      * @throws NoEncontradoException   si la solicitud, el contrato o la bodega no existen
-     * @throws AccesoDenegadoException si quien emite es el solicitante
+     * @throws AccesoDenegadoException si quien emite es el solicitante (salvo el Dueño, D36)
      * @throws NegocioException        si no se cumple alguna regla de la lista de la clase
      */
     @Transactional
@@ -106,7 +108,10 @@ public class OrdenDirectaService {
                     + s.getEstado() + "; solo una solicitud APROBADA se compra con un contrato");
         }
         UsuarioAutenticado sesion = SesionActual.usuario();
-        if (s.getUsuarioSolicitanteId().equals(sesion.id())) {
+        boolean propia = s.getUsuarioSolicitanteId().equals(sesion.id());
+        // D36/056: el Dueño emite la orden de su propia solicitud; queda marcado en la auditoría
+        boolean porDueno = propia && sesion.roles().contains(Roles.ADMIN_SISTEMA);
+        if (propia && !porDueno) {
             throw new AccesoDenegadoException("No puede emitir la orden de su propia solicitud (segregación de funciones)");
         }
         contratoRepository.bloquear(req.contratoId())
@@ -176,7 +181,8 @@ public class OrdenDirectaService {
                 + c.getNumero() + " con entrega el " + guardada.getFechaEntregaEsperada());
         auditoriaService.exito(AccionAuditoria.ORDEN_EMITIR_DIRECTA, EntidadAuditada.ORDEN_COMPRA, guardada.getId(),
                 guardada.getConsecutivo() + " v1; contrato=" + c.getNumero() + "; solicitud=" + s.getConsecutivo()
-                        + "; subtotal=" + guardada.getSubtotal() + "; total=" + guardada.getTotal());
+                        + "; subtotal=" + guardada.getSubtotal() + "; total=" + guardada.getTotal()
+                        + (porDueno ? "; porDueno=true" : ""));
         log.info("Orden directa {} emitida a {} por {} (contrato {})", guardada.getConsecutivo(),
                 c.getProveedor().getRazonSocial(), guardada.getTotal(), c.getNumero());
         return ordenService.respuesta(guardada);

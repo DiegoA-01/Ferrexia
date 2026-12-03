@@ -2,7 +2,7 @@
   <div>
     <p class="migas"><a routerLink="/app/inicio">Inicio</a> / Adjudicaciones por aprobar</p>
     <div class="encabezado"><div><h1>Adjudicaciones por aprobar</h1>
-      <p>Compras eligió una cotización y el monto necesita tu aprobación. Aquí ves solo las que le tocan a tu rol (o a uno que te delegaron), sin las que tú adjudicaste.</p></div></div>
+      <p>Compras eligió una cotización y el monto necesita tu aprobación. Aquí ves solo las que le tocan a tu rol (o a uno que te delegaron), sin las que tú adjudicaste (si eres el dueño de la empresa, también ves las tuyas).</p></div></div>
   </div>
 
   @if (resultado(); as r) {
@@ -51,7 +51,8 @@
         <div class="par"><span>Monto total</span><span><strong>{{ a.montoTotal | pesos }}</strong></span></div>
         <div class="par"><span>Adjudicada</span><span>{{ a.decididoEn | fecha: 'hora' }}</span></div>
         <div class="par"><span>Quién la aprueba</span><span>
-          @if (politica(); as p) { {{ p.requiereAprobacion ? (p.politica?.rolAprobadorNombre ?? p.politica?.rolAprobador) : 'No requiere aprobación' }} } @else { … }
+          @if (autoaprobacion()) { Tú, como dueño de la empresa (autoaprobación) }
+          @else if (politica(); as p) { {{ p.requiereAprobacion ? (p.politica?.rolAprobadorNombre ?? p.politica?.rolAprobador) : 'No requiere aprobación' }} } @else { … }
         </span></div>
       </div>
 
@@ -63,17 +64,21 @@
       }
       <p><a [routerLink]="['/app/cotizaciones', a.rfqId]">Ver el análisis completo de la RFQ</a></p>
 
-      @if (esMia()) {
+      @if (esMia() && !esDueno()) {
         <div class="aviso"><span class="material-symbols-outlined">shield</span>La adjudicaste tú: la aprueba otra persona (segregación de funciones).</div>
       } @else if (puedeDecidir()) {
+        @if (autoaprobacion()) {
+          <div class="aviso ambar" role="note"><span class="material-symbols-outlined">info</span>
+            <div><strong>La adjudicaste tú: al aprobarla queda como autoaprobación.</strong>Escribe el motivo en las observaciones para poder decidir.</div></div>
+        }
         <div class="campo">
-          <label for="obs">Observaciones (obligatorias si la rechazas)</label>
+          <label for="obs">{{ autoaprobacion() ? 'Observaciones (obligatorias)' : 'Observaciones (obligatorias si la rechazas)' }}</label>
           <textarea id="obs" class="entrada" maxlength="500" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"
-                    placeholder="Ej. El precio está por encima del contrato vigente"></textarea>
+                    [placeholder]="autoaprobacion() ? 'Obligatorias: explica por qué la apruebas tú' : 'Ej. El precio está por encima del contrato vigente'"></textarea>
         </div>
       }
-      @if (!esMia() && puedeDecidir()) { <button pie type="button" class="boton peligro" [disabled]="trabajando()" (click)="decidir(false)">Rechazar</button> }
-      @if (!esMia() && puedeDecidir()) { <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="decidir(true)">Aprobar</button> }
+      @if (puedeDecidir()) { <button pie type="button" class="boton peligro" [disabled]="trabajando() || faltaObservacion()" (click)="decidir(false)">Rechazar</button> }
+      @if (puedeDecidir()) { <button pie type="button" class="boton primario" [disabled]="trabajando() || faltaObservacion()" (click)="decidir(true)">Aprobar</button> }
     </sc-ventana-vidrio>
   }
 </div>

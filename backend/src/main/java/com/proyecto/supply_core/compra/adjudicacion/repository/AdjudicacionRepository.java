@@ -57,10 +57,12 @@ public interface AdjudicacionRepository extends JpaRepository<Adjudicacion, Long
     Optional<Adjudicacion> findFirstByRfq_IdOrderByIdDesc(Long rfqId);
 
     /**
-     * Adjudicaciones pendientes cuya política exige uno de los roles, sin las del propio usuario.
+     * Adjudicaciones pendientes cuya política exige uno de los roles, sin las del propio usuario, salvo que sea el
+     * Dueño (D35/056): sus propias pendientes siempre le aparecen, porque las decide él.
      *
      * @param roles     roles del aprobador
      * @param usuarioId aprobador (se excluyen sus adjudicaciones)
+     * @param esDueno   si la sesión es del Dueño (ADMIN_SISTEMA): incluye las propias
      * @param pageable  página y orden
      * @return pendientes
      */
@@ -68,12 +70,13 @@ public interface AdjudicacionRepository extends JpaRepository<Adjudicacion, Long
     @Query("""
             select a from Adjudicacion a
             where a.estado = com.proyecto.supply_core.compra.adjudicacion.enums.EstadoAdjudicacion.PENDIENTE_APROBACION
-              and a.usuarioId <> :usuarioId
-              and a.politicaAprobacionId in (
-                    select p.id from PoliticaAprobacion p where p.rolAprobador.codigo in :roles)
+              and ((a.usuarioId <> :usuarioId
+                    and a.politicaAprobacionId in (
+                          select p.id from PoliticaAprobacion p where p.rolAprobador.codigo in :roles))
+                   or (a.usuarioId = :usuarioId and :esDueno = true))
             """)
     Page<Adjudicacion> pendientesPara(@Param("roles") Collection<String> roles, @Param("usuarioId") Long usuarioId,
-            Pageable pageable);
+            @Param("esDueno") boolean esDueno, Pageable pageable);
 
     /**
      * Adjudicaciones de una RFQ en orden (recorrido de la solicitud, spec 033).

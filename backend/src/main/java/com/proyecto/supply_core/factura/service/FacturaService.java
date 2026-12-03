@@ -180,12 +180,13 @@ public class FacturaService {
     }
 
     /**
-     * Aprueba una factura EN_REVISION con un motivo (compras acepta la diferencia). Quien la registró no la aprueba.
+     * Aprueba una factura EN_REVISION con un motivo (compras acepta la diferencia). Quien la registró no la aprueba, salvo el Dueño
+     * ({@code ADMIN_SISTEMA}, D36/spec 056), que queda marcado en la auditoría con {@code autoaprobacion=true}.
      *
      * @param id     factura EN_REVISION
      * @param motivo por qué se acepta la diferencia
      * @return factura APROBADA
-     * @throws AccesoDenegadoException si quien aprueba es quien la registró
+     * @throws AccesoDenegadoException si quien aprueba es quien la registró (salvo el Dueño, D36)
      * @throws NegocioException        si la factura no está EN_REVISION
      */
     @Transactional
@@ -195,8 +196,11 @@ public class FacturaService {
             throw new NegocioException("FACTURA_NO_EN_REVISION", "La factura " + f.getNumero() + " está " + f.getEstado()
                     + "; solo se aprueba una factura EN_REVISION");
         }
-        Long usuario = SesionActual.usuario().id();
-        if (f.getUsuarioId().equals(usuario)) {
+        UsuarioAutenticado sesion = SesionActual.usuario();
+        Long usuario = sesion.id();
+        boolean propia = f.getUsuarioId().equals(usuario);
+        boolean autoaprobacion = propia && sesion.roles().contains(Roles.ADMIN_SISTEMA);
+        if (propia && !autoaprobacion) {
             throw new AccesoDenegadoException(
                     "No puede aprobar una factura que usted mismo registró (segregación de funciones)");
         }
@@ -208,7 +212,7 @@ public class FacturaService {
                 + f.getNumero() + " de la orden " + f.getOrden().getConsecutivo() + " pese a una diferencia de $ "
                 + f.getDiferencia().toPlainString() + ": " + f.getMotivoAprobacion());
         auditoriaService.exito(AccionAuditoria.FACTURA_APROBAR, EntidadAuditada.FACTURA, id,
-                detalle(f) + "; motivo=" + f.getMotivoAprobacion());
+                detalle(f) + "; motivo=" + f.getMotivoAprobacion() + (autoaprobacion ? "; autoaprobacion=true" : ""));
         return FacturaResponse.of(f);
     }
 
