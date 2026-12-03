@@ -3460,6 +3460,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reportes/ventas/anuladas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["anuladas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reportes/ventas-sin-existencia": {
         parameters: {
             query?: never;
@@ -4292,6 +4308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exportaciones/reportes/ventas/anuladas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ventasAnuladas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exportaciones/reportes/caja": {
         parameters: {
             query?: never;
@@ -4971,8 +5003,8 @@ export interface components {
             /** @enum {string} */
             modoProveedor?: "ABIERTA" | "ESPECIFICA";
             proveedorIds?: number[];
-            proveedoresDelModo?: boolean;
             lineasSinRepetir?: boolean;
+            proveedoresDelModo?: boolean;
         };
         AprobacionResponse: {
             /** Format: int64 */
@@ -6658,8 +6690,8 @@ export interface components {
             /** @enum {string} */
             motivoRechazo?: "DANADO" | "NO_CUMPLE_ESPECIFICACION" | "VENCIDO" | "CANTIDAD_ERRADA" | "OTRO";
             observacionCalidad?: string;
-            motivoPresenteSiRechaza?: boolean;
             rechazoNoSuperaRecibido?: boolean;
+            motivoPresenteSiRechaza?: boolean;
         };
         RegistrarRecepcionRequest: {
             /** Format: int64 */
@@ -7244,8 +7276,8 @@ export interface components {
             /** Format: date */
             vigenteHasta: string;
             precios: components["schemas"]["PrecioRequest"][];
-            productosSinRepetir?: boolean;
             vigenciaEnOrden?: boolean;
+            productosSinRepetir?: boolean;
         };
         PrecioRequest: {
             /** Format: int64 */
@@ -7750,6 +7782,71 @@ export interface components {
             totales?: components["schemas"]["TotalesVentaReporte"];
             soloPropio?: boolean;
         };
+        AnulacionFila: {
+            /** Format: int64 */
+            ventaId?: number;
+            consecutivo?: string;
+            /** Format: date-time */
+            ventaEn?: string;
+            /** Format: date-time */
+            anuladaEn?: string;
+            /** Format: int64 */
+            cajaId?: number;
+            caja?: string;
+            /** Format: int64 */
+            cajeroId?: number;
+            cajero?: string;
+            /** Format: int64 */
+            anuladaPorId?: number;
+            anuladaPor?: string;
+            autorizadaPor?: string;
+            motivo?: string;
+            total?: number;
+            origen?: string;
+        };
+        AnulacionOpcion: {
+            /** Format: int64 */
+            id?: number;
+            nombre?: string;
+        };
+        AnulacionPorPersona: {
+            /** Format: int64 */
+            usuarioId?: number;
+            nombre?: string;
+            /** Format: int64 */
+            anulaciones?: number;
+            total?: number;
+        };
+        AnulacionTotales: {
+            /** Format: int64 */
+            anulaciones?: number;
+            total?: number;
+            /** Format: int64 */
+            deTurnoCerrado?: number;
+        };
+        AnulacionesReporte: {
+            /** Format: date */
+            desde?: string;
+            /** Format: date */
+            hasta?: string;
+            pagina?: components["schemas"]["PageResponseAnulacionFila"];
+            totales?: components["schemas"]["AnulacionTotales"];
+            porPersona?: components["schemas"]["AnulacionPorPersona"][];
+            cajas?: components["schemas"]["AnulacionOpcion"][];
+            cajeros?: components["schemas"]["AnulacionOpcion"][];
+            anuladores?: components["schemas"]["AnulacionOpcion"][];
+        };
+        PageResponseAnulacionFila: {
+            contenido?: components["schemas"]["AnulacionFila"][];
+            /** Format: int32 */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /** Format: int64 */
+            totalElementos?: number;
+            /** Format: int32 */
+            totalPaginas?: number;
+        };
         VentaSinExistenciaFila: {
             /** Format: int64 */
             id?: number;
@@ -8041,72 +8138,6 @@ export interface components {
             totalElementos?: number;
             /** Format: int32 */
             totalPaginas?: number;
-        };
-        /** Spec 049 (a mano hasta regenerar los tipos con el backend arriba). */
-        AnulacionesReporte: {
-            /** Format: date */
-            desde?: string;
-            /** Format: date */
-            hasta?: string;
-            pagina?: components["schemas"]["PageResponseAnulacionFila"];
-            totales?: components["schemas"]["AnulacionTotales"];
-            porPersona?: components["schemas"]["AnulacionPorPersona"][];
-            cajas?: components["schemas"]["AnulacionOpcion"][];
-            cajeros?: components["schemas"]["AnulacionOpcion"][];
-            anuladores?: components["schemas"]["AnulacionOpcion"][];
-        };
-        PageResponseAnulacionFila: {
-            contenido?: components["schemas"]["AnulacionFila"][];
-            /** Format: int32 */
-            pagina?: number;
-            /** Format: int32 */
-            tamano?: number;
-            /** Format: int64 */
-            totalElementos?: number;
-            /** Format: int32 */
-            totalPaginas?: number;
-        };
-        AnulacionFila: {
-            /** Format: int64 */
-            ventaId?: number;
-            consecutivo?: string;
-            /** Format: date-time */
-            ventaEn?: string;
-            /** Format: date-time */
-            anuladaEn?: string;
-            /** Format: int64 */
-            cajaId?: number;
-            caja?: string;
-            /** Format: int64 */
-            cajeroId?: number;
-            cajero?: string;
-            /** Format: int64 */
-            anuladaPorId?: number;
-            anuladaPor?: string;
-            autorizadaPor?: string;
-            motivo?: string;
-            total?: number;
-            origen?: string;
-        };
-        AnulacionTotales: {
-            /** Format: int64 */
-            anulaciones?: number;
-            total?: number;
-            /** Format: int64 */
-            deTurnoCerrado?: number;
-        };
-        AnulacionPorPersona: {
-            /** Format: int64 */
-            usuarioId?: number;
-            nombre?: string;
-            /** Format: int64 */
-            anulaciones?: number;
-            total?: number;
-        };
-        AnulacionOpcion: {
-            /** Format: int64 */
-            id?: number;
-            nombre?: string;
         };
         AnulacionCajaReporte: {
             /** Format: int64 */
@@ -15620,6 +15651,34 @@ export interface operations {
             };
         };
     };
+    anuladas: {
+        parameters: {
+            query: {
+                desde?: string;
+                hasta?: string;
+                cajaId?: number;
+                cajeroId?: number;
+                anuladaPorId?: number;
+                sedeId?: number;
+                pageable: components["schemas"]["Pageable"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnulacionesReporte"];
+                };
+            };
+        };
+    };
     ventasSinExistencia: {
         parameters: {
             query?: {
@@ -16769,6 +16828,34 @@ export interface operations {
                 desde?: string;
                 hasta?: string;
                 agrupar?: "DIA" | "SEMANA" | "MES" | "PRODUCTO" | "CATEGORIA" | "CLIENTE" | "VENDEDOR" | "CAJERO" | "CAJA" | "TIPO_SERVICIO" | "MEDIO_PAGO";
+                sedeId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    ventasAnuladas: {
+        parameters: {
+            query?: {
+                formato?: string;
+                desde?: string;
+                hasta?: string;
+                cajaId?: number;
+                cajeroId?: number;
+                anuladaPorId?: number;
                 sedeId?: number;
             };
             header?: never;
