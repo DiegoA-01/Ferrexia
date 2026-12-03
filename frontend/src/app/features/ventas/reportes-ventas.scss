@@ -15,6 +15,17 @@ h2 { margin: 16px 0 8px; font-size: 15px; }
 .cuadre { margin-bottom: 10px; p { margin: 4px 0; font-size: 13px; } }
 tr.total td { font-weight: 600; border-top: 2px solid var(--sc-borde); }
 .vacio { color: var(--sc-texto-2); text-align: center; }
+/* Ventas por turno: medios de pago en una sola columna (solo los que tuvieron ventas) y entradas/salidas juntas */
+.tabla.turnos {
+  font-size: 14px;
+  th { padding: 10px 12px; }
+  td { padding: 10px 12px; vertical-align: top; }
+  .sub { font-size: 12px; }
+  .medio { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; font-size: 13px; line-height: 1.6;
+    span:first-child { color: var(--sc-texto-2); } }
+  .entra, .sale { display: block; font-size: 13px; }
+  .sale { color: var(--sc-texto-2); }
+}
 /* Cifras del periodo en una sola franja (una fila en pantalla ancha) en lugar de una tarjeta grande por cifra */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 12px;
   background: var(--sc-tarjeta); border: 1px solid var(--sc-borde-tinta); border-radius: var(--sc-radio); overflow: hidden;
