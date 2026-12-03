@@ -1,42 +1,83 @@
-.pantalla { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+// Ingreso "Aurora de vidrio": una tarjeta de vidrio sobre luz cálida en movimiento, con fichas que cuentan lo que hace
+// el sistema. Las fichas son decorativas (aria-hidden) y se esconden en pantallas angostas.
+:host { display: block; }
+.pantalla { position: relative; min-height: 100vh; overflow: hidden; background: #f7efe9; display: grid; place-items: center; padding: 32px 20px; }
 
-.mensaje {
-  display: flex; flex-direction: column; justify-content: space-between; gap: 32px;
-  padding: 48px clamp(24px, 5vw, 72px);
-  background: #0a0a0a; color: #fff;
+.aurora { position: absolute; inset: 0; pointer-events: none; }
+.mancha { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .85; animation: flotar 16s ease-in-out infinite alternate; }
+.m1 { width: 560px; height: 560px; background: #f6b393; left: -140px; top: -160px; }
+.m2 { width: 520px; height: 520px; background: #f3cdbf; right: -100px; bottom: -180px; animation-delay: -5s; }
+.m3 { width: 340px; height: 340px; background: #ffd9a8; right: 24%; top: 6%; animation-delay: -10s; }
+@keyframes flotar { to { transform: translate(40px, 30px) scale(1.08); } }
+
+.fichas { position: absolute; inset: 0; pointer-events: none; }
+.ficha {
+  position: absolute; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; font-size: 13px;
+  background: rgb(255 255 255 / 55%); border: 1px solid rgb(255 255 255 / 70%);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 14px 34px rgb(120 60 30 / 10%);
+  strong { display: block; font-size: 14px; color: var(--sc-texto); }
+  small { color: var(--sc-texto-2); }
 }
-.marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; }
-.marca.movil { display: none; color: var(--sc-texto); margin-bottom: 24px; }
+.ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none;
+  .material-symbols-outlined { font-size: 20px; }
+  &.naranja { background: #fde3d8; color: #e04a17; } &.verde { background: #dff3e7; color: #1f8a4c; }
+  &.azul { background: #e6eefb; color: #2860b8; } &.ambar { background: #fff0d6; color: #b26a00; } }
+.f1 { left: 7%; top: 16%; transform: rotate(-4deg); }
+.f2 { left: 10%; bottom: 16%; transform: rotate(3deg); }
+.f3 { right: 7%; top: 20%; transform: rotate(4deg); }
+.f4 { right: 9%; bottom: 18%; transform: rotate(-3deg); }
 
-.lema h1 { font-size: clamp(30px, 3.4vw, 46px); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 28px; max-width: 14ch; }
-.lema ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 18px; }
-.lema li { display: flex; gap: 14px; color: rgb(255 255 255 / 72%); font-size: 15px; line-height: 1.45; }
-.lema li strong { display: block; color: #fff; }
-.lema li .material-symbols-outlined {
-  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
-  background: #1c1c1c; color: #ff7a4d; font-size: 18px;
+.centro { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 22px; width: 100%; }
+.tarjeta-vidrio {
+  width: 100%; max-width: 440px; padding: 36px 36px 26px; border-radius: 28px;
+  background: rgb(255 255 255 / 64%); border: 1px solid rgb(255 255 255 / 80%);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: 0 30px 70px rgb(120 60 30 / 16%), inset 0 1px 0 rgb(255 255 255 / 90%);
 }
+.marca { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.logo { width: 40px; height: 40px; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 18px rgb(224 74 23 / 30%); img { display: block; width: 100%; height: 100%; } }
+h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -.03em; line-height: 1.15; }
+.lead { margin: 0 0 22px; color: var(--sc-texto-2); font-size: 14px; line-height: 1.5; }
 
-.ejemplo {
-  max-width: 480px; padding: 16px 20px; border-radius: 14px; background: #1c1c1c; display: flex; flex-direction: column; gap: 8px;
-  div { display: flex; justify-content: space-between; gap: 12px; color: rgb(255 255 255 / 75%); font-size: 14px; }
-  strong { color: #fff; }
-  .alerta, .alerta strong { color: #ff8a5c; }
-}
-
-.formulario-ingreso { display: flex; flex-direction: column; justify-content: center; padding: 48px clamp(24px, 8vw, 140px); background: #fff; }
-.formulario-ingreso h2 { font-size: 28px; margin: 0 0 6px; }
-.formulario-ingreso .formulario { margin-top: 24px; max-width: 440px; }
-.formulario-ingreso > p, .formulario-ingreso h2 { max-width: 440px; }
-.sin-margen { margin: 0; }
-.clave-mfa { display: block; margin: 6px 0; font-size: 15px; word-break: break-all; }
+.formulario { display: flex; flex-direction: column; gap: 14px; }
+.campo label { font-weight: 600; font-size: 13px; }
+.con-icono { position: relative; display: flex; align-items: center; }
+.con-icono .icono { position: absolute; left: 14px; color: #9a918b; font-size: 20px; pointer-events: none; }
+.con-icono .entrada { height: 48px; padding-left: 44px; padding-right: 44px; border-radius: 12px; background: #fff; border-color: #e4dfdb;
+  transition: border-color .15s, box-shadow .15s;
+  &:focus { border-color: #e04a17; box-shadow: 0 0 0 4px rgb(224 74 23 / 14%); outline: none; } }
+.ojo { position: absolute; right: 6px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #8a817b; cursor: pointer;
+  &:hover { background: rgb(0 0 0 / 5%); } &:focus-visible { outline: 3px solid #f6b9a3; outline-offset: 1px; } }
 .codigo { font-size: 22px; letter-spacing: .3em; text-align: center; }
-.centrado { text-align: center; }
-.enlace { justify-self: start; padding: 0; border: 0; background: none; color: var(--sc-primario); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.clave-mfa { display: block; margin: 6px 0; font-size: 15px; word-break: break-all; }
 
-@media (max-width: 900px) {
-  .pantalla { grid-template-columns: 1fr; }
-  .mensaje { display: none; }
-  .marca.movil { display: flex; }
-  .formulario-ingreso { justify-content: flex-start; padding: 32px 20px; }
+.fila-opciones { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: -2px; font-size: 13px; }
+.recordar { display: flex; align-items: center; gap: 8px; color: var(--sc-texto-2); cursor: pointer;
+  input { accent-color: #e04a17; width: 16px; height: 16px; margin: 0; } }
+.enlace { padding: 0; border: 0; background: none; color: #e04a17; font: inherit; font-weight: 600; font-size: 13px; text-decoration: none; cursor: pointer;
+  &:hover { text-decoration: underline; } &:focus-visible { outline: 3px solid #f6b9a3; outline-offset: 2px; border-radius: 4px; } }
+.formulario > .enlace { align-self: center; }
+
+.boton-ingresar {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px; margin-top: 4px;
+  border: 0; border-radius: 12px; font: inherit; font-weight: 600; font-size: 15px; color: #fff; cursor: pointer;
+  background: linear-gradient(180deg, #f06a3c, #e04a17); box-shadow: 0 10px 24px rgb(224 74 23 / 32%), inset 0 1px 0 rgb(255 255 255 / 25%);
+  transition: transform .15s, box-shadow .15s;
+  .material-symbols-outlined { font-size: 20px; }
+  &:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 28px rgb(224 74 23 / 38%), inset 0 1px 0 rgb(255 255 255 / 25%); }
+  &:disabled { opacity: .7; cursor: progress; }
+  &:focus-visible { outline: 3px solid #f6b9a3; outline-offset: 2px; }
 }
+.pie-tarjeta { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 0; padding-top: 16px; border-top: 1px solid rgb(0 0 0 / 7%);
+  font-size: 12px; line-height: 1.5; color: var(--sc-texto-2);
+  .material-symbols-outlined { font-size: 16px; color: #1f8a4c; } }
+.proveedor { margin: 0; max-width: 440px; text-align: center; font-size: 13px; color: var(--sc-texto-2); }
+
+@media (max-width: 1100px) { .fichas { display: none; } }
+@media (max-width: 520px) {
+  .pantalla { place-items: start center; padding: 20px 14px; }
+  .tarjeta-vidrio { padding: 28px 22px 22px; border-radius: 22px; }
+  h1 { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .mancha { animation: none; } .boton-ingresar { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .tarjeta-vidrio, .ficha { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }

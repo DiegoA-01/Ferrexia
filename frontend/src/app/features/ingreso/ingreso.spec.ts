@@ -16,6 +16,7 @@ const sesionCompleta = {
 
 function configurar(): HttpTestingController {
   sessionStorage.clear();
+  localStorage.removeItem('sc.ingreso.correo');
   TestBed.configureTestingModule({
     providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()],
   });
@@ -155,5 +156,44 @@ describe('Recuperar contraseña', () => {
     c['cambiar']();
 
     expect(c['error']()).toContain('reglas');
+  });
+});
+
+describe('Ingreso: recordar el correo', () => {
+  let backend: HttpTestingController;
+
+  beforeEach(() => { backend = configurar(); });
+  afterEach(() => { backend.verify(); localStorage.removeItem('sc.ingreso.correo'); });
+
+  it('con "Recordar mi correo" guarda solo el correo y la próxima vez lo trae escrito', () => {
+    const f = TestBed.createComponent(Ingreso);
+    f.detectChanges();
+    const c = f.componentInstance as unknown as Record<string, any>;
+    expect(c['recordar']()).toBe(false);
+    c['recordar'].set(true);
+    c['form'].setValue({ correo: 'ana@x.co', password: 'Secreta123' });
+    c['ingresar']();
+    backend.expectOne('/api/auth/login').flush({ desafioMfa: 'd', mfaConfigurado: true });
+    expect(localStorage.getItem('sc.ingreso.correo')).toBe('ana@x.co');
+    expect(JSON.stringify(localStorage)).not.toContain('Secreta123');
+
+    const otra = TestBed.createComponent(Ingreso);
+    otra.detectChanges();
+    const o = otra.componentInstance as unknown as Record<string, any>;
+    expect(o['form'].controls.correo.value).toBe('ana@x.co');
+    expect(o['recordar']()).toBe(true);
+    expect((otra.nativeElement as HTMLElement).querySelector('.tarjeta-vidrio h1')?.textContent).toContain('Bienvenido de nuevo');
+  });
+
+  it('sin marcarlo, borra el correo que estaba recordado', () => {
+    localStorage.setItem('sc.ingreso.correo', 'viejo@x.co');
+    const f = TestBed.createComponent(Ingreso);
+    f.detectChanges();
+    const c = f.componentInstance as unknown as Record<string, any>;
+    c['recordar'].set(false);
+    c['form'].setValue({ correo: 'ana@x.co', password: 'Secreta123' });
+    c['ingresar']();
+    backend.expectOne('/api/auth/login').flush({ desafioMfa: 'd', mfaConfigurado: true });
+    expect(localStorage.getItem('sc.ingreso.correo')).toBeNull();
   });
 });
