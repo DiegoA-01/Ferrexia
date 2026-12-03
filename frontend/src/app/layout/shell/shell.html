@@ -1,14 +1,14 @@
-<div class="marco" [class.movil]="movil()" [class.con-riel]="modoRiel()" [class.panel-abierto]="modoRiel() && panelAbierto()">
+<div class="marco" [class.movil]="movil()" [class.con-riel]="modoRiel()" [class.panel-abierto]="modoRiel() && fijo()">
   @if (movil() && menuAbierto()) {
     <div class="velo" (click)="menuAbierto.set(false)" aria-hidden="true"></div>
   }
 
   <aside class="lateral" [class.riel]="modoRiel()" [class.abierto]="menuAbierto()" aria-label="Menú principal"
-         (mouseleave)="modoRiel() && soltarPanel()" (mouseenter)="modoRiel() && mantenerPanel()"
+         (mouseleave)="modoRiel() && soltarPanel()" (mouseenter)="modoRiel() && abrirPanel()"
          (focusout)="modoRiel() && alPerderFoco($event)">
     @if (modoRiel()) {
       <a class="riel-logo" routerLink="/app/inicio" aria-label="Supply-Core, ir al inicio"
-         aria-controls="panel-modulos" [attr.aria-expanded]="panelAbierto()"
+         aria-controls="panel-modulos" [attr.aria-expanded]="panelVisible()"
          (mouseenter)="abrirPanel()" (focus)="abrirPanel()">
         <img src="logo.svg" alt="" width="48" height="48">
       </a>
@@ -17,15 +17,13 @@
         @for (seccion of secciones(); track seccion.titulo) {
           @let nombre = seccion.titulo || 'Inicio';
           @if (categoriaBloqueada(seccion)) {
-            <span class="riel-item bloqueada" role="img" [attr.aria-label]="nombre + ': módulo no contratado en tu plan'"
-                  [matTooltip]="nombre + ' (módulo no contratado en tu plan)'" matTooltipPosition="right" tabindex="0">
+            <span class="riel-item bloqueada" role="img" [attr.aria-label]="nombre + ': módulo no contratado en tu plan'" tabindex="0">
               <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
               <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
             </span>
           } @else {
             <a class="riel-item" [class.activa]="categoriaActiva(seccion)" [routerLink]="destinoDe(seccion)"
-               [attr.aria-label]="nombre" [attr.aria-current]="categoriaActiva(seccion) ? 'page' : null"
-               [matTooltip]="nombre" matTooltipPosition="right">
+               [attr.aria-label]="nombre" [attr.aria-current]="categoriaActiva(seccion) ? 'page' : null">
               <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
               @if (contadorDe(seccion)) {
                 <span class="riel-insignia">{{ contadorDe(seccion) }}</span>
@@ -38,12 +36,11 @@
       <div class="riel-pie">
         @if (sesion.desdeGrupo()) {
           <button type="button" class="riel-item cambiar-empresa" (click)="sesion.volverAlGrupo()"
-                  aria-label="Cambiar de empresa" matTooltip="Cambiar de empresa" matTooltipPosition="right">
+                  aria-label="Cambiar de empresa">
             <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
           </button>
         }
-        <button type="button" class="riel-item salir" (click)="sesion.salir()" aria-label="Cerrar sesión"
-                matTooltip="Cerrar sesión" matTooltipPosition="right">
+        <button type="button" class="riel-item salir" (click)="sesion.salir()" aria-label="Cerrar sesión">
           <span class="material-symbols-outlined" aria-hidden="true">logout</span>
         </button>
       </div>
@@ -80,12 +77,19 @@
   </aside>
 
   @if (modoRiel()) {
-    <div id="panel-modulos" class="panel-modulos" [class.abierto]="panelAbierto()" role="region" aria-label="Todos los módulos"
+    <div id="panel-modulos" class="panel-modulos" [class.abierto]="panelVisible()" [class.fijo]="fijo()" role="region" aria-label="Todos los módulos"
          (mouseenter)="mantenerPanel()" (mouseleave)="soltarPanel()" (focusout)="alPerderFoco($event)">
-      <a class="pm-marca" routerLink="/app/inicio" (click)="cerrarPanel()">
-        <img src="logo.svg" alt="" width="32" height="32">
-        <span>Supply-Core</span>
-      </a>
+      <div class="pm-cabeza">
+        <a class="pm-marca" routerLink="/app/inicio" (click)="cerrarPanel()">
+          <img src="logo.svg" alt="" width="32" height="32">
+          <span>Supply-Core</span>
+        </a>
+        <button type="button" class="pm-fijar" [class.activo]="fijo()" (click)="alternarFijo()" [attr.aria-pressed]="fijo()"
+                [attr.aria-label]="fijo() ? 'Soltar el menú: se esconde al quitar el cursor' : 'Fijar el menú abierto'"
+                [matTooltip]="fijo() ? 'Soltar menú' : 'Dejar el menú fijo'" matTooltipPosition="right">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ fijo() ? 'left_panel_close' : 'left_panel_open' }}</span>
+        </button>
+      </div>
       <div class="pm-empresa">
         <strong>{{ sesion.empresa()?.razonSocial ?? 'Tu empresa' }}</strong>
       </div>

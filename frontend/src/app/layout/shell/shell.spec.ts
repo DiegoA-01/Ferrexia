@@ -199,8 +199,8 @@ describe('Marco de la empresa: campana y menú', () => {
       fixture.detectChanges();
     };
 
-    beforeEach(() => { localStorage.removeItem('sc.menu.riel'); localStorage.removeItem('sc.menu.abiertas'); });
-    afterEach(() => localStorage.removeItem('sc.menu.riel'));
+    beforeEach(() => { localStorage.removeItem('sc.menu.riel'); localStorage.removeItem('sc.menu.abiertas'); localStorage.removeItem('sc.menu.fijo'); });
+    afterEach(() => { localStorage.removeItem('sc.menu.riel'); localStorage.removeItem('sc.menu.fijo'); });
 
     it('por defecto es un riel con un ícono por categoría del rol, cada uno con aria-label', () => {
       crear(['ADMIN_SISTEMA']);
@@ -286,16 +286,55 @@ describe('Marco de la empresa: campana y menú', () => {
         expect(panel().querySelector('.opcion')?.textContent).toContain('Inicio');
       });
 
-      it('abierto, el panel corre y compacta el contenido (no es overlay); al cerrarse vuelve', () => {
+      it('pasar el cursor por cualquier parte del riel lo abre flotando sobre el contenido (no lo corre)', () => {
         crear(['CAJERO']);
         const marco = () => html().querySelector('.marco')!;
+        evento(html().querySelector('.lateral')!, 'mouseenter');
+        expect(panel().classList).toContain('abierto');
         expect(marco().classList).not.toContain('panel-abierto');
-        evento(logo(), 'mouseenter');
-        expect(marco().classList).toContain('panel-abierto');
         evento(html().querySelector('.lateral')!, 'mouseleave');
         vi.advanceTimersByTime(300);
         fixture.detectChanges();
+        expect(panel().classList).not.toContain('abierto');
+      });
+
+      it('el botón de fijar deja el panel abierto, corre el contenido y lo recuerda; al soltarlo se esconde al salir el cursor', async () => {
+        crear(['CAJERO']);
+        const marco = () => html().querySelector('.marco')!;
+        const fijar = () => panel().querySelector<HTMLButtonElement>('.pm-fijar')!;
+        evento(html().querySelector('.lateral')!, 'mouseenter');
+        expect(fijar().getAttribute('aria-pressed')).toBe('false');
+        fijar().click();
+        fixture.detectChanges();
+        expect(fijar().getAttribute('aria-pressed')).toBe('true');
+        expect(marco().classList).toContain('panel-abierto');
+        expect(localStorage.getItem('sc.menu.fijo')).toBe('1');
+
+        // fijo: no se cierra al salir el cursor, con Escape ni al navegar
+        evento(panel(), 'mouseleave');
+        vi.advanceTimersByTime(500);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await ir('/app/clientes');
+        fixture.detectChanges();
+        expect(panel().classList).toContain('abierto');
+
+        fijar().click();
+        fixture.detectChanges();
+        expect(localStorage.getItem('sc.menu.fijo')).toBeNull();
         expect(marco().classList).not.toContain('panel-abierto');
+        expect(panel().classList).toContain('abierto');   // el cursor sigue encima
+        evento(panel(), 'mouseleave');
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(panel().classList).not.toContain('abierto');
+      });
+
+      it('si el menú quedó fijo en una visita anterior, arranca abierto', () => {
+        localStorage.setItem('sc.menu.fijo', '1');
+        crear(['CAJERO']);
+        expect(panel().classList).toContain('abierto');
+        expect(html().querySelector('.marco')!.classList).toContain('panel-abierto');
+        expect(logo().getAttribute('aria-expanded')).toBe('true');
       });
 
       it('en el panel la categoría actual viene desplegada y las otras no; el clic despliega y pliega', async () => {
