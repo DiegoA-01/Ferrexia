@@ -102,6 +102,10 @@ describe('Reportes de ventas', () => {
     expect(texto()).toContain('200.000');
     expect(texto()).toContain('139.500');
     expect(texto()).toContain('107.000');
+    // compacta: solo los medios con ventas, en una columna (spec 023)
+    expect(texto()).toContain('Efectivo');
+    expect(texto()).not.toContain('Billetera');
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('table.turnos thead th').length).toBe(8);
     expect(texto()).not.toContain('PDF');
     c()['cajaId'].set(3);
     c()['consultar']();

@@ -51,6 +51,14 @@ export class ReportesVentas implements OnInit {
   protected readonly pestana = signal<Pestana>('ventas');
   protected readonly medios = MEDIOS;
   protected readonly ordenMedios = Object.keys(MEDIOS) as MedioPago[];
+
+  /**
+   * @param ventas ventas del turno por medio de pago (cifras del servidor)
+   * @return los medios que tuvieron ventas, en el orden de siempre (los que quedaron en cero no ocupan espacio)
+   */
+  protected mediosDe(ventas: Partial<Record<string, number>> | undefined): MedioPago[] {
+    return this.ordenMedios.filter(m => Number(ventas?.[m] ?? 0) !== 0);
+  }
   /** Ventas por turno (spec 023) y su filtro de caja. */
   protected readonly porTurno = signal<VentasTurnoReporte | null>(null);
   protected readonly cajas = signal<Caja[]>([]);
