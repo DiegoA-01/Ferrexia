@@ -83,6 +83,60 @@ describe('Proveedores', () => {
     backend.expectNone('/api/proveedores/9');
   });
 
+  describe('eliminar y restaurar (spec 046)', () => {
+    /** @param permisos permisos de la sesión; monta la pantalla y abre la ficha del proveedor 9 */
+    const conPermisos = (permisos: string[]) => {
+      montar(['ADMIN_COMPRAS']);
+      TestBed.inject(SesionService).permisos.set(new Set(permisos));
+      fixture.detectChanges();
+    };
+
+    it('"Eliminar" y la pastilla "Eliminados" solo salen con PROVEEDOR_GESTIONAR', () => {
+      conPermisos([]);
+      expect(texto()).not.toContain('Eliminar');
+      expect(texto()).not.toContain('Eliminados');
+      TestBed.inject(SesionService).permisos.set(new Set(['PROVEEDOR_GESTIONAR']));
+      fixture.detectChanges();
+      expect(texto()).toContain('Eliminar');
+      expect(texto()).toContain('Eliminados');
+    });
+
+    it('confirmar manda el DELETE y recarga; un 409 queda dentro de la ventana', () => {
+      conPermisos(['PROVEEDOR_GESTIONAR']);
+      c()['pedirEliminar'](proveedor());
+      fixture.detectChanges();
+      expect(texto()).toContain('¿Seguro deseas eliminar este proveedor?');
+      c()['confirmarEliminar']();
+      const rechazo = backend.expectOne('/api/proveedores/9');
+      expect(rechazo.request.method).toBe('DELETE');
+      rechazo.flush({ codigo: 'PROVEEDOR_CON_DOCUMENTOS_ABIERTOS', mensaje: 'Tiene la orden OC-0007 por recibir' }, { status: 409, statusText: 'Conflict' });
+      fixture.detectChanges();
+      expect(c()['porEliminar']()).not.toBeNull();
+      expect(texto()).toContain('Tiene la orden OC-0007 por recibir');
+
+      c()['confirmarEliminar']();
+      backend.expectOne('/api/proveedores/9').flush(null, { status: 204, statusText: 'No Content' });
+      backend.expectOne(r => r.url === '/api/proveedores').flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 });
+      expect(c()['porEliminar']()).toBeNull();
+    });
+
+    it('la pastilla Eliminados lista los eliminados con "Restaurar"', () => {
+      conPermisos(['PROVEEDOR_GESTIONAR']);
+      c()['filtrar']('ELIMINADOS');
+      const eliminado = proveedor({ id: 4, razonSocial: 'Viejo SAS', eliminadoEn: '2026-12-01T10:00:00', eliminadoPor: 'Ana' });
+      backend.expectOne(r => r.url === '/api/proveedores' && r.params.get('eliminados') === 'true')
+        .flush({ contenido: [eliminado], pagina: 0, tamano: 100, totalElementos: 1, totalPaginas: 1 });
+      fixture.detectChanges();
+      expect(texto()).toContain('Viejo SAS');
+      expect(texto()).toContain('Restaurar');
+
+      c()['restaurar'](eliminado);
+      const peticion = backend.expectOne('/api/proveedores/4/restaurar');
+      expect(peticion.request.method).toBe('POST');
+      peticion.flush({ codigo: 'NIT_EN_USO', mensaje: 'El NIT ya lo usa otro proveedor' }, { status: 409, statusText: 'Conflict' });
+    });
+  });
+
   it('el comprador consulta la ficha pero no ve los botones de cambio', () => {
     montar(['COMPRADOR']);
 

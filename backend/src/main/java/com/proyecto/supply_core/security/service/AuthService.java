@@ -40,6 +40,8 @@ public class AuthService {
     static final String CREDENCIALES_INVALIDAS = "Credenciales inválidas";
     /** Mensaje para cuenta desactivada (solo se muestra si la clave era correcta). */
     static final String CUENTA_INACTIVA = "Cuenta inactiva, contacte al administrador";
+    /** Mensaje al intentar entrar con un proveedor eliminado (spec 046). */
+    static final String MENSAJE_PROVEEDOR_ELIMINADO = "Su cuenta de proveedor fue eliminada, contacte al área de compras";
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
@@ -290,12 +292,13 @@ public class AuthService {
         accesoEmpresa.exigirPuedeEntrar(usuario.getEmpresaId());
         // Usuario de proveedor: manda el estado del proveedor (aunque alguien reactive el usuario a mano)
         if (usuario.getProveedorId() != null) {
-            EstadoProveedor estado = proveedorRepository.findById(usuario.getProveedorId())
-                    .map(Proveedor::getEstado).orElse(EstadoProveedor.RECHAZADO);
-            if (estado != EstadoProveedor.HABILITADO) {
+            Proveedor proveedor = proveedorRepository.findById(usuario.getProveedorId()).orElse(null);
+            if (proveedor == null || !proveedor.puedeOperar()) {
+                EstadoProveedor estado = proveedor == null ? EstadoProveedor.RECHAZADO : proveedor.getEstado();
+                boolean eliminado = proveedor != null && proveedor.estaEliminado();
                 auditoriaService.fallo(usuario.getId(), AccionAuditoria.LOGIN, EntidadAuditada.USUARIO,
-                        usuario.getId(), "correo=" + correo + "; motivo=proveedor " + estado);
-                throw new NoAutenticadoException(mensajeProveedor(estado));
+                        usuario.getId(), "correo=" + correo + "; motivo=proveedor " + (eliminado ? "ELIMINADO" : estado));
+                throw new NoAutenticadoException(eliminado ? MENSAJE_PROVEEDOR_ELIMINADO : mensajeProveedor(estado));
             }
         }
         if (!usuario.isActivo()) {

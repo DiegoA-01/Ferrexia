@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
+import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.empresa.entity.Sede;
 import com.proyecto.supply_core.empresa.repository.SedeRepository;
@@ -81,10 +82,15 @@ public class ProductoSedeService {
      * @param req        límites
      * @return el producto en esa sede
      * @throws NoEncontradoException si el producto o la sede no son de la empresa
+     * @throws NegocioException      {@code PRODUCTO_ELIMINADO} si el producto está eliminado
      */
     @Transactional
     public ProductoSedeResponse guardar(Long productoId, Long sedeId, ProductoSedeRequest req) {
         Producto producto = producto(productoId);
+        if (producto.estaEliminado()) {
+            throw new NegocioException("PRODUCTO_ELIMINADO", "El producto " + producto.getCodigo()
+                    + " está eliminado: restáuralo para volver a usarlo");
+        }
         Sede sede = sedeRepository.findById(sedeId)
                 .orElseThrow(() -> new NoEncontradoException("Sede no encontrada"));
         ProductoSede ps = productoSedeRepository.deProductoEnSede(productoId, sedeId).orElseGet(() -> {

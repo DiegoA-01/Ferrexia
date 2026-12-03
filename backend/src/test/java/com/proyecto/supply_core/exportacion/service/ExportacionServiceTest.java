@@ -109,7 +109,7 @@ class ExportacionServiceTest {
         when(centros.listar(null)).thenReturn(List.of(new CentroCostoResponse(2L, "CC-02", "Obras", true)));
         when(proveedores.obtener(11L)).thenReturn(new ProveedorResponse(11L, "Eléctricos del Norte", "901555444-1",
                 "ventas@norte.com", "3001234567", "Cra 7 # 12-30", null, EstadoProveedor.HABILITADO, null, List.of(),
-                null, null));
+                null, null, null, null));
     }
 
     @AfterEach

@@ -120,7 +120,8 @@ public class OrdenCompraService {
      *
      * @param req adjudicación, bodega y entrega
      * @return orden EMITIDA
-     * @throws NegocioException si la adjudicación no está aprobada, ya tiene orden vigente o la bodega está inactiva
+     * @throws NegocioException si la adjudicación no está aprobada, ya tiene orden vigente, la bodega está inactiva o
+     *                          el proveedor no puede operar ({@code PROVEEDOR_NO_HABILITADO})
      */
     @Transactional
     public OrdenResponse emitir(EmitirOrdenRequest req) {
@@ -136,6 +137,11 @@ public class OrdenCompraService {
             throw new NegocioException("ORDEN_EXISTENTE", "La adjudicación ya tiene una orden vigente");
         }
         OrdenCompra o = new OrdenCompra();
+        if (!adj.getCotizacion().getProveedor().puedeOperar()) {
+            throw new NegocioException("PROVEEDOR_NO_HABILITADO", "El proveedor "
+                    + adj.getCotizacion().getProveedor().getRazonSocial() + " está "
+                    + adj.getCotizacion().getProveedor().estadoParaMensaje());
+        }
         o.setAdjudicacionId(adj.getId());
         o.setProveedor(adj.getCotizacion().getProveedor());
         o.setBodegaDestino(bodegaActiva(req.bodegaDestinoId()));

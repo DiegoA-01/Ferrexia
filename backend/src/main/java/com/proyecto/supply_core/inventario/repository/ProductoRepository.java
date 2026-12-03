@@ -16,30 +16,34 @@ import com.proyecto.supply_core.inventario.entity.Producto;
 public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     /**
-     * Indica si el código ya está registrado.
+     * Indica si el código ya lo usa un producto que no esté eliminado (spec 046).
      *
      * @param codigo código en mayúsculas
      * @return {@code true} si existe
      */
-    boolean existsByCodigoIgnoreCase(String codigo);
+    @Query("select count(p) > 0 from Producto p where lower(p.codigo) = lower(:codigo) and p.eliminadoEn is null")
+    boolean existsByCodigoIgnoreCase(@Param("codigo") String codigo);
 
     /**
-     * Busca un producto por código sin distinguir mayúsculas, con categoría y unidad (carga masiva).
+     * Busca un producto no eliminado por código sin distinguir mayúsculas (carga masiva, spec 046).
      *
      * @param codigo código del producto
      * @return producto, si existe
      */
     @EntityGraph(attributePaths = { "categoria", "unidadMedida" })
-    Optional<Producto> findByCodigoIgnoreCase(String codigo);
+    @Query("select p from Producto p where lower(p.codigo) = lower(:codigo) and p.eliminadoEn is null")
+    Optional<Producto> findByCodigoIgnoreCase(@Param("codigo") String codigo);
 
     /**
-     * Indica si otro producto usa el código (ediciones).
+     * Indica si otro producto no eliminado usa el código (ediciones, spec 046).
      *
      * @param codigo código en mayúsculas
      * @param id     producto que se está editando
      * @return {@code true} si otro lo tiene
      */
-    boolean existsByCodigoIgnoreCaseAndIdNot(String codigo, Long id);
+    @Query("select count(p) > 0 from Producto p where lower(p.codigo) = lower(:codigo) and p.id <> :id "
+            + "and p.eliminadoEn is null")
+    boolean existsByCodigoIgnoreCaseAndIdNot(@Param("codigo") String codigo, @Param("id") Long id);
 
     /**
      * Busca por id trayendo categoría y unidad.
@@ -68,6 +72,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
      * @param agrupadores {@code false} deja fuera los productos generales que agrupan variantes (spec 028) y los servicios
      *                    (spec 032): lo que se compra o se mueve
      * @param bajoMinimo  {@code true} deja solo los activos cuyo stock total está por debajo del mínimo (spec 043)
+     * @param eliminados  {@code false} deja fuera los eliminados; {@code true} lista solo los eliminados (spec 046)
      * @param pageable    página y orden
      * @return página de productos
      */
@@ -79,6 +84,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
                                   or lower(p.codigoBarras) like lower(concat('%', :texto, '%')))
               and (:categoriaId is null or p.categoria.id = :categoriaId)
               and (:activo is null or p.activo = :activo)
+              and ((:eliminados = true and p.eliminadoEn is not null) or (:eliminados = false and p.eliminadoEn is null))
               and (:agrupadores is null or :agrupadores = true or (p.esAgrupador = false and p.esServicio = false))
               and (:bajoMinimo is null or :bajoMinimo = false
                    or (p.activo = true and p.stockMinimo > (select coalesce(sum(s.cantidad), 0) from StockProductoBodega s
@@ -89,7 +95,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             """)
     Page<Producto> buscar(@Param("texto") String texto, @Param("categoriaId") Long categoriaId,
             @Param("activo") Boolean activo, @Param("agrupadores") Boolean agrupadores,
-            @Param("bajoMinimo") Boolean bajoMinimo, Pageable pageable);
+            @Param("bajoMinimo") Boolean bajoMinimo, @Param("eliminados") boolean eliminados, Pageable pageable);
 
     /**
      * Códigos de la empresa que empiezan por un prefijo y un guion (para armar el consecutivo, spec 043, D26).
@@ -119,29 +125,52 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     long countByCategoriaIdAndActivoTrue(Long categoriaId);
 
     /**
-     * Variantes de un producto general (spec 028), activas e inactivas.
+     * Variantes de un producto general (spec 028), activas e inactivas, sin las eliminadas (spec 046).
      *
      * @param agrupadorId producto general
      * @return variantes por código, con categoría y unidad
      */
     @EntityGraph(attributePaths = { "categoria", "unidadMedida" })
-    List<Producto> findByAgrupadorIdOrderByCodigo(Long agrupadorId);
+    @Query("select p from Producto p where p.agrupador.id = :agrupadorId and p.eliminadoEn is null order by p.codigo")
+    List<Producto> findByAgrupadorIdOrderByCodigo(@Param("agrupadorId") Long agrupadorId);
 
     /**
-     * Indica si algún producto de la empresa usa el código de barras (spec 028).
+     * Variantes eliminadas de un producto general (spec 046), para restaurarlas junto con él.
+     *
+     * @param agrupadorId producto general
+     * @return variantes eliminadas por código
+     */
+    @EntityGraph(attributePaths = { "categoria", "unidadMedida" })
+    @Query("select p from Producto p where p.agrupador.id = :agrupadorId and p.eliminadoEn is not null order by p.codigo")
+    List<Producto> findEliminadasByAgrupadorId(@Param("agrupadorId") Long agrupadorId);
+
+    /**
+     * Indica si otro producto vigente (no eliminado) usa el código de barras (restaurar, spec 046).
+     *
+     * @param codigoBarras código de barras
+     * @param id           producto que se restaura
+     * @return {@code true} si otro lo tiene
+     */
+    @Query("select count(p) > 0 from Producto p where p.codigoBarras = :codigoBarras and p.id <> :id and p.eliminadoEn is null")
+    boolean existsByCodigoBarrasAndIdNot(@Param("codigoBarras") String codigoBarras, @Param("id") Long id);
+
+    /**
+     * Indica si algún producto no eliminado de la empresa usa el código de barras (spec 028, spec 046).
      *
      * @param codigoBarras código de barras
      * @return {@code true} si ya está en uso
      */
-    boolean existsByCodigoBarras(String codigoBarras);
+    @Query("select count(p) > 0 from Producto p where p.codigoBarras = :codigoBarras and p.eliminadoEn is null")
+    boolean existsByCodigoBarras(@Param("codigoBarras") String codigoBarras);
 
     /**
-     * Busca un producto de la empresa por su código de barras (emparejar traslados entre empresas, spec 035).
+     * Busca un producto no eliminado de la empresa por su código de barras (traslados entre empresas, spec 035 y 046).
      *
      * @param codigoBarras código de barras
      * @return producto, si existe
      */
-    Optional<Producto> findFirstByCodigoBarras(String codigoBarras);
+    @Query("select p from Producto p where p.codigoBarras = :codigoBarras and p.eliminadoEn is null")
+    Optional<Producto> findFirstByCodigoBarras(@Param("codigoBarras") String codigoBarras);
 
     /**
      * Productos activos cuyo stock total (todas las bodegas) es menor que su stock mínimo.

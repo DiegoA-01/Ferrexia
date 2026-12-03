@@ -90,12 +90,44 @@ public class Proveedor {
     @Column(name = "creado_en", nullable = false, updatable = false)
     private LocalDateTime creadoEn;
 
+    /** Cuándo se eliminó (borrado lógico, spec 046); {@code null} si está vigente. Libera su NIT. */
+    @Column(name = "eliminado_en")
+    private LocalDateTime eliminadoEn;
+
+    /** Quien lo eliminó (spec 046); {@code null} si está vigente. */
+    @jakarta.persistence.ManyToOne(fetch = jakarta.persistence.FetchType.LAZY)
+    @JoinColumn(name = "eliminado_por")
+    private com.proyecto.supply_core.usuario.entity.Usuario eliminadoPor;
+
     /** Categorías que el proveedor puede cotizar (UC-06: solo se invitan proveedores habilitados en la categoría). */
     @ManyToMany
     @JoinTable(name = "proveedor_categoria",
             joinColumns = @JoinColumn(name = "proveedor_id"),
             inverseJoinColumns = @JoinColumn(name = "categoria_producto_id"))
     private Set<CategoriaProducto> categorias = new HashSet<>();
+
+    /**
+     * @return {@code true} si el proveedor fue eliminado (borrado lógico, spec 046)
+     */
+    public boolean estaEliminado() {
+        return eliminadoEn != null;
+    }
+
+    /**
+     * Un proveedor solo opera (se invita, se le compra, entra al portal) si está habilitado y no eliminado.
+     *
+     * @return {@code true} si está HABILITADO y vigente
+     */
+    public boolean puedeOperar() {
+        return estado == EstadoProveedor.HABILITADO && eliminadoEn == null;
+    }
+
+    /**
+     * @return {@code "ELIMINADO"} si fue eliminado; si no, el nombre del estado (para mensajes de error)
+     */
+    public String estadoParaMensaje() {
+        return estaEliminado() ? "ELIMINADO" : String.valueOf(estado);
+    }
 
     /** Fija la fecha de creación al insertar. */
     @PrePersist

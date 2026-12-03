@@ -32,7 +32,7 @@ public interface CatalogoItemRepository extends JpaRepository<CatalogoItem, Long
      */
     @Query(value = """
             select c from CatalogoItem c join fetch c.proveedor left join fetch c.producto
-            where c.activo = true
+            where c.activo = true and c.proveedor.eliminadoEn is null
               and (:proveedorId is null or c.proveedor.id = :proveedorId)
               and (:estado is null or c.estadoEquivalencia = :estado)
               and (:texto is null or lower(c.descripcion) like lower(concat('%', :texto, '%'))
@@ -40,7 +40,7 @@ public interface CatalogoItemRepository extends JpaRepository<CatalogoItem, Long
                    or lower(c.marca) like lower(concat('%', :texto, '%')))
             """, countQuery = """
             select count(c) from CatalogoItem c
-            where c.activo = true
+            where c.activo = true and c.proveedor.eliminadoEn is null
               and (:proveedorId is null or c.proveedor.id = :proveedorId)
               and (:estado is null or c.estadoEquivalencia = :estado)
               and (:texto is null or lower(c.descripcion) like lower(concat('%', :texto, '%'))
@@ -56,7 +56,8 @@ public interface CatalogoItemRepository extends JpaRepository<CatalogoItem, Long
     @Query("""
             select c from CatalogoItem c join fetch c.proveedor join fetch c.producto p
               join fetch p.unidadMedida left join fetch p.tarifaImpuesto
-            where c.activo = true and c.estadoEquivalencia = com.proyecto.supply_core.catalogoproveedor.enums.EstadoEquivalencia.CONFIRMADA
+            where c.activo = true and c.proveedor.eliminadoEn is null and p.eliminadoEn is null
+              and c.estadoEquivalencia = com.proyecto.supply_core.catalogoproveedor.enums.EstadoEquivalencia.CONFIRMADA
             """)
     List<CatalogoItem> confirmados();
 
@@ -66,7 +67,7 @@ public interface CatalogoItemRepository extends JpaRepository<CatalogoItem, Long
      */
     @Query("""
             select c from CatalogoItem c join fetch c.proveedor
-            where c.activo = true and c.producto.id = :productoId
+            where c.activo = true and c.proveedor.eliminadoEn is null and c.producto.id = :productoId
               and c.estadoEquivalencia = com.proyecto.supply_core.catalogoproveedor.enums.EstadoEquivalencia.CONFIRMADA
             order by c.precio
             """)

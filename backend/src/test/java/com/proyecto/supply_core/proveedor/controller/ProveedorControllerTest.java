@@ -52,7 +52,7 @@ class ProveedorControllerTest extends WebTestBase {
 
     private final ProveedorResponse tech = new ProveedorResponse(40L, "Tech SAS", "900123456-7", "ventas@tech.com",
             null, null, null, EstadoProveedor.HABILITADO, null, List.of(new CategoriaResponse(1L, "Tecnología", true)),
-            null, null);
+            null, null, null, null);
 
     @BeforeEach
     void categoriaUnoActiva() {

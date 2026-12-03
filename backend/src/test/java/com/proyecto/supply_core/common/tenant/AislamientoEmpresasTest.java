@@ -7119,4 +7119,228 @@ class AislamientoEmpresasTest {
             jdbc.update("UPDATE empresa SET meta_ventas_dia = NULL WHERE id IN (?, ?)", empresaA, empresaB);
         }
     }
+
+    // ------------------------------------------------------------------ eliminar sin perder historial (spec 046)
+
+    @Autowired private com.proyecto.supply_core.common.service.DocumentosAbiertosService documentosAbiertos;
+
+    /** Crea un producto vigente de la empresa con ese código (sin stock ni documentos). */
+    private Long productoNuevo(Long empresa, Long categoria, String codigo) {
+        return EmpresaContexto.como(empresa, () -> {
+            Producto p = new Producto();
+            p.setCodigo(codigo);
+            p.setNombre("Producto " + codigo);
+            p.setCategoria(categorias.findById(categoria).orElseThrow());
+            p.setUnidadMedida(unidades.findAll().get(0));
+            return productos.save(p).getId();
+        });
+    }
+
+    /** Crea un proveedor habilitado y vigente de la empresa con ese NIT. */
+    private Long proveedorNuevo(Long empresa, String nit) {
+        return EmpresaContexto.como(empresa, () -> {
+            Proveedor p = new Proveedor();
+            p.setRazonSocial("Proveedor " + nit);
+            p.setNit(nit);
+            p.setEstado(com.proyecto.supply_core.proveedor.enums.EstadoProveedor.HABILITADO);
+            return proveedores.save(p).getId();
+        });
+    }
+
+    /** Borra a mano una orden sembrada (apagando las llaves foráneas solo mientras tanto). */
+    private void borrarOrdenSembrada(Long ordenId) {
+        jdbc.update("SET FOREIGN_KEY_CHECKS=0");
+        jdbc.update("DELETE FROM orden_compra_linea WHERE orden_compra_id = ?", ordenId);
+        jdbc.update("DELETE FROM orden_compra WHERE id = ?", ordenId);
+        jdbc.update("SET FOREIGN_KEY_CHECKS=1");
+    }
+
+    /** Spec 046: A no elimina ni restaura productos ni proveedores de B (404) y B queda intacto. */
+    @Test
+    void unaEmpresaNoEliminaNiRestauraProductosNiProveedoresDeLaOtra() throws Exception {
+        Long prodB = productoNuevo(empresaB, categoriaB, "DEL-FUGA-B");
+        Long provB = proveedorNuevo(empresaB, "811000001");
+        Long prodBEliminado = productoNuevo(empresaB, categoriaB, "DEL-FUGA-B2");
+        Long provBEliminado = proveedorNuevo(empresaB, "811000002");
+        jdbc.update("UPDATE producto SET eliminado_en = NOW(), activo = 0 WHERE id = ?", prodBEliminado);
+        jdbc.update("UPDATE proveedor SET eliminado_en = NOW() WHERE id = ?", provBEliminado);
+        String comprasA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        try {
+            mvc.perform(delete("/api/productos/" + prodB).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/productos/" + prodBEliminado + "/restaurar").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isNotFound());
+            mvc.perform(delete("/api/proveedores/" + provB).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/proveedores/" + provBEliminado + "/restaurar").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isNotFound());
+            assertNull(jdbc.queryForObject("SELECT eliminado_en FROM producto WHERE id = ?", java.sql.Timestamp.class, prodB));
+            assertNull(jdbc.queryForObject("SELECT eliminado_en FROM proveedor WHERE id = ?", java.sql.Timestamp.class, provB));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM producto WHERE id = ? AND eliminado_en IS NOT NULL",
+                    Integer.class, prodBEliminado));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM proveedor WHERE id = ? AND eliminado_en IS NOT NULL",
+                    Integer.class, provBEliminado));
+            // y el panel de eliminados de A no ve los de B
+            mvc.perform(get("/api/productos?eliminados=true").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(0));
+            mvc.perform(get("/api/proveedores?eliminados=true").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(0));
+        } finally {
+            jdbc.update("DELETE FROM producto WHERE codigo LIKE 'DEL-FUGA-%'");
+            jdbc.update("DELETE FROM proveedor WHERE nit IN ('811000001', '811000002')");
+        }
+    }
+
+    /**
+     * Spec 046: la revisión de documentos abiertos corre sus consultas de verdad (una por tipo) y solo mira la empresa
+     * de la sesión: lo de B no frena eliminar nada de A.
+     */
+    @Test
+    void losDocumentosAbiertosSeBuscanSoloEnLaEmpresaDeLaSesion() {
+        // la orden DESPACHADA de la siembra está por recibir
+        assertTrue(EmpresaContexto.como(empresaA, () -> documentosAbiertos.deProductos(List.of(productoA)))
+                .contains("Orden OC-FUGA-A"));
+        assertTrue(EmpresaContexto.como(empresaA, () -> documentosAbiertos.deProveedor(proveedorA))
+                .contains("Orden OC-FUGA-A"));
+        // desde A no se ven los documentos de B, aunque se pregunte por sus ids
+        assertTrue(EmpresaContexto.como(empresaA, () -> documentosAbiertos.deProductos(List.of(productoB))).isEmpty());
+        assertTrue(EmpresaContexto.como(empresaA, () -> documentosAbiertos.deProveedor(proveedorB)).isEmpty());
+    }
+
+    /**
+     * Spec 046: con un documento abierto no se elimina (409 con el consecutivo); ya cerrado se elimina, el historial
+     * sigue mostrando el producto, el código queda libre y restaurar el viejo choca con el nuevo.
+     */
+    @Test
+    void eliminarUnProductoConservaElHistorialYLiberaSuCodigo() throws Exception {
+        Long prod = productoNuevo(empresaA, categoriaA, "DEL-HIST-1");
+        Long[] orden = sembrarOrden(empresaA, proveedorA, bodegaA, prod, "OC-HIST-1");
+        String comprasA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        Long unidad = jdbc.queryForObject("SELECT unidad_medida_id FROM producto WHERE id = ?", Long.class, prod);
+        try {
+            mvc.perform(delete("/api/productos/" + prod).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("PRODUCTO_CON_DOCUMENTOS_ABIERTOS"))
+                    .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("OC-HIST-1")));
+            assertNull(jdbc.queryForObject("SELECT eliminado_en FROM producto WHERE id = ?", java.sql.Timestamp.class, prod));
+
+            jdbc.update("UPDATE orden_compra SET estado = 'CERRADA' WHERE id = ?", orden[0]);
+            mvc.perform(delete("/api/productos/" + prod).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(false))
+                    .andExpect(jsonPath("$.eliminadoEn").exists()).andExpect(jsonPath("$.eliminadoPor").value("Admin a@x.com"));
+            mvc.perform(delete("/api/productos/" + prod).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("PRODUCTO_YA_ELIMINADO"));
+            mvc.perform(patch("/api/productos/" + prod + "/activar").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("PRODUCTO_ELIMINADO"));
+
+            // el historial lo sigue mostrando con su código y nombre
+            mvc.perform(get("/api/ordenes/" + orden[0]).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.lineas[0].productoCodigo").value("DEL-HIST-1"))
+                    .andExpect(jsonPath("$.lineas[0].productoNombre").value("Producto DEL-HIST-1"));
+            // la fila sigue y deja libre su código; no sale en las listas normales sino en el panel de eliminados
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM producto WHERE id = ? AND codigo_vigente IS NULL",
+                    Integer.class, prod));
+            mvc.perform(get("/api/productos?texto=DEL-HIST-1").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(0));
+            mvc.perform(get("/api/productos?texto=DEL-HIST-1&eliminados=true").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(1));
+
+            // el mismo código se puede usar de nuevo; entonces el viejo no se restaura
+            mvc.perform(post("/api/productos").header(HttpHeaders.AUTHORIZATION, comprasA).contentType(json)
+                            .content("{\"codigo\":\"DEL-HIST-1\",\"nombre\":\"Nuevo\",\"categoriaId\":%d,\"unidadMedidaId\":%d,\"stockMinimo\":0}"
+                                    .formatted(categoriaA, unidad)))
+                    .andExpect(status().isCreated());
+            mvc.perform(post("/api/productos/" + prod + "/restaurar").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CODIGO_EN_USO"));
+            // libre el código, restaura
+            jdbc.update("DELETE FROM producto WHERE codigo = 'DEL-HIST-1' AND eliminado_en IS NULL");
+            mvc.perform(post("/api/productos/" + prod + "/restaurar").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(true))
+                    .andExpect(jsonPath("$.eliminadoEn").doesNotExist());
+        } finally {
+            borrarOrdenSembrada(orden[0]);
+            jdbc.update("DELETE FROM producto WHERE codigo = 'DEL-HIST-1'");
+        }
+    }
+
+    /** Spec 046: con stock no se elimina un producto, y el mensaje pide ajustar el inventario. */
+    @Test
+    void unProductoConStockNoSeElimina() throws Exception {
+        Long prod = productoNuevo(empresaA, categoriaA, "DEL-STOCK-1");
+        jdbc.update("INSERT INTO stock_producto_bodega (empresa_id, producto_id, bodega_id, cantidad) VALUES (?, ?, ?, 5)",
+                empresaA, prod, bodegaA);
+        String comprasA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        try {
+            mvc.perform(delete("/api/productos/" + prod).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("PRODUCTO_CON_STOCK"));
+            assertNull(jdbc.queryForObject("SELECT eliminado_en FROM producto WHERE id = ?", java.sql.Timestamp.class, prod));
+        } finally {
+            jdbc.update("DELETE FROM stock_producto_bodega WHERE producto_id = ?", prod);
+            jdbc.update("DELETE FROM producto WHERE id = ?", prod);
+        }
+    }
+
+    /**
+     * Spec 046: un proveedor con orden por recibir no se elimina; sin documentos abiertos sí, deja libre el NIT, su
+     * historial sigue y restaurar choca si otro tomó el NIT.
+     */
+    @Test
+    void eliminarUnProveedorConservaSuHistorialYLiberaSuNit() throws Exception {
+        Long prov = proveedorNuevo(empresaA, "822000001");
+        Long[] orden = sembrarOrden(empresaA, prov, bodegaA, productoA, "OC-HIST-P");
+        String comprasA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        try {
+            mvc.perform(delete("/api/proveedores/" + prov).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.codigo").value("PROVEEDOR_CON_DOCUMENTOS_ABIERTOS"))
+                    .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("OC-HIST-P")));
+
+            jdbc.update("UPDATE orden_compra SET estado = 'CERRADA' WHERE id = ?", orden[0]);
+            mvc.perform(delete("/api/proveedores/" + prov).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.eliminadoEn").exists())
+                    .andExpect(jsonPath("$.estado").value("HABILITADO"));
+            mvc.perform(delete("/api/proveedores/" + prov).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("PROVEEDOR_YA_ELIMINADO"));
+
+            // el historial lo sigue mostrando
+            mvc.perform(get("/api/ordenes/" + orden[0]).header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.proveedorRazonSocial").value("Proveedor 822000001"));
+            // fuera de la lista normal y en la de eliminados
+            mvc.perform(get("/api/proveedores?texto=822000001").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(0));
+            mvc.perform(get("/api/proveedores?texto=822000001&eliminados=true").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(1));
+            // el NIT queda libre y el viejo no se restaura mientras el nuevo exista
+            mvc.perform(post("/api/proveedores").header(HttpHeaders.AUTHORIZATION, comprasA).contentType(json)
+                            .content("{\"razonSocial\":\"Nuevo con el mismo NIT\",\"nit\":\"822000001\"}"))
+                    .andExpect(status().isCreated());
+            mvc.perform(post("/api/proveedores/" + prov + "/restaurar").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_EN_USO"));
+            jdbc.update("DELETE FROM proveedor WHERE nit = '822000001' AND eliminado_en IS NULL");
+            mvc.perform(post("/api/proveedores/" + prov + "/restaurar").header(HttpHeaders.AUTHORIZATION, comprasA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.eliminadoEn").doesNotExist());
+        } finally {
+            borrarOrdenSembrada(orden[0]);
+            jdbc.update("DELETE FROM proveedor WHERE nit = '822000001'");
+        }
+    }
+
+    /** Spec 046: un proveedor eliminado no opera y no se ofrece para elegir ni invitar. */
+    @Test
+    void unProveedorEliminadoNoOperaNiSeOfrece() {
+        Long prov = proveedorNuevo(empresaA, "833000001");
+        try {
+            jdbc.update("UPDATE proveedor SET eliminado_en = NOW() WHERE id = ?", prov);
+            assertFalse(EmpresaContexto.como(empresaA, () -> proveedores.findById(prov)).orElseThrow().puedeOperar());
+            assertTrue(EmpresaContexto.como(empresaA, () -> proveedores
+                    .findByEstadoOrderByRazonSocialAsc(com.proyecto.supply_core.proveedor.enums.EstadoProveedor.HABILITADO))
+                    .stream().noneMatch(p -> p.getId().equals(prov)));
+            assertTrue(EmpresaContexto.como(empresaA, () -> proveedores.findHabilitadosPorCategoria(categoriaA))
+                    .stream().noneMatch(p -> p.getId().equals(prov)));
+            assertFalse(EmpresaContexto.como(empresaA, () -> proveedores.existsByNitIgnoreCase("833000001")));
+        } finally {
+            jdbc.update("DELETE FROM proveedor WHERE id = ?", prov);
+        }
+    }
 }

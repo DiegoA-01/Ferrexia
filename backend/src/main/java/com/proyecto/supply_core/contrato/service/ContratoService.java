@@ -45,7 +45,6 @@ import com.proyecto.supply_core.contrato.repository.ContratoRepository;
 import com.proyecto.supply_core.inventario.entity.Producto;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.proveedor.entity.Proveedor;
-import com.proyecto.supply_core.proveedor.enums.EstadoProveedor;
 import com.proyecto.supply_core.proveedor.repository.ProveedorRepository;
 import com.proyecto.supply_core.security.context.SesionActual;
 
@@ -112,9 +111,9 @@ public class ContratoService {
         LocalDate hoy = LocalDate.now();
         Proveedor proveedor = proveedorRepository.findById(req.proveedorId())
                 .orElseThrow(() -> new NoEncontradoException("Proveedor", req.proveedorId()));
-        if (proveedor.getEstado() != EstadoProveedor.HABILITADO) {
+        if (!proveedor.puedeOperar()) {
             throw new NegocioException("PROVEEDOR_NO_HABILITADO", "El proveedor " + proveedor.getRazonSocial()
-                    + " está " + proveedor.getEstado() + "; solo se firman contratos con proveedores HABILITADOS");
+                    + " está " + proveedor.estadoParaMensaje() + "; solo se firman contratos con proveedores HABILITADOS");
         }
         String numero = req.numero().trim().toUpperCase(Locale.ROOT);
         if (contratoRepository.existsByNumeroIgnoreCase(numero)) {

@@ -23,6 +23,7 @@ import com.proyecto.supply_core.common.dto.PageResponse;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
+import com.proyecto.supply_core.common.service.DocumentosAbiertosService;
 import com.proyecto.supply_core.common.util.Ordenamiento;
 import com.proyecto.supply_core.inventario.dto.ProductoPlazoRequest;
 import com.proyecto.supply_core.inventario.dto.ProductoRequest;
@@ -33,6 +34,8 @@ import com.proyecto.supply_core.inventario.repository.MovimientoInventarioReposi
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository.TotalPorProducto;
+import com.proyecto.supply_core.security.context.SesionActual;
+import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 
 /**
  * UC-02 Gestionar catálogo de productos. Código único; desactivar impide usarlo en nuevas
@@ -54,6 +57,10 @@ public class ProductoService {
     private final com.proyecto.supply_core.venta.repository.TarifaImpuestoRepository tarifaRepository;
     /** Proveedor del costo de referencia (spec 026); {@code null} en pruebas que no lo usan. */
     private final com.proyecto.supply_core.proveedor.repository.ProveedorRepository proveedorRepository;
+    /** Revisa documentos abiertos antes de eliminar (spec 046); {@code null} en pruebas que no lo usan. */
+    private final DocumentosAbiertosService documentosAbiertos;
+    /** Para guardar quién elimina (spec 046); {@code null} en pruebas que no lo usan. */
+    private final UsuarioRepository usuarioRepository;
 
     /**
      * @param productoRepository   acceso a productos
@@ -97,12 +104,36 @@ public class ProductoService {
      * @param tarifaRepository     impuestos de venta de la empresa
      * @param proveedorRepository  proveedor del costo de referencia (spec 026)
      */
-    @org.springframework.beans.factory.annotation.Autowired
     public ProductoService(ProductoRepository productoRepository, CategoriaProductoRepository categoriaRepository,
             UnidadMedidaRepository unidadRepository, StockProductoBodegaRepository stockRepository,
             MovimientoInventarioRepository movimientoRepository, AuditoriaService auditoriaService,
             com.proyecto.supply_core.venta.repository.TarifaImpuestoRepository tarifaRepository,
             com.proyecto.supply_core.proveedor.repository.ProveedorRepository proveedorRepository) {
+        this(productoRepository, categoriaRepository, unidadRepository, stockRepository, movimientoRepository,
+                auditoriaService, tarifaRepository, proveedorRepository, null, null);
+    }
+
+    /**
+     * @param productoRepository   acceso a productos
+     * @param categoriaRepository  acceso a categorías
+     * @param unidadRepository     acceso a unidades
+     * @param stockRepository      totales de stock (solo lectura)
+     * @param movimientoRepository para saber si el producto ya tiene movimientos
+     * @param auditoriaService     registro de cambios
+     * @param tarifaRepository     impuestos de venta de la empresa
+     * @param proveedorRepository  proveedor del costo de referencia (spec 026)
+     * @param documentosAbiertos   documentos en curso que impiden eliminar un producto (spec 046)
+     * @param usuarioRepository    quién elimina o restaura (spec 046)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProductoService(ProductoRepository productoRepository, CategoriaProductoRepository categoriaRepository,
+            UnidadMedidaRepository unidadRepository, StockProductoBodegaRepository stockRepository,
+            MovimientoInventarioRepository movimientoRepository, AuditoriaService auditoriaService,
+            com.proyecto.supply_core.venta.repository.TarifaImpuestoRepository tarifaRepository,
+            com.proyecto.supply_core.proveedor.repository.ProveedorRepository proveedorRepository,
+            DocumentosAbiertosService documentosAbiertos, UsuarioRepository usuarioRepository) {
+        this.documentosAbiertos = documentosAbiertos;
+        this.usuarioRepository = usuarioRepository;
         this.tarifaRepository = tarifaRepository;
         this.proveedorRepository = proveedorRepository;
         this.productoRepository = productoRepository;
@@ -160,9 +191,29 @@ public class ProductoService {
     @Transactional(readOnly = true)
     public PageResponse<ProductoResponse> buscar(String texto, Long categoriaId, Boolean activo, Boolean agrupadores,
             Boolean bajoMinimo, Pageable pageable) {
+        return buscar(texto, categoriaId, activo, agrupadores, bajoMinimo, false, pageable);
+    }
+
+    /**
+     * Lista productos con filtros opcionales y su stock total; los eliminados (spec 046) quedan fuera, salvo que se
+     * pida el panel de eliminados.
+     *
+     * @param texto       coincidencia en código, nombre o código de barras
+     * @param categoriaId categoría
+     * @param activo      estado
+     * @param agrupadores {@code false} deja fuera los productos generales con variantes (selectores, spec 028)
+     * @param bajoMinimo  {@code true} deja solo los activos bajo su stock mínimo
+     * @param eliminados  {@code true} lista solo los eliminados; {@code false} o vacío, solo los vigentes
+     * @param pageable    página y orden (solo campos de {@link #CAMPOS_ORDENABLES})
+     * @return página de productos
+     * @throws ParametroInvalidoException si se pide ordenar por un campo no permitido
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ProductoResponse> buscar(String texto, Long categoriaId, Boolean activo, Boolean agrupadores,
+            Boolean bajoMinimo, Boolean eliminados, Pageable pageable) {
         String filtro = (texto == null || texto.isBlank()) ? null : texto.trim();
         Page<Producto> pagina = productoRepository.buscar(filtro, categoriaId, activo, agrupadores, bajoMinimo,
-                Ordenamiento.validar(pageable, CAMPOS_ORDENABLES));
+                Boolean.TRUE.equals(eliminados), Ordenamiento.validar(pageable, CAMPOS_ORDENABLES));
         Map<Long, BigDecimal> totales = totales(pagina.getContent());
         return PageResponse.of(pagina, p -> ProductoResponse.of(p, totales.getOrDefault(p.getId(), cero())));
     }
@@ -252,6 +303,7 @@ public class ProductoService {
     @Transactional
     public ProductoResponse actualizar(Long id, ProductoUpdateRequest req) {
         Producto p = buscarEntidad(id);
+        exigirNoEliminado(p);
         String codigo = normalizarCodigo(req.codigo());
         if (productoRepository.existsByCodigoIgnoreCaseAndIdNot(codigo, id)) {
             throw new NegocioException("CODIGO_DUPLICADO", "Ya existe un producto con el código " + codigo);
@@ -305,6 +357,7 @@ public class ProductoService {
     @Transactional
     public ProductoResponse cambiarPlazo(Long id, ProductoPlazoRequest req) {
         Producto p = buscarEntidad(id);
+        exigirNoEliminado(p);
         String antes = "plazoEntregaDias=" + p.getPlazoEntregaDias() + ", diasSeguridad=" + p.getDiasSeguridad();
         p.setPlazoEntregaDias(req.plazoEntregaDias());
         p.setDiasSeguridad(req.diasSeguridad());
@@ -321,10 +374,12 @@ public class ProductoService {
      * @param activo nuevo estado
      * @return producto actualizado
      * @throws NoEncontradoException si no existe
+     * @throws NegocioException      {@code PRODUCTO_ELIMINADO} si está eliminado (se usa restaurar)
      */
     @Transactional
     public ProductoResponse cambiarEstado(Long id, boolean activo) {
         Producto p = buscarEntidad(id);
+        exigirNoEliminado(p);
         p.setActivo(activo);
         int variantes = 0;
         if (p.isEsAgrupador() && !activo) {
@@ -340,6 +395,156 @@ public class ProductoService {
                 "codigo=" + p.getCodigo() + ", activo=" + activo
                         + (variantes > 0 ? ", variantesDesactivadas=" + variantes : ""));
         return ProductoResponse.of(p, total(p));
+    }
+
+    // ----------------------------------------------------------------- eliminar y restaurar (spec 046)
+
+    /**
+     * Elimina un producto de forma lógica (D28): queda marcado, inactivo y fuera de listas, búsquedas, punto de venta y
+     * formularios, pero su historial lo sigue mostrando. Un producto general se elimina con todas sus variantes. Nada
+     * se elimina si una regla falla.
+     *
+     * @param id producto (o producto general)
+     * @return producto eliminado
+     * @throws NoEncontradoException si no existe en la empresa
+     * @throws NegocioException      {@code PRODUCTO_YA_ELIMINADO}, {@code PRODUCTO_DEL_SISTEMA} (el envío de
+     *                               domicilios), {@code PRODUCTO_CON_STOCK} o
+     *                               {@code PRODUCTO_CON_DOCUMENTOS_ABIERTOS}
+     */
+    @Transactional
+    public ProductoResponse eliminar(Long id) {
+        Producto p = buscarEntidad(id);
+        if (p.estaEliminado()) {
+            throw new NegocioException("PRODUCTO_YA_ELIMINADO", "El producto " + p.getCodigo() + " ya está eliminado");
+        }
+        if (com.proyecto.supply_core.domicilio.service.DomicilioService.CODIGO_ENVIO.equalsIgnoreCase(p.getCodigo())) {
+            throw new NegocioException("PRODUCTO_DEL_SISTEMA", "El producto " + p.getCodigo()
+                    + " es del sistema (envío de domicilios) y no se puede eliminar");
+        }
+        List<Producto> afectados = new java.util.ArrayList<>();
+        afectados.add(p);
+        if (p.isEsAgrupador()) {
+            afectados.addAll(productoRepository.findByAgrupadorIdOrderByCodigo(id));
+        }
+        for (Producto a : afectados) {
+            if (a.isEsAgrupador() || a.isEsServicio()) {
+                continue;
+            }
+            BigDecimal stock = stockRepository.totalDeProducto(a.getId());
+            if (stock != null && stock.signum() > 0) {
+                throw new NegocioException("PRODUCTO_CON_STOCK", "No se puede eliminar el producto " + a.getCodigo()
+                        + ": tiene " + stock.stripTrailingZeros().toPlainString()
+                        + " en inventario. Ajusta el inventario primero");
+            }
+        }
+        List<String> abiertos = documentosAbiertos.deProductos(afectados.stream().map(Producto::getId).toList());
+        if (!abiertos.isEmpty()) {
+            throw new NegocioException("PRODUCTO_CON_DOCUMENTOS_ABIERTOS", "No se puede eliminar el producto "
+                    + p.getCodigo() + ": está en documentos abiertos (" + DocumentosAbiertosService.resumir(abiertos)
+                    + ")");
+        }
+        java.time.LocalDateTime ahora = java.time.LocalDateTime.now().withNano(0);
+        var quien = usuarioRepository.getReferenceById(SesionActual.usuario().id());
+        for (Producto a : afectados) {
+            a.setEliminadoEn(ahora);
+            a.setEliminadoPor(quien);
+            a.setActivo(false);
+        }
+        auditoriaService.exito(AccionAuditoria.PRODUCTO_ELIMINAR, EntidadAuditada.PRODUCTO, id,
+                "codigo=" + p.getCodigo() + ", nombre=" + p.getNombre() + (afectados.size() > 1
+                        ? ", variantes=" + afectados.stream().skip(1).map(Producto::getCodigo)
+                                .collect(Collectors.joining("/")) : ""));
+        return ProductoResponse.of(p, cero());
+    }
+
+    /**
+     * Restaura un producto eliminado: limpia la marca y vuelve a estar activo. Un producto general restaura también
+     * las variantes que se eliminaron con él.
+     *
+     * @param id producto eliminado
+     * @return producto restaurado
+     * @throws NoEncontradoException si no existe en la empresa
+     * @throws NegocioException      {@code PRODUCTO_NO_ELIMINADO}, {@code PRODUCTO_AGRUPADOR_ELIMINADO} (una variante
+     *                               se restaura con su producto general) o {@code CODIGO_EN_USO} si otro producto
+     *                               vigente ya tomó su código o su código de barras, o {@code COMBINACION_EN_USO}
+     *                               si una variante repite la combinación de otra vigente
+     */
+    @Transactional
+    public ProductoResponse restaurar(Long id) {
+        Producto p = buscarEntidad(id);
+        if (!p.estaEliminado()) {
+            throw new NegocioException("PRODUCTO_NO_ELIMINADO", "El producto " + p.getCodigo() + " no está eliminado");
+        }
+        if (p.getAgrupador() != null && p.getAgrupador().estaEliminado()) {
+            throw new NegocioException("PRODUCTO_AGRUPADOR_ELIMINADO", "El producto " + p.getCodigo()
+                    + " es variante de " + p.getAgrupador().getCodigo() + ", que está eliminado: restaura primero ese");
+        }
+        List<Producto> afectados = new java.util.ArrayList<>();
+        afectados.add(p);
+        if (p.isEsAgrupador()) {
+            // solo las variantes que se eliminaron junto con él (misma marca de tiempo)
+            productoRepository.findEliminadasByAgrupadorId(id).stream()
+                    .filter(v -> p.getEliminadoEn().equals(v.getEliminadoEn())).forEach(afectados::add);
+        }
+        for (Producto a : afectados) {
+            if (productoRepository.existsByCodigoIgnoreCaseAndIdNot(a.getCodigo(), a.getId())) {
+                throw new NegocioException("CODIGO_EN_USO", "No se puede restaurar: otro producto ya usa el código "
+                        + a.getCodigo());
+            }
+            if (a.getCodigoBarras() != null && productoRepository.existsByCodigoBarrasAndIdNot(a.getCodigoBarras(),
+                    a.getId())) {
+                throw new NegocioException("CODIGO_EN_USO", "No se puede restaurar: otro producto ya usa el código de "
+                        + "barras " + a.getCodigoBarras() + " del producto " + a.getCodigo());
+            }
+        }
+        exigirCombinacionLibre(afectados);
+        for (Producto a : afectados) {
+            a.setEliminadoEn(null);
+            a.setEliminadoPor(null);
+            a.setActivo(true);
+        }
+        auditoriaService.exito(AccionAuditoria.PRODUCTO_RESTAURAR, EntidadAuditada.PRODUCTO, id,
+                "codigo=" + p.getCodigo() + ", nombre=" + p.getNombre() + (afectados.size() > 1
+                        ? ", variantes=" + afectados.stream().skip(1).map(Producto::getCodigo)
+                                .collect(Collectors.joining("/")) : ""));
+        return ProductoResponse.of(p, total(p));
+    }
+
+    /**
+     * Ninguna variante a restaurar puede repetir la combinación de una variante vigente del mismo producto general
+     * (pudo crearse otra igual al cambiar los valores de los atributos). Se revisa antes de restaurar nada.
+     *
+     * @param afectados productos que se van a restaurar
+     * @throws NegocioException {@code COMBINACION_EN_USO} si la combinación ya la tiene una variante vigente
+     */
+    private void exigirCombinacionLibre(List<Producto> afectados) {
+        for (Producto a : afectados) {
+            if (a.getAgrupador() == null || a.getCombinacion() == null) {
+                continue;
+            }
+            String clave = VariantesJson.clave(VariantesJson.combinacion(a.getCombinacion()));
+            for (Producto vigente : productoRepository.findByAgrupadorIdOrderByCodigo(a.getAgrupador().getId())) {
+                if (!vigente.getId().equals(a.getId()) && vigente.getCombinacion() != null && clave
+                        .equals(VariantesJson.clave(VariantesJson.combinacion(vigente.getCombinacion())))) {
+                    throw new NegocioException("COMBINACION_EN_USO", "No se puede restaurar la variante "
+                            + a.getCodigo() + ": otra variante vigente (" + vigente.getCodigo()
+                            + ") ya tiene la misma combinación");
+                }
+            }
+        }
+    }
+
+    /**
+     * Un producto eliminado no se edita ni se activa o desactiva: se restaura.
+     *
+     * @param p producto
+     * @throws NegocioException {@code PRODUCTO_ELIMINADO} si está eliminado
+     */
+    private static void exigirNoEliminado(Producto p) {
+        if (p.estaEliminado()) {
+            throw new NegocioException("PRODUCTO_ELIMINADO", "El producto " + p.getCodigo()
+                    + " está eliminado: restáuralo para volver a usarlo");
+        }
     }
 
     // ----------------------------------------------------------------- variantes (spec 028)

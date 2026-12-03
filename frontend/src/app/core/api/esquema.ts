@@ -222,7 +222,7 @@ export interface paths {
         get: operations["obtener_5"];
         put: operations["actualizar_5"];
         post?: never;
-        delete?: never;
+        delete: operations["eliminar_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -254,7 +254,7 @@ export interface paths {
         get: operations["obtener_6"];
         put: operations["actualizar_6"];
         post?: never;
-        delete?: never;
+        delete: operations["eliminar_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1300,6 +1300,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/proveedores/{id}/restaurar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restaurar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/productos": {
         parameters: {
             query?: never;
@@ -1310,6 +1326,22 @@ export interface paths {
         get: operations["buscar_6"];
         put?: never;
         post: operations["crear_7"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/productos/{id}/restaurar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restaurar_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3460,6 +3492,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reportes/ventas/anuladas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["anuladas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reportes/ventas-sin-existencia": {
         parameters: {
             query?: never;
@@ -4284,6 +4332,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["reporteVentas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exportaciones/reportes/ventas/anuladas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ventasAnuladas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5219,6 +5283,9 @@ export interface components {
             creadoEn?: string;
             /** Format: date-time */
             revisadoEn?: string;
+            /** Format: date-time */
+            eliminadoEn?: string;
+            eliminadoPor?: string;
         };
         ProductoSedeRequest: {
             stockMinimo: number;
@@ -5288,6 +5355,9 @@ export interface components {
             combinacion?: {
                 [key: string]: string;
             };
+            /** Format: date-time */
+            eliminadoEn?: string;
+            eliminadoPor?: string;
         };
         AtributoVariante: {
             nombre: string;
@@ -7244,8 +7314,8 @@ export interface components {
             /** Format: date */
             vigenteHasta: string;
             precios: components["schemas"]["PrecioRequest"][];
-            productosSinRepetir?: boolean;
             vigenciaEnOrden?: boolean;
+            productosSinRepetir?: boolean;
         };
         PrecioRequest: {
             /** Format: int64 */
@@ -7750,6 +7820,71 @@ export interface components {
             totales?: components["schemas"]["TotalesVentaReporte"];
             soloPropio?: boolean;
         };
+        AnulacionFila: {
+            /** Format: int64 */
+            ventaId?: number;
+            consecutivo?: string;
+            /** Format: date-time */
+            ventaEn?: string;
+            /** Format: date-time */
+            anuladaEn?: string;
+            /** Format: int64 */
+            cajaId?: number;
+            caja?: string;
+            /** Format: int64 */
+            cajeroId?: number;
+            cajero?: string;
+            /** Format: int64 */
+            anuladaPorId?: number;
+            anuladaPor?: string;
+            autorizadaPor?: string;
+            motivo?: string;
+            total?: number;
+            origen?: string;
+        };
+        AnulacionOpcion: {
+            /** Format: int64 */
+            id?: number;
+            nombre?: string;
+        };
+        AnulacionPorPersona: {
+            /** Format: int64 */
+            usuarioId?: number;
+            nombre?: string;
+            /** Format: int64 */
+            anulaciones?: number;
+            total?: number;
+        };
+        AnulacionTotales: {
+            /** Format: int64 */
+            anulaciones?: number;
+            total?: number;
+            /** Format: int64 */
+            deTurnoCerrado?: number;
+        };
+        AnulacionesReporte: {
+            /** Format: date */
+            desde?: string;
+            /** Format: date */
+            hasta?: string;
+            pagina?: components["schemas"]["PageResponseAnulacionFila"];
+            totales?: components["schemas"]["AnulacionTotales"];
+            porPersona?: components["schemas"]["AnulacionPorPersona"][];
+            cajas?: components["schemas"]["AnulacionOpcion"][];
+            cajeros?: components["schemas"]["AnulacionOpcion"][];
+            anuladores?: components["schemas"]["AnulacionOpcion"][];
+        };
+        PageResponseAnulacionFila: {
+            contenido?: components["schemas"]["AnulacionFila"][];
+            /** Format: int32 */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /** Format: int64 */
+            totalElementos?: number;
+            /** Format: int32 */
+            totalPaginas?: number;
+        };
         VentaSinExistenciaFila: {
             /** Format: int64 */
             id?: number;
@@ -8041,72 +8176,6 @@ export interface components {
             totalElementos?: number;
             /** Format: int32 */
             totalPaginas?: number;
-        };
-        /** Spec 049 (a mano hasta regenerar los tipos con el backend arriba). */
-        AnulacionesReporte: {
-            /** Format: date */
-            desde?: string;
-            /** Format: date */
-            hasta?: string;
-            pagina?: components["schemas"]["PageResponseAnulacionFila"];
-            totales?: components["schemas"]["AnulacionTotales"];
-            porPersona?: components["schemas"]["AnulacionPorPersona"][];
-            cajas?: components["schemas"]["AnulacionOpcion"][];
-            cajeros?: components["schemas"]["AnulacionOpcion"][];
-            anuladores?: components["schemas"]["AnulacionOpcion"][];
-        };
-        PageResponseAnulacionFila: {
-            contenido?: components["schemas"]["AnulacionFila"][];
-            /** Format: int32 */
-            pagina?: number;
-            /** Format: int32 */
-            tamano?: number;
-            /** Format: int64 */
-            totalElementos?: number;
-            /** Format: int32 */
-            totalPaginas?: number;
-        };
-        AnulacionFila: {
-            /** Format: int64 */
-            ventaId?: number;
-            consecutivo?: string;
-            /** Format: date-time */
-            ventaEn?: string;
-            /** Format: date-time */
-            anuladaEn?: string;
-            /** Format: int64 */
-            cajaId?: number;
-            caja?: string;
-            /** Format: int64 */
-            cajeroId?: number;
-            cajero?: string;
-            /** Format: int64 */
-            anuladaPorId?: number;
-            anuladaPor?: string;
-            autorizadaPor?: string;
-            motivo?: string;
-            total?: number;
-            origen?: string;
-        };
-        AnulacionTotales: {
-            /** Format: int64 */
-            anulaciones?: number;
-            total?: number;
-            /** Format: int64 */
-            deTurnoCerrado?: number;
-        };
-        AnulacionPorPersona: {
-            /** Format: int64 */
-            usuarioId?: number;
-            nombre?: string;
-            /** Format: int64 */
-            anulaciones?: number;
-            total?: number;
-        };
-        AnulacionOpcion: {
-            /** Format: int64 */
-            id?: number;
-            nombre?: string;
         };
         AnulacionCajaReporte: {
             /** Format: int64 */
@@ -8770,7 +8839,7 @@ export interface components {
             /** Format: int64 */
             entidadId?: number;
             /** @enum {string} */
-            accion?: "LOGIN" | "LOGOUT" | "REFRESH_REUTILIZADO" | "CUENTA_BLOQUEADA" | "USUARIO_CREAR" | "USUARIO_EDITAR" | "USUARIO_ACTIVAR" | "USUARIO_DESACTIVAR" | "USUARIO_RESTABLECER_PASSWORD" | "ROL_CREAR" | "ROL_EDITAR" | "ROL_ELIMINAR" | "USUARIO_PERMISOS_CAMBIAR" | "PASSWORD_CAMBIAR" | "PROVEEDOR_REGISTRAR" | "PROVEEDOR_HABILITAR" | "PROVEEDOR_RECHAZAR" | "PROVEEDOR_SUSPENDER" | "PROVEEDOR_EDITAR" | "EMPRESA_EDITAR" | "SEDE_CREAR" | "SEDE_EDITAR" | "SEDE_CAMBIAR_ESTADO" | "CENTRO_COSTO_CREAR" | "CENTRO_COSTO_EDITAR" | "CENTRO_COSTO_CAMBIAR_ESTADO" | "DELEGACION_CREAR" | "DELEGACION_REVOCAR" | "SOLICITUD_ESCALAR" | "REORDEN_GENERAR" | "PRODUCTO_CARGA_MASIVA" | "CONTRATO_CREAR" | "CONTRATO_EDITAR" | "CONTRATO_ANULAR" | "ORDEN_EMITIR_DIRECTA" | "PRESUPUESTO_CREAR" | "PRESUPUESTO_EDITAR" | "SOLICITUD_EXCEPCION" | "POLITICA_CREAR" | "POLITICA_EDITAR" | "POLITICA_CAMBIAR_ESTADO" | "CATEGORIA_CREAR" | "CATEGORIA_EDITAR" | "CATEGORIA_CAMBIAR_ESTADO" | "UNIDAD_CREAR" | "UNIDAD_EDITAR" | "UNIDAD_CAMBIAR_ESTADO" | "PRODUCTO_CREAR" | "PRODUCTO_EDITAR" | "PRODUCTO_CAMBIAR_ESTADO" | "BODEGA_CREAR" | "BODEGA_EDITAR" | "BODEGA_CAMBIAR_ESTADO" | "INVENTARIO_AJUSTE" | "DOCUMENTO_SUBIR" | "CONFIG_NOTIFICACION_CAMBIAR" | "SOLICITUD_CREAR" | "SOLICITUD_EDITAR" | "SOLICITUD_ENVIAR" | "SOLICITUD_CANCELAR" | "SOLICITUD_DECIDIR" | "RFQ_CREAR" | "RFQ_EDITAR" | "RFQ_ABRIR" | "RFQ_CERRAR" | "RFQ_CANCELAR" | "ENLACE_COTIZACION_REGENERAR" | "DESPACHO_CREAR" | "DESPACHO_EDITAR" | "DESPACHO_CONFIRMAR" | "DESPACHO_ANULAR" | "COTIZACION_GUARDAR" | "COTIZACION_ENVIAR" | "EXTRACCION_CONFIRMAR" | "COTIZACION_DIGITAR" | "PESOS_CAMBIAR" | "ANALISIS_GENERAR" | "ANALISIS_PUBLICAR" | "ADJUDICACION_CREAR" | "ADJUDICACION_DECIDIR" | "ORDEN_EMITIR" | "ORDEN_VERSIONAR" | "ORDEN_CANCELAR" | "ORDEN_PROVEEDOR" | "ORDEN_ENVIAR_PROVEEDOR" | "PAGO_REGISTRAR" | "PAGO_COMPROBANTE" | "PAGO_ANULAR" | "RECEPCION_REGISTRAR" | "RECEPCION_RESOLVER_EXCESO" | "RECEPCION_CERRAR" | "FACTURA_REGISTRAR" | "FACTURA_RECRUZAR" | "FACTURA_APROBAR" | "FACTURA_ANULAR" | "FACTURA_ARCHIVO" | "EXPORTAR_ARCHIVO" | "EXPORTAR_CORREO" | "PASSWORD_RECUPERAR_PEDIR" | "PASSWORD_RECUPERAR_USAR" | "MFA_ACTIVAR" | "MFA_DESACTIVAR" | "MFA_FALLO" | "INFORME_PEDIR" | "INFORME_ENVIAR" | "PEDIDO_INTERNO_CREAR" | "PEDIDO_INTERNO_GESTIONAR" | "PEDIDO_INTERNO_SOLICITUD" | "PRECIO_CONFIGURAR" | "PRECIO_CAMBIAR" | "CATALOGO_CARGAR" | "CATALOGO_EQUIVALENCIA" | "CLIENTE_CREAR" | "CLIENTE_EDITAR" | "CLIENTE_CUPO_CAMBIAR" | "CAJA_CREAR" | "CAJA_EDITAR" | "CAJA_CONFIGURAR" | "CATEGORIA_CAJA_CREAR" | "CATEGORIA_CAJA_EDITAR" | "TURNO_ABRIR" | "TURNO_MOVIMIENTO" | "TURNO_CERRAR" | "TURNO_APROBAR" | "AUTORIZACION_OTORGAR" | "AUTORIZACION_FALLO" | "PIN_CAMBIAR" | "VENTA_CONFIRMAR" | "PEDIDO_VENTA_CREAR" | "PEDIDO_VENTA_EDITAR" | "PEDIDO_VENTA_DESCARTAR" | "LIMITE_DESCUENTO_CAMBIAR" | "VENTA_IMPRIMIR" | "VENTA_REIMPRIMIR" | "VENTA_ANULAR" | "VENTA_CAMBIAR_PAGO" | "DOMICILIO_ESTADO" | "DOMICILIO_COBRAR" | "VENTA_DEVOLVER" | "CREDITO_EXCEPCION" | "ABONO_REGISTRAR" | "GRUPO_ENTRAR" | "TRASLADO_GRUPO_ENVIAR" | "TRASLADO_GRUPO_RECIBIR" | "TRASLADO_GRUPO_ANULAR";
+            accion?: "LOGIN" | "LOGOUT" | "REFRESH_REUTILIZADO" | "CUENTA_BLOQUEADA" | "USUARIO_CREAR" | "USUARIO_EDITAR" | "USUARIO_ACTIVAR" | "USUARIO_DESACTIVAR" | "USUARIO_RESTABLECER_PASSWORD" | "ROL_CREAR" | "ROL_EDITAR" | "ROL_ELIMINAR" | "USUARIO_PERMISOS_CAMBIAR" | "PASSWORD_CAMBIAR" | "PROVEEDOR_REGISTRAR" | "PROVEEDOR_HABILITAR" | "PROVEEDOR_RECHAZAR" | "PROVEEDOR_SUSPENDER" | "PROVEEDOR_EDITAR" | "PROVEEDOR_ELIMINAR" | "PROVEEDOR_RESTAURAR" | "EMPRESA_EDITAR" | "SEDE_CREAR" | "SEDE_EDITAR" | "SEDE_CAMBIAR_ESTADO" | "CENTRO_COSTO_CREAR" | "CENTRO_COSTO_EDITAR" | "CENTRO_COSTO_CAMBIAR_ESTADO" | "DELEGACION_CREAR" | "DELEGACION_REVOCAR" | "SOLICITUD_ESCALAR" | "REORDEN_GENERAR" | "PRODUCTO_CARGA_MASIVA" | "CONTRATO_CREAR" | "CONTRATO_EDITAR" | "CONTRATO_ANULAR" | "ORDEN_EMITIR_DIRECTA" | "PRESUPUESTO_CREAR" | "PRESUPUESTO_EDITAR" | "SOLICITUD_EXCEPCION" | "POLITICA_CREAR" | "POLITICA_EDITAR" | "POLITICA_CAMBIAR_ESTADO" | "CATEGORIA_CREAR" | "CATEGORIA_EDITAR" | "CATEGORIA_CAMBIAR_ESTADO" | "UNIDAD_CREAR" | "UNIDAD_EDITAR" | "UNIDAD_CAMBIAR_ESTADO" | "PRODUCTO_CREAR" | "PRODUCTO_EDITAR" | "PRODUCTO_CAMBIAR_ESTADO" | "PRODUCTO_ELIMINAR" | "PRODUCTO_RESTAURAR" | "BODEGA_CREAR" | "BODEGA_EDITAR" | "BODEGA_CAMBIAR_ESTADO" | "INVENTARIO_AJUSTE" | "DOCUMENTO_SUBIR" | "CONFIG_NOTIFICACION_CAMBIAR" | "SOLICITUD_CREAR" | "SOLICITUD_EDITAR" | "SOLICITUD_ENVIAR" | "SOLICITUD_CANCELAR" | "SOLICITUD_DECIDIR" | "RFQ_CREAR" | "RFQ_EDITAR" | "RFQ_ABRIR" | "RFQ_CERRAR" | "RFQ_CANCELAR" | "ENLACE_COTIZACION_REGENERAR" | "DESPACHO_CREAR" | "DESPACHO_EDITAR" | "DESPACHO_CONFIRMAR" | "DESPACHO_ANULAR" | "COTIZACION_GUARDAR" | "COTIZACION_ENVIAR" | "EXTRACCION_CONFIRMAR" | "COTIZACION_DIGITAR" | "PESOS_CAMBIAR" | "ANALISIS_GENERAR" | "ANALISIS_PUBLICAR" | "ADJUDICACION_CREAR" | "ADJUDICACION_DECIDIR" | "ORDEN_EMITIR" | "ORDEN_VERSIONAR" | "ORDEN_CANCELAR" | "ORDEN_PROVEEDOR" | "ORDEN_ENVIAR_PROVEEDOR" | "PAGO_REGISTRAR" | "PAGO_COMPROBANTE" | "PAGO_ANULAR" | "RECEPCION_REGISTRAR" | "RECEPCION_RESOLVER_EXCESO" | "RECEPCION_CERRAR" | "FACTURA_REGISTRAR" | "FACTURA_RECRUZAR" | "FACTURA_APROBAR" | "FACTURA_ANULAR" | "FACTURA_ARCHIVO" | "EXPORTAR_ARCHIVO" | "EXPORTAR_CORREO" | "PASSWORD_RECUPERAR_PEDIR" | "PASSWORD_RECUPERAR_USAR" | "MFA_ACTIVAR" | "MFA_DESACTIVAR" | "MFA_FALLO" | "INFORME_PEDIR" | "INFORME_ENVIAR" | "PEDIDO_INTERNO_CREAR" | "PEDIDO_INTERNO_GESTIONAR" | "PEDIDO_INTERNO_SOLICITUD" | "PRECIO_CONFIGURAR" | "PRECIO_CAMBIAR" | "CATALOGO_CARGAR" | "CATALOGO_EQUIVALENCIA" | "CLIENTE_CREAR" | "CLIENTE_EDITAR" | "CLIENTE_CUPO_CAMBIAR" | "CAJA_CREAR" | "CAJA_EDITAR" | "CAJA_CONFIGURAR" | "CATEGORIA_CAJA_CREAR" | "CATEGORIA_CAJA_EDITAR" | "TURNO_ABRIR" | "TURNO_MOVIMIENTO" | "TURNO_CERRAR" | "TURNO_APROBAR" | "AUTORIZACION_OTORGAR" | "AUTORIZACION_FALLO" | "PIN_CAMBIAR" | "VENTA_CONFIRMAR" | "PEDIDO_VENTA_CREAR" | "PEDIDO_VENTA_EDITAR" | "PEDIDO_VENTA_DESCARTAR" | "LIMITE_DESCUENTO_CAMBIAR" | "VENTA_IMPRIMIR" | "VENTA_REIMPRIMIR" | "VENTA_ANULAR" | "VENTA_CAMBIAR_PAGO" | "DOMICILIO_ESTADO" | "DOMICILIO_COBRAR" | "VENTA_DEVOLVER" | "CREDITO_EXCEPCION" | "ABONO_REGISTRAR" | "GRUPO_ENTRAR" | "TRASLADO_GRUPO_ENVIAR" | "TRASLADO_GRUPO_RECIBIR" | "TRASLADO_GRUPO_ANULAR";
             /** @enum {string} */
             resultado?: "EXITO" | "FALLO";
             /** Format: date-time */
@@ -9424,6 +9493,28 @@ export interface operations {
             };
         };
     };
+    eliminar_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProveedorResponse"];
+                };
+            };
+        };
+    };
     guardar_1: {
         parameters: {
             query?: never;
@@ -9487,6 +9578,28 @@ export interface operations {
                 "application/json": components["schemas"]["ProductoUpdateRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductoResponse"];
+                };
+            };
+        };
+    };
+    eliminar_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -11824,6 +11937,28 @@ export interface operations {
             };
         };
     };
+    restaurar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProveedorResponse"];
+                };
+            };
+        };
+    };
     buscar_6: {
         parameters: {
             query: {
@@ -11866,6 +12001,28 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductoResponse"];
+                };
+            };
+        };
+    };
+    restaurar_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15620,6 +15777,34 @@ export interface operations {
             };
         };
     };
+    anuladas: {
+        parameters: {
+            query: {
+                desde?: string;
+                hasta?: string;
+                cajaId?: number;
+                cajeroId?: number;
+                anuladaPorId?: number;
+                sedeId?: number;
+                pageable: components["schemas"]["Pageable"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnulacionesReporte"];
+                };
+            };
+        };
+    };
     ventasSinExistencia: {
         parameters: {
             query?: {
@@ -16769,6 +16954,34 @@ export interface operations {
                 desde?: string;
                 hasta?: string;
                 agrupar?: "DIA" | "SEMANA" | "MES" | "PRODUCTO" | "CATEGORIA" | "CLIENTE" | "VENDEDOR" | "CAJERO" | "CAJA" | "TIPO_SERVICIO" | "MEDIO_PAGO";
+                sedeId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    ventasAnuladas: {
+        parameters: {
+            query?: {
+                formato?: string;
+                desde?: string;
+                hasta?: string;
+                cajaId?: number;
+                cajeroId?: number;
+                anuladaPorId?: number;
                 sedeId?: number;
             };
             header?: never;

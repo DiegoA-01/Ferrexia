@@ -33,6 +33,8 @@ import com.proyecto.supply_core.inventario.entity.Producto;
  * @param esAgrupador      {@code true} si solo agrupa variantes (spec 028): no tiene stock propio, no se vende ni compra
  * @param agrupadorId      producto general del que es variante, o {@code null}
  * @param combinacion      valor de cada atributo si es variante, o {@code null}
+ * @param eliminadoEn      cuándo se eliminó (spec 046) o {@code null} si está vigente
+ * @param eliminadoPor     nombre de quien lo eliminó o {@code null}
  */
 public record ProductoResponse(Long id, String codigo, String nombre, String descripcion,
         CategoriaResponse categoria, UnidadMedidaResponse unidadMedida, BigDecimal stockMinimo,
@@ -40,7 +42,7 @@ public record ProductoResponse(Long id, String codigo, String nombre, String des
         boolean bajoStockMinimo, Integer plazoEntregaDias, Integer diasSeguridad, BigDecimal costoPromedio,
         Long tarifaImpuestoId, String tarifaImpuesto, Long proveedorReferenciaId, String proveedorReferencia,
         java.time.LocalDate costoReferenciaFecha, boolean sobreStockMaximo, boolean esAgrupador, Long agrupadorId,
-        java.util.Map<String, String> combinacion) {
+        java.util.Map<String, String> combinacion, java.time.LocalDateTime eliminadoEn, String eliminadoPor) {
 
     /**
      * Convierte la entidad en DTO (requiere categoría y unidad cargadas).
@@ -62,6 +64,7 @@ public record ProductoResponse(Long id, String codigo, String nombre, String des
                 p.getCostoReferenciaFecha(),
                 p.getStockMaximo() != null && stockTotal.compareTo(p.getStockMaximo()) > 0, p.isEsAgrupador(),
                 p.getAgrupador() == null ? null : p.getAgrupador().getId(),
-                com.proyecto.supply_core.inventario.service.VariantesJson.combinacion(p.getCombinacion()));
+                com.proyecto.supply_core.inventario.service.VariantesJson.combinacion(p.getCombinacion()), p.getEliminadoEn(),
+                p.getEliminadoPor() == null ? null : p.getEliminadoPor().getNombreCompleto());
     }
 }

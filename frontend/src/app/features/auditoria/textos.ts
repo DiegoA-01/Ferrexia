@@ -26,8 +26,10 @@ export const ACCIONES: Record<string, string> = {
   // Proveedores
   PROVEEDOR_REGISTRAR: 'Se registró un proveedor', PROVEEDOR_HABILITAR: 'Habilitó un proveedor', PROVEEDOR_RECHAZAR: 'Rechazó un proveedor',
   PROVEEDOR_SUSPENDER: 'Suspendió un proveedor', PROVEEDOR_EDITAR: 'Editó un proveedor',
+  PROVEEDOR_ELIMINAR: 'Eliminó un proveedor', PROVEEDOR_RESTAURAR: 'Restauró un proveedor eliminado',
   // Productos e inventario
   PRODUCTO_CREAR: 'Creó un producto', PRODUCTO_EDITAR: 'Editó un producto', PRODUCTO_CAMBIAR_ESTADO: 'Activó o desactivó un producto',
+  PRODUCTO_ELIMINAR: 'Eliminó un producto', PRODUCTO_RESTAURAR: 'Restauró un producto eliminado',
   PRODUCTO_CARGA_MASIVA: 'Cargó productos desde Excel', REORDEN_GENERAR: 'Generó un borrador de reorden',
   PEDIDO_INTERNO_CREAR: 'Pidió un producto a compras', PEDIDO_INTERNO_GESTIONAR: 'Atendió o descartó un pedido interno',
   CATALOGO_CARGAR: 'Un proveedor subió su catálogo', CATALOGO_EQUIVALENCIA: 'Confirmó o descartó una equivalencia de catálogo',

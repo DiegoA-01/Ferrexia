@@ -4,6 +4,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -72,6 +73,25 @@ public class ProveedorController {
             @RequestParam(required = false) @Positive(message = "debe ser un id válido") Long categoriaId,
             @PageableDefault(size = 20, sort = "creadoEn", direction = Sort.Direction.DESC) Pageable pageable) {
         return proveedorService.buscar(texto, estado, categoriaId, pageable);
+    }
+
+    /**
+     * Lista solo los proveedores eliminados (spec 046), para el filtro "Eliminados" donde se restauran. Se activa con
+     * {@code ?eliminados=true}; sin él, el listado normal no los trae.
+     *
+     * @param texto       coincidencia en razón social o NIT
+     * @param estado      estado
+     * @param categoriaId categoría que puede cotizar
+     * @param pageable    página (máximo 100) y orden
+     * @return página de proveedores eliminados
+     */
+    @GetMapping(params = "eliminados=true")
+    public PageResponse<ProveedorResponse> buscarEliminados(
+            @RequestParam(required = false) String texto,
+            @RequestParam(required = false) EstadoProveedor estado,
+            @RequestParam(required = false) @Positive(message = "debe ser un id válido") Long categoriaId,
+            @PageableDefault(size = 20, sort = "creadoEn", direction = Sort.Direction.DESC) Pageable pageable) {
+        return proveedorService.buscar(texto, estado, categoriaId, true, pageable);
     }
 
     /**
@@ -159,5 +179,27 @@ public class ProveedorController {
     @PatchMapping("/{id}/suspender")
     public ProveedorResponse suspender(@PathVariable @Positive(message = "debe ser un id válido") Long id, @Valid @RequestBody MotivoRequest request) {
         return proveedorService.suspender(id, request);
+    }
+
+    /**
+     * Elimina un proveedor sin perder su historial (spec 046, borrado lógico). 409 si tiene documentos abiertos.
+     *
+     * @param id id positivo
+     * @return proveedor eliminado
+     */
+    @DeleteMapping("/{id}")
+    public ProveedorResponse eliminar(@PathVariable @Positive(message = "debe ser un id válido") Long id) {
+        return proveedorService.eliminar(id);
+    }
+
+    /**
+     * Restaura un proveedor eliminado (spec 046).
+     *
+     * @param id id positivo
+     * @return proveedor restaurado
+     */
+    @PostMapping("/{id}/restaurar")
+    public ProveedorResponse restaurar(@PathVariable @Positive(message = "debe ser un id válido") Long id) {
+        return proveedorService.restaurar(id);
     }
 }

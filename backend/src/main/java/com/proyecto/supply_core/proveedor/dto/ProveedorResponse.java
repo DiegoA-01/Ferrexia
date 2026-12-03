@@ -24,6 +24,8 @@ import com.proyecto.supply_core.proveedor.enums.EstadoProveedor;
  * @param categorias     categorías que puede cotizar
  * @param creadoEn       fecha de registro
  * @param revisadoEn     fecha de la última revisión
+ * @param eliminadoEn    cuándo se eliminó (spec 046) o {@code null} si está vigente
+ * @param eliminadoPor   nombre de quien lo eliminó o {@code null}
  */
 public record ProveedorResponse(
         Long id,
@@ -37,7 +39,9 @@ public record ProveedorResponse(
         String motivoEstado,
         List<CategoriaResponse> categorias,
         LocalDateTime creadoEn,
-        LocalDateTime revisadoEn) {
+        LocalDateTime revisadoEn,
+        LocalDateTime eliminadoEn,
+        String eliminadoPor) {
 
     /**
      * Convierte la entidad en DTO (categorías ordenadas por nombre).
@@ -50,6 +54,7 @@ public record ProveedorResponse(
                 .sorted(Comparator.comparing(CategoriaResponse::nombre)).toList();
         return new ProveedorResponse(p.getId(), p.getRazonSocial(), p.getNit(), p.getCorreoContacto(),
                 p.getTelefono(), p.getDireccion(), p.getScoreActual(), p.getEstado(), p.getMotivoEstado(),
-                categorias, p.getCreadoEn(), p.getRevisadoEn());
+                categorias, p.getCreadoEn(), p.getRevisadoEn(), p.getEliminadoEn(),
+                p.getEliminadoPor() == null ? null : p.getEliminadoPor().getNombreCompleto());
     }
 }

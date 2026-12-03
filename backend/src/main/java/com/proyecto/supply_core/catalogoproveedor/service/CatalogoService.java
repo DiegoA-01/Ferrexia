@@ -102,6 +102,7 @@ public class CatalogoService {
         if (req.estado() == EstadoEquivalencia.CONFIRMADA) {
             Producto p = productoRepository.findById(req.productoId())
                     .orElseThrow(() -> new NoEncontradoException("Producto no encontrado"));
+            exigirNoEliminado(p);
             c.setProducto(p);
         } else {
             c.setProducto(null);
@@ -122,8 +123,22 @@ public class CatalogoService {
      */
     @Transactional(readOnly = true)
     public List<CatalogoItemResponse> ofertasDe(Long productoId) {
-        productoRepository.findById(productoId).orElseThrow(() -> new NoEncontradoException("Producto no encontrado"));
+        exigirNoEliminado(productoRepository.findById(productoId)
+                .orElseThrow(() -> new NoEncontradoException("Producto no encontrado")));
         return catalogoRepository.ofertasDe(productoId).stream().map(CatalogoItemResponse::of).toList();
+    }
+
+    /**
+     * Un producto eliminado (spec 046) no se empareja ni se consulta.
+     *
+     * @param p producto
+     * @throws com.proyecto.supply_core.common.exception.NegocioException {@code PRODUCTO_ELIMINADO} si lo está
+     */
+    private static void exigirNoEliminado(Producto p) {
+        if (p.estaEliminado()) {
+            throw new com.proyecto.supply_core.common.exception.NegocioException("PRODUCTO_ELIMINADO",
+                    "El producto " + p.getCodigo() + " está eliminado");
+        }
     }
 
     /**

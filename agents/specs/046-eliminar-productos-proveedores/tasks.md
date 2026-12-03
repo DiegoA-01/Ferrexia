@@ -1,10 +1,15 @@
 # Tasks 046
 
-- [ ] T1: Tomar D28 (borrado lógico) y aprobar la spec
-- [ ] T2: Reservar la migración: `eliminado_en`/`eliminado_por` en producto y proveedor
-- [ ] T3: Eliminar y restaurar producto con sus reglas (stock, documentos abiertos, variantes); pruebas
-- [ ] T4: Eliminar y restaurar proveedor con sus reglas; pruebas
-- [ ] T5: Excluir eliminados de listas, búsquedas, POS y formularios sin tocar el historial; pruebas
-- [ ] T6: Botones "Eliminar" con confirmación y filtro "Eliminados" para el Dueño; pruebas
-- [ ] T7: Pruebas de fuga
-- [ ] T8: `./mvnw verify`, `npm test`, revisión en Docker y actualizar el índice
+- [x] T1: Tomar D28 (borrado lógico) y aprobar la spec
+- [x] T2: Reservar la migración V66
+- [x] T3: V66: `eliminado_en`/`eliminado_por` y únicos sobre columnas generadas `*_vigente` en producto y proveedor
+- [x] T4: `DocumentosAbiertosService` (consultas por tipo de documento, con `empresa_id`); pruebas
+- [x] T5: Eliminar y restaurar producto con sus reglas (stock, documentos, envío, variantes, código en uso); pruebas
+- [x] T6: Excluir productos eliminados de listas, unicidad, carga por Excel, traslados y huecos (pedido interno,
+  catálogo); pruebas
+- [x] T7: Eliminar y restaurar proveedor con sus reglas; `puedeOperar()` en orden, RFQ, solicitud, contrato y portal;
+  listas y catálogo; pruebas
+- [x] T8: Pruebas de fuga e historial en `AislamientoEmpresasTest`
+- [x] T9: Tipos de la API; pantallas: "Eliminar" con confirmación y paneles "Eliminados" con "Restaurar" en productos y
+  proveedores; pruebas
+- [x] T10: `./mvnw verify`, `npm test`, revisión en Docker y actualizar el índice

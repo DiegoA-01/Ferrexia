@@ -45,7 +45,6 @@ import com.proyecto.supply_core.compra.solicitud.repository.SolicitudCompraRepos
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
 import com.proyecto.supply_core.proveedor.entity.Proveedor;
-import com.proyecto.supply_core.proveedor.enums.EstadoProveedor;
 import com.proyecto.supply_core.proveedor.repository.ProveedorRepository;
 import com.proyecto.supply_core.proveedor.service.ProveedorService;
 import com.proyecto.supply_core.security.context.SesionActual;
@@ -403,9 +402,9 @@ public class RfqService {
         for (Long id : ids) {
             Proveedor p = proveedorRepository.findWithCategoriasById(id)
                     .orElseThrow(() -> new NoEncontradoException("Proveedor", id));
-            if (p.getEstado() != EstadoProveedor.HABILITADO) {
+            if (!p.puedeOperar()) {
                 throw new NegocioException("PROVEEDOR_NO_HABILITADO",
-                        p.getRazonSocial() + " está " + p.getEstado() + " y no puede ser invitado");
+                        p.getRazonSocial() + " está " + p.estadoParaMensaje() + " y no puede ser invitado");
             }
             if (p.getCategorias().stream().noneMatch(c -> categorias.contains(c.getId()))) {
                 throw new NegocioException("PROVEEDOR_SIN_CATEGORIA",

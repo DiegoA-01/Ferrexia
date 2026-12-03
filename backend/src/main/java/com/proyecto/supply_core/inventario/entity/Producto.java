@@ -86,6 +86,15 @@ public class Producto {
     @Column(nullable = false)
     private boolean activo = true;
 
+    /** Cuándo se eliminó (borrado lógico, spec 046); {@code null} si está vigente. Libera su código y código de barras. */
+    @Column(name = "eliminado_en")
+    private java.time.LocalDateTime eliminadoEn;
+
+    /** Quien lo eliminó (spec 046); {@code null} si está vigente. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "eliminado_por")
+    private com.proyecto.supply_core.usuario.entity.Usuario eliminadoPor;
+
     /** Días hábiles que tarda en llegar un pedido de este producto; {@code null} = el valor de la empresa. */
     @Column(name = "plazo_entrega_dias")
     private Integer plazoEntregaDias;
@@ -133,6 +142,13 @@ public class Producto {
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "combinacion")
     private String combinacion;
+
+    /**
+     * @return {@code true} si el producto fue eliminado (borrado lógico, spec 046)
+     */
+    public boolean estaEliminado() {
+        return eliminadoEn != null;
+    }
 
     /**
      * Un agrupador no entra a ninguna operación (inventario, compras, ventas, precios): se usa una de sus variantes.
