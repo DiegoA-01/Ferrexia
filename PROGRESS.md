@@ -1,12 +1,12 @@
 # Ferrexia (antes Supply-Core) — Progreso
 
-> **Última actualización: 2026-12-02 (cierre del día).** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia`
-> (Supply-Core quedó como histórico). Estado: **specs 000 a 041 más 043, 044, 047, 048 y 050 mezcladas en `develop`**
-> (`1d928ce`, PR #75), con D24 (el Dueño sin PIN) y la revisión en Docker de 043, 044, 047 y 048. **Hecha sin mezclar:
-> 049** (rama `feature/reporte-anulados`). **Faltan de la reunión 3:** 045, 046 y 051 (por tomar D27, D28 y D31) y 052.
-> Migraciones: 65 (V1 a V65), **próxima V66**.
-> Pruebas (`develop`): backend 1104 en verde (1 omitida, Gemini en vivo); frontend 498; e2e con 5 pruebas en el CI.
-> **Manda la sección 10.** Las secciones 0 a 9 se dejan como historia.
+> **Última actualización: 2026-12-03.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
+> como histórico). Estado: **specs 000 a 041 y 043 a 054 mezcladas en `develop`** (`c04ad7d`, PR #86), más una tanda de
+> ajustes de estilo (ventanas de vidrio en toda la app, menú lateral que se abre al pasar el cursor, login nuevo, ventas
+> por turno compacta). **Por aprobar: 055** (correo y WhatsApp reales, D34, V69 reservada). **En construcción: 045**
+> (falta comprar y recibir por presentación). Migraciones: 68 (V1 a V68), **V69 reservada por la 055, próxima libre V70**.
+> Pruebas (`develop`): frontend 559 en verde; backend 1172 en el último `verify` completo (2026-12-02, con la 046).
+> **Manda la sección 11.** Las secciones 0 a 10 se dejan como historia.
 
 > Estado al 2026-11-19 (historia): **Ventas y Caja en construcción por specs: hechas la 000 (CI), 001 (catálogo de venta), 002 (clientes) y 003 (cajas y turnos); sigue la 004, la venta (ver sección 7)**. Antes: frontend completo (fases 0 a 8), stack de Docker e informe de compras para el dueño (V25). Antes: **pasos 0 a 18, 18-a a 18-d, SaaS fase 2 y SaaS fase 3 completos + 11-bis (despachos) + giro a SaaS multiempresa: seguridad de sesión (V16), aislamiento por empresa (V17), recepción con calidad (V18), factura con cruce de tres vías (V19) y presupuesto por centro de costo (V20), contratos con orden directa (V21), delegación con SLA de aprobación (V22), reorden sugerida con carga masiva por Excel (sin migración), consola de plataforma con planes y módulos (V23), seguridad restante de SaaS 3: sesiones que se cortan, recuperación de clave y MFA de administradores (V24), exportación a Excel y PDF con archivos legibles, y cruce de totales de la IA con Gemini como proveedor de lectura (sin migración)**.
 > **796 pruebas del backend en verde** (1 omitida: la prueba en vivo contra Gemini), Javadoc sin advertencias (`doclint=all`), 33 migraciones Flyway (próxima V34); **166 pruebas del frontend** (Vitest, 29 archivos). CI con GitHub Actions en cada PR (spec 000), con la zona horaria de Bogotá. Specs de ventas en `agents/specs/`: 000 a 003 hechas. Al 2026-11-17 eran 714 pruebas del backend y 24 migraciones.
@@ -869,7 +869,7 @@ un turno a quien lo abrió (`TurnoService.java:404`) y no existe un permiso para
   internos fallan (formatos distintos); reconstruir las dos desde `develop` tras mezclar.
 - **Permisos nuevos en la sesión:** tras una migración que da permisos, la persona debe cerrar sesión y volver a entrar.
 
-## 10. Ferrexia: estado al 2026-12-02 (cierre del día) y lo que falta (esta sección manda sobre las anteriores)
+## 10. Ferrexia: estado al 2026-12-02 (cierre del día) y lo que falta (historia; manda la sección 11)
 
 ### Repositorio
 - `develop` en `1d928ce` (PR #75). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
@@ -953,3 +953,93 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
   mezclar; actualizar el índice en una sola rama (o después de mezclar).
 - En Cajas y turnos › Turnos el filtro "Solo diferencias por aprobar" viene marcado: para ver un turno cerrado sin
   diferencia hay que quitarlo.
+
+---
+
+## 11. Ferrexia: estado al 2026-12-03 y lo que falta (esta sección manda sobre las anteriores)
+
+### Repositorio
+- `develop` en `c04ad7d` (PR #86). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
+- Sin ramas abiertas por mezclar. Las ramas de esta tanda (`feature/reporte-anulados`, `feature/reunion-3-ajustes`,
+  `feature/eliminar-sin-perder-historial`, `feature/reunion-4`, `fix/buscador-traslados`, `style/despacho-ventana`,
+  `style/menu-lateral-expandible`, `style/reporte-turnos-compacto`, `style/login-aurora`) ya están mezcladas y se pueden
+  borrar (locales y remotas).
+
+### Hecho del 2026-12-02 (tarde) al 2026-12-03 (PR #76 a #86)
+| Cambio | Qué quedó | Migración | PR |
+|---|---|---|---|
+| 049 | Reporte de ventas anuladas (filtros, totales por persona, detalle en ventana, Excel y PDF) | — | #76 |
+| PROGRESS | Sección 10 (cierre del 2026-12-02) | — | #77 |
+| Revisión | 049 y 050 revisadas en Docker; tipos de la API regenerados | — | #78 |
+| 052 | Léxico de indicadores, balances y títulos con glosario | — | #79 |
+| 051 | Flujo de cotizaciones revisado y avisos al proveedor (invitación, cancelación, adjudicación) | V66 | #79 |
+| 045 (parcial) | Presentaciones por producto (caja de N) con valor por unidad calculado por Java; hecha la venta por presentación, falta comprar y recibir | V67 | #79 |
+| 046 | Borrado lógico de productos y proveedores (**D28**): `eliminado_en` / `eliminado_por`, columnas generadas `codigo_vigente`, `codigo_barras_vigente` y `nit_vigente` con UNIQUE por empresa (el código de un eliminado queda libre); 409 si hay stock o documentos abiertos (`DocumentosAbiertosService`, JDBC con `empresa_id`); restaurar; `Proveedor.puedeOperar()`; pastilla "Eliminados" en Productos y Proveedores | V68 | #80 |
+| 053 | Botones y acciones por permiso, no por nombre de rol (reunión 4) | — | #81 |
+| 054 | Anti-bot (Turnstile) del enlace del proveedor configurado en Docker y la demo; claves de prueba en el `.env` del CI | — | #81 |
+| 055 | Spec escrita: correo y WhatsApp reales para los avisos (por aprobar, D34) | V69 reservada | #81 |
+| Arreglo | Buscador de producto compartido (`core/ui/buscador-producto.ts`): ya no borra la lista al elegir una opción, así que el producto elegido se reconoce (traslados entre empresas, despachos, contratos) | — | #82 |
+| Estilo | Formularios y detalles en la ventana de vidrio (`sc-ventana-vidrio`) en ~21 pantallas: despachos, movimientos, traslados, orden (nueva versión, pago, cancelar), catálogos, políticas, presupuestos, contratos, delegaciones, adjudicaciones, cartera, cajas, facturas del turno, usuarios, roles, proveedores, clientes y precios. Nunca quedan dos ventanas apiladas | — | #83 |
+| Estilo | Plan de reabastecimiento: "Elegir todos" / "Quitar todos", casilla en la cabecera y paginación de 20, 50 o 100 | — | #83 |
+| Estilo | Menú lateral: pasar el cursor por cualquier parte del riel despliega el panel con los nombres (flota sobre el contenido); botón arriba para dejarlo fijo (corre el contenido y se recuerda en `localStorage`, clave `sc.menu.fijo`); sin tooltips en el riel | — | #84 |
+| Estilo | Reportes de ventas › Ventas por turno: de 15 a 8 columnas (turno con fechas, medios de pago con ventas en una columna, entradas · salidas juntas), sin desplazar de lado | — | #85 |
+| Estilo | Ingreso "Aurora de vidrio": tarjeta de vidrio sobre fondo cálido animado con fichas decorativas (ocultas bajo 1100 px), segundo factor con el mismo estilo y "Recordar mi correo" (solo el correo, clave `sc.ingreso.correo`); respeta reducir movimiento y transparencias | — | #86 |
+
+Decisión tomada: **D28** (borrado lógico). Siguen abiertas **D27** (resto de la 045) y **D34** (055).
+
+Pruebas: frontend 559 en verde en `develop` (68 archivos). Backend: 1172 en el último `./mvnw verify` completo
+(2026-12-02, después de mezclar la 046 con la 051 y la 045); las 053 y 054 no se volvieron a medir aquí.
+
+### Estado de las specs de las reuniones 3 y 4
+| Spec | Estado |
+|---|---|
+| 043, 044, 047, 048, 049, 050 | Hechas y revisadas en Docker |
+| 045 presentaciones | En construcción (V67): falta comprar y recibir por presentación |
+| 046 eliminar sin perder historial | Hecha (V68), revisada en Docker |
+| 051 cotizaciones y avisos | Hecha (V66); falta revisión en Docker |
+| 052 léxico | Hecha; falta revisión en Docker |
+| 053 botones por permiso | Hecha, revisada en Docker |
+| 054 anti-bot en Docker | Hecha y probada; falta decidir T6 |
+| 055 correo y WhatsApp | Por aprobar (D34; V69 reservada) |
+
+### Qué falta, en orden
+1. **Revisión en Docker de la 051 y la 052** y marcarlas en el índice (`agents/specs/README.md`).
+2. **Aprobar la 055** (tomar D34) y construirla con la V69.
+3. **Terminar la 045**: comprar y recibir por presentación (tomar D27 para lo que falta).
+4. **PR de ajustes chicos** (heredados de la sección 10 y nuevos):
+   - `ProveedorService.suspender` no revoca las sesiones del portal (encontrado al hacer la 046).
+   - Aviso de Mi turno con la cuenta del cajero; "· cerrado por" separado en pantalla angosta; foco en "Nueva
+     categoría"; "Sobre el máximo" filtra solo la página visible; variantes en páginas distintas; reintento del código
+     automático.
+   - Traslados entre empresas: la lista de destinos sale vacía si la empresa no tiene `grupo_id` (se configura en la
+     consola de plataforma › Grupos); el formulario usa todavía `datalist` y no el `sc-buscador-producto`.
+   - Prueba que falla solo si se corren juntas `caja.spec.ts` y `turno-formularios.spec.ts` (NG0919, ciclo de imports
+     entre caja y POS); en la corrida completa pasa.
+5. **Cerrar lo heredado:** 023 a 027 y la revisión en Docker de 028 a 032 y 034 a 041.
+6. **Siguen abiertos:** paso 19 del backend (SMTP real, archivos por empresa, `permisos.sql`, OWASP, HTTPS, copias de
+   seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y anthropic-java 3, mezclar `develop` en `main`.
+
+### Cómo se ve el enlace del proveedor (pregunta frecuente)
+El enlace no sale de la solicitud sino de la RFQ: Compras › Cotizaciones con IA → crear la RFQ desde la solicitud
+aprobada → "Abrir y enviar invitaciones". Con la RFQ **ABIERTA** aparece la tarjeta "Enlaces para cotizar" (permiso
+`RFQ_GESTIONAR`) con Copiar, WhatsApp y Regenerar por proveedor. En Docker, enviar la cotización exige las claves de
+Turnstile en el `.env`.
+
+### Entorno local de DiegoA-01 (2026-12-03)
+- Copia local en `develop` (`c04ad7d`). Stack `ferrexia` en el 8088 **arriba**, con la web reconstruida desde
+  `develop` (incluye #82 a #86) y la V68 aplicada. Se apaga con `docker compose stop` (conserva los datos).
+- Datos de prueba en la demo de Docker: proveedores "Prueba 046" y "Prueba 046 B", solicitud SOL-000006 aprobada.
+- `.claude/launch.json` (sin subir) tiene una entrada `mockups` que sirve una carpeta temporal en el 8099; solo se usó
+  para ver los diseños del login.
+- `backend/mvnw.cmd` sigue modificado solo por el fin de línea: no se sube.
+
+### Trampas nuevas
+- **Docker no se actualiza solo al mezclar un PR:** hay que traer `develop` y reconstruir (`docker compose up -d --build
+  web`). Si se construyó desde otra rama, la web muestra lo de esa rama (pasó con el menú lateral).
+- **Ancho de pantalla:** bajo 1024 px la app usa el menú de celular (botón ☰), no el riel; el panel nuevo solo se ve
+  en pantallas anchas.
+- **Ventana de vidrio:** `<button pie>` solo llega al pie si es hijo directo de `sc-ventana-vidrio`; dentro de un
+  `@if` con varios hermanos hay que envolverlos en `<ng-container pie>` (si no, Angular avisa NG8011).
+- **Migraciones en paralelo:** al renombrar o borrar una migración, correr `./mvnw clean`; si no, `target/classes`
+  conserva la vieja y Flyway falla con "more than one migration with version N".
+- **Mensajes de commit con comillas:** en PowerShell 5.1 se rompen; usar `git commit -F archivo` desde Bash.
