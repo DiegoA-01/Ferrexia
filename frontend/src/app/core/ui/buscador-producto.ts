@@ -24,11 +24,18 @@ export class BuscadorProducto {
     return `${p.codigo} · ${p.nombre}`;
   }
 
-  /** @param texto lo escrito; pide opciones al backend con una pequeña espera entre teclas */
+  /**
+   * @param texto lo escrito; pide opciones al backend con una pequeña espera entre teclas. Si el texto es una opción
+   *              de la lista (la persona la eligió), no vuelve a buscar: con "código · nombre" no saldría nada y la
+   *              opción elegida se perdería.
+   */
   escribir(texto: string): void {
     this.texto.set(texto);
     if (this.espera) {
       clearTimeout(this.espera);
+    }
+    if (this.opciones().some(p => this.etiqueta(p) === texto)) {
+      return;
     }
     if (texto.trim().length < 2) {
       return;
