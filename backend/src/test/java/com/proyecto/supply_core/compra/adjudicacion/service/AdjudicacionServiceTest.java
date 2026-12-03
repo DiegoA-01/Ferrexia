@@ -129,6 +129,8 @@ class AdjudicacionServiceTest {
 
     @Test
     void sinPoliticaNaceAprobadaYAplicaEfectos() {
+        var avisos = org.mockito.Mockito.mock(com.proyecto.supply_core.proveedor.service.AvisoProveedorService.class);
+        service.setAvisoProveedor(avisos);
         var r = service.adjudicar(9L, new AdjudicarRequest(1L, null));
 
         assertEquals(EstadoAdjudicacion.APROBADA, r.estado());
@@ -139,6 +141,11 @@ class AdjudicacionServiceTest {
         assertEquals(EstadoRfq.ADJUDICADA, rfq.getEstado());
         assertEquals(EstadoSolicitud.ADJUDICADA, solicitud.getEstado());
         verify(notificaciones).notificar(eq(77L), eq(EventoNotificacion.COTIZACION_SELECCIONADA), anyString());
+        // spec 051: al ganador y al que no fue elegido, a su correo
+        verify(avisos).avisar(eq(primera.getProveedor()), eq(EventoNotificacion.COTIZACION_SELECCIONADA), eq(9L),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.contains("fue seleccionada"));
+        verify(avisos).avisar(eq(segunda.getProveedor()), eq(EventoNotificacion.COTIZACION_NO_SELECCIONADA), eq(9L),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.contains("se eligió otra oferta"));
     }
 
     @Test

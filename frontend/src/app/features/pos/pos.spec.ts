@@ -591,4 +591,23 @@ describe('Punto de venta', () => {
     expect(c()['creandoCliente']()).toBe(false);
     expect(c()['cobrando']()).toBe(true);
   });
+
+  it('spec 045: la línea se vende por caja, la existencia se compara en unidades y la caja leída entra elegida', () => {
+    crear(['CAJERO']);
+    const conCaja = { ...cable, presentaciones: [{ id: 70, nombre: 'Rollo de 100', cantidad: 100, precio: 370000 }] };
+    c()['agregar'](conCaja);
+    cotizar();
+    c()['cambiarPresentacion'](0, 70);
+    const r = cotizar();
+    expect(r.request.body.lineas[0]).toMatchObject({ productoId: 7, presentacionId: 70, cantidad: 1 });
+    expect(c()['carrito']()[0].unidad).toBe('Rollo de 100');
+    expect(c()['pasaExistencia'](c()['carrito']()[0])).toBe(true); // 100 m pedidos y hay 20
+    c()['cambiarPresentacion'](0, null);
+    cotizar();
+    expect(c()['carrito']()[0].presentacionId).toBeNull();
+    // leer el código de barras del rollo agrega una línea aparte, ya en esa presentación
+    c()['agregar']({ ...conCaja, presentacionLeida: 70 });
+    const r2 = cotizar();
+    expect(r2.request.body.lineas.map((l: { presentacionId?: number }) => l.presentacionId ?? null)).toEqual([null, 70]);
+  });
 });

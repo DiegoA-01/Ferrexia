@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
-  Caja, CategoriaParaVender, Cliente, CotizacionVenta, LineaVentaRequest, MedioPagoVenta, PagoVentaRequest, ProductoParaVender, Turno, Venta, EnvioDomicilio,
+  Caja, CategoriaParaVender, Cliente, CotizacionVenta, LineaVentaRequest, MedioPagoVenta, PagoVentaRequest, ProductoParaVender, Turno, Venta, EnvioDomicilio, PresentacionParaVender,
 } from '../../core/api/modelos';
 import { NumeroPipe, PesosPipe } from '../../core/formato/formato';
 import { CajaService } from '../../core/servicios/caja.service';
@@ -31,6 +31,12 @@ export interface ItemCarrito {
   cantidad: number | null;
   descuentoPct: number;
   stock: number | null;
+  /** Spec 045: presentación en que se vende ({@code null} = la unidad del producto); la cantidad va en presentaciones. */
+  presentacionId?: number | null;
+  /** Spec 045: presentaciones que ofrece el producto (vacío si no tiene o si la línea viene de un pedido). */
+  presentaciones?: PresentacionParaVender[];
+  /** Spec 045: código de la unidad del producto (en la que está la existencia). */
+  unidadBase?: string;
 }
 
 /** Pago que escribe el cajero. */
@@ -360,18 +366,23 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
     if (this.fijo()) {
       return;
     }
-    if (p.precio == null) {
-      this.avisos.ok(`${p.nombre} no tiene precio de venta.`);
+    // spec 045: si se leyó el código de barras de una caja, la línea entra en esa presentación
+    const leida = (p.presentaciones ?? []).find(x => x.id === p.presentacionLeida) ?? null;
+    if ((leida ? leida.precio : p.precio) == null) {
+      this.avisos.ok(`${p.nombre} no tiene precio de venta${leida ? ' en ' + leida.nombre : ''}.`);
       return;
     }
+    const presentacionId = leida?.id ?? null;
     const items = this.carrito();
-    const i = items.findIndex(x => x.productoId === p.productoId && x.unidadMedidaId === p.unidadMedidaId);
+    const i = items.findIndex(x => x.productoId === p.productoId && x.unidadMedidaId === p.unidadMedidaId
+      && (x.presentacionId ?? null) === presentacionId);
     if (i >= 0) {
       this.carrito.set(items.map((x, j) => (j === i ? { ...x, cantidad: (x.cantidad ?? 0) + 1 } : x)));
     } else {
       this.carrito.set([...items, {
         productoId: p.productoId!, codigo: p.codigo ?? '', nombre: p.nombre ?? '', unidadMedidaId: p.unidadMedidaId ?? null,
-        unidad: p.unidad ?? '', cantidad: 1, descuentoPct: 0, stock: p.stock ?? null,
+        unidad: leida?.nombre ?? p.unidad ?? '', cantidad: 1, descuentoPct: 0, stock: p.stock ?? null,
+        presentacionId, presentaciones: p.presentaciones ?? [], unidadBase: p.unidad ?? '',
       }]);
     }
     this.texto.set('');
@@ -424,7 +435,32 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
 
   /** @param x línea del carrito @returns {@code true} si la cantidad pasa la existencia conocida (spec 036) */
   protected pasaExistencia(x: ItemCarrito): boolean {
-    return x.stock != null && x.cantidad != null && x.cantidad > x.stock;
+    const pedida = this.cantidadEnUnidades(x);
+    return x.stock != null && pedida != null && pedida > x.stock;
+  }
+
+  /** @param x línea @returns la cantidad en unidades del producto (spec 045: presentaciones × lo que trae cada una) */
+  protected cantidadEnUnidades(x: ItemCarrito): number | null {
+    if (x.cantidad == null) {
+      return null;
+    }
+    const p = (x.presentaciones ?? []).find(z => z.id === x.presentacionId);
+    return p?.cantidad ? x.cantidad * p.cantidad : x.cantidad;
+  }
+
+  /** @param i posición; @param presentacionId presentación elegida ({@code null} = la unidad del producto) */
+  protected cambiarPresentacion(i: number, presentacionId: number | null): void {
+    if (this.fijo()) {
+      return;
+    }
+    this.carrito.update(items => items.map((x, j) => {
+      if (j !== i) {
+        return x;
+      }
+      const p = (x.presentaciones ?? []).find(z => z.id === presentacionId);
+      return { ...x, presentacionId: p ? p.id! : null, unidad: p ? p.nombre ?? '' : x.unidadBase ?? x.unidad };
+    }));
+    this.recalcular();
   }
 
   /** @param i posición; @param pct descuento pedido */
@@ -851,7 +887,8 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
    * @returns las líneas del carrito como las recibe el backend
    */
   private lineas(motivoSinExistencia: string | null = null): LineaVentaRequest[] {
-    return this.carrito().map(x => ({ productoId: x.productoId, unidadMedidaId: x.unidadMedidaId ?? undefined, cantidad: x.cantidad ?? 0, descuentoPct: x.descuentoPct,
+    return this.carrito().map(x => ({ productoId: x.productoId, unidadMedidaId: x.unidadMedidaId ?? undefined,
+      presentacionId: x.presentacionId ?? undefined, cantidad: x.cantidad ?? 0, descuentoPct: x.descuentoPct,
       ...(motivoSinExistencia ? { sinExistencia: true, motivoSinExistencia } : {}) }));
   }
 
@@ -906,6 +943,7 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
         this.carrito.set((p.lineas ?? []).map(l => ({
           productoId: l.productoId!, codigo: l.codigo ?? '', nombre: l.nombre ?? '', unidadMedidaId: l.unidadMedidaId ?? null,
           unidad: l.unidad ?? '', cantidad: l.cantidad ?? 1, descuentoPct: l.descuentoPct ?? 0, stock: null,
+          presentacionId: l.presentacionId ?? null,
         })));
         this.pedidoVentaId.set(p.id!);
         this.pedidoConsecutivo.set(p.consecutivo ?? null);

@@ -57,6 +57,18 @@ public class PedidoVentaService {
     private final ConsecutivoGenerator consecutivos;
     private final AuditoriaService auditoriaService;
 
+    /** Spec 045: presentaciones de los productos ({@code null} en pruebas sin Spring). */
+    private com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository presentacionRepository;
+
+    /**
+     * @param presentacionRepository presentaciones (spec 045)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setPresentacionRepository(
+            com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository presentacionRepository) {
+        this.presentacionRepository = presentacionRepository;
+    }
+
     /**
      * @param pedidoRepository   pedidos
      * @param productoRepository productos
@@ -216,7 +228,17 @@ public class PedidoVentaService {
             PedidoVentaLinea x = new PedidoVentaLinea();
             x.setPedido(p);
             x.setProductoId(producto.getId());
-            x.setUnidadMedidaId(preciosService.unidadDelPrecio(producto, l.unidadMedidaId()).getId());
+            if (l.presentacionId() != null) {
+                // spec 045: la presentación debe ser del producto y estar activa; la unidad es la del producto
+                if (presentacionRepository == null || presentacionRepository.findById(l.presentacionId())
+                        .filter(z -> z.getProductoId().equals(producto.getId()) && z.isActivo()).isEmpty()) {
+                    throw new NoEncontradoException("Presentación no encontrada para " + producto.getCodigo());
+                }
+                x.setPresentacionId(l.presentacionId());
+                x.setUnidadMedidaId(producto.getUnidadMedida().getId());
+            } else {
+                x.setUnidadMedidaId(preciosService.unidadDelPrecio(producto, l.unidadMedidaId()).getId());
+            }
             x.setCantidad(l.cantidad());
             x.setDescuentoPct(l.descuentoPct() == null ? java.math.BigDecimal.ZERO : l.descuentoPct());
             p.getLineas().add(x);
@@ -241,9 +263,13 @@ public class PedidoVentaService {
                 : usuarioRepository.findById(p.getDescartadoPorUsuarioId()).map(Usuario::getNombreCompleto).orElse(null);
         List<PedidoVentaLineaResponse> lineas = p.getLineas().stream().map(l -> {
             Producto x = productos.get(l.getProductoId());
+            String unidad = l.getPresentacionId() != null && presentacionRepository != null
+                    ? presentacionRepository.findById(l.getPresentacionId()).map(z -> z.getNombre())
+                            .orElse(codigos.get(l.getUnidadMedidaId()))
+                    : codigos.get(l.getUnidadMedidaId());
             return new PedidoVentaLineaResponse(l.getProductoId(), x == null ? null : x.getCodigo(),
-                    x == null ? null : x.getNombre(), l.getUnidadMedidaId(), codigos.get(l.getUnidadMedidaId()),
-                    l.getCantidad(), l.getDescuentoPct());
+                    x == null ? null : x.getNombre(), l.getUnidadMedidaId(), unidad,
+                    l.getCantidad(), l.getDescuentoPct(), l.getPresentacionId());
         }).toList();
         return new PedidoVentaResponse(p.getId(), p.getConsecutivo(), p.getEstado(), p.getClienteId(), cliente, vendedor,
                 p.getNota(), p.getVentaId(), p.getCreadoEn(), lineas, descartadoPor, p.getDescartadoEn(),

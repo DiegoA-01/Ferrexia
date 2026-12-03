@@ -106,7 +106,7 @@ describe('Cajas y turnos', () => {
     backend.expectOne('/api/turnos/9').flush(abierto);
     backend.expectOne('/api/turnos/9/esperado').flush({ turnoId: 9, estado: 'ABIERTO', esperado: { EFECTIVO: 45000 }, total: 45000 });
     fixture.detectChanges();
-    expect(texto()).toContain('Lo que debería haber ahora');
+    expect(texto()).toContain('Saldo esperado en caja');
     expect(texto()).toContain('$ 45.000');
     expect(texto()).toContain('Papelería');
   });
@@ -118,7 +118,7 @@ describe('Cajas y turnos', () => {
     c()['ver'](contado);
     backend.expectOne('/api/turnos/9').flush(contado);
     fixture.detectChanges();
-    expect(texto()).toContain('Conteo del efectivo');
+    expect(texto()).toContain('Arqueo de efectivo');
     expect(texto()).toContain('Billete de $ 50.000');
     expect(texto()).toContain('Moneda de $ 1.000');
     expect(texto()).toContain('Uno roto');
@@ -130,7 +130,7 @@ describe('Cajas y turnos', () => {
     c()['ver'](pendiente);
     backend.expectOne('/api/turnos/9').flush(pendiente);
     fixture.detectChanges();
-    expect(texto()).not.toContain('Conteo del efectivo');
+    expect(texto()).not.toContain('Arqueo de efectivo');
   });
 
   it('spec 025: al editar una caja el dueño elige quién la usa (sin el usuario del proveedor) y lo guarda', () => {

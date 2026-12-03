@@ -105,8 +105,9 @@ describe('Tablero', () => {
 
     it('sin el módulo de ventas no pide el medidor ni la gráfica, y conserva todos los bloques de compras e inventario', () => {
       montar(['ADMIN_COMPRAS'], [], ['VENTAS', 'COMPRAS', 'ORDENES_PAGOS']);
-      for (const titulo of ['Compras por mes', 'En qué se va la plata', 'A quién le compras más', 'Cómo se mueve tu inventario',
-        'Lo que más sale', 'Lo que no se mueve', 'Qué hay que pedir', 'Compras de 12 meses', 'Por pagar a proveedores', 'Dinero en inventario']) {
+      for (const titulo of ['Compras mensuales', 'Gasto por categoría', 'Principales proveedores', 'Rotación del inventario',
+        'Productos con más salidas', 'Productos sin rotación', 'Productos por reabastecer', 'Compras de los últimos 12 meses',
+        'Cuentas por pagar a proveedores', 'Valor del inventario']) {
         expect(texto(), titulo).toContain(titulo);
       }
     });

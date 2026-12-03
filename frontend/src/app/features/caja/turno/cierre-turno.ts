@@ -34,7 +34,7 @@ const clave = (d: Denominacion): string => `${d.tipo}-${d.valor}`;
   template: `
     <section class="tarjeta">
       <h2>Cierre ciego</h2>
-      <p class="sub">Cuente el efectivo por billete y moneda, y escriba los comprobantes. Lo que debería haber aparece después de guardar.</p>
+      <p class="sub">Cuente el efectivo por billete y moneda, y escriba los comprobantes. El saldo esperado aparece después de guardar.</p>
 
       <div class="conteo">
         @for (grupo of grupos; track grupo.titulo) {

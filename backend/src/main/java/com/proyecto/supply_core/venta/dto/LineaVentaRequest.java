@@ -17,6 +17,7 @@ import jakarta.validation.constraints.Positive;
  * @param descuentoPct   descuento pedido en porcentaje ({@code null} = 0)
  * @param sinExistencia  {@code true} para venderla aunque no haya existencia suficiente (spec 030; exige el permiso)
  * @param motivoSinExistencia por qué se vende sin existencia (obligatorio si {@code sinExistencia})
+ * @param presentacionId      presentación en que se vende (spec 045); la cantidad va en presentaciones
  */
 public record LineaVentaRequest(
         @NotNull(message = "es obligatorio") @Positive(message = "debe ser un id válido") Long productoId,
@@ -26,7 +27,23 @@ public record LineaVentaRequest(
         @DecimalMin(value = "0", message = "no puede ser negativo") @DecimalMax(value = "100", message = "no puede pasar de 100")
         @Digits(integer = 3, fraction = 2, message = "admite hasta 2 decimales") BigDecimal descuentoPct,
         Boolean sinExistencia,
-        @jakarta.validation.constraints.Size(max = 200, message = "admite hasta 200 caracteres") String motivoSinExistencia) {
+        @jakarta.validation.constraints.Size(max = 200, message = "admite hasta 200 caracteres") String motivoSinExistencia,
+        @Positive(message = "debe ser un id válido") Long presentacionId) {
+
+    /**
+     * Línea sin presentación (como antes de la spec 045).
+     *
+     * @param productoId          producto
+     * @param unidadMedidaId      unidad
+     * @param cantidad            cantidad
+     * @param descuentoPct        descuento
+     * @param sinExistencia       vender sin existencia
+     * @param motivoSinExistencia motivo
+     */
+    public LineaVentaRequest(Long productoId, Long unidadMedidaId, BigDecimal cantidad, BigDecimal descuentoPct,
+            Boolean sinExistencia, String motivoSinExistencia) {
+        this(productoId, unidadMedidaId, cantidad, descuentoPct, sinExistencia, motivoSinExistencia, null);
+    }
 
     /**
      * Línea normal (sin venta sin existencia), como antes de la spec 030.

@@ -16,6 +16,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 
 import { Cifra } from '../../core/ui/cifra';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
+import { PresentacionesProducto } from './presentaciones-producto';
 import { ProductoVariantes } from './producto-variantes';
 /** Fila de la tabla: viene del reporte de inventario o, si el rol no lo ve, del listado de productos. */
 type Fila = Pick<InventarioItem, 'productoId' | 'codigo' | 'nombre' | 'categoria' | 'unidad' | 'stock' | 'stockMinimo' | 'stockMaximo' | 'valor' | 'bajoMinimo' | 'esAgrupador' | 'agrupadorId'>;
@@ -26,7 +27,7 @@ type Fila = Pick<InventarioItem, 'productoId' | 'codigo' | 'nombre' | 'categoria
  */
 @Component({
   selector: 'sc-inventario',
-  imports: [Cifra, FormsModule, ReactiveFormsModule, RouterLink, PesosPipe, NumeroPipe, ProductoVariantes, VentanaVidrio],
+  imports: [Cifra, FormsModule, ReactiveFormsModule, RouterLink, PesosPipe, NumeroPipe, ProductoVariantes, PresentacionesProducto, VentanaVidrio],
   templateUrl: './inventario.html',
   styleUrl: './inventario.scss',
 })

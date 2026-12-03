@@ -54,7 +54,7 @@
         <h2>No hay productos para analizar</h2><p class="texto-2">Cambia la categoría o el período.</p></section>
     } @else {
       <section class="tarjeta">
-        <h2>Cómo está tu inventario</h2>
+        <h2>Estado del inventario</h2>
         <div class="distribucion" role="img" aria-label="Distribución de productos por tipo de rotación">
           @for (c of clases; track c) {
             @if (parte(c) > 0) { <span class="tramo {{ tono(c) }}" [style.width.%]="parte(c)" [title]="texto_(c) + ': ' + (cuenta()[c] ?? 0)"></span> }
@@ -124,7 +124,7 @@
         </section>
 
         <section class="tarjeta">
-          <h2><span class="material-symbols-outlined ambar">inventory</span> No rotan (dinero parado)</h2>
+          <h2><span class="material-symbols-outlined ambar">inventory</span> Productos sin rotación (capital inmovilizado)</h2>
           <div class="tabla-contenedor">
             <table class="tabla">
               <thead><tr><th>Producto</th><th class="num">Stock</th><th>Última salida</th><th class="num">Valor parado</th></tr></thead>

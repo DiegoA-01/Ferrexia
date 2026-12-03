@@ -58,6 +58,8 @@ export type ResultadoAnalisis = S['Resultado'];
 export type Cotizacion = S['CotizacionResponse'];
 /** Spec 031: enlace para cotizar sin cuenta, visto por compras. */
 export type EnlaceCotizacion = S['EnlaceResponse'];
+/** Spec 051: aviso enviado (o por enviar a mano) a un proveedor. */
+export type AvisoProveedor = S['AvisoProveedorResponse'];
 /** Spec 031: lo que ve el proveedor al abrir su enlace. */
 export type CotizacionPublica = S['CotizacionPublicaResponse'];
 export type Adjudicacion = S['AdjudicacionResponse'];
@@ -296,3 +298,8 @@ export interface InformeCompras {
   pedidoPor?: string | null; pedidoEn?: string | null; enviadoPor?: string | null; enviadoEn?: string | null; leidoEn?: string | null;
   analisis?: string | null; contenido?: InformeContenido | null;
 }
+
+/** Spec 045: presentación de un producto (caja, bolsa, paquete) con su valor por unidad calculado en el servidor. */
+export type Presentacion = S['PresentacionResponse'];
+export type PresentacionNueva = S['PresentacionRequest'];
+export type PresentacionParaVender = S['PresentacionParaVender'];
