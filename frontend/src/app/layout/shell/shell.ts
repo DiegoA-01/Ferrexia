@@ -21,6 +21,8 @@ import { conPermiso } from '../../core/sesion/acceso';
 
 /** Clave de {@code localStorage} con las categorías del menú que el usuario dejó abiertas. */
 const CLAVE_ABIERTAS = 'sc.menu.abiertas';
+/** Clave de {@code localStorage} que recuerda si el usuario dejó el menú fijo abierto. */
+const CLAVE_FIJO = 'sc.menu.fijo';
 
 /** Marco de la empresa: menú lateral según roles y módulos, buscador, notificaciones y usuario. */
 @Component({
@@ -90,8 +92,40 @@ export class Shell implements OnInit {
     this.cargarPendientes();
   }
 
-  /** Panel desplegable con todos los módulos, que se abre al pasar el cursor por el logo del riel o al enfocarlo. */
+  /** Panel desplegable con todos los módulos, que se abre al pasar el cursor por el riel o al enfocar el logo. */
   protected readonly panelAbierto = signal(false);
+  /**
+   * Menú fijo: el panel queda abierto y corre el contenido (no se esconde al quitar el cursor ni al navegar). Se recuerda
+   * en este navegador.
+   */
+  protected readonly fijo = signal(this.leerFijo());
+  /** El panel se ve si está fijo o si el cursor (o el foco) lo abrió; abierto por el cursor flota sobre el contenido. */
+  protected readonly panelVisible = computed(() => this.fijo() || this.panelAbierto());
+
+  /** Fija el menú abierto o lo suelta; al soltarlo sigue abierto hasta que el cursor salga. */
+  protected alternarFijo(): void {
+    const fijo = !this.fijo();
+    this.fijo.set(fijo);
+    this.panelAbierto.set(!fijo);
+    try {
+      if (fijo) {
+        localStorage.setItem(CLAVE_FIJO, '1');
+      } else {
+        localStorage.removeItem(CLAVE_FIJO);
+      }
+    } catch {
+      // sin almacenamiento: se pierde solo el recuerdo entre visitas
+    }
+  }
+
+  /** @return {@code true} si el usuario dejó el menú fijo en este navegador */
+  private leerFijo(): boolean {
+    try {
+      return localStorage.getItem(CLAVE_FIJO) === '1';
+    } catch {
+      return false;
+    }
+  }
   private temporizadorPanel: ReturnType<typeof setTimeout> | null = null;
 
   /** Abre el panel de módulos de inmediato y cancela un cierre pendiente. */
