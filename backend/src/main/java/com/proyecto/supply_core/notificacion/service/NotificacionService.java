@@ -265,6 +265,17 @@ public class NotificacionService {
     }
 
     /**
+     * Spec 051: si la empresa tiene activo el correo de un evento (sin fila de configuración = activo). Lo usan los avisos
+     * al proveedor, que salen a su correo de contacto.
+     *
+     * @param evento evento
+     * @return {@code true} si el correo del evento está activo
+     */
+    public boolean correoActivo(EventoNotificacion evento) {
+        return canalActivo(evento, CanalNotificacion.EMAIL);
+    }
+
+    /**
      * Indica si el evento se notifica por el canal (sin fila de configuración = activo).
      *
      * @param evento evento

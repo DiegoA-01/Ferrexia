@@ -113,6 +113,10 @@
       @if (editando()?.esAgrupador && editandoId(); as id) {
         <sc-producto-variantes [productoId]="id" [codigoBase]="editando()?.codigo ?? ''" (guardado)="alGuardarVariantes()" />
       }
+      @if (!editando()?.esAgrupador && editandoId(); as id) {
+        <sc-presentaciones-producto [productoId]="id" [unidad]="editando()?.unidadMedida?.codigo ?? 'UND'"
+          [puedeGestionar]="puedeGestionar()" [puedePrecios]="sesion.tienePermiso('PRECIO_GESTIONAR')" />
+      }
       <p class="texto-chico texto-2 sin-margen">{{ editandoId() ? 'El stock no se cambia aquí: solo cambia con recepciones, ajustes con motivo y traslados.' : 'El producto nace con stock 0: el stock entra con una recepción o un ajuste con motivo.' }}</p>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
       <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="guardar()">{{ editandoId() ? 'Guardar cambios' : conVariantes() ? 'Crear producto con variantes' : 'Crear producto' }}</button>

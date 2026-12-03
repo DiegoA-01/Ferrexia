@@ -1,6 +1,6 @@
 # Plan 046
 
-Rama `feature/eliminar-sin-perder-historial`, sacada de `develop` (`86a1e1f`). Migración: **V66** (reservada).
+Rama `feature/eliminar-sin-perder-historial`, sacada de `develop` (`86a1e1f`). Migración: **V68** (se reservó V66, pero la tomó la 051 en paralelo; pasó a V68 al mezclar `develop`).
 Decisión D28 tomada el 2026-12-02: borrado lógico.
 
 ## Lo que hay hoy (revisado el 2026-12-02)
@@ -19,7 +19,7 @@ Decisión D28 tomada el 2026-12-02: borrado lógico.
 
 ## Diseño (según D28)
 
-### Migración V66
+### Migración V68
 - `producto`: `eliminado_en DATETIME NULL`, `eliminado_por BIGINT NULL` (FK a `usuario`).
 - `producto.codigo_vigente` columna generada `STORED` = `IF(eliminado_en IS NULL, codigo, NULL)`; se cambia
   `uq_producto_empresa_codigo` por `UNIQUE (empresa_id, codigo_vigente)` (en MySQL los NULL no chocan): el código de un
@@ -93,7 +93,7 @@ variantes afectadas).
   proveedor con orden por recibir, RFQ abierta, factura por pagar (409), eliminado no se invita ni se usa en orden ni
   entra al portal, restaurar reactiva usuarios.
 - Integración (`AislamientoEmpresasTest`, MySQL real): A no elimina ni restaura producto ni proveedor de B (404);
-  después de eliminar, la venta anterior sigue mostrando el nombre del producto; la V66 deja crear un producto con el
+  después de eliminar, la venta anterior sigue mostrando el nombre del producto; la V68 deja crear un producto con el
   código de uno eliminado.
 - Frontend: botón por permiso, confirmación, 409 en la ventana, panel de eliminados y restaurar.
 - La foto `acceso-antes-022.tsv` no cambia (endpoints nuevos, sin permisos nuevos).

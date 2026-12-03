@@ -76,3 +76,6 @@ tr.pasa-existencia td { background: var(--sc-rojo-fondo); }
 /* spec 032: datos del domicilio en el cobro */
 .domicilio { display: grid; gap: 6px; }
 .campos-domicilio { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+
+// spec 045: la línea se vende por unidad o por presentación (caja, bolsa, paquete)
+.presentacion-linea { display: inline-block; width: auto; min-width: 72px; margin-left: 4px; padding: 4px 6px; }

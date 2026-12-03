@@ -1,7 +1,7 @@
 # 046 - Eliminar productos y proveedores sin perder el historial
 
 **Estado:** Aprobada (2026-12-02) · **Rama:** `feature/eliminar-sin-perder-historial` · **Depende de:** 001,
-031 · **Responsable:** DiegoA-01 · **Puntos de la reunión 3:** 15, 16, 17 · **Migración:** V66
+031 · **Responsable:** DiegoA-01 · **Puntos de la reunión 3:** 15, 16, 17 · **Migración:** V68
 · **Decisión:** D28 (tomada 2026-12-02: borrado lógico)
 
 ## Objetivo

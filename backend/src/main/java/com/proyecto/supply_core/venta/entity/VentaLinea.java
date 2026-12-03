@@ -40,6 +40,10 @@ public class VentaLinea {
     @Column(name = "unidad_medida_id", nullable = false, updatable = false)
     private Long unidadMedidaId;
 
+    /** Spec 045: presentación en que se vendió ({@code null} = unidad); la cantidad va en presentaciones. */
+    @Column(name = "presentacion_id", updatable = false)
+    private Long presentacionId;
+
     /** Cantidad en la unidad en que se vendió. */
     @Column(nullable = false, updatable = false, precision = 18, scale = 4)
     private BigDecimal cantidad;

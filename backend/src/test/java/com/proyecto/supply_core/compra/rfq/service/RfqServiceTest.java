@@ -240,12 +240,18 @@ class RfqServiceTest {
 
     @Test
     void cancelarAbiertaDevuelveLaSolicitudAAprobada() {
+        var avisos = org.mockito.Mockito.mock(com.proyecto.supply_core.proveedor.service.AvisoProveedorService.class);
+        service.setAvisoProveedor(avisos);
         service.crear(crear(datos(null, null)));
         service.abrir(9L);
 
         assertEquals(EstadoRfq.CANCELADA, service.cancelar(9L).estado());
         assertEquals(EstadoSolicitud.APROBADA, solicitud.getEstado());
         verify(notificaciones).notificar(eq(77L), eq(EventoNotificacion.RFQ_CANCELADA), anyString());
+        // spec 051: el aviso sale al correo de cada invitado (los proveedores ya no tienen cuenta)
+        verify(avisos).avisar(org.mockito.ArgumentMatchers.argThat(p -> p.getId().equals(40L)),
+                eq(EventoNotificacion.RFQ_CANCELADA), eq(9L), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.contains("dejó de funcionar"));
         assertThrows(NegocioException.class, () -> service.cancelar(9L));
     }
 

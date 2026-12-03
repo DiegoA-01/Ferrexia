@@ -94,14 +94,14 @@
             frente a {{ d.gastoMesAnterior | pesos }} del mes pasado
           } @else { el mes pasado no hubo compras }
         </div></div>
-      <div class="vidrio kpi"><div class="etiqueta">Compras de 12 meses</div><div class="valor">{{ d.gastoDoceMeses | compacto }}</div>
+      <div class="vidrio kpi"><div class="etiqueta">Compras de los últimos 12 meses</div><div class="valor">{{ d.gastoDoceMeses | compacto }}</div>
         <div class="nota">{{ d.ordenesDoceMeses }} órdenes desde el {{ d.desde | fecha }}</div></div>
-      <div class="vidrio kpi"><div class="etiqueta">Por pagar a proveedores</div><div class="valor" [class.peligro]="+(d.porPagarDoceMeses ?? 0) > 0">{{ d.porPagarDoceMeses | compacto }}</div>
-        <div class="nota">ya pagaste {{ d.pagadoDoceMeses | pesos }}</div></div>
-      <div class="vidrio kpi"><div class="etiqueta">Dinero en inventario</div><div class="valor">{{ d.valorInventario | compacto }}</div>
-        <div class="nota"><strong [class.rojo]="+(d.valorSinMovimiento ?? 0) > 0">{{ d.valorSinMovimiento | pesos }}</strong> parado sin salidas en {{ d.diasRotacion }} días</div></div>
+      <div class="vidrio kpi"><div class="etiqueta">Cuentas por pagar a proveedores</div><div class="valor" [class.peligro]="+(d.porPagarDoceMeses ?? 0) > 0">{{ d.porPagarDoceMeses | compacto }}</div>
+        <div class="nota">Pagado: {{ d.pagadoDoceMeses | pesos }}</div></div>
+      <div class="vidrio kpi"><div class="etiqueta">Valor del inventario</div><div class="valor">{{ d.valorInventario | compacto }}</div>
+        <div class="nota"><strong [class.rojo]="+(d.valorSinMovimiento ?? 0) > 0">{{ d.valorSinMovimiento | pesos }}</strong> sin rotación en {{ d.diasRotacion }} días</div></div>
       <a class="vidrio kpi enlace-kpi" routerLink="/app/inventario/reabastecimiento">
-        <div class="etiqueta">Hay que pedir</div>
+        <div class="etiqueta">Productos por reabastecer</div>
         <div class="valor" [class.peligro]="(d.reabastecerUrgentes ?? 0) + (d.reabastecerPedirYa ?? 0) > 0">{{ (d.reabastecerUrgentes ?? 0) + (d.reabastecerPedirYa ?? 0) }}</div>
         <div class="nota">{{ d.reabastecerUrgentes }} urgentes · {{ d.reabastecerPronto }} pronto</div></a>
     </div>
@@ -116,14 +116,14 @@
               <div class="nota">{{ v.numeroVentasHoy }} ventas</div></div>
             <div class="kpi"><div class="etiqueta">Mes</div><div class="valor">{{ v.ventasMes | compacto }}</div>
               <div class="nota">{{ v.numeroVentasMes }} ventas · ticket {{ v.ticketPromedioMes | pesos }}</div></div>
-            <div class="kpi"><div class="etiqueta">Margen del mes</div><div class="valor">{{ v.margenMes | compacto }}</div>
+            <div class="kpi"><div class="etiqueta">Margen bruto del mes</div><div class="valor">{{ v.margenMes | compacto }}</div>
               <div class="nota">@if (v.margenMesPct != null) { {{ v.margenMesPct | numero }} % sobre la base }</div></div>
             <a class="kpi enlace-kpi" routerLink="/app/reportes/ventas"><div class="etiqueta">Diferencias de caja</div>
               <div class="valor" [class.peligro]="+(v.faltantesMes ?? 0) < 0">{{ v.diferenciaCajaMes | pesos }}</div>
               <div class="nota">{{ v.turnosPorAprobar }} turnos por aprobar</div></a>
           </div>
           <div class="rejilla-vidrio interna">
-            <div><h3>Más vendidos</h3>
+            <div><h3>Productos más vendidos</h3>
               @for (p of v.masVendidos; track p.clave) {
                 <div class="fila-barra"><span>{{ p.nombre }}</span><strong>{{ p.neto | pesos }}</strong></div>
               } @empty { <p class="texto-2">Sin ventas este mes.</p> }</div>
@@ -142,7 +142,7 @@
 
     <div class="rejilla-vidrio">
       <section class="vidrio ancha">
-        <h2>Compras por mes <span class="texto-2 texto-chico">órdenes vigentes, con impuestos</span></h2>
+        <h2>Compras mensuales <span class="texto-2 texto-chico">órdenes vigentes, con impuestos</span></h2>
         <div class="grafico" role="img" aria-label="Compras de los últimos doce meses">
           @for (b of barras(); track b.etiqueta) {
             <div class="columna">
@@ -172,7 +172,7 @@
       }
 
       <section class="vidrio">
-        <h2>En qué se va la plata</h2>
+        <h2>Gasto por categoría</h2>
         @for (c of d.gastoPorCategoria; track c.id) {
           <div class="barra-fila">
             <div class="barra-texto"><strong>{{ c.nombre }}</strong><span class="texto-chico texto-2">{{ c.ordenes }} órdenes</span></div>
@@ -182,7 +182,7 @@
         } @empty { <p class="texto-2">Sin compras en el período.</p> }
       </section>
       <section class="vidrio">
-        <h2>A quién le compras más</h2>
+        <h2>Principales proveedores</h2>
         @for (p of d.gastoPorProveedor; track p.id) {
           <div class="barra-fila">
             <div class="barra-texto"><strong>{{ p.nombre }}</strong><span class="texto-chico texto-2">{{ p.ordenes }} órdenes</span></div>
@@ -193,7 +193,7 @@
       </section>
 
       <section class="vidrio ancha">
-        <h2>Cómo se mueve tu inventario <a class="texto-chico enlace" routerLink="/app/inventario/rotacion">Ver rotación completa</a></h2>
+        <h2>Rotación del inventario <a class="texto-chico enlace" routerLink="/app/inventario/rotacion">Ver rotación completa</a></h2>
         <div class="distribucion" role="img" aria-label="Productos por tipo de rotación">
           @for (c of clases; track c) {
             @if (parte(c) > 0) { <span class="tramo {{ tonoClase(c) }}" [style.width.%]="parte(c)" [title]="textoClase(c) + ': ' + cuenta(c)"></span> }
@@ -206,7 +206,7 @@
       </section>
 
       <section class="vidrio">
-        <h2>Lo que más sale</h2>
+        <h2>Productos con más salidas</h2>
         @for (i of d.masMovidos; track i.productoId) {
           <div class="barra-fila">
             <div class="barra-texto"><strong>{{ i.nombre }}</strong><span class="texto-chico texto-2">{{ i.codigo }}@if (i.diasCobertura != null) { · alcanza {{ i.diasCobertura | numero }} días }</span></div>
@@ -216,7 +216,7 @@
         } @empty { <p class="texto-2">No hubo salidas en {{ d.diasRotacion }} días.</p> }
       </section>
       <section class="vidrio">
-        <h2>Lo que no se mueve <span class="texto-2 texto-chico">dinero parado</span></h2>
+        <h2>Productos sin rotación <span class="texto-2 texto-chico">capital inmovilizado</span></h2>
         @for (i of d.menosMovidos; track i.productoId) {
           <div class="barra-fila">
             <div class="barra-texto"><strong>{{ i.nombre }}</strong>
@@ -228,7 +228,7 @@
       </section>
 
       <section class="vidrio ancha">
-        <h2>Qué hay que pedir <a class="texto-chico enlace" routerLink="/app/inventario/reabastecimiento">Ver el plan completo</a></h2>
+        <h2>Productos por reabastecer <a class="texto-chico enlace" routerLink="/app/inventario/reabastecimiento">Ver el plan completo</a></h2>
         @for (i of d.porPedir; track i.productoId) {
           <div class="pedido">
             <span class="chip {{ estado(i.estado).tono }}">{{ estado(i.estado).texto }}</span>

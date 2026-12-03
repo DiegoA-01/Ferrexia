@@ -42,6 +42,10 @@ public enum EventoNotificacion {
     ADJUDICACION_DECIDIDA("Decisión sobre la adjudicación"),
     /** La cotización del proveedor ganó (destino: usuarios del proveedor). */
     COTIZACION_SELECCIONADA("Su cotización fue seleccionada"),
+    /** La cotización del proveedor no fue la elegida (spec 051; destino: correo del proveedor). */
+    COTIZACION_NO_SELECCIONADA("Su cotización no fue seleccionada"),
+    /** Compras envió la orden en PDF al correo del proveedor (spec 051; solo registro). */
+    ORDEN_PDF_ENVIADO("Orden de compra en PDF"),
     /** Se emitió una orden de compra (destino: usuarios del proveedor). */
     ORDEN_EMITIDA("Nueva orden de compra"),
     /** La orden cambió de versión o se canceló (destino: usuarios del proveedor). */

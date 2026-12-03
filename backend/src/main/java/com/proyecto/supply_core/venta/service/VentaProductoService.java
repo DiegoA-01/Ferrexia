@@ -45,6 +45,21 @@ public class VentaProductoService {
     private final StockProductoBodegaRepository stockRepository;
     private final UnidadMedidaRepository unidadRepository;
     private final PreciosService preciosService;
+    /** Spec 045: presentaciones y productos ({@code null} en pruebas sin Spring). */
+    private com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository presentacionRepository;
+    private com.proyecto.supply_core.inventario.repository.ProductoRepository productoRepository;
+
+    /**
+     * @param presentacionRepository presentaciones de los productos (spec 045)
+     * @param productoRepository     productos (para el que se lee por el código de barras de su presentación)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setPresentaciones(
+            com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository presentacionRepository,
+            com.proyecto.supply_core.inventario.repository.ProductoRepository productoRepository) {
+        this.presentacionRepository = presentacionRepository;
+        this.productoRepository = productoRepository;
+    }
 
     /**
      * @param precioRepository precios vigentes y búsqueda
@@ -107,6 +122,7 @@ public class VentaProductoService {
         }
         String texto = limpiar(q);
         List<Producto> productos;
+        com.proyecto.supply_core.inventario.entity.ProductoPresentacion leida = null;
         if (texto.isEmpty()) {
             if (categoriaId == null) {
                 return List.of();
@@ -117,6 +133,17 @@ public class VentaProductoService {
             String patron = escaparLike(exacto);
             productos = precioRepository.buscarParaVender(exacto, patron + "%", "%" + patron + "%", texto,
                     PageRequest.of(0, MAXIMO));
+            // spec 045: el código de barras de una caja trae su producto con esa presentación elegida
+            leida = presentacionRepository == null ? null
+                    : presentacionRepository.findFirstByCodigoBarrasAndActivoTrue(texto).orElse(null);
+            if (leida != null) {
+                Long id = leida.getProductoId();
+                List<Producto> conLeido = new java.util.ArrayList<>();
+                productoRepository.findWithRelacionesById(id).filter(p -> p.isActivo() && p.isVendible())
+                        .ifPresent(conLeido::add);
+                productos.stream().filter(p -> !p.getId().equals(id)).forEach(conLeido::add);
+                productos = conLeido;
+            }
             if (categoriaId != null) {
                 productos = deCategoria(productos, categoriaId);
             }
@@ -131,8 +158,26 @@ public class VentaProductoService {
                 : precioRepository.stockEnBodega(bodegaId, ids)).stream()
                 .collect(Collectors.toMap(TotalPorProducto::getProductoId, TotalPorProducto::getTotal, BigDecimal::add));
         Map<Long, String> codigos = new HashMap<>();
-        return productos.stream().map(p -> armar(p, precios.getOrDefault(p.getId(), List.of()),
-                stock.getOrDefault(p.getId(), BigDecimal.ZERO), codigos)).toList();
+        Map<Long, List<com.proyecto.supply_core.inventario.entity.ProductoPresentacion>> presentaciones =
+                presentacionRepository == null ? Map.of()
+                        : presentacionRepository.findByProductoIdInAndActivoTrueOrderByCantidadAscIdAsc(ids).stream()
+                                .collect(Collectors.groupingBy(
+                                        com.proyecto.supply_core.inventario.entity.ProductoPresentacion::getProductoId));
+        Long leidaId = leida == null ? null : leida.getId();
+        Long productoLeido = leida == null ? null : leida.getProductoId();
+        return productos.stream().map(p -> {
+            ProductoParaVender base = armar(p, precios.getOrDefault(p.getId(), List.of()),
+                    stock.getOrDefault(p.getId(), BigDecimal.ZERO), codigos);
+            List<ProductoParaVender.PresentacionParaVender> suyas = presentaciones.getOrDefault(p.getId(), List.of()).stream()
+                    .map(x -> new ProductoParaVender.PresentacionParaVender(x.getId(), x.getNombre(), x.getCantidad(),
+                            com.proyecto.supply_core.inventario.service.PresentacionService.precioDe(x, base.precio()),
+                            x.getCodigoBarras()))
+                    .toList();
+            return new ProductoParaVender(base.productoId(), base.codigo(), base.codigoBarras(), base.nombre(),
+                    base.unidadMedidaId(), base.unidad(), base.porcentajeImpuesto(), base.precioIncluyeImpuesto(),
+                    base.precio(), base.otrasUnidades(), base.stock(), suyas,
+                    p.getId().equals(productoLeido) ? leidaId : null);
+        }).toList();
     }
 
     /**

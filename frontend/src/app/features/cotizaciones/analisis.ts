@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
+import { AvisosRfq } from './avisos-rfq';
 import { EnlacesRfq } from './enlaces-rfq';
 import { Extraccion } from './extraccion';
 import { Adjudicacion, Analisis, Bodega, Cotizacion, Pesos, ResultadoAnalisis, Rfq } from '../../core/api/modelos';
@@ -20,7 +21,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
  */
 @Component({
   selector: 'sc-analisis',
-  imports: [FormsModule, RouterLink, EnlacesRfq, Extraccion, Estado, EtiquetaPipe, PesosPipe, PuntajePipe, NumeroPipe, FechaPipe],
+  imports: [FormsModule, RouterLink, AvisosRfq, EnlacesRfq, Extraccion, Estado, EtiquetaPipe, PesosPipe, PuntajePipe, NumeroPipe, FechaPipe],
   templateUrl: './analisis.html',
   styleUrl: './analisis.scss',
 })

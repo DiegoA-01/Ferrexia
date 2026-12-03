@@ -1,5 +1,6 @@
 package com.proyecto.supply_core.compra.adjudicacion.service;
 
+import java.util.List;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
@@ -84,6 +85,17 @@ public class AdjudicacionService {
     private final AuditoriaService auditoriaService;
     private final NotificacionService notificacionService;
     private final DelegacionService delegaciones;
+
+    /** Spec 051: avisos al correo del proveedor y su registro ({@code null} en pruebas sin Spring). */
+    private com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor;
+
+    /**
+     * @param avisoProveedor avisos al proveedor (spec 051)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setAvisoProveedor(com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor) {
+        this.avisoProveedor = avisoProveedor;
+    }
 
     /**
      * @param adjudicacionRepository adjudicaciones
@@ -279,11 +291,24 @@ public class AdjudicacionService {
     private void aplicarEfectos(Adjudicacion a) {
         Rfq rfq = a.getRfq();
         Long ganadora = a.getCotizacion().getId();
-        cotizacionRepository.findByRfq_IdAndEstadoNotOrderByEnviadoEnAsc(rfq.getId(), EstadoCotizacion.BORRADOR)
-                .stream()
+        List<Cotizacion> decididas = cotizacionRepository
+                .findByRfq_IdAndEstadoNotOrderByEnviadoEnAsc(rfq.getId(), EstadoCotizacion.BORRADOR).stream()
                 .filter(c -> c.getEstado() == EstadoCotizacion.EN_ANALISIS || c.getEstado() == EstadoCotizacion.ENVIADA)
-                .forEach(c -> c.setEstado(c.getId().equals(ganadora)
-                        ? EstadoCotizacion.SELECCIONADA : EstadoCotizacion.NO_SELECCIONADA));
+                .toList();
+        decididas.forEach(c -> c.setEstado(c.getId().equals(ganadora)
+                ? EstadoCotizacion.SELECCIONADA : EstadoCotizacion.NO_SELECCIONADA));
+        if (avisoProveedor != null) {
+            // spec 051 (D31): al ganador y a los que no fueron elegidos, a su correo
+            for (Cotizacion c : decididas) {
+                boolean gano = c.getId().equals(ganadora);
+                avisoProveedor.avisar(c.getProveedor(), gano ? EventoNotificacion.COTIZACION_SELECCIONADA
+                        : EventoNotificacion.COTIZACION_NO_SELECCIONADA, rfq.getId(), null, gano
+                        ? "Su cotización para la " + rfq.getConsecutivo() + " fue seleccionada. Pronto recibirá la orden "
+                                + "de compra."
+                        : "Gracias por cotizar la " + rfq.getConsecutivo() + ". Esta vez se eligió otra oferta; lo "
+                                + "tendremos en cuenta en las próximas.");
+            }
+        }
         rfq.setEstado(EstadoRfq.ADJUDICADA);
         solicitudRepository.bloquear(rfq.getSolicitud().getId()).ifPresent(s -> {
             if (s.getEstado() == EstadoSolicitud.EN_RFQ) {

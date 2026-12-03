@@ -151,7 +151,31 @@ public class VentaService {
      */
     record LineaPreparada(Producto producto, UnidadMedida unidad, BigDecimal cantidad, BigDecimal cantidadProducto,
             PrecioProducto precio, BigDecimal descuentoPct, CalculoVenta.ResultadoLinea resultado, boolean pasaLimite,
-            boolean bajoMinimo) {
+            boolean bajoMinimo, com.proyecto.supply_core.inventario.entity.ProductoPresentacion presentacion) {
+
+        /** Línea sin presentación. */
+        LineaPreparada(Producto producto, UnidadMedida unidad, BigDecimal cantidad, BigDecimal cantidadProducto,
+                PrecioProducto precio, BigDecimal descuentoPct, CalculoVenta.ResultadoLinea resultado, boolean pasaLimite,
+                boolean bajoMinimo) {
+            this(producto, unidad, cantidad, cantidadProducto, precio, descuentoPct, resultado, pasaLimite, bajoMinimo, null);
+        }
+
+        /** @return lo que se muestra como unidad: el nombre de la presentación o el código de la unidad */
+        String textoUnidad() {
+            return presentacion != null ? presentacion.getNombre() : unidad.getCodigo();
+        }
+    }
+
+    /** Spec 045: presentaciones de los productos ({@code null} en pruebas sin Spring). */
+    private com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository presentacionRepository;
+
+    /**
+     * @param presentacionRepository presentaciones de los productos (spec 045)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setPresentacionRepository(
+            com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository presentacionRepository) {
+        this.presentacionRepository = presentacionRepository;
     }
 
     /**
@@ -608,7 +632,7 @@ public class VentaService {
             }
         }
         List<LineaCotizada> salida = lineas.stream().map(l -> new LineaCotizada(l.producto().getId(),
-                l.producto().getCodigo(), l.producto().getNombre(), l.unidad().getId(), l.unidad().getCodigo(), l.cantidad(),
+                l.producto().getCodigo(), l.producto().getNombre(), l.unidad().getId(), l.textoUnidad(), l.cantidad(),
                 l.precio().getPrecio(), l.resultado().precioUnitario(), l.descuentoPct(), l.resultado().descuento(),
                 l.producto().getTarifaImpuesto() == null ? BigDecimal.ZERO : l.producto().getTarifaImpuesto().getPorcentaje(),
                 l.resultado().total(), l.pasaLimite(), l.bajoMinimo())).toList();
@@ -687,13 +711,21 @@ public class VentaService {
             if (!producto.isActivo() || !producto.isVendible()) {
                 throw new NegocioException("PRODUCTO_NO_VENDIBLE", "El producto " + producto.getCodigo() + " no se vende");
             }
-            UnidadMedida unidad = preciosService.unidadDelPrecio(producto, l.unidadMedidaId());
+            com.proyecto.supply_core.inventario.entity.ProductoPresentacion presentacion = presentacionDe(l, producto);
+            UnidadMedida unidad = presentacion != null ? producto.getUnidadMedida()
+                    : preciosService.unidadDelPrecio(producto, l.unidadMedidaId());
             PrecioProducto precio = precios.get(producto.getId() + ":" + unidad.getId());
+            if (presentacion != null) {
+                // spec 045: precio propio de la presentación o, si no tiene, el de la unidad × lo que trae
+                precio = precioDePresentacion(presentacion, precio, producto);
+            }
             if (precio == null) {
                 throw new NegocioException("SIN_PRECIO", "El producto " + producto.getCodigo() + " no tiene precio de venta en "
-                        + unidad.getCodigo());
+                        + (presentacion != null ? presentacion.getNombre() : unidad.getCodigo()));
             }
-            BigDecimal cantidadProducto = unidad.getId().equals(producto.getUnidadMedida().getId()) ? l.cantidad()
+            BigDecimal cantidadProducto = presentacion != null
+                    ? l.cantidad().multiply(presentacion.getCantidad()).setScale(4, java.math.RoundingMode.HALF_UP)
+                    : unidad.getId().equals(producto.getUnidadMedida().getId()) ? l.cantidad()
                     : unidadMedidaService.convertir(l.cantidad(), unidad.getId(), producto.getUnidadMedida().getId());
             BigDecimal descuento = l.descuentoPct() == null ? BigDecimal.ZERO.setScale(2) : l.descuentoPct().setScale(2);
             CalculoVenta.ResultadoLinea r = CalculoVenta.linea(new CalculoVenta.Linea(precio.getPrecio(), l.cantidad(),
@@ -701,9 +733,50 @@ public class VentaService {
                     producto.isPrecioIncluyeImpuesto()));
             boolean bajoMinimo = precio.getPrecioMinimo() != null && r.precioUnitario().compareTo(precio.getPrecioMinimo()) < 0;
             lineas.add(new LineaPreparada(producto, unidad, l.cantidad(), cantidadProducto, precio, descuento, r,
-                    descuento.compareTo(limite) > 0, bajoMinimo));
+                    descuento.compareTo(limite) > 0, bajoMinimo, presentacion));
         }
         return lineas;
+    }
+
+    /**
+     * @param l        línea pedida
+     * @param producto su producto
+     * @return la presentación pedida ({@code null} si se vende por unidad)
+     * @throws NoEncontradoException si no es una presentación activa de ese producto en la empresa
+     */
+    private com.proyecto.supply_core.inventario.entity.ProductoPresentacion presentacionDe(LineaVentaRequest l,
+            Producto producto) {
+        if (l.presentacionId() == null || presentacionRepository == null) {
+            return null;
+        }
+        return presentacionRepository.findById(l.presentacionId())
+                .filter(x -> x.getProductoId().equals(producto.getId()) && x.isActivo())
+                .orElseThrow(() -> new NoEncontradoException("Presentación no encontrada para " + producto.getCodigo()));
+    }
+
+    /**
+     * Precio de una presentación para esta venta (spec 045). No se guarda.
+     *
+     * @param x        presentación
+     * @param unidad   precio vigente de la unidad del producto en la lista ({@code null} si no tiene)
+     * @param producto producto
+     * @return precio y mínimo de una presentación; {@code null} si no hay con qué calcularlo
+     */
+    private static PrecioProducto precioDePresentacion(com.proyecto.supply_core.inventario.entity.ProductoPresentacion x,
+            PrecioProducto unidad, Producto producto) {
+        java.math.BigDecimal valor = com.proyecto.supply_core.inventario.service.PresentacionService.precioDe(x,
+                unidad == null ? null : unidad.getPrecio());
+        if (valor == null) {
+            return null;
+        }
+        PrecioProducto p = new PrecioProducto();
+        p.setProducto(producto);
+        p.setLista(unidad == null ? null : unidad.getLista());
+        p.setUnidadMedidaId(producto.getUnidadMedida().getId());
+        p.setPrecio(valor);
+        p.setPrecioMinimo(unidad == null || unidad.getPrecioMinimo() == null ? null
+                : unidad.getPrecioMinimo().multiply(x.getCantidad()).setScale(2, java.math.RoundingMode.HALF_UP));
+        return p;
     }
 
     /**
@@ -819,6 +892,7 @@ public class VentaService {
         x.setVenta(v);
         x.setProductoId(l.producto().getId());
         x.setUnidadMedidaId(l.unidad().getId());
+        x.setPresentacionId(l.presentacion() == null ? null : l.presentacion().getId());
         x.setCantidad(l.cantidad());
         x.setCantidadUnidadProducto(l.cantidadProducto());
         x.setPrecioLista(l.precio().getPrecio());
@@ -911,6 +985,12 @@ public class VentaService {
         Map<Long, String> nombres = nombres(ids);
         Map<Long, Producto> productos = productoRepository.findAllById(v.getLineas().stream().map(VentaLinea::getProductoId)
                 .collect(Collectors.toSet())).stream().collect(Collectors.toMap(Producto::getId, Function.identity()));
+        // spec 045: las líneas vendidas por presentación muestran su nombre ("Caja de 50")
+        Map<Long, String> presentaciones = presentacionRepository == null ? Map.of()
+                : presentacionRepository.findAllById(v.getLineas().stream().map(VentaLinea::getPresentacionId)
+                        .filter(java.util.Objects::nonNull).collect(Collectors.toSet())).stream()
+                        .collect(Collectors.toMap(com.proyecto.supply_core.inventario.entity.ProductoPresentacion::getId,
+                                com.proyecto.supply_core.inventario.entity.ProductoPresentacion::getNombre));
         Map<Long, String> unidades = unidadRepository.findAllById(v.getLineas().stream().map(VentaLinea::getUnidadMedidaId)
                 .collect(Collectors.toSet())).stream().collect(Collectors.toMap(UnidadMedida::getId, UnidadMedida::getCodigo));
         Cliente cliente = clienteRepository.findById(v.getClienteId()).orElse(null);
@@ -925,7 +1005,9 @@ public class VentaService {
         List<VentaLineaResponse> lineas = v.getLineas().stream().map(l -> {
             Producto p = productos.get(l.getProductoId());
             return new VentaLineaResponse(l.getProductoId(), p == null ? null : p.getCodigo(), p == null ? null : p.getNombre(),
-                    unidades.get(l.getUnidadMedidaId()), l.getCantidad(), l.getPrecioLista(), l.getPrecioUnitario(),
+                    l.getPresentacionId() != null && presentaciones.containsKey(l.getPresentacionId())
+                            ? presentaciones.get(l.getPresentacionId()) : unidades.get(l.getUnidadMedidaId()),
+                    l.getCantidad(), l.getPrecioLista(), l.getPrecioUnitario(),
                     l.getDescuentoPct(), l.getDescuentoValor(), l.getTarifaImpuestoPct(), l.getBaseGravable(),
                     l.getImpuesto(), l.getTotalLinea(), nombres.get(l.getAutorizadoPorUsuarioId()), l.getId(),
                     devuelto.containsKey(l.getId()) ? devuelto.get(l.getId()).cantidad() : BigDecimal.ZERO);

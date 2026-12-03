@@ -3,8 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  Bodega, CambioVariantes, CargaMasiva, Categoria, CorreoExportacion, Movimiento, MovimientoNuevo, RegistroMovimiento, StockBodega, InventarioResumen, Pagina, Producto, ProductoConVariantes, ProductoEnSede, ProductoNuevo, Proveedor, Reabastecimiento, ResumenSede, Solicitud, SugerenciaReorden, UnidadMedida, Variantes,
-} from '../api/modelos';
+  Bodega, CambioVariantes, CargaMasiva, Categoria, CorreoExportacion, Movimiento, MovimientoNuevo, RegistroMovimiento, StockBodega, InventarioResumen, Pagina, Producto, ProductoConVariantes, ProductoEnSede, ProductoNuevo, Proveedor, Reabastecimiento, ResumenSede, Solicitud, SugerenciaReorden, UnidadMedida, Variantes, Presentacion, PresentacionNueva } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
 /** Filtros del kardex; los vacíos no se envían. */
@@ -286,5 +285,25 @@ export class InventarioService {
   /** Existencias en Excel. */
   exportarStock(): Observable<Blob> {
     return this.http.get(api('/api/exportaciones/inventario/stock'), { params: parametros({ formato: 'xlsx' }), responseType: 'blob' });
+  }
+
+  /** @param productoId producto @returns sus presentaciones con el valor por unidad (spec 045) */
+  presentaciones(productoId: number): Observable<Presentacion[]> {
+    return this.http.get<Presentacion[]>(api(`/api/productos/${productoId}/presentaciones`));
+  }
+
+  /** @param productoId producto; @param datos presentación nueva */
+  crearPresentacion(productoId: number, datos: PresentacionNueva): Observable<Presentacion> {
+    return this.http.post<Presentacion>(api(`/api/productos/${productoId}/presentaciones`), datos);
+  }
+
+  /** @param productoId producto; @param id presentación; @param datos cambios */
+  actualizarPresentacion(productoId: number, id: number, datos: PresentacionNueva): Observable<Presentacion> {
+    return this.http.put<Presentacion>(api(`/api/productos/${productoId}/presentaciones/${id}`), datos);
+  }
+
+  /** @param productoId producto; @param id presentación; @param activa {@code false} deja de ofrecerse */
+  estadoPresentacion(productoId: number, id: number, activa: boolean): Observable<Presentacion> {
+    return this.http.patch<Presentacion>(api(`/api/productos/${productoId}/presentaciones/${id}/${activa ? 'activar' : 'desactivar'}`), {});
   }
 }

@@ -83,6 +83,17 @@ public class OrdenCompraService {
     private final PagoRepository pagoRepository;
     private final SolicitudCompraRepository solicitudRepository;
 
+    /** Spec 051: avisos al correo del proveedor y su registro ({@code null} en pruebas sin Spring). */
+    private com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor;
+
+    /**
+     * @param avisoProveedor avisos al proveedor (spec 051)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setAvisoProveedor(com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor) {
+        this.avisoProveedor = avisoProveedor;
+    }
+
     /**
      * @param ordenRepository        órdenes
      * @param historialRepository    historial de estados
@@ -371,6 +382,10 @@ public class OrdenCompraService {
     void avisarProveedor(OrdenCompra o, EventoNotificacion evento, String mensaje) {
         usuarioRepository.findByProveedorId(o.getProveedor().getId())
                 .forEach(u -> notificacionService.notificar(u.getId(), evento, mensaje));
+        if (avisoProveedor != null) {
+            // spec 051: los proveedores no tienen cuenta; el aviso sale a su correo y queda en el registro
+            avisoProveedor.avisar(o.getProveedor(), evento, null, o.getId(), mensaje);
+        }
     }
 
     /**

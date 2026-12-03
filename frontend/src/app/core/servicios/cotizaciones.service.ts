@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { Adjudicacion, Analisis, Bodega, Cotizacion, EnlaceCotizacion, LineaDigitada, Orden, Pagina, Pesos, Procesamiento, Rfq, RfqDatos, RfqResumen } from '../api/modelos';
+import { Adjudicacion, Analisis, Bodega, Cotizacion, EnlaceCotizacion, LineaDigitada, Orden, Pagina, Pesos, Procesamiento, Rfq, RfqDatos, RfqResumen, AvisoProveedor } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
 /** RFQ, análisis con IA, adjudicación y emisión de la orden. */
@@ -62,6 +62,11 @@ export class CotizacionesService {
   /** @param rfqId RFQ; enlaces para cotizar sin cuenta, uno por invitado (spec 031) */
   enlaces(rfqId: number): Observable<EnlaceCotizacion[]> {
     return this.http.get<EnlaceCotizacion[]>(api(`/api/rfqs/${rfqId}/enlaces`));
+  }
+
+  /** @param rfqId RFQ @returns avisos a los proveedores de la RFQ y de sus órdenes (spec 051) */
+  avisosProveedor(rfqId: number): Observable<AvisoProveedor[]> {
+    return this.http.get<AvisoProveedor[]>(api(`/api/rfqs/${rfqId}/avisos`));
   }
 
   /**

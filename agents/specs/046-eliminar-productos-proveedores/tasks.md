@@ -1,8 +1,8 @@
 # Tasks 046
 
 - [x] T1: Tomar D28 (borrado lógico) y aprobar la spec
-- [x] T2: Reservar la migración V66
-- [x] T3: V66: `eliminado_en`/`eliminado_por` y únicos sobre columnas generadas `*_vigente` en producto y proveedor
+- [x] T2: Reservar la migración V68
+- [x] T3: V68: `eliminado_en`/`eliminado_por` y únicos sobre columnas generadas `*_vigente` en producto y proveedor
 - [x] T4: `DocumentosAbiertosService` (consultas por tipo de documento, con `empresa_id`); pruebas
 - [x] T5: Eliminar y restaurar producto con sus reglas (stock, documentos, envío, variantes, código en uso); pruebas
 - [x] T6: Excluir productos eliminados de listas, unicidad, carga por Excel, traslados y huecos (pedido interno,
