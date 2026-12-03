@@ -12,6 +12,7 @@ import { Avisos } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /** Lo que la persona digita por línea: cuánto llegó y cuánto rechaza. */
 interface Digitado {
   recibido: number | null;
@@ -30,6 +31,8 @@ interface Digitado {
   styleUrl: './recepcion.scss',
 })
 export class RecepcionOrden implements OnInit {
+  /** Spec 053: registrar recepciones lo decide RECEPCION_REGISTRAR. */
+  protected readonly accesoRecibir = conPermiso(['ALMACENISTA'], 'RECEPCION_REGISTRAR');
   private readonly ordenes = inject(OrdenesService);
   private readonly cotizaciones = inject(CotizacionesService);
   private readonly avisos = inject(Avisos);
@@ -51,16 +54,16 @@ export class RecepcionOrden implements OnInit {
   protected readonly cerrando = signal(false);
   protected readonly motivoCierre = signal('');
   /** Se puede cerrar cuando ya entró mercancía (parcial o total); lo cierran bodega y el jefe de compras. */
-  protected readonly puedeCerrar = computed(() => this.sesion.tieneRol(['ALMACENISTA', 'ADMIN_COMPRAS']) && !this.sesion.soloLectura()
+  protected readonly puedeCerrar = computed(() => this.sesion.tieneRol(conPermiso(['ALMACENISTA', 'ADMIN_COMPRAS'], 'RECEPCION_CERRAR')) && !this.sesion.soloLectura()
     && ['RECIBIDA_PARCIAL', 'RECIBIDA_TOTAL'].includes(this.resumen()?.estadoOrden ?? ''));
   /** Cerrar con faltante (recepción parcial) exige un motivo. */
   protected readonly cierraConFaltante = computed(() => this.resumen()?.estadoOrden === 'RECIBIDA_PARCIAL');
 
   protected readonly puedeRecibir = computed(() => {
     const e = this.resumen()?.estadoOrden;
-    return this.sesion.tieneRol(['ALMACENISTA']) && !this.sesion.soloLectura() && (e === 'DESPACHADA' || e === 'RECIBIDA_PARCIAL');
+    return this.sesion.tieneRol(conPermiso(['ALMACENISTA'], 'RECEPCION_REGISTRAR')) && !this.sesion.soloLectura() && (e === 'DESPACHADA' || e === 'RECIBIDA_PARCIAL');
   });
-  protected readonly puedeResolver = computed(() => this.sesion.tieneRol(['COMPRADOR', 'ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeResolver = computed(() => this.sesion.tieneRol(conPermiso(['COMPRADOR', 'ADMIN_COMPRAS'], 'RECEPCION_RESOLVER_EXCESO')) && !this.sesion.soloLectura());
   /** Excedentes que esperan que compras los acepte o devuelva. */
   protected readonly excedentes = computed(() => (this.resumen()?.recepciones ?? [])
     .flatMap(r => r.lineas ?? []).filter(l => l.estado === 'EN_REVISION'));

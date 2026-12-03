@@ -12,6 +12,7 @@ import { ReportesService } from '../../core/servicios/reportes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /**
  * Proveedores de la empresa. Spec 031: ya no tienen cuenta; compras los crea (basta el nombre) y les envía un enlace
@@ -74,7 +75,7 @@ export class Proveedores implements OnInit {
   protected readonly porEliminar = signal<Proveedor | null>(null);
   protected readonly errorEliminar = signal('');
 
-  protected readonly puedeDecidir = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeDecidir = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'PROVEEDOR_GESTIONAR')) && !this.sesion.soloLectura());
 
   ngOnInit(): void {
     this.inventario.categorias().subscribe({ next: l => this.categorias.set(l), error: () => undefined });

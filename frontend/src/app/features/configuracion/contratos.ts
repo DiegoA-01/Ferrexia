@@ -13,6 +13,7 @@ import { Avisos } from '../../core/ui/avisos';
 import { BuscadorProducto } from '../../core/ui/buscador-producto';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /** Línea del formulario: un producto con su precio pactado y su tope. */
 interface PrecioForm {
   buscador: BuscadorProducto;
@@ -65,7 +66,7 @@ export class Contratos implements OnInit {
   protected readonly anulando = signal(false);
   protected readonly motivo = signal('');
 
-  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'CONTRATO_GESTIONAR')) && !this.sesion.soloLectura());
 
   ngOnInit(): void {
     this.reportes.proveedores('HABILITADO').subscribe({ next: p => this.proveedores.set(p.contenido ?? []), error: () => undefined });

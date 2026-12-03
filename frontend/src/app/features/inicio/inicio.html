@@ -45,7 +45,7 @@
         <div class="atencion-texto"><strong>{{ a.titulo }}</strong><span>{{ a.detalle }}</span></div>
         @if (a.ruta) {
           <a class="boton chico" [routerLink]="a.ruta">{{ a.accion }}</a>
-        } @else if (sesion.tieneRol(['ADMIN_COMPRAS'])) {
+        } @else if (sesion.tieneRol(accesoProveedores)) {
           <button type="button" class="boton chico" (click)="habilitar(a.proveedorId)">{{ a.accion }}</button>
         }
       </div>

@@ -7,6 +7,7 @@ import { FechaPipe, PesosPipe } from '../../core/formato/formato';
 import { OrdenesService } from '../../core/servicios/ordenes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /** Lista de órdenes de compra vigentes. */
 @Component({
@@ -19,7 +20,7 @@ import { Avisos } from '../../core/ui/avisos';
         <div class="encabezado">
           <div><h1>Órdenes y pagos</h1><p>Una orden emitida no se edita: los cambios crean una versión nueva.</p></div>
           <div class="acciones pastillas">
-            @if (sesion.tieneRol(['COMPRADOR']) && !sesion.soloLectura()) {
+            @if (sesion.tieneRol(accesoOrdenDirecta) && !sesion.soloLectura()) {
               <a class="boton chico" routerLink="/app/ordenes/directa"><span class="material-symbols-outlined">bolt</span> Orden directa</a>
             }
             @for (e of estados; track e.texto) {
@@ -53,6 +54,8 @@ import { Avisos } from '../../core/ui/avisos';
   `,
 })
 export class OrdenesLista implements OnInit {
+  /** Spec 053: "Orden directa" la decide ORDEN_GESTIONAR. */
+  protected readonly accesoOrdenDirecta = conPermiso(['COMPRADOR'], 'ORDEN_GESTIONAR');
   protected readonly sesion = inject(SesionService);
   private readonly servicio = inject(OrdenesService);
   private readonly avisos = inject(Avisos);

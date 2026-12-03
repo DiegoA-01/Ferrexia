@@ -15,6 +15,7 @@ import { PagoAcciones } from './pago-acciones';
 import { SesionService } from '../../core/sesion/sesion.service';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /**
  * Vista 5 · Orden, pagos y cruce de tres vías. Los montos esperados, la diferencia y el saldo los calcula el
  * backend; aquí solo se muestran y se registran decisiones.
@@ -50,7 +51,7 @@ export class OrdenDetalle implements OnInit {
   /** Compras puede cancelar o crear una versión nueva mientras la orden no se haya despachado. */
   protected readonly puedeCambiar = computed(() => {
     const e = this.orden()?.estado;
-    return this.sesion.tieneRol(['COMPRADOR']) && !this.sesion.soloLectura()
+    return this.sesion.tieneRol(conPermiso(['COMPRADOR'], 'ORDEN_GESTIONAR')) && !this.sesion.soloLectura()
       && (e === 'EMITIDA' || e === 'ACEPTADA_PROVEEDOR' || e === 'EN_PREPARACION' || e === 'RECHAZADA_PROVEEDOR');
   });
   protected readonly panelCambio = signal<'ninguno' | 'cancelar' | 'version'>('ninguno');
@@ -75,17 +76,17 @@ export class OrdenDetalle implements OnInit {
   protected readonly versionLugar = signal('');
   protected readonly versionFecha = signal('');
   protected readonly versionCantidades = signal<Record<number, number>>({});
-  protected readonly puedeRecruzar = computed(() => this.sesion.tieneRol(['ADMINISTRATIVO']) && !this.sesion.soloLectura());
+  protected readonly puedeRecruzar = computed(() => this.sesion.tieneRol(conPermiso(['ADMINISTRATIVO'], 'FACTURA_REGISTRAR')) && !this.sesion.soloLectura());
   /** Aprobar la factura en revisión: lo decide el permiso FACTURA_APROBAR, no el rol. */
   protected readonly puedeAprobarFactura = computed(() => this.sesion.tienePermiso('FACTURA_APROBAR') && !this.sesion.soloLectura());
   /** Anular la factura en revisión: lo decide el permiso FACTURA_ANULAR, no el rol. */
   protected readonly puedeAnularFactura = computed(() => this.sesion.tienePermiso('FACTURA_ANULAR') && !this.sesion.soloLectura());
-  protected readonly puedePagar = computed(() => this.sesion.tieneRol(['ADMINISTRATIVO']) && !this.sesion.soloLectura());
+  protected readonly puedePagar = computed(() => this.sesion.tieneRol(conPermiso(['ADMINISTRATIVO'], 'PAGO_REGISTRAR')) && !this.sesion.soloLectura());
   protected readonly tolerancia = computed(() => this.sesion.empresa()?.toleranciaFacturaPct);
   /** Tesorería registra la factura cuando ya entró mercancía y no hay una vigente. */
   protected readonly puedeFacturar = computed(() => {
     const e = this.orden()?.estado;
-    return this.sesion.tieneRol(['ADMINISTRATIVO']) && !this.sesion.soloLectura() && !this.factura()
+    return this.sesion.tieneRol(conPermiso(['ADMINISTRATIVO'], 'FACTURA_REGISTRAR')) && !this.sesion.soloLectura() && !this.factura()
       && (e === 'RECIBIDA_PARCIAL' || e === 'RECIBIDA_TOTAL' || e === 'CERRADA');
   });
   protected readonly facturaNueva = signal<FacturaNueva>({ numero: '', fechaFactura: iso(new Date()), subtotal: 0, impuestos: 0, total: 0 });

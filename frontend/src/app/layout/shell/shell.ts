@@ -17,6 +17,7 @@ import { InventarioService } from '../../core/servicios/inventario.service';
 import { NotificacionesService } from '../../core/servicios/notificaciones.service';
 import { ReportesService } from '../../core/servicios/reportes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /** Clave de {@code localStorage} con las categorías del menú que el usuario dejó abiertas. */
 const CLAVE_ABIERTAS = 'sc.menu.abiertas';
@@ -343,7 +344,7 @@ export class Shell implements OnInit {
 
   /** Solo quien administra compras decide sobre proveedores; para el resto no se pide nada. */
   private cargarPendientes(): void {
-    if (!this.sesion.tieneRol(['ADMIN_COMPRAS']) || !this.sesion.tieneModulo('PROVEEDORES')) {
+    if (!this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'PROVEEDOR_GESTIONAR')) || !this.sesion.tieneModulo('PROVEEDORES')) {
       return;
     }
     this.reportes.proveedores('PENDIENTE').subscribe({ next: p => this.pendientes.set(p.contenido ?? []), error: () => undefined });

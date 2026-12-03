@@ -154,10 +154,10 @@
       <p class="sub">Por encima de este porcentaje, o si el precio queda bajo el mínimo, el cajero necesita el PIN de un supervisor. El dueño no tiene límite.</p>
       <div class="limites">@for (l of limites(); track l.rol) {
         <div class="campo"><label [for]="'lim-' + l.rol">{{ nombreRol(l.rol) }} (%)</label>
-          <input scCifra [id]="'lim-' + l.rol" min="0" max="100" class="entrada" [disabled]="!esDueno()"
+          <input scCifra [id]="'lim-' + l.rol" min="0" max="100" class="entrada" [disabled]="!puedeLimites()"
             [ngModel]="l.descuentoMaximoPct" (ngModelChange)="cambiarLimite(l.rol!, $event)"></div>
       }</div>
-      @if (esDueno()) { <button type="button" class="boton primario" (click)="guardarLimites()">Guardar límites</button> }
+      @if (puedeLimites()) { <button type="button" class="boton primario" (click)="guardarLimites()">Guardar límites</button> }
     </section>
   }
 </div>

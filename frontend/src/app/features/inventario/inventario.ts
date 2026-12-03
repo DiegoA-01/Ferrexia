@@ -19,6 +19,7 @@ import { Cifra } from '../../core/ui/cifra';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { PresentacionesProducto } from './presentaciones-producto';
 import { ProductoVariantes } from './producto-variantes';
+import { conPermiso } from '../../core/sesion/acceso';
 /** Fila de la tabla: viene del reporte de inventario o, si el rol no lo ve, del listado de productos. */
 type Fila = Pick<InventarioItem, 'productoId' | 'codigo' | 'nombre' | 'categoria' | 'unidad' | 'stock' | 'stockMinimo' | 'stockMaximo' | 'valor' | 'bajoMinimo' | 'esAgrupador' | 'agrupadorId'>;
 
@@ -55,9 +56,9 @@ export class Inventario implements OnInit {
   protected readonly editandoId = signal<number | null>(null);
   protected readonly inactivos = signal<Producto[] | null>(null);
 
-  protected readonly conReporte = computed(() => this.sesion.tieneRol(['AUDITOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'ADMINISTRATIVO', 'ALMACENISTA']) && this.sesion.tieneModulo('REPORTES'));
+  protected readonly conReporte = computed(() => this.sesion.tieneRol(conPermiso(['AUDITOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'ADMINISTRATIVO', 'ALMACENISTA'], 'REPORTE_INVENTARIO')) && this.sesion.tieneModulo('REPORTES'));
   protected readonly puedeGestionar = computed(() => this.sesion.tienePermiso('PRODUCTO_GESTIONAR') && !this.sesion.soloLectura());
-  protected readonly esSolicitante = computed(() => this.sesion.tieneRol(['SOLICITANTE']) && !this.sesion.soloLectura());
+  protected readonly esSolicitante = computed(() => this.sesion.tieneRol(conPermiso(['SOLICITANTE'], 'SOLICITUD_GESTIONAR')) && !this.sesion.soloLectura());
   protected readonly porReponer = computed(() => this.sugerencias().filter(s => !s.yaCubierto && (s.cantidadSugerida ?? 0) > 0));
   protected readonly totalBajo = computed(() => this.resumen()?.bajoMinimo ?? this.filas()?.filter(f => f.bajoMinimo && !f.esAgrupador).length ?? 0);
   /** Productos con stock propio (sin contar los generales que agrupan variantes). */

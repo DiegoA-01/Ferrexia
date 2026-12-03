@@ -10,6 +10,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { conPermiso } from '../../core/sesion/acceso';
 /**
  * Políticas de aprobación: según el monto, qué rol aprueba una solicitud o una adjudicación. Cada política cubre un rango
  * [desde, hasta): el "desde" entra y el "hasta" no. Entre las activas del mismo tipo los rangos no se superponen, así cada
@@ -42,7 +43,7 @@ export class Politicas implements OnInit {
   protected readonly desde = signal<number | null>(0);
   protected readonly hasta = signal<number | null>(null);
 
-  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
+  protected readonly puedeEditar = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'POLITICA_APROBACION_GESTIONAR')) && !this.sesion.soloLectura());
 
   ngOnInit(): void {
     this.cargar();

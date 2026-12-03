@@ -5,6 +5,7 @@ import { VentasService } from '../../../core/servicios/ventas.service';
 import { SesionService } from '../../../core/sesion/sesion.service';
 import { CargaPreciosExcel } from './carga-precios';
 import { CargaProductos } from './carga-productos';
+import { conPermiso } from '../../../core/sesion/acceso';
 
 /**
  * Configuración › Importación de datos (spec 019): un solo lugar para traer datos desde Excel. Cada carga se muestra
@@ -45,7 +46,7 @@ export class Importacion implements OnInit {
 
   private readonly escribe = computed(() => !this.sesion.soloLectura());
   protected readonly conProductos = computed(() =>
-    this.escribe() && this.sesion.tieneRol(['ADMIN_COMPRAS']) && this.sesion.tieneModulo('INVENTARIO'));
+    this.escribe() && this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'CATALOGO_BASE_GESTIONAR')) && this.sesion.tieneModulo('INVENTARIO'));
   protected readonly conPrecios = computed(() =>
     this.escribe() && this.sesion.tieneModulo('VENTAS')
     && (this.sesion.tieneRol(['ADMIN_SISTEMA']) || this.comprasFijaPrecios()));

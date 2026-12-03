@@ -14,6 +14,7 @@ import { Cifra } from '../../core/ui/cifra';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { CajasAbiertas } from './cajas-abiertas';
 import { CategoriasCaja } from './categorias-caja';
+import { conPermiso } from '../../core/sesion/acceso';
 /** Nombre de cada medio de pago. */
 export const MEDIOS: Record<MedioPago, string> = {
   EFECTIVO: 'Efectivo', TARJETA_DEBITO: 'Tarjeta débito', TARJETA_CREDITO: 'Tarjeta crédito',
@@ -75,11 +76,11 @@ export class CajasTurnos implements OnInit {
   protected readonly pinNuevo = signal('');
   protected readonly guardando = signal(false);
 
-  protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']) && !this.sesion.soloLectura());
+  protected readonly esDueno = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA'], 'CAJA_GESTIONAR')) && !this.sesion.soloLectura());
   /** Spec 048: ve las cajas abiertas y opera turnos de otros quien tiene ese permiso. */
   protected readonly puedeOperarAjenos = computed(() => this.sesion.tienePermiso('TURNO_OPERAR_AJENO') && !this.sesion.soloLectura());
   protected readonly puedeAprobar = computed(() =>
-    this.sesion.tieneRol(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA']) && !this.sesion.soloLectura());
+    this.sesion.tieneRol(conPermiso(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA'], 'TURNO_SUPERVISAR')) && !this.sesion.soloLectura());
   protected readonly sedeDeBodega = computed(() => {
     const e = this.edicion();
     return this.bodegas().find(b => b.id === e?.bodegaId)?.sedeNombre ?? '—';

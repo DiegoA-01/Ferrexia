@@ -8,6 +8,7 @@ import { CarteraService } from '../../core/servicios/cartera.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 import { htmlRecibo, imprimirHtml } from '../pos/tiquete';
+import { conPermiso } from '../../core/sesion/acceso';
 
 /**
  * Cartera (spec 007): quién compra a crédito, cuánto debe y desde cuándo (al día, 1–30, 31–60, 61–90 y más de 90
@@ -34,7 +35,7 @@ export class Cartera implements OnInit {
   protected readonly motivo = signal('');
 
   /** Habilitan clientes en mora el supervisor de ventas y el dueño. */
-  protected readonly decide = computed(() => this.sesion.tieneRol(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA']) && !this.sesion.soloLectura());
+  protected readonly decide = computed(() => this.sesion.tieneRol(conPermiso(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA'], 'CARTERA_EXCEPCION')) && !this.sesion.soloLectura());
   protected readonly clientes = computed(() => {
     const t = this.texto().trim().toLowerCase();
     return (this.resumen()?.clientes ?? []).filter(c =>
