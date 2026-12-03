@@ -44,6 +44,14 @@ export class RfqNueva implements OnInit {
   protected readonly automatico = computed(() => this.invitados().size === 0);
   /** Spec 033: proveedores que eligió el solicitante. */
   protected readonly nombresSolicitud = computed(() => (this.elegida()?.proveedores ?? []).map(p => p.razonSocial).join(', '));
+  /**
+   * Proveedores que pidió el solicitante y siguen marcados, pero ya no están habilitados (suspendidos, eliminados...):
+   * no salen en la lista y el servidor rechazaría la RFQ, así que se muestran aparte para poder quitarlos.
+   */
+  protected readonly invitadosNoDisponibles = computed(() => {
+    const habilitados = new Set(this.proveedores().map(p => p.id));
+    return (this.elegida()?.proveedores ?? []).filter(p => p.id !== undefined && this.invitados().has(p.id) && !habilitados.has(p.id));
+  });
 
   ngOnInit(): void {
     this.reportes.proveedores('HABILITADO').subscribe({ next: p => this.proveedores.set(p.contenido ?? []), error: () => undefined });
@@ -90,6 +98,11 @@ export class RfqNueva implements OnInit {
       }
       return n;
     });
+  }
+
+  /** Quita todos los invitados: el sistema invita a los habilitados de las categorías de los productos. */
+  protected quitarTodos(): void {
+    this.invitados.set(new Set());
   }
 
   /** @param productoId producto; @param texto especificación para los proveedores */

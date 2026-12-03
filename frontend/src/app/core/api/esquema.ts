@@ -6435,6 +6435,7 @@ export interface components {
             /** Format: email */
             correo?: string;
             telefono?: string;
+            categoriaIds?: number[];
         };
         ProductoRequest: {
             codigo?: string;

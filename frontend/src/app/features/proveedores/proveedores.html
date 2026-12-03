@@ -45,6 +45,22 @@
           <div class="campo"><label for="nt">Teléfono o WhatsApp (opcional)</label>
             <input id="nt" name="nt" class="entrada" maxlength="30" [ngModel]="nuevoTelefono()" (ngModelChange)="nuevoTelefono.set($event)"></div>
         </div>
+          <fieldset class="categorias">
+            <legend>Categorías en que cotiza</legend>
+            <div class="categorias-acciones">
+              <span class="texto-chico texto-2">{{ categoriaIds().length }} de {{ categorias().length }} marcadas</span>
+              <button type="button" class="boton chico" [disabled]="todasMarcadas()" (click)="marcarTodas()">Marcar todas</button>
+              <button type="button" class="boton chico" [disabled]="!categoriaIds().length" (click)="desmarcarTodas()">Desmarcar todas</button>
+            </div>
+            <div class="categorias-lista">
+              @for (c of categorias(); track c.id) {
+                <label class="check"><input type="checkbox" [checked]="categoriaIds().includes(c.id!)" (change)="alternarCategoria(c.id!)"> {{ c.nombre }}</label>
+              }
+            </div>
+          </fieldset>
+        @if (!categoriaIds().length) {
+          <p class="texto-chico texto-2 sin-margen">Sin categorías no le llegan invitaciones a cotizar: las RFQ invitan a los proveedores de las categorías de sus productos.</p>
+        }
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarNuevo()">Cancelar</button>
       <button pie type="submit" form="form-proveedor-nuevo" class="boton primario" [disabled]="trabajando() || !nuevoNombre().trim()">{{ trabajando() ? 'Creando…' : 'Crear proveedor' }}</button>
@@ -95,6 +111,11 @@
           </div>
           <fieldset class="categorias">
             <legend>Categorías en que cotiza</legend>
+            <div class="categorias-acciones">
+              <span class="texto-chico texto-2">{{ categoriaIds().length }} de {{ categorias().length }} marcadas</span>
+              <button type="button" class="boton chico" [disabled]="todasMarcadas()" (click)="marcarTodas()">Marcar todas</button>
+              <button type="button" class="boton chico" [disabled]="!categoriaIds().length" (click)="desmarcarTodas()">Desmarcar todas</button>
+            </div>
             <div class="categorias-lista">
               @for (c of categorias(); track c.id) {
                 <label class="check"><input type="checkbox" [checked]="categoriaIds().includes(c.id!)" (change)="alternarCategoria(c.id!)"> {{ c.nombre }}</label>
