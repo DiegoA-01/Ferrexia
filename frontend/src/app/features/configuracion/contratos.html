@@ -15,23 +15,29 @@
   }
 
   @if (abierto()) {
-    <section class="tarjeta">
-      <h2>Nuevo contrato</h2>
-      <form class="formulario dos" (ngSubmit)="guardar()">
-        <div class="campo"><label for="cp">Proveedor</label>
-          <select id="cp" name="cp" class="entrada" [ngModel]="proveedorId()" (ngModelChange)="proveedorId.set($event)">
-            <option [ngValue]="null" disabled>Elige</option>
-            @for (p of proveedores(); track p.id) { <option [ngValue]="p.id">{{ p.razonSocial }}</option> }
-          </select></div>
-        <div class="campo"><label for="cn">Número del contrato</label><input id="cn" name="cn" class="entrada" maxlength="40" [ngModel]="numero()" (ngModelChange)="numero.set($event)"></div>
-        <div class="campo"><label for="cd">Vigente desde</label><input id="cd" name="cd" type="date" class="entrada" [ngModel]="desde()" (ngModelChange)="desde.set($event)"></div>
-        <div class="campo"><label for="ch">Vigente hasta</label><input id="ch" name="ch" type="date" class="entrada" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)"></div>
-        <div class="campo ancho"><label for="cdes">Descripción (opcional)</label><input id="cdes" name="cdes" class="entrada" maxlength="250" [ngModel]="descripcion()" (ngModelChange)="descripcion.set($event)"></div>
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-contrato-form" titulo="Nuevo contrato"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
+      <form id="form-contrato" class="form-contrato" (ngSubmit)="guardar()">
+        <div class="datos">
+          <div class="campo"><label for="cp">Proveedor</label>
+            <select id="cp" name="cp" class="entrada" [ngModel]="proveedorId()" (ngModelChange)="proveedorId.set($event)">
+              <option [ngValue]="null" disabled>Elige</option>
+              @for (p of proveedores(); track p.id) { <option [ngValue]="p.id">{{ p.razonSocial }}</option> }
+            </select></div>
+          <div class="campo"><label for="cn">Número del contrato</label><input id="cn" name="cn" class="entrada" maxlength="40" [ngModel]="numero()" (ngModelChange)="numero.set($event)"></div>
+          <div class="campo"><label for="cd">Vigente desde</label><input id="cd" name="cd" type="date" class="entrada" [ngModel]="desde()" (ngModelChange)="desde.set($event)"></div>
+          <div class="campo"><label for="ch">Vigente hasta</label><input id="ch" name="ch" type="date" class="entrada" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)"></div>
+          <div class="campo ancho"><label for="cdes">Descripción (opcional)</label><input id="cdes" name="cdes" class="entrada" maxlength="250" [ngModel]="descripcion()" (ngModelChange)="descripcion.set($event)"></div>
+        </div>
 
-        <div class="campo ancho">
-          <span class="etiqueta-seccion">Precios pactados</span>
+        <div class="productos">
+          <div class="cabeza-productos">
+            <span class="etiqueta-seccion">Precios pactados</span>
+            <span class="texto-chico texto-2">{{ precios().length }} {{ precios().length === 1 ? 'producto' : 'productos' }}</span>
+          </div>
           @for (p of precios(); track p; let i = $index) {
             <div class="linea">
+              <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
               <div class="campo"><label [for]="'pp' + i">Producto</label>
                 <input [id]="'pp' + i" [name]="'pp' + i" class="entrada" [attr.list]="'lista-c' + i" autocomplete="off" placeholder="Código o nombre"
                        [ngModel]="p.buscador.texto()" (ngModelChange)="p.buscador.escribir($event)">
@@ -42,22 +48,18 @@
                 <input scCifra [id]="'pi' + i" [name]="'pi' + i" min="0" max="100" class="entrada num" [ngModel]="p.impuesto" (ngModelChange)="cambiarPrecio(i, 'impuesto', $event)"></div>
               <div class="campo"><label [for]="'pt' + i">Tope de cantidad (opcional)</label>
                 <input scCifra [id]="'pt' + i" [name]="'pt' + i" min="0" class="entrada num" placeholder="Sin tope" [ngModel]="p.tope" (ngModelChange)="cambiarPrecio(i, 'tope', $event)"></div>
-              <button type="button" class="boton chico" (click)="quitarPrecio(i)" [disabled]="precios().length === 1" aria-label="Quitar producto"><span class="material-symbols-outlined">close</span></button>
+              <button type="button" class="boton chico quitar" (click)="quitarPrecio(i)" [disabled]="precios().length === 1" aria-label="Quitar producto"><span class="material-symbols-outlined">close</span></button>
             </div>
           }
-          <button type="button" class="boton chico" (click)="agregarPrecio()"><span class="material-symbols-outlined">add</span> Agregar producto</button>
-        </div>
-
-        <div class="fila">
-          <button type="submit" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Crear contrato' }}</button>
-          <button type="button" class="boton" (click)="abierto.set(false)">Cancelar</button>
+          <button type="button" class="agregar" (click)="agregarPrecio()"><span class="material-symbols-outlined">add</span> Agregar producto</button>
         </div>
       </form>
-    </section>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
+      <button pie type="submit" form="form-contrato" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Crear contrato' }}</button>
+    </sc-ventana-vidrio>
   }
 
-  <div class="rejilla principal">
-    <section class="tarjeta">
+  <section class="tarjeta">
       <div class="filtros">
         <div class="campo"><label for="fp">Proveedor</label>
           <select id="fp" class="entrada" [ngModel]="proveedorFiltro()" (ngModelChange)="proveedorFiltro.set($event); buscar(0)">
@@ -96,19 +98,21 @@
           </div>
         }
       }
-    </section>
+  </section>
 
-    @if (detalle(); as d) {
-      <section class="tarjeta">
-        <div class="fila titulo"><h2>{{ d.numero }}</h2><sc-estado [valor]="d.estado" /></div>
-        <div class="pares">
-          <div class="par"><span>Proveedor</span><span>{{ d.proveedorRazonSocial }}</span></div>
-          <div class="par"><span>Vigencia</span><span>{{ d.vigenteDesde | fecha }} al {{ d.vigenteHasta | fecha }}</span></div>
-          @if (d.descripcion) { <div class="par"><span>Descripción</span><span>{{ d.descripcion }}</span></div> }
-          @if (d.motivoAnulacion) { <div class="par"><span>Motivo de la anulación</span><span>{{ d.motivoAnulacion }}</span></div> }
-        </div>
+  @if (detalle(); as d) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-contrato-detalle" [titulo]="d.numero ?? 'Contrato'"
+      [bloquearCierre]="cambiandoVigencia() || anulando() || trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
+      <sc-estado etiqueta [valor]="d.estado" />
+      <div class="pares">
+        <div class="par"><span>Proveedor</span><span>{{ d.proveedorRazonSocial }}</span></div>
+        <div class="par"><span>Vigencia</span><span>{{ d.vigenteDesde | fecha }} al {{ d.vigenteHasta | fecha }}</span></div>
+        @if (d.descripcion) { <div class="par"><span>Descripción</span><span>{{ d.descripcion }}</span></div> }
+        @if (d.motivoAnulacion) { <div class="par"><span>Motivo de la anulación</span><span>{{ d.motivoAnulacion }}</span></div> }
+      </div>
 
-        <h3>Precios pactados</h3>
+      <h3>Precios pactados</h3>
+      <div class="tabla-contenedor">
         <table class="tabla">
           <thead><tr><th>Producto</th><th class="num">Precio</th><th class="num">IVA</th><th class="num">Tope</th><th class="num">Consumido</th><th class="num">Disponible</th></tr></thead>
           <tbody>
@@ -124,30 +128,27 @@
             }
           </tbody>
         </table>
+      </div>
 
-        @if (puedeEditar() && d.estado === 'ACTIVO') {
-          @if (cambiandoVigencia()) {
-            <div class="bloque margen-arriba">
-              <label for="nv">Nueva fecha de fin</label>
-              <input id="nv" type="date" class="entrada" [ngModel]="nuevaVigencia()" (ngModelChange)="nuevaVigencia.set($event)">
-              <div class="fila"><button type="button" class="boton primario" [disabled]="trabajando()" (click)="guardarVigencia()">Guardar vigencia</button>
-                <button type="button" class="boton" (click)="cancelarCambios()">Cancelar</button></div>
-            </div>
-          } @else if (anulando()) {
-            <div class="bloque peligro-fondo margen-arriba">
-              <label for="ma">Motivo de la anulación (obligatorio, mínimo 5 caracteres)</label>
-              <input id="ma" class="entrada" maxlength="500" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" placeholder="Ej. El proveedor cambió sus precios">
-              <div class="fila"><button type="button" class="boton peligro" [disabled]="trabajando()" (click)="anular()">Anular contrato</button>
-                <button type="button" class="boton" (click)="cancelarCambios()">Cancelar</button></div>
-            </div>
-          } @else {
-            <div class="fila margen-arriba">
-              <button type="button" class="boton" (click)="abrirVigencia()">Cambiar vigencia</button>
-              <button type="button" class="boton peligro" (click)="anulando.set(true)">Anular</button>
-            </div>
-          }
-        }
-      </section>
-    }
-  </div>
+      @if (puedeEditar() && d.estado === 'ACTIVO' && cambiandoVigencia()) {
+        <div class="bloque">
+          <label for="nv">Nueva fecha de fin</label>
+          <input id="nv" type="date" class="entrada" [ngModel]="nuevaVigencia()" (ngModelChange)="nuevaVigencia.set($event)">
+        </div>
+      }
+      @if (puedeEditar() && d.estado === 'ACTIVO' && anulando()) {
+        <div class="bloque peligro-fondo">
+          <label for="ma">Motivo de la anulación (obligatorio, mínimo 5 caracteres)</label>
+          <input id="ma" class="entrada" maxlength="500" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" placeholder="Ej. El proveedor cambió sus precios">
+        </div>
+      }
+
+      <!-- Pie: cada botón va en su propio bloque para que la ventana lo coloque en la barra de acciones -->
+      @if (puedeEditar() && d.estado === 'ACTIVO' && !cambiandoVigencia() && !anulando()) { <button pie type="button" class="boton peligro" (click)="anulando.set(true)">Anular</button> }
+      @if (puedeEditar() && d.estado === 'ACTIVO' && !cambiandoVigencia() && !anulando()) { <button pie type="button" class="boton" (click)="abrirVigencia()">Cambiar vigencia</button> }
+      @if (puedeEditar() && d.estado === 'ACTIVO' && (cambiandoVigencia() || anulando())) { <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cancelarCambios()">Cancelar</button> }
+      @if (puedeEditar() && d.estado === 'ACTIVO' && cambiandoVigencia()) { <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="guardarVigencia()">Guardar vigencia</button> }
+      @if (puedeEditar() && d.estado === 'ACTIVO' && anulando()) { <button pie type="button" class="boton peligro" [disabled]="trabajando()" (click)="anular()">Anular contrato</button> }
+    </sc-ventana-vidrio>
+  }
 </div>

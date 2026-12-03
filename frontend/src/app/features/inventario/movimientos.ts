@@ -11,6 +11,7 @@ import { BuscadorProductoComponent } from '../../core/ui/buscador-producto.compo
 import { Avisos, descargar } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
 /** Tipos que el almacenista puede registrar a mano (el resto los generan recepción y despachos). */
 const MANUALES: readonly TipoMovimiento[] = ['SALIDA_CONSUMO', 'AJUSTE_POSITIVO', 'AJUSTE_NEGATIVO', 'TRASLADO'];
@@ -28,7 +29,7 @@ const TODOS_LOS_TIPOS: readonly TipoMovimiento[] = [
  */
 @Component({
   selector: 'sc-movimientos',
-  imports: [BuscadorProductoComponent, Cifra, FormsModule, RouterLink, Estado, EtiquetaPipe, FechaPipe, NumeroPipe],
+  imports: [BuscadorProductoComponent, Cifra, VentanaVidrio, FormsModule, RouterLink, Estado, EtiquetaPipe, FechaPipe, NumeroPipe],
   templateUrl: './movimientos.html',
   styleUrl: './movimientos.scss',
 })
@@ -153,6 +154,13 @@ export class Movimientos implements OnInit {
     this.destino.set(null);
     this.cantidad.set(null);
     this.motivo.set('');
+  }
+
+  /** Cierra la ventana del registro sin guardar (no se cierra mientras se guarda). */
+  protected cerrarRegistro(): void {
+    if (!this.trabajando()) {
+      this.registrando.set(false);
+    }
   }
 
   /** @param t tipo elegido; al cambiar de tipo se limpian las bodegas que ya no aplican */

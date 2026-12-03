@@ -58,8 +58,12 @@ export class Usuarios implements OnInit {
   protected readonly trabajando = signal(false);
   protected readonly verClave = signal(false);
 
-  /** El formulario o la clave se abren a un lado de la tabla; los permisos van en ventana flotante. */
-  protected readonly lateral = computed(() => ['nuevo', 'editar', 'clave'].includes(this.panel().tipo));
+  /** Cierra la ventana abierta (formulario, clave o permisos) salvo que haya un envío en curso. */
+  protected cerrarPanel(): void {
+    if (!this.trabajando()) {
+      this.panel.set({ tipo: 'ninguno' });
+    }
+  }
 
   protected readonly puedeEditar = computed(() => this.sesion.tieneRol(ROLES_GESTIONAR_USUARIOS) && !this.sesion.soloLectura());
   /** Ficha de permisos de la persona abierta: ajuste elegido por permiso. */

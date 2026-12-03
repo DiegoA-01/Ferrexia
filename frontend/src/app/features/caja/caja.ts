@@ -210,6 +210,13 @@ export class CajasTurnos implements OnInit {
     this.edicion.update(e => (e ? { ...e, [campo]: valor } : e));
   }
 
+  /** Cierra el formulario de la caja, salvo que haya un guardado en curso. */
+  protected cerrarEdicion(): void {
+    if (!this.guardando()) {
+      this.edicion.set(null);
+    }
+  }
+
   protected guardarCaja(): void {
     const e = this.edicion();
     const bodega = this.bodegas().find(b => b.id === e?.bodegaId);

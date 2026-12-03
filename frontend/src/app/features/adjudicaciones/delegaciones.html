@@ -15,9 +15,9 @@
   }
 
   @if (abierto()) {
-    <section class="tarjeta">
-      <h2>Nueva delegación</h2>
-      <form class="formulario dos" (ngSubmit)="guardar()">
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-delegacion-form" titulo="Nueva delegación"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
+      <form id="form-delegacion" class="formulario dos" (ngSubmit)="guardar()">
         <div class="campo"><label for="del">Delegar en</label>
           <select id="del" name="del" class="entrada" [ngModel]="delegadoId()" (ngModelChange)="delegadoId.set($event)">
             <option [ngValue]="null" disabled>Elige a una persona</option>
@@ -27,14 +27,12 @@
           <input id="mot" name="mot" class="entrada" maxlength="250" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" placeholder="Vacaciones"></div>
         <div class="campo"><label for="des">Desde</label><input id="des" name="des" type="date" class="entrada" [ngModel]="desde()" (ngModelChange)="desde.set($event)"></div>
         <div class="campo"><label for="has">Hasta</label><input id="has" name="has" type="date" class="entrada" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)"></div>
-        <div class="fila">
-          <button type="submit" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Delegar' }}</button>
-          <button type="button" class="boton" (click)="abierto.set(false)">Cancelar</button>
-        </div>
       </form>
-      <div class="aviso margen-arriba"><span class="material-symbols-outlined">shield</span>
+      <div class="aviso"><span class="material-symbols-outlined">shield</span>
         Quien recibe la delegación no puede aprobar lo que tú mismo originaste. Cada delegación queda en la auditoría.</div>
-    </section>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
+      <button pie type="submit" form="form-delegacion" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Delegar' }}</button>
+    </sc-ventana-vidrio>
   }
 
   <div class="rejilla dos">

@@ -15,6 +15,7 @@ import { PagoAcciones } from './pago-acciones';
 import { SesionService } from '../../core/sesion/sesion.service';
 
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
 /**
  * Vista 5 · Orden, pagos y cruce de tres vías. Los montos esperados, la diferencia y el saldo los calcula el
@@ -22,7 +23,7 @@ import { conPermiso } from '../../core/sesion/acceso';
  */
 @Component({
   selector: 'sc-orden-detalle',
-  imports: [Cifra, FormsModule, RouterLink, LowerCasePipe, Estado, EtiquetaPipe, PesosPipe, NumeroPipe, FechaPipe, PagoAcciones],
+  imports: [Cifra, VentanaVidrio, FormsModule, RouterLink, LowerCasePipe, Estado, EtiquetaPipe, PesosPipe, NumeroPipe, FechaPipe, PagoAcciones],
   templateUrl: './orden-detalle.html',
   styleUrl: './orden-detalle.scss',
 })
@@ -295,9 +296,20 @@ export class OrdenDetalle implements OnInit {
     }
   }
 
+  /** Cierra la ventana de cancelar o de nueva versión sin guardar (no se cierra mientras se guarda). */
   protected cerrarCambio(): void {
+    if (this.trabajando()) {
+      return;
+    }
     this.panelCambio.set('ninguno');
     this.motivoCambio.set('');
+  }
+
+  /** Cierra la ventana de registrar pago sin guardar (no se cierra mientras se guarda). */
+  protected cerrarPago(): void {
+    if (!this.trabajando()) {
+      this.mostrarPago.set(false);
+    }
   }
 
   /** @param lineaId línea; @param valor nueva cantidad */

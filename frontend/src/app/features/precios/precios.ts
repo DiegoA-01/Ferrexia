@@ -9,6 +9,7 @@ import { FechaPipe, NumeroPipe, PesosPipe } from '../../core/formato/formato';
 import { InventarioService } from '../../core/servicios/inventario.service';
 import { VentasService } from '../../core/servicios/ventas.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 
 import { Cifra } from '../../core/ui/cifra';
 /** Texto de cada alerta de un producto. */
@@ -40,7 +41,7 @@ interface Edicion {
  */
 @Component({
   selector: 'sc-precios',
-  imports: [Cifra, FormsModule, RouterLink, PesosPipe, NumeroPipe, FechaPipe],
+  imports: [Cifra, FormsModule, RouterLink, PesosPipe, NumeroPipe, FechaPipe, VentanaVidrio],
   templateUrl: './precios.html',
   styleUrl: './precios.scss',
 })
@@ -56,7 +57,9 @@ export class PreciosMargen implements OnInit {
   protected readonly texto = signal('');
   protected readonly filtro = signal<string | null>(null);
   protected readonly edicion = signal<Edicion | null>(null);
-  protected readonly historial = signal<{ productoId: number; unidad: string; filas: HistorialPrecio[] } | null>(null);
+  protected readonly historial = signal<{ productoId: number; nombre: string; unidad: string; filas: HistorialPrecio[] } | null>(null);
+  /** Producto cuya ventana de precio está abierta (la fila tal como estaba al pulsar). */
+  protected readonly filaEdicion = signal<PrecioFila | null>(null);
   protected readonly unidades = signal<UnidadMedida[]>([]);
   protected readonly nuevaLista = signal('');
   protected readonly guardando = signal(false);
@@ -102,8 +105,16 @@ export class PreciosMargen implements OnInit {
   /** @param p producto a editar */
   protected editar(p: PrecioFila): void {
     this.historial.set(null);
+    this.filaEdicion.set(p);
     this.edicion.set({ productoId: p.productoId!, unidadId: null, precio: p.precio ?? null, minimo: p.precioMinimo ?? null, motivo: '',
       tarifaId: p.tarifaImpuestoId ?? null, incluye: p.precioIncluyeImpuesto ?? true, vendible: p.vendible ?? true, barras: p.codigoBarras ?? '' });
+  }
+
+  /** Cierra la ventana de precio sin guardar (no mientras guarda). */
+  protected cerrarEdicion(): void {
+    if (!this.guardando()) {
+      this.edicion.set(null);
+    }
   }
 
   /**
@@ -180,7 +191,7 @@ export class PreciosMargen implements OnInit {
   }
 
   /**
-   * Muestra u oculta el historial de precios del producto en la lista, en su unidad o en otra.
+   * Abre la ventana con el historial de precios del producto en la lista, en su unidad o en otra.
    *
    * @param p        producto
    * @param unidadId unidad (null = la del producto)
@@ -191,14 +202,9 @@ export class PreciosMargen implements OnInit {
     if (lista === null) {
       return;
     }
-    const h = this.historial();
-    if (h && h.productoId === p.productoId && h.unidad === unidad) {
-      this.historial.set(null);
-      return;
-    }
     this.edicion.set(null);
     this.ventas.historial(lista, p.productoId!, unidadId).subscribe({
-      next: filas => this.historial.set({ productoId: p.productoId!, unidad, filas }),
+      next: filas => this.historial.set({ productoId: p.productoId!, nombre: p.nombre ?? '', unidad, filas }),
       error: e => this.avisos.error(e),
     });
   }

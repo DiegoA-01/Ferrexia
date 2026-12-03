@@ -15,7 +15,10 @@ h3 { margin: 16px 0 8px; font-size: 15px; }
 .cuadre { width: 100%;tr.total td { font-weight: 600; border-top: 2px solid var(--sc-borde); } }
 .movimientos { font-size: 13px; }
 .aprobar { display: grid; gap: 8px; }
-.caja-form { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 12px; }
+.caja-form { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: min(620px, 100%); }
+.quien-usa { display: grid; gap: 6px; padding: 14px; border-radius: 18px; background: rgba(255, 255, 255, .45);
+  border: 1px solid rgba(255, 255, 255, .75); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9); h3, p { margin: 0; } }
+@media (max-width: 720px) { .caja-form { grid-template-columns: 1fr; } }
 .tolerancia { gap: 10px; input { max-width: 200px; } }
 .pin .formulario { max-width: 420px; }
 

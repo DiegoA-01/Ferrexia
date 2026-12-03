@@ -140,6 +140,48 @@ describe('Proveedores', () => {
     });
   });
 
+  describe('ventanas de vidrio', () => {
+    const dialogos = () => (fixture.nativeElement as HTMLElement).querySelectorAll('[role="dialog"]');
+    const boton = (t: string) => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes(t))!;
+
+    it('la ficha se abre en una ventana con el nombre como título y Cerrar la cierra', () => {
+      montar(['ADMIN_COMPRAS']);
+      expect(dialogos().length).toBe(1);
+      expect(dialogos()[0].querySelector('h2')?.textContent).toContain('Eléctricos del Norte');
+      boton('Cerrar').click();
+      fixture.detectChanges();
+      expect(dialogos().length).toBe(0);
+      expect(c()['detalle']()).toBeNull();
+    });
+
+    it('"Nuevo proveedor" solo abre (no alterna) y Cancelar cierra', () => {
+      montar(['ADMIN_COMPRAS'], proveedor(), ['PROVEEDOR_GESTIONAR']);
+      c()['detalle'].set(null);
+      fixture.detectChanges();
+      const nuevo = boton('Nuevo proveedor');
+      nuevo.click();
+      nuevo.click();
+      fixture.detectChanges();
+      expect(dialogos().length).toBe(1);
+      expect(dialogos()[0].querySelector('h2')?.textContent).toContain('Nuevo proveedor');
+      boton('Cancelar').click();
+      fixture.detectChanges();
+      expect(dialogos().length).toBe(0);
+    });
+
+    it('"Eliminar" desde la ficha cierra la ficha y deja una sola ventana', () => {
+      montar(['ADMIN_COMPRAS'], proveedor(), ['PROVEEDOR_GESTIONAR']);
+      boton('Eliminar').click();
+      fixture.detectChanges();
+      expect(dialogos().length).toBe(1);
+      expect(dialogos()[0].querySelector('h2')?.textContent).toContain('Eliminar proveedor');
+      expect(c()['detalle']()).toBeNull();
+      boton('Cancelar').click();
+      fixture.detectChanges();
+      expect(dialogos().length).toBe(0);
+    });
+  });
+
   it('el comprador consulta la ficha pero no ve los botones de cambio', () => {
     montar(['COMPRADOR']);
 

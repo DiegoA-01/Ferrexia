@@ -60,6 +60,23 @@ describe('Políticas de aprobación', () => {
     backend.expectOne('/api/politicas-aprobacion').flush([]);
   });
 
+  it('agregar un rango abre la ventana flotante con su título y se cierra con la X', () => {
+    const f = montar(Politicas, ['ADMIN_COMPRAS']);
+    f.detectChanges();
+    backend.expectOne('/api/politicas-aprobacion').flush([politica({})]);
+    c(f)['nueva']('SOLICITUD');
+    f.detectChanges();
+    const html = f.nativeElement as HTMLElement;
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Nueva política');
+    html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog]')).toBeNull();
+
+    c(f)['editar'](politica({}));
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Editar política');
+  });
+
   it('desactivar pide confirmación y quien no es jefe de compras solo consulta', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const f = montar(Politicas, ['ADMIN_COMPRAS']);
@@ -145,6 +162,21 @@ describe('Presupuestos', () => {
     backend.expectOne(r => r.url === '/api/presupuestos').flush([presupuesto]);
   });
 
+  it('nuevo presupuesto y cambiar monto abren la ventana flotante y se cierran con la X', () => {
+    const f = listo();
+    const html = f.nativeElement as HTMLElement;
+    c(f)['nuevo']();
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Nuevo presupuesto');
+    html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog]')).toBeNull();
+
+    c(f)['editar'](presupuesto);
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Cambiar el monto');
+  });
+
   it('quien no es jefe de compras no ve los botones de cambio', () => {
     const f = listo(['AUDITOR']);
 
@@ -175,6 +207,42 @@ describe('Contratos', () => {
     expect(texto(f)).toContain('CAB-12');
     expect(texto(f)).toContain('Consumido');
     expect(texto(f)).toContain('Anular');
+  });
+
+  it('el detalle se abre en la ventana flotante con el número de título; Anular pide motivo y se cierra con la X', () => {
+    const f = listo();
+    const html = f.nativeElement as HTMLElement;
+    c(f)['abrir'](resumen);
+    backend.expectOne('/api/contratos/4').flush(detalle);
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('CT-001');
+    expect([...html.querySelectorAll('.pie-vidrio button')].map(b => b.textContent?.trim())).toEqual(['Anular', 'Cambiar vigencia']);
+
+    [...html.querySelectorAll<HTMLButtonElement>('.pie-vidrio button')].find(b => b.textContent?.trim() === 'Anular')!.click();
+    f.detectChanges();
+    expect(html.querySelector('#ma')).not.toBeNull();
+    expect([...html.querySelectorAll('.pie-vidrio button')].map(b => b.textContent?.trim())).toEqual(['Cancelar', 'Anular contrato']);
+
+    html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog]')).toBeNull();
+  });
+
+  it('Nuevo contrato abre la ventana flotante con líneas numeradas y se cierra con la X', () => {
+    const f = listo();
+    const html = f.nativeElement as HTMLElement;
+    c(f)['nuevo']();
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Nuevo contrato');
+    expect(html.querySelectorAll('.linea').length).toBe(1);
+    c(f)['agregarPrecio']();
+    f.detectChanges();
+    expect(html.querySelectorAll('.linea').length).toBe(2);
+    expect(html.querySelector('button[type=submit][form=form-contrato]')).not.toBeNull();
+
+    html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
+    f.detectChanges();
+    expect(html.querySelector('[role=dialog]')).toBeNull();
   });
 
   it('un contrato sin precio, con productos repetidos o con la vigencia al revés no sale; uno válido manda todo', () => {

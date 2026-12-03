@@ -12,6 +12,7 @@ import { Avisos } from '../../core/ui/avisos';
 import { BuscadorProducto } from '../../core/ui/buscador-producto';
 
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
 /** Línea del formulario: un producto, su unidad y la cantidad. */
 interface LineaForm {
@@ -27,7 +28,7 @@ interface LineaForm {
  */
 @Component({
   selector: 'sc-despachos',
-  imports: [Cifra, FormsModule, RouterLink, Estado, FechaPipe, NumeroPipe],
+  imports: [Cifra, FormsModule, RouterLink, Estado, FechaPipe, NumeroPipe, VentanaVidrio],
   templateUrl: './despachos.html',
   styleUrl: './despachos.scss',
 })
@@ -91,6 +92,23 @@ export class Despachos implements OnInit {
     this.servicio.obtener(d.id!).subscribe({ next: x => this.detalle.set(x), error: e => this.avisos.error(e) });
   }
 
+  /** Cierra la ventana del detalle (no se cierra mientras se guarda una acción). */
+  protected cerrarDetalle(): void {
+    if (this.trabajando()) {
+      return;
+    }
+    this.cancelarAnulacion();
+    this.detalle.set(null);
+  }
+
+  /** Cierra la ventana del formulario sin guardar (no se cierra mientras se guarda). */
+  protected cerrarFormulario(): void {
+    if (this.trabajando()) {
+      return;
+    }
+    this.formulario.set('cerrado');
+  }
+
   protected nuevo(): void {
     this.detalle.set(null);
     this.formulario.set('nuevo');
@@ -107,6 +125,7 @@ export class Despachos implements OnInit {
     if (!d) {
       return;
     }
+    this.cancelarAnulacion();
     this.formulario.set('editar');
     this.bodegaId.set(d.bodegaId ?? null);
     this.cliente.set(d.cliente ?? '');

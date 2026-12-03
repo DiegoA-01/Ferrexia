@@ -12,6 +12,20 @@
 .marca-paso { flex: none; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--sc-verde-fondo); color: var(--sc-verde);
   .material-symbols-outlined { font-size: 16px; } &.pendiente { background: var(--sc-ambar-fondo); color: var(--sc-ambar); } }
 
+/* Ventanas de vidrio */
+.sin-margen { margin: 0; }
+.etiqueta-seccion { font-weight: 600; }
+.form-ventana { min-width: min(560px, 100%); }
+.campo.ancho { grid-column: 1 / -1; }
+.bloque-vidrio { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px;
+  background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .75); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9); }
+.linea-vidrio { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px;
+  background: rgba(255, 255, 255, .7); border: 1px solid rgba(255, 255, 255, .85); box-shadow: 0 1px 3px rgba(15, 23, 42, .06); }
+.producto-linea { display: flex; flex-direction: column; }
+.numero { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  font-size: 12px; font-weight: 700; color: var(--sc-primario); background: var(--sc-primario-suave); }
+.corta { width: 120px; }
+
 @media (max-width: 720px) {
   .tres-vias { grid-template-columns: 1fr; }
 }

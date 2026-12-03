@@ -9,3 +9,5 @@
 .fin { justify-content: flex-end; }
 .margen-arriba { margin-top: 14px; }
 .aviso { margin: 12px 0; }
+/* Formulario dentro de la ventana de vidrio */
+#form-catalogo { min-width: min(640px, 100%); }

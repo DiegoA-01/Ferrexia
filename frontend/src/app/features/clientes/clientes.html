@@ -12,11 +12,11 @@
   </div>
 
   @if (editando(); as e) {
-    <section class="tarjeta">
-      <h2>{{ e === 'nuevo' ? 'Nuevo cliente' : 'Editar ' + e.nombre }}</h2>
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-cliente-form" [titulo]="e === 'nuevo' ? 'Nuevo cliente' : 'Editar ' + e.nombre"
+      [bloquearCierre]="true" (cerrar)="editando.set(null)">
       <sc-cliente-formulario [cliente]="clienteDe(e)" [puedeCondiciones]="puedeCondiciones()" [listas]="listas()"
         (guardado)="guardado($event)" (cancelado)="editando.set(null)" />
-    </section>
+    </sc-ventana-vidrio>
   }
 
   <section class="tarjeta sin-relleno">

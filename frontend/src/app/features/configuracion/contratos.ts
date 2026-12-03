@@ -13,6 +13,7 @@ import { Avisos } from '../../core/ui/avisos';
 import { BuscadorProducto } from '../../core/ui/buscador-producto';
 
 import { Cifra } from '../../core/ui/cifra';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
 /** Línea del formulario: un producto con su precio pactado y su tope. */
 interface PrecioForm {
@@ -29,7 +30,7 @@ interface PrecioForm {
  */
 @Component({
   selector: 'sc-contratos',
-  imports: [Cifra, FormsModule, RouterLink, Estado, FechaPipe, NumeroPipe, PesosPipe],
+  imports: [Cifra, FormsModule, RouterLink, Estado, FechaPipe, NumeroPipe, PesosPipe, VentanaVidrio],
   templateUrl: './contratos.html',
   styleUrl: './contratos.scss',
 })
@@ -91,6 +92,19 @@ export class Contratos implements OnInit {
     this.abierto.set(false);
     this.cancelarCambios();
     this.servicio.contrato(c.id!).subscribe({ next: d => this.detalle.set(d), error: e => this.avisos.error(e) });
+  }
+
+  /** Cierra el formulario del contrato nuevo, salvo que haya un guardado en curso. */
+  protected cerrarFormulario(): void {
+    if (!this.trabajando()) {
+      this.abierto.set(false);
+    }
+  }
+
+  /** Cierra el detalle del contrato y descarta lo que estuviera a medias (vigencia o anulación). */
+  protected cerrarDetalle(): void {
+    this.cancelarCambios();
+    this.detalle.set(null);
   }
 
   protected nuevo(): void {

@@ -42,22 +42,20 @@
     }
 
     @if (panelCambio() === 'cancelar') {
-      <section class="tarjeta">
-        <h2>Cancelar la orden {{ o.consecutivo }}</h2>
-        <p class="texto-2">La solicitud vuelve a quedar aprobada y el proveedor recibe un aviso. Solo se puede mientras la orden no se haya despachado.</p>
+      <sc-ventana-vidrio [abierta]="true" idTitulo="t-orden-cancelar" [titulo]="'Cancelar la orden ' + o.consecutivo"
+        [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarCambio()">
+        <p class="texto-2 sin-margen">La solicitud vuelve a quedar aprobada y el proveedor recibe un aviso. Solo se puede mientras la orden no se haya despachado.</p>
         <div class="campo"><label for="mc">Motivo (obligatorio, mínimo 5 caracteres)</label>
           <input id="mc" class="entrada" maxlength="500" [ngModel]="motivoCambio()" (ngModelChange)="motivoCambio.set($event)" placeholder="Ej. El proveedor no puede cumplir la fecha"></div>
-        <div class="fila margen-arriba">
-          <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="cancelarOrden()">Cancelar la orden</button>
-          <button type="button" class="boton" (click)="cerrarCambio()">Volver</button>
-        </div>
-      </section>
+        <button pie type="button" class="boton peligro" [disabled]="trabajando()" (click)="cancelarOrden()">Cancelar la orden</button>
+        <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarCambio()">Volver</button>
+      </sc-ventana-vidrio>
     }
     @if (panelCambio() === 'version') {
-      <section class="tarjeta">
-        <h2>Nueva versión de {{ o.consecutivo }}</h2>
-        <p class="texto-2">La orden emitida no se edita: se crea la versión {{ (o.version ?? 0) + 1 }} y la actual queda reemplazada. El proveedor recibe aviso.</p>
-        <div class="formulario dos">
+      <sc-ventana-vidrio [abierta]="true" idTitulo="t-orden-version" [titulo]="'Nueva versión de ' + o.consecutivo"
+        [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarCambio()">
+        <p class="texto-2 sin-margen">La orden emitida no se edita: se crea la versión {{ (o.version ?? 0) + 1 }} y la actual queda reemplazada. El proveedor recibe aviso.</p>
+        <div class="formulario dos form-ventana">
           <div class="campo"><label for="vb">Bodega de destino</label>
             <select id="vb" class="entrada" [ngModel]="versionBodega()" (ngModelChange)="versionBodega.set($event)">
               @for (b of bodegas(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }}</option> }
@@ -70,26 +68,22 @@
           <div class="campo"><label for="vm">Motivo del cambio (obligatorio)</label>
             <input id="vm" class="entrada" maxlength="500" [ngModel]="motivoCambio()" (ngModelChange)="motivoCambio.set($event)" placeholder="Ej. El cliente pidió menos cantidad"></div>
         </div>
-        <h3>Cantidades</h3>
-        <table class="tabla">
-          <thead><tr><th>Producto</th><th class="num">Cantidad actual</th><th class="num">Cantidad nueva</th></tr></thead>
-          <tbody>
-            @for (l of o.lineas ?? []; track l.id) {
-              <tr>
-                <td>{{ l.productoNombre }}</td>
-                <td class="num">{{ l.cantidad | numero }} {{ l.unidad }}</td>
-                <td class="num"><input scCifra [decimales]="4" min="0" class="entrada num corta" [attr.aria-label]="'Nueva cantidad de ' + l.productoNombre"
-                  [ngModel]="versionCantidades()[l.id!]" (ngModelChange)="cambiarCantidad(l.id!, +$event)"></td>
-              </tr>
-            }
-          </tbody>
-        </table>
-        <p class="texto-chico texto-2">Los totales los recalcula el sistema. No puede quedar por debajo de lo ya pagado.</p>
-        <div class="fila margen-arriba">
-          <button type="button" class="boton primario" [disabled]="trabajando()" (click)="crearVersion()">Emitir versión nueva</button>
-          <button type="button" class="boton" (click)="cerrarCambio()">Volver</button>
+        <div class="bloque-vidrio">
+          <span class="etiqueta-seccion">Cantidades</span>
+          @for (l of o.lineas ?? []; track l.id; let i = $index) {
+            <div class="linea-vidrio">
+              <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
+              <span class="producto-linea"><strong>{{ l.productoNombre }}</strong>
+                <span class="texto-chico texto-2">Actual: {{ l.cantidad | numero }} {{ l.unidad }}</span></span>
+              <input scCifra [decimales]="4" min="0" class="entrada num corta" [attr.aria-label]="'Nueva cantidad de ' + l.productoNombre"
+                [ngModel]="versionCantidades()[l.id!]" (ngModelChange)="cambiarCantidad(l.id!, +$event)">
+            </div>
+          }
         </div>
-      </section>
+        <p class="texto-chico texto-2 sin-margen">Los totales los recalcula el sistema. No puede quedar por debajo de lo ya pagado.</p>
+        <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarCambio()">Volver</button>
+        <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="crearVersion()">Emitir versión nueva</button>
+      </sc-ventana-vidrio>
     }
 
     <div class="rejilla principal">
@@ -223,41 +217,41 @@
           }
 
           @if (puedePagar()) {
-            @if (!mostrarPago()) {
-              <button type="button" class="boton bloque margen-arriba" (click)="mostrarPago.set(true)">Registrar pago</button>
-            } @else {
-              <div class="formulario margen-arriba">
-                <div class="campo">
-                  <label for="tipo">Tipo</label>
-                  <select id="tipo" class="entrada" [ngModel]="pago().tipo" (ngModelChange)="cambiarPago('tipo', $event)">
-                    <option value="ANTICIPO">Anticipo (antes de recibir)</option>
-                    <option value="PAGO_FINAL">Pago final (factura cuadrada o aprobada)</option>
-                  </select>
+            <button type="button" class="boton bloque margen-arriba" (click)="mostrarPago.set(true)">Registrar pago</button>
+            @if (mostrarPago()) {
+              <sc-ventana-vidrio [abierta]="true" idTitulo="t-orden-pago" titulo="Registrar pago"
+                [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarPago()">
+                <div class="formulario dos form-ventana">
+                  <div class="campo">
+                    <label for="tipo">Tipo</label>
+                    <select id="tipo" class="entrada" [ngModel]="pago().tipo" (ngModelChange)="cambiarPago('tipo', $event)">
+                      <option value="ANTICIPO">Anticipo (antes de recibir)</option>
+                      <option value="PAGO_FINAL">Pago final (factura cuadrada o aprobada)</option>
+                    </select>
+                  </div>
+                  <div class="campo">
+                    <label for="metodo">Método</label>
+                    <select id="metodo" class="entrada" [ngModel]="pago().metodo" (ngModelChange)="cambiarPago('metodo', $event)">
+                      @for (m of ['TRANSFERENCIA', 'CONSIGNACION', 'CHEQUE', 'EFECTIVO', 'TARJETA', 'OTRO']; track m) { <option [value]="m">{{ m | etiqueta }}</option> }
+                    </select>
+                  </div>
+                  <div class="campo">
+                    <label for="valor">Valor pagado</label>
+                    <input scCifra id="valor" min="0" class="entrada num" [ngModel]="pago().valor" (ngModelChange)="cambiarPago('valor', +$event)">
+                  </div>
+                  <div class="campo">
+                    <label for="fechaPago">Fecha</label>
+                    <input id="fechaPago" type="date" class="entrada" [ngModel]="pago().fechaPago" (ngModelChange)="cambiarPago('fechaPago', $event)">
+                  </div>
+                  <div class="campo ancho">
+                    <label for="ref">Referencia</label>
+                    <input id="ref" class="entrada" [ngModel]="pago().referencia" (ngModelChange)="cambiarPago('referencia', $event)" placeholder="TR-88231">
+                  </div>
                 </div>
-                <div class="campo">
-                  <label for="metodo">Método</label>
-                  <select id="metodo" class="entrada" [ngModel]="pago().metodo" (ngModelChange)="cambiarPago('metodo', $event)">
-                    @for (m of ['TRANSFERENCIA', 'CONSIGNACION', 'CHEQUE', 'EFECTIVO', 'TARJETA', 'OTRO']; track m) { <option [value]="m">{{ m | etiqueta }}</option> }
-                  </select>
-                </div>
-                <div class="campo">
-                  <label for="valor">Valor pagado</label>
-                  <input scCifra id="valor" min="0" class="entrada num" [ngModel]="pago().valor" (ngModelChange)="cambiarPago('valor', +$event)">
-                </div>
-                <div class="campo">
-                  <label for="fechaPago">Fecha</label>
-                  <input id="fechaPago" type="date" class="entrada" [ngModel]="pago().fechaPago" (ngModelChange)="cambiarPago('fechaPago', $event)">
-                </div>
-                <div class="campo">
-                  <label for="ref">Referencia</label>
-                  <input id="ref" class="entrada" [ngModel]="pago().referencia" (ngModelChange)="cambiarPago('referencia', $event)" placeholder="TR-88231">
-                </div>
-                <div class="fila">
-                  <button type="button" class="boton primario" [disabled]="trabajando()" (click)="registrarPago()">Registrar</button>
-                  <button type="button" class="boton" (click)="mostrarPago.set(false)">Cancelar</button>
-                </div>
-                <p class="texto-chico texto-2">Solo se registra: Supply-Core no mueve dinero. El sistema valida el tope de anticipos y que el pago final no supere lo que falta.</p>
-              </div>
+                <p class="texto-chico texto-2 sin-margen">Solo se registra: Supply-Core no mueve dinero. El sistema valida el tope de anticipos y que el pago final no supere lo que falta.</p>
+                <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarPago()">Cancelar</button>
+                <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="registrarPago()">{{ trabajando() ? 'Guardando…' : 'Registrar' }}</button>
+              </sc-ventana-vidrio>
             }
           }
         </section>

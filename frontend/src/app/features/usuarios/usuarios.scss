@@ -4,6 +4,13 @@
 .roles { display: flex; flex-wrap: wrap; gap: 4px; }
 .margen { margin-top: 14px; }
 
+// Formularios en ventana de vidrio
+.form-vidrio { display: flex; flex-direction: column; gap: 16px; min-width: min(640px, 100%); }
+.datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.datos .ancho { grid-column: 1 / -1; }
+.roles-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 720px) { .datos, .roles-rejilla { grid-template-columns: 1fr; } }
+
 .grupo-roles { border: 0; padding: 0; margin: 0; gap: 6px; }
 .grupo-roles legend { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
 .rol-opcion { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--sc-borde); border-radius: 10px; cursor: pointer;

@@ -13,8 +13,7 @@
     </div>
   }
 
-  <div class="rejilla principal">
-    <section class="tarjeta sin-relleno">
+  <section class="tarjeta sin-relleno">
       <div class="tabla-contenedor">
         <table class="tabla">
           <thead><tr><th>RFQ</th><th>Proveedor</th><th class="num">Monto</th><th>Adjudicada</th></tr></thead>
@@ -41,42 +40,40 @@
           </div>
         }
       }
-    </section>
+  </section>
 
-    @if (detalle(); as a) {
-      <section class="tarjeta">
-        <div class="fila titulo"><h2>{{ a.rfqConsecutivo }}</h2><sc-estado [valor]="a.estado" /></div>
-        <div class="pares">
-          <div class="par"><span>Proveedor elegido</span><span>{{ a.proveedorRazonSocial }}</span></div>
-          <div class="par"><span>Monto total</span><span><strong>{{ a.montoTotal | pesos }}</strong></span></div>
-          <div class="par"><span>Adjudicada</span><span>{{ a.decididoEn | fecha: 'hora' }}</span></div>
-          <div class="par"><span>Quién la aprueba</span><span>
-            @if (politica(); as p) { {{ p.requiereAprobacion ? (p.politica?.rolAprobadorNombre ?? p.politica?.rolAprobador) : 'No requiere aprobación' }} } @else { … }
-          </span></div>
+  @if (detalle(); as a) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-adjudicacion-detalle" [titulo]="a.rfqConsecutivo ?? 'Adjudicación'"
+      [bloquearCierre]="trabajando() || observaciones().trim() !== ''" [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
+      <sc-estado etiqueta [valor]="a.estado" />
+      <div class="pares">
+        <div class="par"><span>Proveedor elegido</span><span>{{ a.proveedorRazonSocial }}</span></div>
+        <div class="par"><span>Monto total</span><span><strong>{{ a.montoTotal | pesos }}</strong></span></div>
+        <div class="par"><span>Adjudicada</span><span>{{ a.decididoEn | fecha: 'hora' }}</span></div>
+        <div class="par"><span>Quién la aprueba</span><span>
+          @if (politica(); as p) { {{ p.requiereAprobacion ? (p.politica?.rolAprobadorNombre ?? p.politica?.rolAprobador) : 'No requiere aprobación' }} } @else { … }
+        </span></div>
+      </div>
+
+      @if (a.sigueRecomendacion === false) {
+        <div class="aviso ambar"><span class="material-symbols-outlined">warning</span>
+          <div><strong>El comprador se apartó de la recomendación de la IA</strong><div>{{ a.justificacion }}</div></div></div>
+      } @else {
+        <p class="texto-chico texto-2">Es la cotización que recomendó el análisis.</p>
+      }
+      <p><a [routerLink]="['/app/cotizaciones', a.rfqId]">Ver el análisis completo de la RFQ</a></p>
+
+      @if (esMia()) {
+        <div class="aviso"><span class="material-symbols-outlined">shield</span>La adjudicaste tú: la aprueba otra persona (segregación de funciones).</div>
+      } @else if (puedeDecidir()) {
+        <div class="campo">
+          <label for="obs">Observaciones (obligatorias si la rechazas)</label>
+          <textarea id="obs" class="entrada" maxlength="500" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"
+                    placeholder="Ej. El precio está por encima del contrato vigente"></textarea>
         </div>
-
-        @if (a.sigueRecomendacion === false) {
-          <div class="aviso ambar"><span class="material-symbols-outlined">warning</span>
-            <div><strong>El comprador se apartó de la recomendación de la IA</strong><div>{{ a.justificacion }}</div></div></div>
-        } @else {
-          <p class="texto-chico texto-2">Es la cotización que recomendó el análisis.</p>
-        }
-        <p><a [routerLink]="['/app/cotizaciones', a.rfqId]">Ver el análisis completo de la RFQ</a></p>
-
-        @if (esMia()) {
-          <div class="aviso"><span class="material-symbols-outlined">shield</span>La adjudicaste tú: la aprueba otra persona (segregación de funciones).</div>
-        } @else if (puedeDecidir()) {
-          <div class="campo">
-            <label for="obs">Observaciones (obligatorias si la rechazas)</label>
-            <textarea id="obs" class="entrada" maxlength="500" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"
-                      placeholder="Ej. El precio está por encima del contrato vigente"></textarea>
-          </div>
-          <div class="fila">
-            <button type="button" class="boton primario" [disabled]="trabajando()" (click)="decidir(true)">Aprobar</button>
-            <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="decidir(false)">Rechazar</button>
-          </div>
-        }
-      </section>
-    }
-  </div>
+      }
+      @if (!esMia() && puedeDecidir()) { <button pie type="button" class="boton peligro" [disabled]="trabajando()" (click)="decidir(false)">Rechazar</button> }
+      @if (!esMia() && puedeDecidir()) { <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="decidir(true)">Aprobar</button> }
+    </sc-ventana-vidrio>
+  }
 </div>

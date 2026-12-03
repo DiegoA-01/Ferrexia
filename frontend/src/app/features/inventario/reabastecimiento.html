@@ -11,7 +11,7 @@
   @if (datos(); as d) {
     <div class="rejilla kpis">
       @for (e of estados; track e) {
-        <button type="button" class="tarjeta kpi filtro-kpi" [class.activo]="filtro() === e" (click)="filtro.set(filtro() === e ? null : e)">
+        <button type="button" class="tarjeta kpi filtro-kpi" [class.activo]="filtro() === e" (click)="cambiarFiltro(filtro() === e ? null : e)">
           <div class="etiqueta"><span class="punto {{ tono(e) }}"></span>{{ etiqueta(e) }}</div>
           <div class="valor" [class.peligro]="(e === 'URGENTE' || e === 'PEDIR_YA') && cuenta(e) > 0">{{ cuenta(e) }}</div>
           <div class="nota">{{ e === 'URGENTE' ? 'se acaban antes de que llegue el pedido' : e === 'PEDIR_YA' ? 'hay que pedirlos hoy' : e === 'PRONTO' ? 'en los próximos 5 días hábiles' : e === 'OK' ? 'alcanzan holgados' : 'sin salidas en ' + d.diasConsumo + ' días' }}</div>
@@ -58,23 +58,37 @@
     <section class="tarjeta sin-relleno">
       <div class="barra-herramientas">
         <div class="pastillas" role="group" aria-label="Qué mostrar">
-          <button type="button" class="pastilla" [class.activa]="filtro() === 'PEDIR'" (click)="filtro.set('PEDIR')">Por pedir</button>
-          <button type="button" class="pastilla" [class.activa]="filtro() === null" (click)="filtro.set(null)">Todos</button>
+          <button type="button" class="pastilla" [class.activa]="filtro() === 'PEDIR'" (click)="cambiarFiltro('PEDIR')">Por pedir</button>
+          <button type="button" class="pastilla" [class.activa]="filtro() === null" (click)="cambiarFiltro(null)">Todos</button>
         </div>
-        <input class="entrada buscar" type="search" placeholder="Buscar producto" aria-label="Buscar producto" [ngModel]="texto()" (ngModelChange)="texto.set($event)">
+        <div class="derecha">
+          @if (puedePedir() && pedibles().length) {
+            <div class="seleccion" role="group" aria-label="Selección para la solicitud">
+              <span class="texto-chico texto-2">{{ elegidosEnLista() }} de {{ pedibles().length }} elegidos</span>
+              <button type="button" class="boton chico" [disabled]="todosElegidos()" (click)="elegirTodos()">
+                <span class="material-symbols-outlined">done_all</span> Elegir todos</button>
+              <button type="button" class="boton chico" [disabled]="!elegidos().size" (click)="quitarTodos()">
+                <span class="material-symbols-outlined">remove_done</span> Quitar todos</button>
+            </div>
+          }
+          <input class="entrada buscar" type="search" placeholder="Buscar producto" aria-label="Buscar producto" [ngModel]="texto()" (ngModelChange)="buscar($event)">
+        </div>
       </div>
 
       <div class="tabla-contenedor">
         <table class="tabla">
           <thead>
             <tr>
-              @if (puedePedir()) { <th class="angosta"><span class="oculto">Elegir</span></th> }
+              @if (puedePedir()) {
+                <th class="angosta"><input type="checkbox" aria-label="Elegir todos los productos por pedir" [disabled]="!pedibles().length"
+                  [checked]="todosElegidos()" [indeterminate]="elegidosEnLista() > 0 && !todosElegidos()" (change)="alternarTodos()"></th>
+              }
               <th>Producto</th><th>Estado</th><th class="num">Stock</th><th class="num">Consumo / día</th><th class="num">Alcanza</th>
               <th>Plazo</th><th>Pedir antes del</th><th class="num">{{ sede() === null ? 'Cantidad sugerida' : 'Qué hacer' }}</th><th></th>
             </tr>
           </thead>
           <tbody>
-            @for (i of items(); track i.productoId) {
+            @for (i of visibles(); track i.productoId) {
               <tr [class.resaltada]="i.estado === 'URGENTE'">
                 @if (puedePedir()) {
                   <td class="angosta"><input type="checkbox" [attr.aria-label]="'Pedir ' + i.nombre" [disabled]="!(+(i.cantidadComprar ?? 0) > 0)"
@@ -107,6 +121,22 @@
           </tbody>
         </table>
       </div>
+      @if (items().length) {
+        <div class="fila paginacion">
+          <span class="texto-chico texto-2">{{ paginaActual() * tamano() + 1 }}–{{ paginaActual() * tamano() + visibles().length }} de {{ items().length }} productos</span>
+          <div class="fila controles">
+            <button type="button" class="boton chico" [disabled]="paginaActual() === 0" (click)="irA(paginaActual() - 1)" aria-label="Página anterior">
+              <span class="material-symbols-outlined">chevron_left</span></button>
+            <span class="texto-chico">Página {{ paginaActual() + 1 }} de {{ totalPaginas() }}</span>
+            <button type="button" class="boton chico" [disabled]="paginaActual() + 1 >= totalPaginas()" (click)="irA(paginaActual() + 1)" aria-label="Página siguiente">
+              <span class="material-symbols-outlined">chevron_right</span></button>
+          </div>
+          <label class="texto-chico texto-2 tamano">Mostrar
+            <select class="entrada" aria-label="Productos por página" [ngModel]="tamano()" (ngModelChange)="cambiarTamano($event)">
+              @for (n of tamanos; track n) { <option [ngValue]="n">{{ n }}</option> }
+            </select></label>
+        </div>
+      }
     </section>
 
     @if (itemAbierto(); as i) {

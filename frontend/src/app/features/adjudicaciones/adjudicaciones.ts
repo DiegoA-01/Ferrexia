@@ -8,6 +8,7 @@ import { FechaPipe, PesosPipe } from '../../core/formato/formato';
 import { AdjudicacionesService } from '../../core/servicios/adjudicaciones.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 
 /**
  * Adjudicaciones por aprobar: cuando el comprador elige una cotización y el monto pasa de lo que puede decidir solo, la
@@ -16,7 +17,7 @@ import { Avisos } from '../../core/ui/avisos';
  */
 @Component({
   selector: 'sc-adjudicaciones',
-  imports: [FormsModule, RouterLink, Estado, FechaPipe, PesosPipe],
+  imports: [FormsModule, RouterLink, Estado, FechaPipe, PesosPipe, VentanaVidrio],
   templateUrl: './adjudicaciones.html',
   styleUrl: './adjudicaciones.scss',
 })
@@ -58,6 +59,12 @@ export class Adjudicaciones implements OnInit {
         this.avisos.error(e);
       },
     });
+  }
+
+  /** Cierra el detalle y descarta las observaciones a medias. */
+  protected cerrarDetalle(): void {
+    this.observaciones.set('');
+    this.detalle.set(null);
   }
 
   /** @param a adjudicación de la lista; abre su detalle y busca qué rol la aprueba */

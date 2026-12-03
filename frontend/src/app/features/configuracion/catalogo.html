@@ -15,9 +15,10 @@
     }
 
     @if (abierto()) {
-      <section class="tarjeta">
-        <h2>{{ editando() ? 'Editar ' + c.singular : 'Nueva ' + c.singular }}</h2>
-        <form class="formulario dos" (ngSubmit)="guardar()">
+      <sc-ventana-vidrio [abierta]="true" idTitulo="t-catalogo-form"
+        [titulo]="editando() ? 'Editar ' + c.singular : 'Nueva ' + c.singular"
+        [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
+        <form id="form-catalogo" class="formulario dos" (ngSubmit)="guardar()">
           @for (k of c.campos; track k.clave) {
             <div class="campo">
               <label [for]="'campo-' + k.clave">{{ k.etiqueta }}{{ k.requerido ? '' : ' (opcional)' }}</label>
@@ -47,13 +48,11 @@
               @if (k.ayuda && editable(k)) { <span class="ayuda">{{ k.ayuda }}</span> }
             </div>
           }
-          <div class="fila">
-            <button type="submit" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
-            <button type="button" class="boton" (click)="abierto.set(false)">Cancelar</button>
-          </div>
         </form>
-        @if (c.aviso) { <div class="aviso margen-arriba"><span class="material-symbols-outlined">info</span>{{ c.aviso }}</div> }
-      </section>
+        @if (c.aviso) { <div class="aviso"><span class="material-symbols-outlined">info</span>{{ c.aviso }}</div> }
+        <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
+        <button pie type="submit" form="form-catalogo" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
+      </sc-ventana-vidrio>
     }
 
     <section class="tarjeta">

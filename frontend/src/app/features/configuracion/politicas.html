@@ -10,9 +10,9 @@
   }
 
   @if (abierto()) {
-    <section class="tarjeta">
-      <h2>{{ editando() ? 'Editar política' : 'Nueva política' }}</h2>
-      <form class="formulario dos" (ngSubmit)="guardar()">
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-politica-form" [titulo]="editando() ? 'Editar política' : 'Nueva política'"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
+      <form id="form-politica" class="formulario dos" (ngSubmit)="guardar()">
         <div class="campo"><label for="pt">Qué se aprueba</label>
           <select id="pt" name="pt" class="entrada" [ngModel]="tipo()" (ngModelChange)="tipo.set($event)">
             @for (t of tipos; track t.valor) { <option [value]="t.valor">{{ t.titulo }}</option> }
@@ -27,13 +27,11 @@
         <div class="campo"><label for="ph">Hasta el monto (opcional)</label>
           <input scCifra id="ph" name="ph" min="0" class="entrada num" placeholder="Sin tope" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)">
           <span class="ayuda">Este monto no entra: ya lo cubre la política siguiente. Vacío = sin tope.</span></div>
-        <div class="fila">
-          <button type="submit" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
-          <button type="button" class="boton" (click)="abierto.set(false)">Cancelar</button>
-        </div>
       </form>
-      <div class="aviso margen-arriba"><span class="material-symbols-outlined">info</span>Entre las políticas activas del mismo tipo los rangos no pueden superponerse: si chocan, el sistema te dice con cuál.</div>
-    </section>
+      <div class="aviso"><span class="material-symbols-outlined">info</span>Entre las políticas activas del mismo tipo los rangos no pueden superponerse: si chocan, el sistema te dice con cuál.</div>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
+      <button pie type="submit" form="form-politica" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
+    </sc-ventana-vidrio>
   }
 
   @for (t of tipos; track t.valor) {

@@ -16,15 +16,16 @@ h2 { margin: 0 0 6px; }
 .chip.gris { background: #efefef; color: var(--sc-texto-2); }
 .rojo { color: var(--sc-rojo); }
 .fin { justify-content: flex-end; flex-wrap: nowrap; gap: 6px; }
-tr.detalle td { background: #fafafa; white-space: normal; padding: 14px 20px; }
-.detalle-contenido { position: sticky; left: 20px; max-width: min(900px, calc(100vw - 80px)); display: grid; gap: 12px; }
-.edicion { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); .ancho { grid-column: 1 / -1; } }
+/* Formulario de precio en la ventana de vidrio */
+.form-vidrio { display: flex; flex-direction: column; gap: 14px; min-width: min(640px, 100%); }
+.datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; .ancho { grid-column: 1 / -1; } }
 .opcion { display: flex; align-items: center; gap: 8px; input { accent-color: var(--sc-primario); } }
 .historial { font-size: 13px; }
 .otra-unidad { background: none; border: 0; padding: 0; margin-left: auto; cursor: pointer; font: inherit; font-size: 12px;
   color: var(--sc-texto-2); text-decoration: underline dotted; &:hover { color: var(--sc-primario); } }
 .nueva-lista { align-items: flex-end; gap: 12px; flex-wrap: wrap; .campo { min-width: 240px; } }
 @media (max-width: 720px) {
+  .datos { grid-template-columns: 1fr; }
   .buscar, .filtro { max-width: none; width: 100%; }
   .rejilla.kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -4,7 +4,7 @@
     <div class="encabezado">
       <div><h1>Proveedores</h1><p>Compras los registra (basta el nombre) y les envía un enlace para cotizar, sin cuenta.</p></div>
       @if (puedeCrear()) {
-        <button type="button" class="boton primario chico" (click)="nuevoAbierto.set(!nuevoAbierto())"><span class="material-symbols-outlined">add</span> Nuevo proveedor</button>
+        <button type="button" class="boton primario chico" (click)="abrirNuevo()"><span class="material-symbols-outlined">add</span> Nuevo proveedor</button>
       }
       <div class="acciones pastillas">
         @for (e of estados; track e.texto) {
@@ -32,23 +32,23 @@
   }
 
   @if (nuevoAbierto()) {
-    <section class="tarjeta">
-      <h2>Nuevo proveedor</h2>
-      <form class="formulario dos" (ngSubmit)="crear()">
-        <div class="campo"><label for="nn">Nombre o razón social *</label>
-          <input id="nn" name="nn" class="entrada" maxlength="200" required [ngModel]="nuevoNombre()" (ngModelChange)="nuevoNombre.set($event)"></div>
-        <div class="campo"><label for="nnit">NIT (opcional)</label>
-          <input id="nnit" name="nnit" class="entrada" maxlength="17" [ngModel]="nuevoNit()" (ngModelChange)="nuevoNit.set($event)"></div>
-        <div class="campo"><label for="nc">Correo (opcional; ahí le llega el enlace)</label>
-          <input id="nc" name="nc" type="email" class="entrada" maxlength="150" [ngModel]="nuevoCorreo()" (ngModelChange)="nuevoCorreo.set($event)"></div>
-        <div class="campo"><label for="nt">Teléfono o WhatsApp (opcional)</label>
-          <input id="nt" name="nt" class="entrada" maxlength="30" [ngModel]="nuevoTelefono()" (ngModelChange)="nuevoTelefono.set($event)"></div>
-        <div class="fila">
-          <button type="submit" class="boton primario" [disabled]="trabajando() || !nuevoNombre().trim()">Crear proveedor</button>
-          <button type="button" class="boton" (click)="nuevoAbierto.set(false)">Cancelar</button>
+    <sc-ventana-vidrio [abierta]="true" titulo="Nuevo proveedor" idTitulo="t-proveedor-nuevo"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarNuevo()">
+      <form id="form-proveedor-nuevo" class="form-vidrio" (ngSubmit)="crear()">
+        <div class="datos">
+          <div class="campo"><label for="nn">Nombre o razón social *</label>
+            <input id="nn" name="nn" class="entrada" maxlength="200" required [ngModel]="nuevoNombre()" (ngModelChange)="nuevoNombre.set($event)"></div>
+          <div class="campo"><label for="nnit">NIT (opcional)</label>
+            <input id="nnit" name="nnit" class="entrada" maxlength="17" [ngModel]="nuevoNit()" (ngModelChange)="nuevoNit.set($event)"></div>
+          <div class="campo"><label for="nc">Correo (opcional; ahí le llega el enlace)</label>
+            <input id="nc" name="nc" type="email" class="entrada" maxlength="150" [ngModel]="nuevoCorreo()" (ngModelChange)="nuevoCorreo.set($event)"></div>
+          <div class="campo"><label for="nt">Teléfono o WhatsApp (opcional)</label>
+            <input id="nt" name="nt" class="entrada" maxlength="30" [ngModel]="nuevoTelefono()" (ngModelChange)="nuevoTelefono.set($event)"></div>
         </div>
       </form>
-    </section>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarNuevo()">Cancelar</button>
+      <button pie type="submit" form="form-proveedor-nuevo" class="boton primario" [disabled]="trabajando() || !nuevoNombre().trim()">{{ trabajando() ? 'Creando…' : 'Crear proveedor' }}</button>
+    </sc-ventana-vidrio>
   }
 
   <div class="vista">
@@ -79,69 +79,51 @@
         </table>
       </div>
     </section>
+  </div>
 
-    @if (detalle(); as d) {
-      <section class="tarjeta">
-        <div class="fila titulo"><h2>{{ d.razonSocial }}</h2><sc-estado [valor]="d.estado" /></div>
+  @if (detalle(); as d) {
+    <sc-ventana-vidrio [abierta]="true" [titulo]="d.razonSocial ?? 'Proveedor'" idTitulo="t-proveedor-detalle"
+      [bloquearCierre]="editando() || !!motivoPara() || trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
+      <sc-estado etiqueta [valor]="d.estado" />
 
-        @if (editando()) {
-          <form class="formulario" (ngSubmit)="guardar()">
+      @if (editando()) {
+        <form id="form-proveedor-editar" class="form-vidrio" (ngSubmit)="guardar()">
+          <div class="datos">
             <div class="campo"><label for="pc">Correo de contacto</label><input id="pc" name="pc" type="email" class="entrada" [ngModel]="correo()" (ngModelChange)="correo.set($event)"></div>
             <div class="campo"><label for="pt">Teléfono</label><input id="pt" name="pt" class="entrada" [ngModel]="telefono()" (ngModelChange)="telefono.set($event)"></div>
-            <div class="campo"><label for="pd">Dirección</label><input id="pd" name="pd" class="entrada" [ngModel]="direccion()" (ngModelChange)="direccion.set($event)"></div>
-            <fieldset class="categorias">
-              <legend>Categorías en que cotiza</legend>
+            <div class="campo ancho"><label for="pd">Dirección</label><input id="pd" name="pd" class="entrada" [ngModel]="direccion()" (ngModelChange)="direccion.set($event)"></div>
+          </div>
+          <fieldset class="categorias">
+            <legend>Categorías en que cotiza</legend>
+            <div class="categorias-lista">
               @for (c of categorias(); track c.id) {
                 <label class="check"><input type="checkbox" [checked]="categoriaIds().includes(c.id!)" (change)="alternarCategoria(c.id!)"> {{ c.nombre }}</label>
               }
-            </fieldset>
-            <div class="fila">
-              <button type="submit" class="boton primario" [disabled]="trabajando()">Guardar</button>
-              <button type="button" class="boton" (click)="editando.set(false)">Cancelar</button>
             </div>
+          </fieldset>
+        </form>
+      } @else {
+        <p class="texto-chico texto-2 sin-margen">No tiene cuenta: cotiza desde el enlace que se le envía al abrir cada RFQ.</p>
+        <div class="pares">
+          <div class="par"><span>NIT</span><span>{{ d.nit ?? '—' }}</span></div>
+          <div class="par"><span>Correo</span><span>{{ d.correoContacto ?? '—' }}</span></div>
+          <div class="par"><span>Teléfono</span><span>{{ d.telefono ?? '—' }}</span></div>
+          <div class="par"><span>Dirección</span><span>{{ d.direccion ?? '—' }}</span></div>
+          <div class="par"><span>Score</span><span><strong>{{ d.scoreActual | puntaje }}</strong></span></div>
+          <div class="par"><span>Registrado</span><span>{{ d.creadoEn | fecha }}</span></div>
+          @if (d.motivoEstado) { <div class="par"><span>Motivo del estado</span><span>{{ d.motivoEstado }}</span></div> }
+        </div>
+        <h3 class="sin-margen">Categorías</h3>
+        <div class="roles">@for (c of d.categorias ?? []; track c.id) { <span class="chip naranja">{{ c.nombre }}</span> } @empty { <span class="texto-2">Sin categorías</span> }</div>
+
+        @if (puedeDecidir() && motivoPara(); as que) {
+          <form id="form-proveedor-motivo" class="bloque peligro-fondo" (ngSubmit)="confirmarMotivo()">
+            <label for="mo">Motivo para {{ que === 'rechazar' ? 'rechazar' : 'suspender' }} (obligatorio, mínimo 5 caracteres)</label>
+            <input id="mo" name="mo" class="entrada" maxlength="500" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)">
           </form>
-        } @else {
-          <p class="texto-chico texto-2">No tiene cuenta: cotiza desde el enlace que se le envía al abrir cada RFQ.</p>
-          <div class="pares">
-            <div class="par"><span>NIT</span><span>{{ d.nit ?? '—' }}</span></div>
-            <div class="par"><span>Correo</span><span>{{ d.correoContacto ?? '—' }}</span></div>
-            <div class="par"><span>Teléfono</span><span>{{ d.telefono ?? '—' }}</span></div>
-            <div class="par"><span>Dirección</span><span>{{ d.direccion ?? '—' }}</span></div>
-            <div class="par"><span>Score</span><span><strong>{{ d.scoreActual | puntaje }}</strong></span></div>
-            <div class="par"><span>Registrado</span><span>{{ d.creadoEn | fecha }}</span></div>
-            @if (d.motivoEstado) { <div class="par"><span>Motivo del estado</span><span>{{ d.motivoEstado }}</span></div> }
-          </div>
-          <h3>Categorías</h3>
-          <div class="roles">@for (c of d.categorias ?? []; track c.id) { <span class="chip naranja">{{ c.nombre }}</span> } @empty { <span class="texto-2">Sin categorías</span> }</div>
         }
 
-        @if (puedeDecidir() && !editando()) {
-          @if (motivoPara(); as que) {
-            <div class="bloque margen-arriba" [class.peligro-fondo]="true">
-              <label for="mo">Motivo para {{ que === 'rechazar' ? 'rechazar' : 'suspender' }} (obligatorio, mínimo 5 caracteres)</label>
-              <input id="mo" class="entrada" maxlength="500" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)">
-              <div class="fila">
-                <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="confirmarMotivo()">{{ que === 'rechazar' ? 'Rechazar' : 'Suspender' }}</button>
-                <button type="button" class="boton" (click)="cancelarMotivo()">Cancelar</button>
-              </div>
-            </div>
-          } @else {
-            <div class="fila margen-arriba">
-              @if (d.estado === 'PENDIENTE' || d.estado === 'SUSPENDIDO') { <button type="button" class="boton primario" [disabled]="trabajando()" (click)="habilitar()">{{ d.estado === 'SUSPENDIDO' ? 'Volver a habilitar' : 'Habilitar' }}</button> }
-              @if (d.estado === 'PENDIENTE') { <button type="button" class="boton peligro" (click)="motivoPara.set('rechazar')">Rechazar</button> }
-              @if (d.estado === 'HABILITADO') { <button type="button" class="boton peligro" (click)="motivoPara.set('suspender')">Suspender</button> }
-              <button type="button" class="boton" (click)="editar()">Editar datos</button>
-            </div>
-          }
-        }
-
-        @if (puedeCrear() && !editando()) {
-          <div class="fila margen-arriba">
-            <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="pedirEliminar(d)">Eliminar</button>
-          </div>
-        }
-
-        <h3>Calificaciones</h3>
+        <h3 class="sin-margen">Calificaciones</h3>
         @if (evaluaciones(); as ev) {
           <div class="tabla-contenedor">
             <table class="tabla">
@@ -167,8 +149,27 @@
               <button type="button" class="boton chico" [disabled]="paginaEval() + 1 >= (ev.totalPaginas ?? 0)" (click)="cargarEvaluaciones(d.id!, paginaEval() + 1)">Siguiente</button>
             </div>
           }
-        } @else { <p class="texto-2">Cargando…</p> }
-      </section>
-    }
-  </div>
+        } @else { <p class="texto-2 sin-margen">Cargando…</p> }
+      }
+
+      <ng-container pie>
+        @if (editando()) {
+          <button type="button" class="boton" [disabled]="trabajando()" (click)="editando.set(false)">Cancelar</button>
+          <button type="submit" form="form-proveedor-editar" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
+        } @else if (puedeDecidir() && motivoPara(); as que) {
+          <button type="button" class="boton" [disabled]="trabajando()" (click)="cancelarMotivo()">Cancelar</button>
+          <button type="submit" form="form-proveedor-motivo" class="boton peligro" [disabled]="trabajando()">{{ que === 'rechazar' ? 'Rechazar' : 'Suspender' }}</button>
+        } @else {
+          @if (puedeCrear()) { <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="pedirEliminar(d)">Eliminar</button> }
+          <button type="button" class="boton" (click)="cerrarDetalle()">Cerrar</button>
+          @if (puedeDecidir()) {
+            <button type="button" class="boton" (click)="editar()">Editar datos</button>
+            @if (d.estado === 'PENDIENTE') { <button type="button" class="boton peligro sin-auto" (click)="motivoPara.set('rechazar')">Rechazar</button> }
+            @if (d.estado === 'HABILITADO') { <button type="button" class="boton peligro sin-auto" (click)="motivoPara.set('suspender')">Suspender</button> }
+            @if (d.estado === 'PENDIENTE' || d.estado === 'SUSPENDIDO') { <button type="button" class="boton primario" [disabled]="trabajando()" (click)="habilitar()">{{ d.estado === 'SUSPENDIDO' ? 'Volver a habilitar' : 'Habilitar' }}</button> }
+          }
+        }
+      </ng-container>
+    </sc-ventana-vidrio>
+  }
 </div>

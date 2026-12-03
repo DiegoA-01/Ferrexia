@@ -147,39 +147,39 @@
       </section>
 
       @if (edicion(); as e) {
-        <section class="tarjeta">
-          <h2>{{ e.id ? 'Editar caja' : 'Nueva caja' }}</h2>
-          <div class="formulario caja-form">
-            <div class="campo"><label for="cn">Nombre</label><input id="cn" class="entrada" maxlength="100" placeholder="Caja 1 mostrador" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)"></div>
+        <sc-ventana-vidrio [abierta]="true" idTitulo="t-caja-form" [titulo]="e.id ? 'Editar caja' : 'Nueva caja'"
+          [bloquearCierre]="true" [bloquearEscape]="guardando()" (cerrar)="cerrarEdicion()">
+          <form id="form-caja" class="formulario caja-form" (ngSubmit)="guardarCaja()">
+            <div class="campo"><label for="cn">Nombre</label><input id="cn" name="cn" class="entrada" maxlength="100" placeholder="Caja 1 mostrador" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)"></div>
             <div class="campo"><label for="cb">Bodega de la que descuenta</label>
-              <select id="cb" class="entrada" [ngModel]="e.bodegaId" (ngModelChange)="cambiar('bodegaId', $event)">
+              <select id="cb" name="cb" class="entrada" [ngModel]="e.bodegaId" (ngModelChange)="cambiar('bodegaId', $event)">
                 <option [ngValue]="null">Elige una bodega</option>
                 @for (b of bodegas(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }} · {{ b.sedeNombre }}</option> }
               </select>
               <span class="sub">Sede: {{ sedeDeBodega() }}</span></div>
-            <div class="campo"><label for="cp">Prefijo de los consecutivos</label><input id="cp" class="entrada" maxlength="10" placeholder="C1" [ngModel]="e.prefijo" (ngModelChange)="cambiar('prefijo', $event)"></div>
-            <div class="campo"><label for="ct">Tope de efectivo (0 = sin aviso)</label><input scCifra id="ct" min="0" class="entrada num" [ngModel]="e.tope" (ngModelChange)="cambiar('tope', $event)"></div>
-            @if (e.id) { <label class="opcion"><input type="checkbox" [ngModel]="e.activa" (ngModelChange)="cambiar('activa', $event)"> Activa</label> }
-          </div>
-          <div class="fila">
-            <button type="button" class="boton primario" [disabled]="guardando()" (click)="guardarCaja()">Guardar</button>
-            <button type="button" class="boton" (click)="edicion.set(null)">Cancelar</button>
-          </div>
+            <div class="campo"><label for="cp">Prefijo de los consecutivos</label><input id="cp" name="cp" class="entrada" maxlength="10" placeholder="C1" [ngModel]="e.prefijo" (ngModelChange)="cambiar('prefijo', $event)"></div>
+            <div class="campo"><label for="ct">Tope de efectivo (0 = sin aviso)</label><input scCifra id="ct" name="ct" min="0" class="entrada num" [ngModel]="e.tope" (ngModelChange)="cambiar('tope', $event)"></div>
+            @if (e.id) { <label class="opcion"><input type="checkbox" name="ca" [ngModel]="e.activa" (ngModelChange)="cambiar('activa', $event)"> Activa</label> }
+          </form>
           @if (e.id) {
-            <h3>Quién puede usarla</h3>
-            <p class="texto-chico texto-2">Marca a las personas que pueden abrir turno en esta caja. Quien no tenga ninguna caja
-              asignada puede usar todas.</p>
-            @if (asignados(); as marcados) {
-              <div class="personas-caja">
-                @for (p of personas(); track p.id) {
-                  <label class="opcion"><input type="checkbox" [checked]="marcados.includes(p.id!)" (change)="marcarPersona(p.id!)">
-                    {{ p.nombreCompleto }}</label>
-                }
-              </div>
-              <button type="button" class="boton" (click)="guardarAsignados()">Guardar quién la usa</button>
-            } @else { <p class="cargando">Cargando…</p> }
+            <div class="quien-usa">
+              <h3>Quién puede usarla</h3>
+              <p class="texto-chico texto-2">Marca a las personas que pueden abrir turno en esta caja. Quien no tenga ninguna caja
+                asignada puede usar todas.</p>
+              @if (asignados(); as marcados) {
+                <div class="personas-caja">
+                  @for (p of personas(); track p.id) {
+                    <label class="opcion"><input type="checkbox" [checked]="marcados.includes(p.id!)" (change)="marcarPersona(p.id!)">
+                      {{ p.nombreCompleto }}</label>
+                  }
+                </div>
+                <button type="button" class="boton" (click)="guardarAsignados()">Guardar quién la usa</button>
+              } @else { <p class="cargando">Cargando…</p> }
+            </div>
           }
-        </section>
+          <button pie type="button" class="boton" [disabled]="guardando()" (click)="cerrarEdicion()">Cancelar</button>
+          <button pie type="submit" form="form-caja" class="boton primario" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+        </sc-ventana-vidrio>
       }
 
       <sc-categorias-caja />

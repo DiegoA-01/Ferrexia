@@ -61,6 +61,20 @@ describe('Cartera', () => {
     backend.expectOne('/api/cartera').flush(resumen);
     backend.expectOne('/api/cartera/clientes/4').flush({ cliente: { ...enMora, bloqueado: false, excepcionHasta: '2026-11-27' }, cuentas: [], abonos: [] });
   });
+
+  it('el detalle se abre en la ventana flotante con el nombre del cliente y se cierra con la X', () => {
+    crear(['SUPERVISOR_VENTAS']);
+    c()['ver'](enMora);
+    backend.expectOne('/api/cartera/clientes/4').flush({ cliente: enMora, cuentas: [], abonos: [] });
+    fixture.detectChanges();
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Ferretería cliente');
+
+    html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
+    fixture.detectChanges();
+    expect(html.querySelector('[role=dialog]')).toBeNull();
+    expect(c()['detalle']()).toBeNull();
+  });
 });
 
 describe('Recibo de abono', () => {

@@ -10,3 +10,8 @@
 .margen-arriba { margin-top: 14px; }
 .nowrap { white-space: nowrap; }
 .paginacion { justify-content: center; margin-top: 14px; }
+
+/* Ventana de vidrio: la lista del buscador fluye en el cuerpo (no se recorta por el desplazamiento de la ventana) */
+.form-movimiento { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: min(620px, 100%);
+  ::ng-deep .lista { position: static; margin-top: 4px; max-height: 220px; } }
+@media (max-width: 720px) { .form-movimiento { grid-template-columns: 1fr; } }

@@ -80,6 +80,39 @@ describe('Precios y margen', () => {
     backend.expectOne(r => r.url === '/api/ventas/precios' && r.method === 'GET').flush(datos);
   });
 
+  it('"Poner precio" abre una ventana con el producto y Cancelar la cierra', () => {
+    const raiz = fixture.nativeElement as HTMLElement;
+    const pulsar = (t: string) => {
+      [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === t)!.click();
+      fixture.detectChanges();
+    };
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+    pulsar('Poner precio');
+    expect(raiz.querySelector('[role="dialog"] h2')?.textContent).toContain('Poner precio · Tornillo');
+    expect(raiz.querySelector('tr.detalle')).toBeNull();
+    pulsar('Cancelar');
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+
+    pulsar('Cambiar');
+    expect(raiz.querySelector('[role="dialog"] h2')?.textContent).toContain('Cambiar precio · Cable');
+    expect(raiz.querySelector('button[type="submit"][form="form-precio"]')).toBeTruthy();
+    pulsar('Cancelar');
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('"Historial" abre una ventana con la tabla de cambios y Cerrar la cierra', () => {
+    const raiz = fixture.nativeElement as HTMLElement;
+    [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Historial')!.click();
+    backend.expectOne(r => r.url === '/api/ventas/precios/historial').flush([
+      { precio: 11900, precioMinimo: null, vigenteDesde: '2026-11-01T10:00:00', vigenteHasta: null, usuario: 'Ana', motivo: 'alza' }]);
+    fixture.detectChanges();
+    expect(raiz.querySelector('[role="dialog"] h2')?.textContent).toContain('Historial de precio · Cable');
+    expect(raiz.querySelector('[role="dialog"]')?.textContent).toContain('Vigente');
+    [...raiz.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(b => b.textContent?.trim() === 'Cerrar')!.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('la carga de precios por Excel ahora es un enlace a Importación de datos (spec 019)', () => {
     const enlace = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(a => a.textContent?.includes('Importar desde Excel'));
     expect(enlace?.getAttribute('href')).toBe('/app/configuracion/importacion');

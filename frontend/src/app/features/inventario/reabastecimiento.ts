@@ -79,6 +79,26 @@ export class PlanReabastecimiento implements OnInit {
   });
   /** Productos que se pueden pasar a la solicitud: lo que queda por comprar después de un posible traslado. */
   protected readonly pedibles = computed(() => this.items().filter(i => Number(i.cantidadComprar) > 0));
+
+  /** Tamaños de página que se ofrecen. */
+  protected readonly tamanos = [20, 50, 100];
+  /** Filas por página de la tabla. */
+  protected readonly tamano = signal(20);
+  /** Página actual (desde 0). */
+  protected readonly pagina = signal(0);
+  /** Cuántas páginas tiene la lista filtrada. */
+  protected readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.items().length / this.tamano())));
+  /** Filas de la página actual (si la lista se acorta, se queda en la última página que existe). */
+  protected readonly visibles = computed(() => {
+    const p = Math.min(this.pagina(), this.totalPaginas() - 1);
+    return this.items().slice(p * this.tamano(), (p + 1) * this.tamano());
+  });
+  /** Página que se muestra, ajustada al total. */
+  protected readonly paginaActual = computed(() => Math.min(this.pagina(), this.totalPaginas() - 1));
+  /** Cuántos de los productos que se pueden pedir (con el filtro y la búsqueda actuales) están elegidos. */
+  protected readonly elegidosEnLista = computed(() => this.pedibles().filter(i => this.elegidos().has(i.productoId!)).length);
+  /** {@code true} si están elegidos todos los que se pueden pedir de la lista. */
+  protected readonly todosElegidos = computed(() => this.pedibles().length > 0 && this.elegidosEnLista() === this.pedibles().length);
   /** Comparación de sedes (solo en la vista de toda la empresa con dos o más sedes). */
   protected readonly comparacion = signal<ResumenSede[]>([]);
   /** Límites del producto abierto en la sede elegida. */
@@ -173,6 +193,52 @@ export class PlanReabastecimiento implements OnInit {
       }
       return n;
     });
+  }
+
+  /** Marca todos los productos que se pueden pedir de la lista (todas las páginas, con el filtro y la búsqueda actuales). */
+  protected elegirTodos(): void {
+    this.elegidos.update(s => {
+      const n = new Set(s);
+      this.pedibles().forEach(i => n.add(i.productoId!));
+      return n;
+    });
+  }
+
+  /** Desmarca todos los productos elegidos, para elegirlos a mano. */
+  protected quitarTodos(): void {
+    this.elegidos.set(new Set());
+  }
+
+  /** Casilla de la cabecera: si ya están todos, los quita; si no, los elige todos. */
+  protected alternarTodos(): void {
+    if (this.todosElegidos()) {
+      this.quitarTodos();
+    } else {
+      this.elegirTodos();
+    }
+  }
+
+  /** @param f filtro de estado; lo aplica y vuelve a la primera página */
+  protected cambiarFiltro(f: EstadoReabastecimiento | 'PEDIR' | null): void {
+    this.filtro.set(f);
+    this.pagina.set(0);
+  }
+
+  /** @param t texto de búsqueda; lo aplica y vuelve a la primera página */
+  protected buscar(t: string): void {
+    this.texto.set(t);
+    this.pagina.set(0);
+  }
+
+  /** @param n filas por página; vuelve a la primera página */
+  protected cambiarTamano(n: number): void {
+    this.tamano.set(Number(n));
+    this.pagina.set(0);
+  }
+
+  /** @param p página a mostrar (desde 0), dentro de los límites */
+  protected irA(p: number): void {
+    this.pagina.set(Math.max(0, Math.min(p, this.totalPaginas() - 1)));
   }
 
   /** @param i producto; {@code true} si el plazo histórico difiere del configurado en un día o más */

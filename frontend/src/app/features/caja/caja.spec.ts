@@ -187,6 +187,40 @@ describe('Cajas y turnos', () => {
     backend.expectOne(r => r.url === '/api/cajas' && r.method === 'GET').flush([]);
   });
 
+  /** Responde vacías las listas que la pestaña Cajas pide al abrirse (bodegas y categorías). */
+  const vaciar = () => {
+    backend.match(r => r.url === '/api/bodegas').forEach(p => p.flush([]));
+    backend.match(r => r.url === '/api/cajas/categorias-movimiento').forEach(p => p.flush([]));
+  };
+
+  it('nueva caja y editar abren la ventana flotante; se cierra con la X y no mientras guarda', () => {
+    crear(['ADMIN_SISTEMA']);
+    c()['pestana'].set('cajas');
+    c()['editarCaja'](null);
+    fixture.detectChanges();
+    const html = fixture.nativeElement as HTMLElement;
+    vaciar();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Nueva caja');
+    expect(html.querySelector('button[type=submit][form=form-caja]')).not.toBeNull();
+
+    c()['guardando'].set(true);
+    c()['cerrarEdicion']();
+    expect(c()['edicion']()).not.toBeNull();
+    c()['guardando'].set(false);
+    html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
+    fixture.detectChanges();
+    expect(html.querySelector('[role=dialog]')).toBeNull();
+
+    c()['editarCaja']({ id: 1, nombre: 'Caja 1', bodegaId: 3, prefijoConsecutivo: 'C1', topeEfectivo: 500000, activa: true });
+    vaciar();
+    backend.expectOne(r => r.url === '/api/usuarios').flush({ contenido: [], pagina: 0, tamano: 20, totalElementos: 0, totalPaginas: 0 });
+    backend.expectOne('/api/cajas/1/usuarios').flush([]);
+    fixture.detectChanges();
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Editar caja');
+    expect(html.textContent).toContain('Quién puede usarla');
+    expect(html.textContent).toContain('Guardar quién la usa');
+  });
+
   it('el PIN pide la contraseña, son 6 dígitos y los campos se vacían al enviar', () => {
     crear(['SUPERVISOR_VENTAS']);
     c()['passwordActual'].set('Secreta123');

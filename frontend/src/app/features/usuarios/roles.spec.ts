@@ -85,6 +85,42 @@ describe('Permisos en la pantalla (spec 022)', () => {
     backend.expectOne('/api/roles').flush(roles);
   });
 
+  it('Nuevo, Ver y Editar abren una ventana con su título y se cierran', () => {
+    const sesion = preparar();
+    sesion.usuario.set({ id: 1, roles: ['ADMIN_SISTEMA'] });
+    sesion.permisos.set(new Set(['ROL_GESTIONAR', 'USUARIO_VER']));
+    const f = TestBed.createComponent(Roles);
+    f.detectChanges();
+    backend.expectOne('/api/roles').flush(roles);
+    backend.expectOne('/api/roles/permisos').flush(catalogo);
+    f.detectChanges();
+    const raiz = f.nativeElement as HTMLElement;
+    const titulo = () => raiz.querySelector('[role="dialog"] h2')?.textContent ?? '';
+    const pulsar = (t: string, i = 0) => {
+      [...raiz.querySelectorAll<HTMLButtonElement>('button')].filter(b => b.textContent?.trim() === t)[i].click();
+      f.detectChanges();
+    };
+
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+    pulsar('Nuevo rol');
+    expect(titulo()).toContain('Nuevo rol propio');
+    expect(raiz.querySelector('button[type="submit"][form="form-rol"]')).toBeTruthy();
+    pulsar('Cancelar');
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+
+    pulsar('Ver');
+    expect(titulo()).toContain('Plantilla Cajero');
+    expect(raiz.querySelector('button[type="submit"][form="form-rol"]')).toBeNull();
+    pulsar('Cerrar');
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+
+    pulsar('Editar');
+    expect(titulo()).toContain('Editar rol');
+    expect(raiz.querySelector('.rejilla.principal')).toBeNull();
+    pulsar('Cancelar');
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('"Todos" marca y quita un grupo, muestra el estado intermedio y guarda la lista final (spec 047)', () => {
     const sesion = preparar();
     sesion.usuario.set({ id: 1, roles: ['ADMIN_SISTEMA'] });

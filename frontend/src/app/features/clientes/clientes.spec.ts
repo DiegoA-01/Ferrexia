@@ -60,6 +60,26 @@ describe('Clientes', () => {
     expect(texto()).toContain('30 días');
   });
 
+  it('"Nuevo cliente" y "Editar" abren la ventana con su título y Cancelar la cierra', () => {
+    crear(['CAJERO']);
+    const raiz = fixture.nativeElement as HTMLElement;
+    const pulsar = (t: string) => {
+      [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === t)!.click();
+      fixture.detectChanges();
+    };
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+    pulsar('Nuevo cliente');
+    expect(raiz.querySelector('[role="dialog"] h2')?.textContent).toContain('Nuevo cliente');
+    expect(raiz.querySelector('[role="dialog"] sc-cliente-formulario')).toBeTruthy();
+    pulsar('Cancelar');
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+
+    pulsar('Editar');
+    expect(raiz.querySelector('[role="dialog"] h2')?.textContent).toContain('Editar Ana Pérez');
+    pulsar('Cancelar');
+    expect(raiz.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('la búsqueda manda el texto y vuelve a la primera página', () => {
     crear(['CAJERO']);
     c()['pagina'].set(3);
