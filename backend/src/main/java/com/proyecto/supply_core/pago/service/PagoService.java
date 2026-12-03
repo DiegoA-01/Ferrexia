@@ -53,6 +53,7 @@ import com.proyecto.supply_core.pago.entity.Pago;
 import com.proyecto.supply_core.pago.enums.EstadoPago;
 import com.proyecto.supply_core.pago.enums.TipoPago;
 import com.proyecto.supply_core.pago.repository.PagoRepository;
+import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
@@ -65,7 +66,9 @@ import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
  *       los pagos de todas las versiones nunca supera el total vigente.</li>
  *   <li>Sin comprobante el pago queda con evidencia pendiente; el comprobante se adjunta una sola vez.</li>
  *   <li>Segregación de funciones: no registra el pago quien pidió la compra, quien la aprobó (solicitud o
- *       adjudicación), quien adjudicó ni quien emitió alguna versión de la orden.</li>
+ *       adjudicación), quien adjudicó ni quien emitió alguna versión de la orden. Excepción del Dueño
+ *       ({@code ADMIN_SISTEMA}, D36/spec 056): puede registrarlo aunque haya participado; la auditoría lo marca
+ *       con {@code porDueno=true}.</li>
  *   <li>Un pago no se borra ni se edita: si fue un error se anula con motivo y deja de sumar.</li>
  *   <li>Hay dos tipos. El ANTICIPO se paga antes de recibir y la suma de anticipos no supera el tope de la empresa
  *       (% del total de la orden). El PAGO_FINAL solo se registra con la orden ya recibida y una factura CUADRADA
@@ -141,7 +144,8 @@ public class PagoService {
      * @return pago registrado
      * @throws NegocioException           si la orden no admite pagos o el valor supera el saldo
      * @throws ParametroInvalidoException si la fecha es anterior a la emisión de la orden
-     * @throws AccesoDenegadoException    si el usuario participó en la compra (segregación de funciones)
+     * @throws AccesoDenegadoException    si el usuario participó en la compra (segregación de funciones), salvo que sea
+     *                                    el Dueño (D36)
      */
     @Transactional
     public PagoResponse registrar(Long ordenId, RegistrarPagoRequest req) {
@@ -158,7 +162,10 @@ public class PagoService {
             throw new ParametroInvalidoException("fechaPago: no puede ser anterior a la emisión de la orden (" + emision + ")");
         }
         UsuarioAutenticado usuario = SesionActual.usuario();
-        if (involucrados(o, versiones).contains(usuario.id())) {
+        boolean participo = involucrados(o, versiones).contains(usuario.id());
+        // D36/056: el Dueño registra el pago aunque haya participado; queda marcado en la auditoría
+        boolean porDueno = participo && usuario.roles().contains(Roles.ADMIN_SISTEMA);
+        if (participo && !porDueno) {
             throw new AccesoDenegadoException(
                     "No puede registrar el pago de una compra en la que participó (segregación de funciones)");
         }
@@ -186,7 +193,8 @@ public class PagoService {
                 + saldo.subtract(guardado.getValor()).toPlainString());
         auditoriaService.exito(AccionAuditoria.PAGO_REGISTRAR, EntidadAuditada.PAGO, guardado.getId(),
                 o.getConsecutivo() + " v" + o.getVersion() + "; tipo=" + guardado.getTipo() + "; valor=" + guardado.getValor() + "; metodo="
-                        + guardado.getMetodo() + "; referencia=" + guardado.getReferencia());
+                        + guardado.getMetodo() + "; referencia=" + guardado.getReferencia()
+                        + (porDueno ? "; porDueno=true" : ""));
         log.info("Pago {} de {} registrado a {}", guardado.getId(), guardado.getValor(), o.getConsecutivo());
         return PagoResponse.of(guardado);
     }

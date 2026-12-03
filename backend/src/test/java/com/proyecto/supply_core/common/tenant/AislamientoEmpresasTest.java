@@ -2109,6 +2109,98 @@ class AislamientoEmpresasTest {
         }
     }
 
+    /**
+     * Inserta por SQL una adjudicación PENDIENTE_APROBACION de un usuario sobre una RFQ y una cotización nuevas (spec 056).
+     *
+     * @return {adjudicación, RFQ, cotización}
+     */
+    private Long[] sembrarAdjudicacionPendiente(Long empresa, Long proveedor, Long producto, Long usuario,
+            String consecutivo) {
+        Long rfq = sembrarRfqConEnlace(empresa, proveedor, producto, consecutivo, 5)[0];
+        return jdbc.execute((ConnectionCallback<Long[]>) con -> {
+            try (Statement st = con.createStatement()) {
+                // analisis_cotizacion_id = 1 es un valor de relleno (no se siembra el análisis): hace falta saltar las llaves
+                st.execute("SET FOREIGN_KEY_CHECKS=0");
+                try {
+                    long cotizacion;
+                    try (PreparedStatement ps = con.prepareStatement("INSERT INTO cotizacion (empresa_id, rfq_id, "
+                            + "proveedor_id, estado, origen, total) VALUES (?, ?, ?, 'EN_ANALISIS', 'FORMULARIO', 5950)",
+                            Statement.RETURN_GENERATED_KEYS)) {
+                        ps.setLong(1, empresa);
+                        ps.setLong(2, rfq);
+                        ps.setLong(3, proveedor);
+                        ps.executeUpdate();
+                        try (ResultSet rs = ps.getGeneratedKeys()) {
+                            rs.next();
+                            cotizacion = rs.getLong(1);
+                        }
+                    }
+                    long adjudicacion;
+                    try (PreparedStatement ps = con.prepareStatement("INSERT INTO adjudicacion (empresa_id, rfq_id, "
+                            + "analisis_cotizacion_id, cotizacion_seleccionada_id, usuario_id, monto_total, "
+                            + "sigue_recomendacion, estado) VALUES (?, ?, 1, ?, ?, 5950, 1, 'PENDIENTE_APROBACION')",
+                            Statement.RETURN_GENERATED_KEYS)) {
+                        ps.setLong(1, empresa);
+                        ps.setLong(2, rfq);
+                        ps.setLong(3, cotizacion);
+                        ps.setLong(4, usuario);
+                        ps.executeUpdate();
+                        try (ResultSet rs = ps.getGeneratedKeys()) {
+                            rs.next();
+                            adjudicacion = rs.getLong(1);
+                        }
+                    }
+                    return new Long[] { adjudicacion, rfq, cotizacion };
+                } finally {
+                    st.execute("SET FOREIGN_KEY_CHECKS=1");
+                }
+            }
+        });
+    }
+
+    /**
+     * Spec 056 (D35): la adjudicación pendiente del Dueño le aparece en su bandeja aunque no haya política; a quien no es
+     * Dueño no le aparece la suya; la empresa B no ve la de A ni la decide (404).
+     */
+    @Test
+    void laBandejaDelDuenoIncluyeSusAdjudicacionesYNoLasDeOtraEmpresa() throws Exception {
+        Long[] a = sembrarAdjudicacionPendiente(empresaA, proveedorA, productoA, usuarioA, "RFQ-ADJ-A");
+        Long[] b = sembrarAdjudicacionPendiente(empresaB, proveedorB, productoB, usuarioB, "RFQ-ADJ-B");
+        String duenoA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String duenoB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
+        String compradorA = token(empresaA, usuarioA, "COMPRADOR", "APROBADOR");
+        try {
+            mvc.perform(get("/api/adjudicaciones/pendientes").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.contenido[?(@.id==" + a[0] + ")]").isNotEmpty())
+                    .andExpect(jsonPath("$.contenido[?(@.id==" + b[0] + ")]").isEmpty());
+            mvc.perform(get("/api/adjudicaciones/pendientes").header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(jsonPath("$.contenido[?(@.id==" + b[0] + ")]").isNotEmpty())
+                    .andExpect(jsonPath("$.contenido[?(@.id==" + a[0] + ")]").isEmpty());
+            // quien no es Dueño no ve la suya
+            mvc.perform(get("/api/adjudicaciones/pendientes").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(jsonPath("$.contenido[?(@.id==" + a[0] + ")]").isEmpty());
+            // el Dueño de B no la encuentra ni la decide
+            mvc.perform(post("/api/adjudicaciones/" + a[0] + "/decision").header(HttpHeaders.AUTHORIZATION, duenoB)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"aprobar\":true,\"observaciones\":\"Aprobada\"}"))
+                    .andExpect(status().isNotFound());
+        } finally {
+            // la adjudicación referencia la cotización y viceversa en el orden de borrado: se borra sin revisar llaves foráneas
+            jdbc.execute((ConnectionCallback<Void>) con -> {
+                try (Statement st = con.createStatement()) {
+                    st.execute("SET FOREIGN_KEY_CHECKS=0");
+                    try {
+                        st.execute("DELETE FROM adjudicacion WHERE id IN (" + a[0] + ", " + b[0] + ")");
+                        st.execute("DELETE FROM cotizacion WHERE id IN (" + a[2] + ", " + b[2] + ")");
+                    } finally {
+                        st.execute("SET FOREIGN_KEY_CHECKS=1");
+                    }
+                }
+                return null;
+            });
+        }
+    }
+
     /** Hace que la solicitud parezca enviada hace las horas indicadas. */
     private void ponerEnviadoHace(Long solicitud, int horas) {
         jdbc.update("UPDATE solicitud_compra SET enviado_en = ? WHERE id = ?",

@@ -13,7 +13,7 @@ import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 /**
  * Adjudicaciones por aprobar: cuando el comprador elige una cotización y el monto pasa de lo que puede decidir solo, la
  * aprueba o la rechaza quien tenga el rol de la política (o quien lo recibió por delegación). Quien adjudicó no puede
- * aprobar la suya. El monto y la política los calcula el backend.
+ * aprobar la suya, salvo el Dueño (D35, spec 056): la decide como autoaprobación y con observación obligatoria. El monto y la política los calcula el backend.
  */
 @Component({
   selector: 'sc-adjudicaciones',
@@ -34,9 +34,16 @@ export class Adjudicaciones implements OnInit {
   protected readonly trabajando = signal(false);
   protected readonly resultado = signal<Adjudicacion | null>(null);
 
-  /** Quien adjudicó no aprueba la suya; el backend también lo impide. */
+  /** Quien adjudicó no aprueba la suya (salvo el Dueño); el backend también lo impide. */
   protected readonly esMia = computed(() => this.detalle()?.usuarioId === this.sesion.usuario()?.id);
-  protected readonly puedeDecidir = computed(() => this.detalle()?.estado === 'PENDIENTE_APROBACION' && !this.esMia() && !this.sesion.soloLectura());
+  /** D35 (spec 056): quien tiene el rol ADMIN_SISTEMA es el Dueño; decide lo suyo como autoaprobación. */
+  protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']));
+  /** La adjudicación abierta es del Dueño de la sesión y está pendiente. */
+  protected readonly autoaprobacion = computed(() => this.detalle()?.estado === 'PENDIENTE_APROBACION' && this.esMia() && this.esDueno());
+  protected readonly puedeDecidir = computed(() => this.detalle()?.estado === 'PENDIENTE_APROBACION'
+    && (!this.esMia() || this.esDueno()) && !this.sesion.soloLectura());
+  /** En la autoaprobación toda decisión exige observación: los botones quedan deshabilitados hasta escribirla. */
+  protected readonly faltaObservacion = computed(() => this.autoaprobacion() && !this.observaciones().trim());
 
   ngOnInit(): void {
     this.cargar(0);
@@ -83,6 +90,10 @@ export class Adjudicaciones implements OnInit {
     const a = this.detalle();
     const texto = this.observaciones().trim();
     if (!a?.id) {
+      return;
+    }
+    if (this.autoaprobacion() && !texto) {
+      this.avisos.ok('Para decidir tu propia adjudicación escribe el motivo en las observaciones.');
       return;
     }
     if (!aprobar && texto.length < 5) {

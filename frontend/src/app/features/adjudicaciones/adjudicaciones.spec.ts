@@ -99,6 +99,57 @@ describe('Adjudicaciones por aprobar', () => {
   });
 });
 
+describe('Adjudicaciones por aprobar: el Dueño (spec 056)', () => {
+  let fixture: ComponentFixture<Adjudicaciones>;
+  let backend: HttpTestingController;
+
+  const c = () => fixture.componentInstance as unknown as Record<string, any>;
+  const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
+    backend = TestBed.inject(HttpTestingController);
+    TestBed.inject(SesionService).usuario.set({ id: 14, nombre: 'Dueña', correo: 'd@x.co', roles: ['ADMIN_SISTEMA'] });
+    fixture = TestBed.createComponent(Adjudicaciones);
+    fixture.detectChanges();
+    backend.expectOne(r => r.url === '/api/adjudicaciones/pendientes').flush(pagina([adjudicacion({ id: 1, usuarioId: 14 })]));
+    fixture.detectChanges();
+  });
+
+  afterEach(() => backend.verify());
+
+  it('ve el aviso de autoaprobación y no puede decidir sin observación', () => {
+    c()['abrir'](adjudicacion({ id: 1, usuarioId: 14 }));
+    backend.expectOne(r => r.url === '/api/politicas-aprobacion/aplicable').flush({ requiereAprobacion: true });
+    fixture.detectChanges();
+
+    expect(texto()).toContain('queda como autoaprobación');
+    expect(texto()).toContain('Tú, como dueño de la empresa');
+    expect(texto()).not.toContain('segregación de funciones');
+    const pie = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.pie-vidrio button')];
+    expect(pie.map(b => b.textContent?.trim())).toEqual(['Rechazar', 'Aprobar']);
+    expect(pie.every(b => b.disabled)).toBe(true);
+
+    c()['decidir'](true);
+    backend.expectNone('/api/adjudicaciones/1/decision');
+  });
+
+  it('con observación aprueba lo suyo y la manda al backend', () => {
+    c()['abrir'](adjudicacion({ id: 1, usuarioId: 14 }));
+    backend.expectOne(r => r.url === '/api/politicas-aprobacion/aplicable').flush({ requiereAprobacion: true });
+    c()['observaciones'].set('Compra urgente de la obra');
+    fixture.detectChanges();
+    const pie = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.pie-vidrio button')];
+    expect(pie.some(b => b.disabled)).toBe(false);
+
+    c()['decidir'](true);
+    const p = backend.expectOne('/api/adjudicaciones/1/decision');
+    expect(p.request.body).toEqual({ aprobar: true, observaciones: 'Compra urgente de la obra' });
+    p.flush(adjudicacion({ id: 1, usuarioId: 14, estado: 'APROBADA' }));
+    backend.expectOne(r => r.url === '/api/adjudicaciones/pendientes').flush(pagina([]));
+  });
+});
+
 describe('Delegaciones', () => {
   let fixture: ComponentFixture<Delegaciones>;
   let backend: HttpTestingController;

@@ -177,6 +177,17 @@ class OrdenDirectaServiceTest {
     }
 
     @Test
+    void elDuenoEmiteLaOrdenDeSuPropiaSolicitudYQuedaMarcado() {
+        sesion(10L, "ADMIN_SISTEMA");
+
+        var r = emitir();
+
+        assertEquals(EstadoOrden.EMITIDA, r.estado());
+        verify(auditoria).exito(eq(AccionAuditoria.ORDEN_EMITIR_DIRECTA), eq(EntidadAuditada.ORDEN_COMPRA), eq(99L),
+                org.mockito.ArgumentMatchers.contains("porDueno=true"));
+    }
+
+    @Test
     void soloDeUnaSolicitudAprobadaYExistente() {
         solicitud.setEstado(EstadoSolicitud.EN_RFQ);
         assertEquals("SOLICITUD_NO_APROBADA", codigo());
@@ -260,6 +271,11 @@ class OrdenDirectaServiceTest {
 
     private String codigo() {
         return assertThrows(NegocioException.class, this::emitir).getCodigo();
+    }
+
+    private void sesion(Long id, String... roles) {
+        request.setAttribute(SesionActual.ATRIBUTO,
+                new UsuarioAutenticado(id, "u@x.com", "Usuario", Set.of(roles), null, 1L));
     }
 
     private void sesion(Long id) {

@@ -253,6 +253,19 @@ class FacturaServiceTest {
     }
 
     @Test
+    void elDuenoApruebaLaFacturaQueRegistroComoAutoaprobacion() {
+        sesion(ADMINISTRATIVO, "ADMIN_SISTEMA", null);
+        service.registrar(11L, factura("1100.00", "190.00", "1290.00"));
+
+        FacturaResponse r = service.aprobar(70L, "Diferencia aceptada por el dueño");
+
+        assertEquals(EstadoFactura.APROBADA, r.estado());
+        assertEquals(ADMINISTRATIVO, r.aprobadoPorUsuarioId());
+        verify(auditoria).exito(eq(AccionAuditoria.FACTURA_APROBAR), eq(EntidadAuditada.FACTURA), eq(70L),
+                org.mockito.ArgumentMatchers.contains("autoaprobacion=true"));
+    }
+
+    @Test
     void soloSeApruebaUnaFacturaEnRevision() {
         service.registrar(11L, factura("1000.00", "190.00", "1190.00")); // cuadrada
         sesion(COMPRAS, "ADMIN_COMPRAS", null);

@@ -166,6 +166,18 @@
                   </div>
                   <button type="button" class="boton primario" [disabled]="trabajando()" (click)="emitir()">Emitir orden de compra</button>
                 </div>
+              } @else if (adj.estado === 'PENDIENTE_APROBACION' && puedeAutoaprobar()) {
+                <div class="aviso ambar" role="note"><span class="material-symbols-outlined">info</span>
+                  <div>La adjudicaste tú. Como dueño puedes aprobarla ahora; queda como autoaprobación.</div></div>
+                <div class="campo">
+                  <label for="obs-dueno">Observaciones (obligatorias)</label>
+                  <textarea id="obs-dueno" class="entrada" maxlength="500" [ngModel]="observacionesDueno()" (ngModelChange)="observacionesDueno.set($event)"
+                            placeholder="Explica por qué la apruebas tú"></textarea>
+                </div>
+                <div class="fila">
+                  <button type="button" class="boton primario" [disabled]="trabajando() || !observacionesDueno().trim()" (click)="decidirPropia(true)">Aprobarla yo</button>
+                  <button type="button" class="boton peligro" [disabled]="trabajando() || !observacionesDueno().trim()" (click)="decidirPropia(false)">Rechazarla</button>
+                </div>
               } @else if (adj.estado === 'PENDIENTE_APROBACION') {
                 <p class="aviso">Por el monto, un aprobador debe confirmar la adjudicación antes de emitir la orden.</p>
               }
