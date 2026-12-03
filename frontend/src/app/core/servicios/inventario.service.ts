@@ -72,6 +72,26 @@ export class InventarioService {
     return this.http.patch<Producto>(api(`/api/productos/${id}/${activar ? 'activar' : 'desactivar'}`), {});
   }
 
+  /**
+   * Spec 046: elimina un producto sin perder su historial (el servidor responde 409 si tiene stock o documentos abiertos).
+   *
+   * @param id producto; un producto general se elimina con sus variantes
+   */
+  eliminarProducto(id: number): Observable<void> {
+    return this.http.delete<void>(api(`/api/productos/${id}`));
+  }
+
+  /** @param id producto eliminado; Spec 046: lo restaura (409 si su código ya lo usa otro) */
+  restaurarProducto(id: number): Observable<Producto> {
+    return this.http.post<Producto>(api(`/api/productos/${id}/restaurar`), {});
+  }
+
+  /** Spec 046: productos eliminados (con quién y cuándo). */
+  productosEliminados(): Observable<Pagina<Producto>> {
+    return this.http.get<Pagina<Producto>>(api('/api/productos'),
+      { params: parametros({ eliminados: true, size: 100, sort: 'nombre,asc' }) });
+  }
+
   /** Productos bajo su stock mínimo. */
   alertas(): Observable<Producto[]> {
     return this.http.get<Producto[]>(api('/api/productos/alertas-stock'));

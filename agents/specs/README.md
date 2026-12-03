@@ -74,7 +74,7 @@ decisiones y se aprueban antes de escribir el plan.
 | [043-productos-agiles](043-productos-agiles/spec.md) | 5 | Productos: buscador, 20 por página desde el servidor, editar arreglado, ventana flotante, código opcional, sin fecha del costo al crear | `feature/productos-agiles` | 001, 026, 028 | DiegoA-01 | Hecha (PR #72), revisada en Docker 2026-12-02 |
 | [044-categorias](044-categorias/spec.md) | 5 | Apartado de categorías: crear sin producto, renombrar, desactivar y conteo de productos | `feature/categorias` | 001, 026 | DiegoA-01 | Hecha (PR #73), revisada en Docker 2026-12-02 |
 | [045-presentaciones-por-producto](045-presentaciones-por-producto/spec.md) | 5 | Presentaciones por producto (caja de N) y valor por unidad calculado | `feature/presentaciones` | 001, 029, 042 | por asignar | En construcción (V67): hecha la venta por presentación; falta comprar y recibir |
-| [046-eliminar-productos-proveedores](046-eliminar-productos-proveedores/spec.md) | 5 | Eliminar productos y proveedores sin perder el historial (borrado lógico) | `feature/eliminar-sin-perder-historial` | 001, 031 | por asignar | Propuesta (reunión 3) |
+| [046-eliminar-productos-proveedores](046-eliminar-productos-proveedores/spec.md) | 5 | Eliminar productos y proveedores sin perder el historial (borrado lógico) | `feature/eliminar-sin-perder-historial` | 001, 031 | DiegoA-01 | Hecha (V68), revisada en Docker 2026-12-02 |
 | [047-permisos-por-modulo](047-permisos-por-modulo/spec.md) | 5 | Permisos: "Todos" por módulo en roles y por persona | `feature/permisos-por-modulo` | 022 | DiegoA-01 | Hecha (PR #71), revisada en Docker 2026-12-02 |
 | [048-cajas-del-dueno](048-cajas-del-dueno/spec.md) | 5 | Cerrar cualquier turno y operar cajas abiertas con permiso (por defecto el Dueño) | `feature/cerrar-cualquier-turno` | 003, 021, 023, 025 | DiegoA-01 | Hecha (V65, PR #70), revisada en Docker 2026-12-02 |
 | [049-reporte-anulados](049-reporte-anulados/spec.md) | 5 | Reporte de ventas anuladas con filtros de fecha, persona y motivo | `feature/reporte-anulados` | 019, 029, 034 | DiegoA-01 | Hecha (PR #76), revisada en Docker 2026-12-02 |
@@ -119,7 +119,7 @@ referencias cruzadas; catálogos de proveedor en PDF leídos con IA; correo real
 | D25 | ¿Qué permisos tiene el Dueño? | Todos los del catálogo (V64), salvo `PORTAL_PROVEEDOR`. Las reglas de control siguen: nadie aprueba su propia solicitud; las excepciones del Dueño son D23, D24 y D30. Toda migración que cree un permiso nuevo debe dárselo también a ADMIN_SISTEMA. |
 | D26 | ¿Cómo se arma el código de un producto creado sin código? (043) | Prefijo de 3 letras de la categoría + consecutivo de 4 cifras por empresa (CON-0001); si choca se toma el siguiente. | Tomada (2026-12-02) | 043 |
 | D27 | ¿Las cajas, bolsas y paquetes son por producto o unidades comunes? (045) | Por producto: cada producto define sus presentaciones con su cantidad y código de barras; las unidades comunes (UND, KG, M) no cambian. | Tomada (2026-12-02; precio propio opcional en la presentación o unidad × cantidad) | 045 |
-| D28 | ¿Eliminar borra de verdad? (046) | No: borrado lógico. Desaparece de listas, búsquedas y documentos nuevos; el historial lo sigue mostrando; el Dueño puede restaurar. No se elimina con stock ni con documentos abiertos. | Recomendada | 046 |
+| D28 | ¿Eliminar borra de verdad? (046) | No: borrado lógico. Desaparece de listas, búsquedas y documentos nuevos; el historial lo sigue mostrando; el Dueño puede restaurar. No se elimina con stock ni con documentos abiertos. | Tomada (2026-12-02) | 046 |
 | D29 | ¿Quién cierra turnos que no son suyos? (048) | Quien tenga el permiso nuevo "Cerrar y operar turnos de otros" (`TURNO_OPERAR_AJENO`) cierra el turno que sea y registra movimientos en cajas abiertas; por defecto solo el Dueño; el Administrador no lo tiene por defecto y se le puede dar. | Tomada (2026-12-01) | 048 |
 | D30 | ¿El Dueño puede aprobar su propia solicitud? (revisa D25) (050) | Sí: si el Dueño hace la solicitud, la aprueba él mismo, como autoaprobación con observación y registro en la auditoría (igual que D23); los demás siguen sin aprobar lo suyo. | Tomada (2026-12-01) | 050 |
 | D31 | ¿Qué avisos le llegan al proveedor? (051) | Correo y texto para WhatsApp al invitarlo (ya existe), al cancelar la RFQ o su solicitud (el enlace deja de servir) y al adjudicar (ganó / no seleccionado). | Tomada (2026-12-02; además los avisos de órdenes, que iban al portal desactivado) | 051 |
@@ -171,7 +171,8 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | V65 | `feature/cerrar-cualquier-turno` | Permiso `TURNO_OPERAR_AJENO` para ADMIN_SISTEMA (D29) y columna `turno.cerrado_por_usuario_id` (048) |
 | V66 | `feature/cotizaciones-avisos` | Registro de avisos al proveedor `aviso_proveedor` (spec 051) |
 | V67 | `feature/presentaciones` | Presentaciones por producto y `presentacion_id` en las líneas de venta y pedido (spec 045) |
-| V68 en adelante | libre | Se reserva al empezar cada spec |
+| V68 | `feature/eliminar-sin-perder-historial` | Borrado lógico de producto y proveedor: `eliminado_en`, `eliminado_por` (046, D28) |
+| V69 en adelante | libre | Se reserva al empezar cada spec |
 
 **Numeración propuesta en los planes 018 a 035 (no es reserva):** V41 (020), V42 (021), V43 y V44 (022), V45 (023),
 V46 (025), V47 (026), V48 (028), V49 (029), V50 (030), V51 (031), V52 (032), V53 (033), V54 (035). Las specs 018, 019,

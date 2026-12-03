@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -75,6 +76,24 @@ public class ProductoController {
             @RequestParam(required = false) Boolean bajoMinimo,
             @PageableDefault(size = 20, sort = "codigo", direction = Sort.Direction.ASC) Pageable pageable) {
         return productoService.buscar(texto, categoriaId, activo, agrupadores, bajoMinimo, pageable);
+    }
+
+    /**
+     * Lista solo los productos eliminados (spec 046), para el panel "Eliminados" donde se restauran. Se activa con
+     * {@code ?eliminados=true}; sin él, el listado normal no los trae.
+     *
+     * @param texto       coincidencia en código, nombre o código de barras
+     * @param categoriaId categoría
+     * @param pageable    página (máximo 100) y orden (codigo, nombre)
+     * @return página de productos eliminados
+     */
+    @GetMapping(params = "eliminados=true")
+    @RequierePermiso(Permisos.PRODUCTO_GESTIONAR)
+    public PageResponse<ProductoResponse> buscarEliminados(
+            @RequestParam(required = false) String texto,
+            @RequestParam(required = false) @Positive(message = "debe ser un id válido") Long categoriaId,
+            @PageableDefault(size = 20, sort = "codigo", direction = Sort.Direction.ASC) Pageable pageable) {
+        return productoService.buscar(texto, categoriaId, null, true, null, true, pageable);
     }
 
     /**
@@ -157,6 +176,30 @@ public class ProductoController {
     @RequierePermiso(Permisos.PRODUCTO_GESTIONAR)
     public ProductoResponse desactivar(@PathVariable @Positive(message = "debe ser un id válido") Long id) {
         return productoService.cambiarEstado(id, false);
+    }
+
+    /**
+     * Elimina un producto sin perder su historial (spec 046, borrado lógico). 409 si tiene stock o documentos abiertos.
+     *
+     * @param id id positivo
+     * @return producto eliminado
+     */
+    @DeleteMapping("/{id}")
+    @RequierePermiso(Permisos.PRODUCTO_GESTIONAR)
+    public ProductoResponse eliminar(@PathVariable @Positive(message = "debe ser un id válido") Long id) {
+        return productoService.eliminar(id);
+    }
+
+    /**
+     * Restaura un producto eliminado (spec 046).
+     *
+     * @param id id positivo
+     * @return producto restaurado y activo
+     */
+    @PostMapping("/{id}/restaurar")
+    @RequierePermiso(Permisos.PRODUCTO_GESTIONAR)
+    public ProductoResponse restaurar(@PathVariable @Positive(message = "debe ser un id válido") Long id) {
+        return productoService.restaurar(id);
     }
 
     /**

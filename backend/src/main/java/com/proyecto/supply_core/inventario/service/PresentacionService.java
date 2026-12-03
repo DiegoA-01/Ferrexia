@@ -77,7 +77,7 @@ public class PresentacionService {
      */
     @Transactional
     public PresentacionResponse crear(Long productoId, PresentacionRequest req) {
-        Producto p = producto(productoId);
+        Producto p = productoVigente(productoId);
         p.exigirNoAgrupador();
         ProductoPresentacion x = new ProductoPresentacion();
         x.setProductoId(productoId);
@@ -96,7 +96,7 @@ public class PresentacionService {
      */
     @Transactional
     public PresentacionResponse actualizar(Long productoId, Long id, PresentacionRequest req) {
-        Producto p = producto(productoId);
+        Producto p = productoVigente(productoId);
         ProductoPresentacion x = presentacion(productoId, id);
         String antes = x.getNombre() + " x " + x.getCantidad().toPlainString();
         aplicar(x, p, req, id);
@@ -113,7 +113,7 @@ public class PresentacionService {
      */
     @Transactional
     public PresentacionResponse cambiarEstado(Long productoId, Long id, boolean activo) {
-        Producto p = producto(productoId);
+        Producto p = productoVigente(productoId);
         ProductoPresentacion x = presentacion(productoId, id);
         x.setActivo(activo);
         auditoriaService.exito(AccionAuditoria.PRODUCTO_EDITAR, EntidadAuditada.PRODUCTO, productoId,
@@ -183,6 +183,22 @@ public class PresentacionService {
 
     private Producto producto(Long id) {
         return productoRepository.findWithRelacionesById(id).orElseThrow(() -> new NoEncontradoException("Producto", id));
+    }
+
+    /**
+     * Producto para crear o cambiar sus presentaciones: no admite uno eliminado (spec 046).
+     *
+     * @param id producto
+     * @return el producto vigente
+     * @throws NegocioException {@code PRODUCTO_ELIMINADO} si está eliminado
+     */
+    private Producto productoVigente(Long id) {
+        Producto p = producto(id);
+        if (p.estaEliminado()) {
+            throw new NegocioException("PRODUCTO_ELIMINADO", "El producto " + p.getCodigo()
+                    + " está eliminado: restáuralo para volver a usarlo");
+        }
+        return p;
     }
 
     private ProductoPresentacion presentacion(Long productoId, Long id) {

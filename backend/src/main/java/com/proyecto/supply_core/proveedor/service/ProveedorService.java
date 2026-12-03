@@ -23,6 +23,7 @@ import com.proyecto.supply_core.common.exception.AccesoDenegadoException;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
+import com.proyecto.supply_core.common.service.DocumentosAbiertosService;
 import com.proyecto.supply_core.common.util.Ordenamiento;
 import com.proyecto.supply_core.catalogo.dto.CategoriaResponse;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
@@ -65,6 +66,10 @@ public class ProveedorService {
     private final PasswordEncoder passwordEncoder;
     private final AuditoriaService auditoriaService;
     private final NotificacionService notificacionService;
+    /** Revisa documentos abiertos antes de eliminar (spec 046); {@code null} en pruebas que no lo usan. */
+    private final DocumentosAbiertosService documentosAbiertos;
+    /** Corta las sesiones al eliminar (spec 046); {@code null} en pruebas que no lo usan. */
+    private final com.proyecto.supply_core.security.service.SesionUsuarioService sesiones;
 
     /**
      * @param proveedorRepository acceso a proveedores
@@ -78,6 +83,29 @@ public class ProveedorService {
     public ProveedorService(ProveedorRepository proveedorRepository, CategoriaProductoRepository categoriaRepository,
             UsuarioRepository usuarioRepository, RolRepository rolRepository, PasswordEncoder passwordEncoder,
             AuditoriaService auditoriaService, NotificacionService notificacionService) {
+        this(proveedorRepository, categoriaRepository, usuarioRepository, rolRepository, passwordEncoder,
+                auditoriaService, notificacionService, null, null);
+    }
+
+    /**
+     * @param proveedorRepository acceso a proveedores
+     * @param categoriaRepository acceso a categorías
+     * @param usuarioRepository   acceso a usuarios (el usuario del portal)
+     * @param rolRepository       acceso a roles (rol PROVEEDOR)
+     * @param passwordEncoder     hash BCrypt
+     * @param auditoriaService    registro de acciones sensibles
+     * @param notificacionService aviso a ADMIN_COMPRAS de proveedores pendientes
+     * @param documentosAbiertos  documentos en curso que impiden eliminar un proveedor (spec 046)
+     * @param sesiones            corta las sesiones de los usuarios del portal al eliminar al proveedor
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProveedorService(ProveedorRepository proveedorRepository, CategoriaProductoRepository categoriaRepository,
+            UsuarioRepository usuarioRepository, RolRepository rolRepository, PasswordEncoder passwordEncoder,
+            AuditoriaService auditoriaService, NotificacionService notificacionService,
+            DocumentosAbiertosService documentosAbiertos,
+            com.proyecto.supply_core.security.service.SesionUsuarioService sesiones) {
+        this.sesiones = sesiones;
+        this.documentosAbiertos = documentosAbiertos;
         this.proveedorRepository = proveedorRepository;
         this.categoriaRepository = categoriaRepository;
         this.usuarioRepository = usuarioRepository;
@@ -176,8 +204,25 @@ public class ProveedorService {
     @Transactional(readOnly = true)
     public PageResponse<ProveedorResponse> buscar(String texto, EstadoProveedor estado, Long categoriaId,
             Pageable pageable) {
+        return buscar(texto, estado, categoriaId, false, pageable);
+    }
+
+    /**
+     * Lista proveedores con filtros opcionales; los eliminados (spec 046) quedan fuera salvo que se pidan.
+     *
+     * @param texto       coincidencia en razón social o NIT
+     * @param estado      estado
+     * @param categoriaId categoría que puede cotizar
+     * @param eliminados  {@code true} lista solo los eliminados; {@code false} o vacío, solo los vigentes
+     * @param pageable    página y orden (solo campos de {@link #CAMPOS_ORDENABLES})
+     * @return página de proveedores
+     * @throws ParametroInvalidoException si se pide ordenar por un campo no permitido
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ProveedorResponse> buscar(String texto, EstadoProveedor estado, Long categoriaId,
+            Boolean eliminados, Pageable pageable) {
         String filtro = (texto == null || texto.isBlank()) ? null : texto.trim();
-        return PageResponse.of(proveedorRepository.buscar(filtro, estado, categoriaId,
+        return PageResponse.of(proveedorRepository.buscar(filtro, estado, categoriaId, Boolean.TRUE.equals(eliminados),
                 Ordenamiento.validar(pageable, CAMPOS_ORDENABLES)), ProveedorResponse::of);
     }
 
@@ -299,7 +344,84 @@ public class ProveedorService {
         return ProveedorResponse.of(p);
     }
 
+    /**
+     * Elimina un proveedor de forma lógica (D28): no se puede invitar ni comprarle, desaparece de listas y su
+     * historial (órdenes, facturas, evaluaciones) se conserva. Sus usuarios del portal quedan inactivos, sin sesiones, y el estado no
+     * cambia.
+     *
+     * @param id id del proveedor
+     * @return proveedor eliminado
+     * @throws NoEncontradoException si no existe en la empresa
+     * @throws NegocioException      {@code PROVEEDOR_YA_ELIMINADO} o {@code PROVEEDOR_CON_DOCUMENTOS_ABIERTOS} (órdenes
+     *                               por recibir, RFQ, solicitudes, contratos o facturas por pagar)
+     */
+    @Transactional
+    public ProveedorResponse eliminar(Long id) {
+        Proveedor p = buscarEntidad(id);
+        if (p.estaEliminado()) {
+            throw new NegocioException("PROVEEDOR_YA_ELIMINADO", "El proveedor " + p.getRazonSocial() + " ya está eliminado");
+        }
+        List<String> abiertos = documentosAbiertos.deProveedor(id);
+        if (!abiertos.isEmpty()) {
+            throw new NegocioException("PROVEEDOR_CON_DOCUMENTOS_ABIERTOS", "No se puede eliminar al proveedor "
+                    + p.getRazonSocial() + ": tiene documentos abiertos (" + DocumentosAbiertosService.resumir(abiertos)
+                    + ")");
+        }
+        p.setEliminadoEn(LocalDateTime.now().withNano(0));
+        p.setEliminadoPor(usuarioRepository.getReferenceById(SesionActual.usuario().id()));
+        usuarioRepository.findByProveedorId(id).forEach(u -> {
+            u.setActivo(false);
+            if (sesiones != null) {
+                sesiones.revocarSesiones(u);
+            }
+        });
+        auditoriaService.exito(AccionAuditoria.PROVEEDOR_ELIMINAR, EntidadAuditada.PROVEEDOR, id,
+                "nit=" + p.getNit() + ", razonSocial=" + p.getRazonSocial() + ", estado=" + p.getEstado());
+        return ProveedorResponse.of(p);
+    }
+
+    /**
+     * Restaura un proveedor eliminado. Si está HABILITADO, sus usuarios del portal vuelven a estar activos.
+     *
+     * @param id id del proveedor
+     * @return proveedor restaurado
+     * @throws NoEncontradoException si no existe en la empresa
+     * @throws NegocioException      {@code PROVEEDOR_NO_ELIMINADO} o {@code NIT_EN_USO} si otro proveedor vigente ya
+     *                               tomó su NIT
+     */
+    @Transactional
+    public ProveedorResponse restaurar(Long id) {
+        Proveedor p = buscarEntidad(id);
+        if (!p.estaEliminado()) {
+            throw new NegocioException("PROVEEDOR_NO_ELIMINADO", "El proveedor " + p.getRazonSocial() + " no está eliminado");
+        }
+        if (p.getNit() != null && proveedorRepository.existsByNitIgnoreCaseAndIdNot(p.getNit(), id)) {
+            throw new NegocioException("NIT_EN_USO", "No se puede restaurar: otro proveedor ya usa el NIT " + p.getNit());
+        }
+        p.setEliminadoEn(null);
+        p.setEliminadoPor(null);
+        if (p.getEstado() == EstadoProveedor.HABILITADO) {
+            usuarioRepository.findByProveedorId(id).forEach(u -> u.setActivo(true));
+        }
+        auditoriaService.exito(AccionAuditoria.PROVEEDOR_RESTAURAR, EntidadAuditada.PROVEEDOR, id,
+                "nit=" + p.getNit() + ", razonSocial=" + p.getRazonSocial() + ", estado=" + p.getEstado());
+        return ProveedorResponse.of(p);
+    }
+
     // ----------------------------------------------------------------- apoyo
+
+    /**
+     * Un proveedor eliminado no se edita ni cambia de estado: se restaura.
+     *
+     * @param p proveedor
+     * @throws NegocioException {@code PROVEEDOR_ELIMINADO} si está eliminado
+     */
+    private static void exigirNoEliminado(Proveedor p) {
+        if (p.estaEliminado()) {
+            throw new NegocioException("PROVEEDOR_ELIMINADO", "El proveedor " + p.getRazonSocial()
+                    + " está eliminado: restáuralo para volver a usarlo");
+        }
+    }
 
     /**
      * Copia los datos editables y audita qué cambió (razón social y NIT no se tocan).
@@ -309,6 +431,7 @@ public class ProveedorService {
      * @return proveedor actualizado
      */
     private ProveedorResponse aplicarCambios(Proveedor p, ActualizarProveedorRequest req) {
+        exigirNoEliminado(p);
         p.setCorreoContacto(req.correoContacto() == null || req.correoContacto().isBlank()
                 ? null : normalizarCorreo(req.correoContacto()));
         p.setTelefono(textoOpcional(req.telefono()));
@@ -331,6 +454,7 @@ public class ProveedorService {
      */
     private Proveedor cambiarEstado(Long id, EstadoProveedor destino, String motivo) {
         Proveedor p = buscarEntidad(id);
+        exigirNoEliminado(p);
         if (!p.getEstado().puedePasarA(destino)) {
             throw new NegocioException("TRANSICION_INVALIDA",
                     "Un proveedor " + p.getEstado() + " no puede pasar a " + destino);

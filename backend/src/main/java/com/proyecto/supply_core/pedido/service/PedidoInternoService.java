@@ -100,8 +100,13 @@ public class PedidoInternoService {
             PedidoInternoLinea linea = new PedidoInternoLinea();
             linea.setPedido(p);
             if (l.productoId() != null) {
-                linea.setProducto(productoRepository.findById(l.productoId())
-                        .orElseThrow(() -> new NoEncontradoException("Producto no encontrado")));
+                var producto = productoRepository.findById(l.productoId())
+                        .orElseThrow(() -> new NoEncontradoException("Producto no encontrado"));
+                if (producto.estaEliminado()) {
+                    throw new NegocioException("PRODUCTO_ELIMINADO", "El producto " + producto.getCodigo()
+                            + " está eliminado y no se puede pedir");
+                }
+                linea.setProducto(producto);
             }
             linea.setDescripcion(limpio(l.descripcion()));
             linea.setCantidad(l.cantidad());

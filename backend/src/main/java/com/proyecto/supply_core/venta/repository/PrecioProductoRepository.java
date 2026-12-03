@@ -80,9 +80,10 @@ public interface PrecioProductoRepository extends JpaRepository<PrecioProducto, 
     /**
      * @param codigoBarras código de barras
      * @param productoId   producto que se edita
-     * @return {@code true} si otro producto de la empresa ya lo usa
+     * @return {@code true} si otro producto de la empresa que no esté eliminado ya lo usa (spec 046)
      */
-    @Query("select count(p) > 0 from Producto p where p.codigoBarras = :codigoBarras and p.id <> :productoId")
+    @Query("select count(p) > 0 from Producto p where p.codigoBarras = :codigoBarras and p.id <> :productoId "
+            + "and p.eliminadoEn is null")
     boolean codigoBarrasEnUso(@Param("codigoBarras") String codigoBarras, @Param("productoId") Long productoId);
 
     /**

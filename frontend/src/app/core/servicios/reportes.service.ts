@@ -79,6 +79,11 @@ export class ReportesService {
     return this.http.get<Pagina<Proveedor>>(api('/api/proveedores'), { params: parametros({ estado, size: 100, sort: 'razonSocial,asc' }) });
   }
 
+  /** Spec 046: solo los proveedores eliminados. */
+  proveedoresEliminados(): Observable<Pagina<Proveedor>> {
+    return this.http.get<Pagina<Proveedor>>(api('/api/proveedores'), { params: parametros({ eliminados: true, size: 100, sort: 'razonSocial,asc' }) });
+  }
+
   /** @param id proveedor pendiente */
   habilitar(id: number): Observable<Proveedor> {
     return this.http.patch<Proveedor>(api(`/api/proveedores/${id}/habilitar`), {});

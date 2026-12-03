@@ -7,7 +7,8 @@ import { Subject, debounceTime } from 'rxjs';
 import {
   Categoria, InventarioItem, InventarioResumen, Producto, Proveedor, SugerenciaReorden, TarifaImpuesto, UnidadMedida,
 } from '../../core/api/modelos';
-import { NumeroPipe, PesosPipe } from '../../core/formato/formato';
+import { FechaPipe, NumeroPipe, PesosPipe } from '../../core/formato/formato';
+import { mensajeError } from '../../core/http/api';
 import { InventarioService } from '../../core/servicios/inventario.service';
 import { VentasService } from '../../core/servicios/ventas.service';
 import { iso } from '../../core/servicios/reportes.service';
@@ -27,7 +28,7 @@ type Fila = Pick<InventarioItem, 'productoId' | 'codigo' | 'nombre' | 'categoria
  */
 @Component({
   selector: 'sc-inventario',
-  imports: [Cifra, FormsModule, ReactiveFormsModule, RouterLink, PesosPipe, NumeroPipe, ProductoVariantes, PresentacionesProducto, VentanaVidrio],
+  imports: [Cifra, FormsModule, ReactiveFormsModule, RouterLink, PesosPipe, NumeroPipe, FechaPipe, ProductoVariantes, PresentacionesProducto, VentanaVidrio],
   templateUrl: './inventario.html',
   styleUrl: './inventario.scss',
 })
@@ -44,7 +45,11 @@ export class Inventario implements OnInit {
   protected readonly sugerencias = signal<SugerenciaReorden[]>([]);
   protected readonly categoriaId = signal<number | null>(null);
   protected readonly soloBajo = signal(false);
-  protected readonly panel = signal<'ninguno' | 'nuevo' | 'reorden' | 'inactivos'>('ninguno');
+  protected readonly panel = signal<'ninguno' | 'nuevo' | 'reorden' | 'inactivos' | 'eliminados'>('ninguno');
+  /** Spec 046: producto que se pide eliminar (la ventana de confirmación) y el mensaje del servidor si lo rechaza (409). */
+  protected readonly porEliminar = signal<Fila | null>(null);
+  protected readonly errorEliminar = signal('');
+  protected readonly eliminados = signal<Producto[] | null>(null);
   protected readonly trabajando = signal(false);
   /** Producto que se está editando ({@code null} = el formulario crea uno nuevo). */
   protected readonly editandoId = signal<number | null>(null);
@@ -287,7 +292,7 @@ export class Inventario implements OnInit {
   }
 
   /** @param p panel que se abre (o se cierra si ya estaba abierto) */
-  protected abrir(p: 'nuevo' | 'reorden' | 'inactivos'): void {
+  protected abrir(p: 'nuevo' | 'reorden' | 'inactivos' | 'eliminados'): void {
     // "Nuevo producto" siempre abre la ventana; los otros paneles se alternan
     this.panel.set(p !== 'nuevo' && this.panel() === p ? 'ninguno' : p);
     if (p === 'nuevo') {
@@ -304,6 +309,62 @@ export class Inventario implements OnInit {
     if (p === 'inactivos' && this.panel() === 'inactivos') {
       this.cargarInactivos();
     }
+    if (p === 'eliminados' && this.panel() === 'eliminados') {
+      this.cargarEliminados();
+    }
+  }
+
+  /** @param f fila; abre la ventana de confirmación para eliminar el producto (spec 046) */
+  protected pedirEliminar(f: Fila): void {
+    this.errorEliminar.set('');
+    this.porEliminar.set(f);
+  }
+
+  /** Cierra la ventana de confirmación (no mientras elimina). */
+  protected cancelarEliminar(): void {
+    if (!this.trabajando()) {
+      this.porEliminar.set(null);
+    }
+  }
+
+  /** Elimina el producto confirmado; si el servidor lo rechaza (409) deja su mensaje en la ventana, abierta. */
+  protected confirmarEliminar(): void {
+    const f = this.porEliminar();
+    if (!f?.productoId) {
+      return;
+    }
+    this.trabajando.set(true);
+    this.errorEliminar.set('');
+    this.servicio.eliminarProducto(f.productoId).subscribe({
+      next: () => {
+        this.trabajando.set(false);
+        this.porEliminar.set(null);
+        this.avisos.ok(`${f.nombre} quedó eliminado. Puedes restaurarlo desde "Eliminados".`);
+        this.cargar();
+        if (this.panel() === 'eliminados') {
+          this.cargarEliminados();
+        }
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.errorEliminar.set(mensajeError(e));
+      },
+    });
+  }
+
+  /** @param p producto eliminado; lo restaura (si el servidor dice 409 se avisa el motivo) */
+  protected restaurar(p: Producto): void {
+    if (!p.id) {
+      return;
+    }
+    this.servicio.restaurarProducto(p.id).subscribe({
+      next: () => {
+        this.avisos.ok(`${p.nombre} quedó restaurado.`);
+        this.cargarEliminados();
+        this.cargar();
+      },
+      error: e => this.avisos.error(e),
+    });
   }
 
   /** @param f fila; abre el formulario con los datos del producto para corregirlos (el stock no se edita aquí) */
@@ -435,6 +496,11 @@ export class Inventario implements OnInit {
   private cargarInactivos(): void {
     this.inactivos.set(null);
     this.servicio.productos({ activo: false }).subscribe({ next: p => this.inactivos.set(p.contenido ?? []), error: e => { this.inactivos.set([]); this.avisos.error(e); } });
+  }
+
+  private cargarEliminados(): void {
+    this.eliminados.set(null);
+    this.servicio.productosEliminados().subscribe({ next: p => this.eliminados.set(p.contenido ?? []), error: e => { this.eliminados.set([]); this.avisos.error(e); } });
   }
 
   protected exportarPorCorreo(): void {

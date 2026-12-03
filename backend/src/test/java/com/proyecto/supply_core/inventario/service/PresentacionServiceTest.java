@@ -119,6 +119,13 @@ class PresentacionServiceTest {
     }
 
     @Test
+    void unProductoEliminadoNoRecibePresentacionesNuevas() {
+        tornillo.setEliminadoEn(java.time.LocalDateTime.now()); // spec 046
+        assertEquals("PRODUCTO_ELIMINADO", assertThrows(NegocioException.class, () -> service.crear(10L,
+                new PresentacionRequest("Caja de 50", new BigDecimal("50"), null, null))).getCodigo());
+    }
+
+    @Test
     void fijarElPrecioDeUnaPresentacionPideElPermisoDePrecios() {
         sesion("ALMACENISTA");
         when(presentaciones.existsByCodigoBarrasAndIdNot(anyString(), anyLong())).thenReturn(false);

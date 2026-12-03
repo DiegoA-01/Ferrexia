@@ -4,12 +4,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { Categoria, Evaluacion, Pagina, Proveedor } from '../../core/api/modelos';
 import { Estado } from '../../core/formato/etiquetas';
+import { mensajeError } from '../../core/http/api';
 import { FechaPipe, NumeroPipe, PuntajePipe } from '../../core/formato/formato';
 import { ConfiguracionService } from '../../core/servicios/configuracion.service';
 import { InventarioService } from '../../core/servicios/inventario.service';
 import { ReportesService } from '../../core/servicios/reportes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 
 /**
  * Proveedores de la empresa. Spec 031: ya no tienen cuenta; compras los crea (basta el nombre) y les envía un enlace
@@ -19,7 +21,7 @@ import { Avisos } from '../../core/ui/avisos';
  */
 @Component({
   selector: 'sc-proveedores',
-  imports: [FormsModule, RouterLink, Estado, FechaPipe, NumeroPipe, PuntajePipe],
+  imports: [FormsModule, RouterLink, VentanaVidrio, Estado, FechaPipe, NumeroPipe, PuntajePipe],
   templateUrl: './proveedores.html',
   styleUrl: './proveedores.scss',
 })
@@ -67,6 +69,11 @@ export class Proveedores implements OnInit {
   protected readonly nuevoCorreo = signal('');
   protected readonly nuevoTelefono = signal('');
 
+  /** Spec 046: la pastilla "Eliminados" lista solo los eliminados, con "Restaurar" en vez de abrir la ficha. */
+  protected readonly verEliminados = computed(() => this.estado() === 'ELIMINADOS');
+  protected readonly porEliminar = signal<Proveedor | null>(null);
+  protected readonly errorEliminar = signal('');
+
   protected readonly puedeDecidir = computed(() => this.sesion.tieneRol(['ADMIN_COMPRAS']) && !this.sesion.soloLectura());
 
   ngOnInit(): void {
@@ -109,7 +116,58 @@ export class Proveedores implements OnInit {
   /** @param estado estado del proveedor ({@code null} = todos) */
   protected filtrar(estado: string | null): void {
     this.estado.set(estado);
+    this.detalle.set(null);
     this.cargar();
+  }
+
+  /** @param p proveedor del detalle; abre la ventana de confirmación para eliminarlo (spec 046) */
+  protected pedirEliminar(p: Proveedor): void {
+    this.errorEliminar.set('');
+    this.porEliminar.set(p);
+  }
+
+  /** Cierra la ventana de confirmación (no mientras elimina). */
+  protected cancelarEliminar(): void {
+    if (!this.trabajando()) {
+      this.porEliminar.set(null);
+    }
+  }
+
+  /** Elimina el proveedor confirmado; si el servidor lo rechaza (409) deja su mensaje en la ventana, abierta. */
+  protected confirmarEliminar(): void {
+    const p = this.porEliminar();
+    if (!p?.id) {
+      return;
+    }
+    this.trabajando.set(true);
+    this.errorEliminar.set('');
+    this.servicio.eliminarProveedor(p.id).subscribe({
+      next: () => {
+        this.trabajando.set(false);
+        this.porEliminar.set(null);
+        this.detalle.set(null);
+        this.avisos.ok(`${p.razonSocial} quedó eliminado. Puedes restaurarlo desde "Eliminados".`);
+        this.cargar();
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.errorEliminar.set(mensajeError(e));
+      },
+    });
+  }
+
+  /** @param p proveedor eliminado; lo restaura (si el servidor dice 409 se avisa el motivo) */
+  protected restaurar(p: Proveedor): void {
+    if (!p.id) {
+      return;
+    }
+    this.servicio.restaurarProveedor(p.id).subscribe({
+      next: () => {
+        this.avisos.ok(`${p.razonSocial} quedó restaurado.`);
+        this.cargar();
+      },
+      error: e => this.avisos.error(e),
+    });
   }
 
   /** @param p proveedor de la lista; abre su ficha y sus calificaciones */
@@ -220,7 +278,7 @@ export class Proveedores implements OnInit {
 
   private cargar(): void {
     this.lista.set(null);
-    this.reportes.proveedores(this.estado()).subscribe({
+    (this.verEliminados() ? this.reportes.proveedoresEliminados() : this.reportes.proveedores(this.estado())).subscribe({
       next: p => this.lista.set(p.contenido ?? []),
       error: e => {
         this.lista.set([]);

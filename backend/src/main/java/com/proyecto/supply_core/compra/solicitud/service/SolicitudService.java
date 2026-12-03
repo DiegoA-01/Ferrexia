@@ -462,9 +462,9 @@ public class SolicitudService {
         if (modo == ModoProveedor.ESPECIFICA) {
             for (Long id : req.proveedorIds()) {
                 Proveedor p = proveedorRepository.findById(id).orElseThrow(() -> new NoEncontradoException("Proveedor", id));
-                if (p.getEstado() != EstadoProveedor.HABILITADO) {
+                if (!p.puedeOperar()) {
                     throw new NegocioException("PROVEEDOR_NO_HABILITADO",
-                            p.getRazonSocial() + " está " + p.getEstado() + " y no se le puede pedir");
+                            p.getRazonSocial() + " está " + p.estadoParaMensaje() + " y no se le puede pedir");
                 }
                 ids.add(id);
             }

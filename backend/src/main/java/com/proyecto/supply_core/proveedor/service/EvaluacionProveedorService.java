@@ -60,12 +60,17 @@ public class EvaluacionProveedorService {
      * @param indicadores   indicadores 0–100 ({@code null} = sin datos)
      * @return evaluación guardada
      * @throws NoEncontradoException si el proveedor no existe
-     * @throws NegocioException      si la orden ya fue evaluada (EVALUACION_DUPLICADA)
+     * @throws NegocioException      si la orden ya fue evaluada (EVALUACION_DUPLICADA) o el proveedor está eliminado
+     *                               (PROVEEDOR_ELIMINADO)
      */
     @Transactional
     public EvaluacionResponse registrar(Long proveedorId, Long ordenCompraId, IndicadoresEvaluacion indicadores) {
         Proveedor proveedor = proveedorRepository.findById(proveedorId)
                 .orElseThrow(() -> new NoEncontradoException("Proveedor", proveedorId));
+        if (proveedor.estaEliminado()) {
+            throw new NegocioException("PROVEEDOR_ELIMINADO", "El proveedor " + proveedor.getRazonSocial()
+                    + " está eliminado: restáuralo para volver a usarlo");
+        }
         if (evaluacionRepository.existsByProveedorIdAndOrdenCompraId(proveedorId, ordenCompraId)) {
             throw new NegocioException("EVALUACION_DUPLICADA",
                     "La orden " + ordenCompraId + " ya fue evaluada para este proveedor");

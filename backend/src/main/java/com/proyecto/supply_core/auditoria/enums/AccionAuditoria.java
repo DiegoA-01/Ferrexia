@@ -43,6 +43,10 @@ public enum AccionAuditoria {
     PROVEEDOR_SUSPENDER,
     /** Edición de datos de contacto o categorías de un proveedor (por él mismo o por ADMIN_COMPRAS). */
     PROVEEDOR_EDITAR,
+    /** Eliminación lógica de un proveedor (spec 046). */
+    PROVEEDOR_ELIMINAR,
+    /** Restauración de un proveedor eliminado (spec 046). */
+    PROVEEDOR_RESTAURAR,
     /** Edición de los datos de la empresa. */
     EMPRESA_EDITAR,
     /** Alta de sede. */
@@ -105,6 +109,10 @@ public enum AccionAuditoria {
     PRODUCTO_EDITAR,
     /** Activación o desactivación de producto. */
     PRODUCTO_CAMBIAR_ESTADO,
+    /** Eliminación lógica de un producto, con sus variantes si es general (spec 046). */
+    PRODUCTO_ELIMINAR,
+    /** Restauración de un producto eliminado (spec 046). */
+    PRODUCTO_RESTAURAR,
     /** Alta de bodega. */
     BODEGA_CREAR,
     /** Edición de bodega. */

@@ -120,6 +120,16 @@ export class ConfiguracionService {
     return this.http.patch<Proveedor>(api(`/api/proveedores/${id}/habilitar`), {});
   }
 
+  /** @param id proveedor; Spec 046: lo elimina sin perder su historial (409 si tiene documentos abiertos) */
+  eliminarProveedor(id: number): Observable<void> {
+    return this.http.delete<void>(api(`/api/proveedores/${id}`));
+  }
+
+  /** @param id proveedor eliminado; Spec 046: lo restaura (409 si su NIT ya lo usa otro) */
+  restaurarProveedor(id: number): Observable<Proveedor> {
+    return this.http.post<Proveedor>(api(`/api/proveedores/${id}/restaurar`), {});
+  }
+
   /** @param id proveedor habilitado; @param motivo obligatorio; deja de poder cotizar */
   suspenderProveedor(id: number, motivo: string): Observable<Proveedor> {
     return this.http.patch<Proveedor>(api(`/api/proveedores/${id}/suspender`), { motivo });

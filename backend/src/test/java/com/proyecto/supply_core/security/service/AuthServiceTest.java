@@ -250,6 +250,21 @@ class AuthServiceTest {
         assertEquals(40L, service.login(new LoginRequest("ana@demo.com", "Secreta123")).usuario().proveedorId());
     }
 
+    /** Spec 046: un proveedor eliminado no entra al portal aunque siga HABILITADO. */
+    @Test
+    void proveedorEliminadoNoEntraAlPortal() {
+        usuario.setProveedorId(40L);
+        Proveedor p = new Proveedor();
+        p.setEstado(EstadoProveedor.HABILITADO);
+        p.setEliminadoEn(java.time.LocalDateTime.now());
+        when(proveedores.findById(40L)).thenReturn(Optional.of(p));
+
+        var ex = assertThrows(NoAutenticadoException.class,
+                () -> service.login(new LoginRequest("ana@demo.com", "Secreta123")));
+
+        assertEquals(AuthService.MENSAJE_PROVEEDOR_ELIMINADO, ex.getMessage());
+    }
+
     @Test
     void quienDebeUsarMfaRecibeUnDesafioYNoUnaSesion() {
         when(mfa.requiere(usuario)).thenReturn(true);

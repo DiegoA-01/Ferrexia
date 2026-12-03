@@ -10,9 +10,26 @@
         @for (e of estados; track e.texto) {
           <button type="button" class="pastilla" [class.activa]="estado() === e.valor" (click)="filtrar(e.valor)">{{ e.texto }}</button>
         }
+        @if (puedeCrear()) {
+          <button type="button" class="pastilla" [class.activa]="verEliminados()" (click)="filtrar('ELIMINADOS')">Eliminados</button>
+        }
       </div>
     </div>
   </div>
+
+  @if (porEliminar(); as p) {
+    <sc-ventana-vidrio [abierta]="true" titulo="Eliminar proveedor" idTitulo="t-proveedor-eliminar"
+      [bloquearCierre]="trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cancelarEliminar()">
+      <p>¿Seguro deseas eliminar este proveedor?</p>
+      <p><strong>{{ p.razonSocial }}</strong>{{ p.nit ? ' · NIT ' + p.nit : '' }}</p>
+      <p class="texto-chico texto-2 sin-margen">Su historial se conserva y podrás restaurarlo desde "Eliminados".</p>
+      @if (errorEliminar()) {
+        <p class="aviso rojo" role="alert">{{ errorEliminar() }}</p>
+      }
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cancelarEliminar()">Cancelar</button>
+      <button pie type="button" class="boton peligro" [disabled]="trabajando()" (click)="confirmarEliminar()">Eliminar</button>
+    </sc-ventana-vidrio>
+  }
 
   @if (nuevoAbierto()) {
     <section class="tarjeta">
@@ -38,16 +55,25 @@
     <section class="tarjeta sin-relleno">
       <div class="tabla-contenedor">
         <table class="tabla">
-          <thead><tr><th>Proveedor</th><th>Contacto</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Proveedor</th><th>Contacto</th><th>{{ verEliminados() ? 'Eliminado' : 'Estado' }}</th></tr></thead>
           <tbody>
             @for (p of lista() ?? []; track p.id) {
-              <tr class="seleccionable" [class.seleccionada]="detalle()?.id === p.id" (click)="abrir(p)">
-                <td><strong>{{ p.razonSocial }}</strong><span class="sub">{{ p.nit ? 'NIT ' + p.nit : 'Sin NIT' }}</span></td>
-                <td class="contacto">{{ p.correoContacto }}<span class="sub">{{ p.telefono }}</span></td>
-                <td class="estado-celda"><sc-estado [valor]="p.estado" /><span class="sub">Score {{ p.scoreActual | puntaje }}</span></td>
-              </tr>
+              @if (verEliminados()) {
+                <tr>
+                  <td><strong>{{ p.razonSocial }}</strong><span class="sub">{{ p.nit ? 'NIT ' + p.nit : 'Sin NIT' }}</span></td>
+                  <td class="contacto">{{ p.correoContacto }}<span class="sub">{{ p.telefono }}</span></td>
+                  <td class="estado-celda">{{ p.eliminadoEn | fecha: 'hora' }}<span class="sub">por {{ p.eliminadoPor ?? '—' }}</span>
+                    <button type="button" class="boton chico primario" (click)="restaurar(p)">Restaurar</button></td>
+                </tr>
+              } @else {
+                <tr class="seleccionable" [class.seleccionada]="detalle()?.id === p.id" (click)="abrir(p)">
+                  <td><strong>{{ p.razonSocial }}</strong><span class="sub">{{ p.nit ? 'NIT ' + p.nit : 'Sin NIT' }}</span></td>
+                  <td class="contacto">{{ p.correoContacto }}<span class="sub">{{ p.telefono }}</span></td>
+                  <td class="estado-celda"><sc-estado [valor]="p.estado" /><span class="sub">Score {{ p.scoreActual | puntaje }}</span></td>
+                </tr>
+              }
             } @empty {
-              <tr><td colspan="3" class="vacio">{{ lista() ? 'No hay proveedores con este filtro.' : 'Cargando…' }}</td></tr>
+              <tr><td colspan="3" class="vacio">{{ lista() ? (verEliminados() ? 'No hay proveedores eliminados.' : 'No hay proveedores con este filtro.') : 'Cargando…' }}</td></tr>
             }
           </tbody>
         </table>
@@ -107,6 +133,12 @@
               <button type="button" class="boton" (click)="editar()">Editar datos</button>
             </div>
           }
+        }
+
+        @if (puedeCrear() && !editando()) {
+          <div class="fila margen-arriba">
+            <button type="button" class="boton peligro" [disabled]="trabajando()" (click)="pedirEliminar(d)">Eliminar</button>
+          </div>
         }
 
         <h3>Calificaciones</h3>

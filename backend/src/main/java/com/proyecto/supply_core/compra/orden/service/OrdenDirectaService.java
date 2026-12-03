@@ -30,7 +30,6 @@ import com.proyecto.supply_core.contrato.service.ContratoService;
 import com.proyecto.supply_core.inventario.entity.Bodega;
 import com.proyecto.supply_core.inventario.repository.BodegaRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
-import com.proyecto.supply_core.proveedor.enums.EstadoProveedor;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 
@@ -119,9 +118,9 @@ public class OrdenDirectaService {
             throw new NegocioException("PROVEEDOR_NO_ELEGIDO", "La solicitud " + s.getConsecutivo() + " se pidió a "
                     + "otros proveedores; " + c.getProveedor().getRazonSocial() + " no está entre ellos");
         }
-        if (c.getProveedor().getEstado() != EstadoProveedor.HABILITADO) {
+        if (!c.getProveedor().puedeOperar()) {
             throw new NegocioException("PROVEEDOR_NO_HABILITADO", "El proveedor " + c.getProveedor().getRazonSocial()
-                    + " está " + c.getProveedor().getEstado());
+                    + " está " + c.getProveedor().estadoParaMensaje());
         }
 
         CalculoContrato calculo = contratoService.calcular(s, c, contratoService.consumoDe(c));

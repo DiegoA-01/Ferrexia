@@ -111,6 +111,7 @@ class OrdenServiceTest {
         Proveedor tech = new Proveedor();
         tech.setId(40L);
         tech.setRazonSocial("Tech SAS");
+        tech.setEstado(com.proyecto.supply_core.proveedor.enums.EstadoProveedor.HABILITADO);
         Cotizacion c = new Cotizacion();
         c.setProveedor(tech);
         c.agregarLinea(cl);
@@ -162,6 +163,19 @@ class OrdenServiceTest {
         assertEquals(new BigDecimal("4104.00"), r.impuestos());
         assertEquals(new BigDecimal("25704.00"), r.total());
         verify(notificaciones).notificar(eq(77L), eq(EventoNotificacion.ORDEN_EMITIDA), anyString());
+    }
+
+    @Test
+    void noEmiteOrdenAUnProveedorQueNoPuedeOperar() {
+        adj.getCotizacion().getProveedor().setEliminadoEn(java.time.LocalDateTime.now());
+        NegocioException ex = assertThrows(NegocioException.class, this::emitir);
+        assertEquals("PROVEEDOR_NO_HABILITADO", ex.getCodigo());
+        assertTrue(ex.getMessage().contains("ELIMINADO"));
+
+        adj.getCotizacion().getProveedor().setEliminadoEn(null);
+        adj.getCotizacion().getProveedor().setEstado(com.proyecto.supply_core.proveedor.enums.EstadoProveedor.SUSPENDIDO);
+        assertEquals("PROVEEDOR_NO_HABILITADO", assertThrows(NegocioException.class, this::emitir).getCodigo());
+        org.mockito.Mockito.verify(ordenes, org.mockito.Mockito.never()).save(any());
     }
 
     @Test

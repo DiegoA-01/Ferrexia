@@ -317,13 +317,18 @@ public class PreciosService {
      * @param productoId producto
      * @param req        datos de venta
      * @return la fila del producto en la lista General
-     * @throws NegocioException si el código de barras ya lo usa otro producto
+     * @throws NegocioException {@code PRODUCTO_ELIMINADO} si está eliminado, o si el código de barras ya lo usa otro
+     *                          producto
      */
     @Transactional
     public PrecioFila configurarProducto(Long productoId, ProductoVentaRequest req) {
         exigirEdicion();
         Producto p = productoRepository.findById(productoId)
                 .orElseThrow(() -> new NoEncontradoException("Producto no encontrado"));
+        if (p.estaEliminado()) {
+            throw new NegocioException("PRODUCTO_ELIMINADO", "El producto " + p.getCodigo()
+                    + " está eliminado: restáuralo para volver a usarlo");
+        }
         // spec 028: el agrupador no se vende; la variante hereda el impuesto de su agrupador
         p.exigirNoAgrupador();
         TarifaImpuesto tarifa = req.tarifaImpuestoId() == null ? null

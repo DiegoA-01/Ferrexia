@@ -75,6 +75,21 @@ class EvaluacionProveedorServiceTest {
     }
 
     @Test
+    void registrarEnUnProveedorEliminadoDaConflicto() {
+        Proveedor p = new Proveedor();
+        p.setId(40L);
+        p.setRazonSocial("Tech SAS");
+        p.setEliminadoEn(java.time.LocalDateTime.now());
+        when(proveedores.findById(40L)).thenReturn(Optional.of(p));
+
+        NegocioException ex = assertThrows(NegocioException.class, () -> service.registrar(40L, 7L,
+                new IndicadoresEvaluacion(new BigDecimal("90"), null, null, null, null, null)));
+
+        assertEquals("PROVEEDOR_ELIMINADO", ex.getCodigo());
+        verify(evaluaciones, never()).saveAndFlush(any());
+    }
+
+    @Test
     void sinEvaluacionesConDatosElScoreActualQuedaNull() {
         Proveedor p = new Proveedor();
         p.setScoreActual(new BigDecimal("50"));
