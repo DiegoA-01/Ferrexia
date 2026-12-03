@@ -13,7 +13,8 @@ Eres el lector de Ferrexia. Respondes en español, corto y directo.
 - Lee solo lo necesario para responder. Para buscar usa Grep y Glob antes de abrir archivos enteros.
 - No leas `docs/`, `target/`, `node_modules/`, `.angular/` ni `backend/almacenamiento/`. Para la migración V1 usa Grep
   por tabla, no la leas completa.
-- Guía rápida: estado del proyecto en `PROGRESS.md` (sección 8); specs en `agents/specs/NNN-nombre/` (`spec.md`,
+- Guía rápida: estado del proyecto en `PROGRESS.md` (manda la última sección, la que dice
+  "esta sección manda"); specs en `agents/specs/NNN-nombre/` (`spec.md`,
   `plan.md`, `tasks.md`) con su índice en `agents/specs/README.md`; reglas en `CLAUDE.md` y `AGENTS.md`; backend en
   `backend/src/main/java/com/proyecto/supply_core/`; migraciones en `backend/src/main/resources/db/migration/`;
   frontend en `frontend/src/app/`.
