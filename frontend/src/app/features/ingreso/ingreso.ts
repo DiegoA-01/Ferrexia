@@ -7,6 +7,9 @@ import { LoginResponse } from '../../core/api/modelos';
 import { mensajeError } from '../../core/http/api';
 import { SesionService } from '../../core/sesion/sesion.service';
 
+/** Clave de {@code localStorage} con el correo que la persona pidió recordar (nunca la contraseña). */
+const CLAVE_CORREO = 'sc.ingreso.correo';
+
 /** Vista 1 · Ingreso con correo y contraseña (UC-01); el correo identifica a la empresa (spec 037). Internos y proveedores entran por aquí; el rol decide a dónde van. */
 @Component({
   selector: 'sc-ingreso',
@@ -31,6 +34,16 @@ export class Ingreso {
   protected readonly codigo = signal('');
   /** Muestra la contraseña para revisar que esté bien escrita. */
   protected readonly verClave = signal(false);
+  /** Recordar el correo en este navegador para la próxima vez (solo el correo). */
+  protected readonly recordar = signal(false);
+
+  constructor() {
+    const guardado = this.leerCorreo();
+    if (guardado) {
+      this.form.controls.correo.setValue(guardado);
+      this.recordar.set(true);
+    }
+  }
 
   protected ingresar(): void {
     if (this.form.invalid) {
@@ -38,6 +51,7 @@ export class Ingreso {
       return;
     }
     const { correo, password } = this.form.getRawValue();
+    this.guardarCorreo(correo);
     this.enviando.set(true);
     this.error.set(null);
     this.sesion.ingresar(correo, password).subscribe({
@@ -83,6 +97,28 @@ export class Ingreso {
     // El backend responde igual para clave errada, usuario inexistente o cuenta bloqueada (no revela cuál).
     this.error.set(mensajeError(e));
     this.enviando.set(false);
+  }
+
+  /** @return correo recordado en este navegador, o vacío si no hay o no se puede leer */
+  private leerCorreo(): string {
+    try {
+      return localStorage.getItem(CLAVE_CORREO) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  /** @param correo correo escrito; se guarda si la persona marcó "Recordar mi correo" y se borra si no */
+  private guardarCorreo(correo: string): void {
+    try {
+      if (this.recordar()) {
+        localStorage.setItem(CLAVE_CORREO, correo.trim());
+      } else {
+        localStorage.removeItem(CLAVE_CORREO);
+      }
+    } catch {
+      // sin almacenamiento: el ingreso sigue funcionando
+    }
   }
 
   /** @param campo nombre del control */

@@ -1,98 +1,98 @@
 <div class="pantalla">
-  <section class="mensaje" aria-hidden="true">
-    <div class="marca"><img src="logo.svg" alt="" width="32" height="32"><span>Supply-Core</span></div>
+  <div class="aurora" aria-hidden="true"><span class="mancha m1"></span><span class="mancha m2"></span><span class="mancha m3"></span></div>
 
-    <div class="lema">
-      <h1>Compra mejor. Controla cada peso, de la solicitud al pago.</h1>
-      <ul>
-        <li><span class="material-symbols-outlined">auto_awesome</span>
-          <div><strong>La IA explica, tú decides</strong>Compara cotizaciones y lee archivos de proveedores. El dinero lo calcula el sistema, nunca la IA.</div></li>
-        <li><span class="material-symbols-outlined">receipt_long</span>
-          <div><strong>Cruce de tres vías</strong>Orden, recepción y factura se comparan solos antes de pagar.</div></li>
-        <li><span class="material-symbols-outlined">shield</span>
-          <div><strong>Datos aislados por empresa</strong>Cada empresa ve solo lo suyo. Sesiones cortas y auditoría de acciones sensibles.</div></li>
-      </ul>
-    </div>
+  <div class="fichas" aria-hidden="true">
+    <div class="ficha f1"><span class="ic naranja"><span class="material-symbols-outlined">receipt_long</span></span>
+      <div><strong>Orden de compra emitida</strong><small>Inmutable: cambios = nueva versión</small></div></div>
+    <div class="ficha f2"><span class="ic verde"><span class="material-symbols-outlined">verified</span></span>
+      <div><strong>Cruce de tres vías</strong><small>Orden · recepción · factura</small></div></div>
+    <div class="ficha f3"><span class="ic azul"><span class="material-symbols-outlined">auto_awesome</span></span>
+      <div><strong>La IA explica</strong><small>Tú decides el proveedor</small></div></div>
+    <div class="ficha f4"><span class="ic ambar"><span class="material-symbols-outlined">inventory_2</span></span>
+      <div><strong>Plan de reabastecimiento</strong><small>Qué pedir y antes de cuándo</small></div></div>
+  </div>
 
-    <div class="ejemplo">
-      <div><span>OC-000118 · Eléctricos del Norte</span><strong>$ 4.593.400</strong></div>
-      <div><span>Recibido y aceptado</span><strong>$ 4.174.520</strong></div>
-      <div><span>Factura del proveedor</span><strong>$ 4.225.000</strong></div>
-      <div class="alerta"><span>Diferencia fuera de tolerancia</span><strong>$ 50.480</strong></div>
-    </div>
-  </section>
+  <main class="centro">
+    <section class="tarjeta-vidrio">
+      <div class="marca"><span class="logo"><img src="logo.svg" alt="" width="40" height="40"></span><span>Supply-Core</span></div>
 
-  <section class="formulario-ingreso">
-    <div class="marca movil"><img src="logo.svg" alt="" width="32" height="32"><span>Supply-Core</span></div>
-    @if (desafio(); as d) {
-      <h2>Código de verificación</h2>
-      <p class="texto-2">Escribe el código de 6 dígitos que muestra tu app autenticadora.</p>
-      <form (ngSubmit)="confirmar()" class="formulario" novalidate>
-        @if (d.mfaConfigurado === false) {
-          <div class="aviso ambar">
-            <span class="material-symbols-outlined">phonelink_lock</span>
-            <div>
-              <strong>Vincula tu app autenticadora (primera vez)</strong>
-              <div>En Google Authenticator, Microsoft Authenticator o similar, agrega una cuenta con esta clave:</div>
-              <code class="clave-mfa">{{ d.secretoMfa }}</code>
-              @if (d.otpauthUri) { <a [href]="d.otpauthUri" class="texto-chico">Abrir en mi app (en el celular)</a> }
+      @if (desafio(); as d) {
+        <h1>Código de verificación</h1>
+        <p class="lead">Escribe el código de 6 dígitos que muestra tu app autenticadora.</p>
+        <form (ngSubmit)="confirmar()" class="formulario" novalidate>
+          @if (d.mfaConfigurado === false) {
+            <div class="aviso ambar">
+              <span class="material-symbols-outlined">phonelink_lock</span>
+              <div>
+                <strong>Vincula tu app autenticadora (primera vez)</strong>
+                <div>En Google Authenticator, Microsoft Authenticator o similar, agrega una cuenta con esta clave:</div>
+                <code class="clave-mfa">{{ d.secretoMfa }}</code>
+                @if (d.otpauthUri) { <a [href]="d.otpauthUri" class="texto-chico">Abrir en mi app (en el celular)</a> }
+              </div>
+            </div>
+          }
+          <div class="campo">
+            <label for="codigo">Código</label>
+            <div class="con-icono">
+              <span class="material-symbols-outlined icono" aria-hidden="true">pin</span>
+              <input id="codigo" name="codigo" class="entrada codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                     [value]="codigo()" (input)="codigo.set($any($event.target).value)">
             </div>
           </div>
-        }
-        <div class="campo">
-          <label for="codigo">Código</label>
-          <input id="codigo" name="codigo" class="entrada codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
-                 [value]="codigo()" (input)="codigo.set($any($event.target).value)">
-        </div>
-        @if (error(); as e) {
-          <div class="aviso rojo" role="alert"><span class="material-symbols-outlined">error</span>{{ e }}</div>
-        }
-        <button type="submit" class="boton primario bloque" [disabled]="enviando()">{{ enviando() ? 'Verificando…' : 'Verificar' }}</button>
-        <button type="button" class="enlace" (click)="volver()">Volver</button>
-        <p class="texto-chico texto-2">Si el código no funciona, revisa que la hora de tu celular y de tu computador estén en automático.</p>
-      </form>
-    } @else {
-    <h2>Ingresa a tu empresa</h2>
-    <p class="texto-2">Usa el correo y la contraseña que te dio el administrador de tu empresa.</p>
+          @if (error(); as e) {
+            <div class="aviso rojo" role="alert"><span class="material-symbols-outlined">error</span>{{ e }}</div>
+          }
+          <button type="submit" class="boton-ingresar" [disabled]="enviando()">{{ enviando() ? 'Verificando…' : 'Verificar' }}
+            @if (!enviando()) { <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span> }</button>
+          <button type="button" class="enlace" (click)="volver()">Volver</button>
+          <p class="pie-tarjeta">Si el código no funciona, revisa que la hora de tu celular y de tu computador estén en automático.</p>
+        </form>
+      } @else {
+        <h1>Bienvenido de nuevo</h1>
+        <p class="lead">Ingresa con el correo y la contraseña que te dio el administrador de tu empresa.</p>
 
-    <form [formGroup]="form" (ngSubmit)="ingresar()" class="formulario" novalidate>
-      <div class="campo">
-        <label for="correo">Correo</label>
-        <input id="correo" class="entrada" type="email" formControlName="correo" autocomplete="username" placeholder="tu.nombre@empresa.co">
-        @if (invalido('correo')) { <span class="error">Escribe un correo válido.</span> }
-      </div>
-      <div class="campo">
-        <label for="password">Contraseña o PIN</label>
-        <div class="con-ojo">
-          <input id="password" class="entrada" [type]="verClave() ? 'text' : 'password'" formControlName="password" autocomplete="current-password">
-          <button type="button" class="ojo" (click)="verClave.set(!verClave())"
-                  [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
-            <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span>
+        <form [formGroup]="form" (ngSubmit)="ingresar()" class="formulario" novalidate>
+          <div class="campo">
+            <label for="correo">Correo</label>
+            <div class="con-icono">
+              <span class="material-symbols-outlined icono" aria-hidden="true">mail</span>
+              <input id="correo" class="entrada" type="email" formControlName="correo" autocomplete="username" placeholder="nombre@empresa.com">
+            </div>
+            @if (invalido('correo')) { <span class="error">Escribe un correo válido.</span> }
+          </div>
+          <div class="campo">
+            <label for="password">Contraseña o PIN</label>
+            <div class="con-icono">
+              <span class="material-symbols-outlined icono" aria-hidden="true">lock</span>
+              <input id="password" class="entrada" [type]="verClave() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="••••••••">
+              <button type="button" class="ojo" (click)="verClave.set(!verClave())"
+                      [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
+                <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span>
+              </button>
+            </div>
+            @if (invalido('password')) { <span class="error">Escribe tu contraseña o tu PIN.</span> }
+          </div>
+
+          <div class="fila-opciones">
+            <label class="recordar"><input type="checkbox" [checked]="recordar()" (change)="recordar.set($any($event.target).checked)"> Recordar mi correo</label>
+            <a routerLink="/recuperar" class="enlace">¿Olvidaste la contraseña?</a>
+          </div>
+
+          @if (error(); as e) {
+            <div class="aviso rojo" role="alert"><span class="material-symbols-outlined">error</span>{{ e }}</div>
+          }
+
+          <button type="submit" class="boton-ingresar" [disabled]="enviando()">
+            {{ enviando() ? 'Ingresando…' : 'Ingresar' }}
+            @if (!enviando()) { <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span> }
           </button>
-        </div>
-        @if (invalido('password')) { <span class="error">Escribe tu contraseña o tu PIN.</span> }
-      </div>
 
-      <p class="texto-chico texto-2 sin-margen">Tu sesión se renueva sola mientras trabajas.</p>
-      <a routerLink="/recuperar" class="enlace">Olvidé mi contraseña</a>
-
-      @if (error(); as e) {
-        <div class="aviso rojo" role="alert"><span class="material-symbols-outlined">error</span>{{ e }}</div>
+          <p class="pie-tarjeta"><span class="material-symbols-outlined" aria-hidden="true">shield_lock</span>
+            Tras 5 intentos fallidos la cuenta se bloquea 15 minutos. Cada acceso queda registrado.</p>
+        </form>
       }
+    </section>
 
-      <button type="submit" class="boton primario bloque" [disabled]="enviando()">
-        {{ enviando() ? 'Ingresando…' : 'Ingresar' }}
-      </button>
-
-      <div class="aviso">
-        <span class="material-symbols-outlined">shield</span>
-        Tras 5 intentos fallidos la cuenta se bloquea 15 minutos. Cada acceso queda registrado.
-      </div>
-
-      <p class="texto-chico texto-2 centrado">
-        ¿Eres proveedor? No necesitas cuenta: cotiza desde el enlace que te envía la empresa.
-      </p>
-    </form>
-    }
-  </section>
+    <p class="proveedor">¿Eres proveedor? No necesitas cuenta: cotiza desde el enlace que te envía la empresa.</p>
+  </main>
 </div>
