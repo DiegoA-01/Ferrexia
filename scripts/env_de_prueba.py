@@ -38,6 +38,9 @@ def main():
         'WEB_PORT=8088',
         'PUBLIC_URL=http://localhost:8088',
         'IA_PROVEEDOR=ninguno',
+        '# Claves de PRUEBA de Cloudflare Turnstile (siempre pasan); sembrar_demo.py no siembra sin ellas (spec 054)',
+        'TURNSTILE_SITE_KEY=1x00000000000000000000AA',
+        'TURNSTILE_SECRET=1x0000000000000000000000000000000AA',
         '',
     ]), encoding='utf-8')
     print(f'Listo: {DESTINO}')
