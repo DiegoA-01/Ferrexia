@@ -35,6 +35,7 @@ import com.proyecto.supply_core.inventario.entity.Producto;
  * @param combinacion      valor de cada atributo si es variante, o {@code null}
  * @param eliminadoEn      cuándo se eliminó (spec 046) o {@code null} si está vigente
  * @param eliminadoPor     nombre de quien lo eliminó o {@code null}
+ * @param sinSustituto     {@code true} si no tiene sustituto o es importado (spec 058): suma 10 puntos al riesgo
  */
 public record ProductoResponse(Long id, String codigo, String nombre, String descripcion,
         CategoriaResponse categoria, UnidadMedidaResponse unidadMedida, BigDecimal stockMinimo,
@@ -42,7 +43,8 @@ public record ProductoResponse(Long id, String codigo, String nombre, String des
         boolean bajoStockMinimo, Integer plazoEntregaDias, Integer diasSeguridad, BigDecimal costoPromedio,
         Long tarifaImpuestoId, String tarifaImpuesto, Long proveedorReferenciaId, String proveedorReferencia,
         java.time.LocalDate costoReferenciaFecha, boolean sobreStockMaximo, boolean esAgrupador, Long agrupadorId,
-        java.util.Map<String, String> combinacion, java.time.LocalDateTime eliminadoEn, String eliminadoPor) {
+        java.util.Map<String, String> combinacion, java.time.LocalDateTime eliminadoEn, String eliminadoPor,
+        boolean sinSustituto) {
 
     /**
      * Convierte la entidad en DTO (requiere categoría y unidad cargadas).
@@ -65,6 +67,6 @@ public record ProductoResponse(Long id, String codigo, String nombre, String des
                 p.getStockMaximo() != null && stockTotal.compareTo(p.getStockMaximo()) > 0, p.isEsAgrupador(),
                 p.getAgrupador() == null ? null : p.getAgrupador().getId(),
                 com.proyecto.supply_core.inventario.service.VariantesJson.combinacion(p.getCombinacion()), p.getEliminadoEn(),
-                p.getEliminadoPor() == null ? null : p.getEliminadoPor().getNombreCompleto());
+                p.getEliminadoPor() == null ? null : p.getEliminadoPor().getNombreCompleto(), p.isSinSustituto());
     }
 }

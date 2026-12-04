@@ -39,6 +39,8 @@ const PERMISOS: Record<string, { roles?: string[]; modulo?: string }> = {
   '/app/caja': { roles: ['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUDITOR'], modulo: 'CAJA' },
   '/app/tablero': { roles: ['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'AUDITOR'], modulo: 'REPORTES' },
   '/app/reportes/indicadores-compras': { roles: ['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'AUDITOR'], modulo: 'REPORTES' },
+  // spec 058: clasificación de productos (KRALJIC_VER)
+  '/app/compras/clasificacion': { roles: ['ADMIN_SISTEMA', 'ADMINISTRADOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'AUDITOR'], modulo: 'COMPRAS' },
   '/app/precios': { roles: ['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'AUDITOR'], modulo: 'VENTAS' },
   '/app/reportes': { roles: ['AUDITOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'ADMINISTRATIVO'], modulo: 'REPORTES' },
   '/app/informes': { roles: ['ADMIN_SISTEMA', 'ADMIN_COMPRAS'], modulo: 'COMPRAS' },
@@ -58,10 +60,10 @@ describe('Menú lateral por categorías (spec 011)', () => {
     expect(MENU[0].opciones.map(o => o.ruta)).toEqual(['/app/inicio']);
   });
 
-  it('conserva las 37 opciones sin repetir rutas (34 + Categorías de la spec 044 + Anulaciones de la spec 049 + Indicadores de compras de la spec 057)', () => {
+  it('conserva las 38 opciones sin repetir rutas (34 + Categorías de la spec 044 + Anulaciones de la spec 049 + Indicadores de compras de la spec 057 + Clasificación de productos de la spec 058)', () => {
     const rutas = opciones().map(o => o.ruta);
-    expect(rutas.length).toBe(37);
-    expect(new Set(rutas).size).toBe(37);
+    expect(rutas.length).toBe(38);
+    expect(new Set(rutas).size).toBe(38);
     expect([...rutas].sort()).toEqual(Object.keys(PERMISOS).sort());
   });
 

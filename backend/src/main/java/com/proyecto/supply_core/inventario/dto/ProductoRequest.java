@@ -30,6 +30,7 @@ import jakarta.validation.constraints.Size;
  * @param tarifaImpuestoId impuesto de venta de la empresa (spec 026); vacío = IVA 19 % como antes
  * @param proveedorReferenciaId proveedor del costo de referencia (spec 026), opcional
  * @param costoReferenciaFecha  fecha del costo de referencia (spec 026); vacío con costo = hoy
+ * @param sinSustituto    el producto no tiene sustituto o es importado (spec 058); vacío = no
  */
 public record ProductoRequest(
         @Pattern(regexp = "^([A-Za-z0-9._-]{1,50})?$", message = "de 1 a 50 caracteres: letras, números, '.', '-' o '_'")
@@ -68,7 +69,30 @@ public record ProductoRequest(
         @Positive(message = "debe ser un id válido") Long tarifaImpuestoId,
         @Positive(message = "debe ser un id válido") Long proveedorReferenciaId,
         @jakarta.validation.constraints.PastOrPresent(message = "no puede ser una fecha futura")
-        java.time.LocalDate costoReferenciaFecha) {
+        java.time.LocalDate costoReferenciaFecha,
+        Boolean sinSustituto) {
+
+    /**
+     * Alta sin la marca de sin sustituto (spec 058): queda en falso.
+     *
+     * @param codigo                código
+     * @param nombre                nombre
+     * @param descripcion           descripción
+     * @param categoriaId           categoría
+     * @param unidadMedidaId        unidad
+     * @param stockMinimo           mínimo
+     * @param stockMaximo           máximo
+     * @param costoReferencia       costo de referencia
+     * @param tarifaImpuestoId      impuesto de venta
+     * @param proveedorReferenciaId proveedor del costo de referencia
+     * @param costoReferenciaFecha  fecha del costo de referencia
+     */
+    public ProductoRequest(String codigo, String nombre, String descripcion, Long categoriaId, Long unidadMedidaId,
+            BigDecimal stockMinimo, BigDecimal stockMaximo, BigDecimal costoReferencia, Long tarifaImpuestoId,
+            Long proveedorReferenciaId, java.time.LocalDate costoReferenciaFecha) {
+        this(codigo, nombre, descripcion, categoriaId, unidadMedidaId, stockMinimo, stockMaximo, costoReferencia,
+                tarifaImpuestoId, proveedorReferenciaId, costoReferenciaFecha, null);
+    }
 
     /**
      * Alta sin los datos de la spec 026 (como antes).

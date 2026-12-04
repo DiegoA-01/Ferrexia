@@ -343,7 +343,7 @@ class AislamientoEmpresasTest {
             }
         });
         assertEquals(List.of(), diferencias);
-        assertEquals(122, jdbc.queryForObject("SELECT COUNT(*) FROM permiso", Integer.class)); // 107 + 3 (V47) + 2 (V51) + 1 (V52) + 2 (V53) + 1 (V55) + 1 (V56) + 2 (V57) + 1 (V65) + 2 (V70)
+        assertEquals(124, jdbc.queryForObject("SELECT COUNT(*) FROM permiso", Integer.class)); // 107 + 3 (V47) + 2 (V51) + 1 (V52) + 2 (V53) + 1 (V55) + 1 (V56) + 2 (V57) + 1 (V65) + 2 (V70) + 2 (V74)
         assertEquals(13, jdbc.queryForObject("SELECT COUNT(*) FROM rol WHERE es_plantilla AND empresa_id IS NULL", Integer.class));
     }
 
@@ -7739,6 +7739,171 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM recepcion WHERE orden_compra_id = ?", o[0]);
             jdbc.update("DELETE FROM orden_compra_linea WHERE orden_compra_id = ?", o[0]);
             jdbc.update("DELETE FROM orden_compra WHERE id = ?", o[0]);
+        }
+    }
+
+    // ------------------------------------------------------------------ clasificación de productos (spec 058)
+
+    @Autowired private com.proyecto.supply_core.compra.clasificacion.service.ClasificacionJob clasificacionJob;
+
+    /** Inserta una salida de venta de un producto, hace 10 días y a $ 100 la unidad. */
+    private void salidaSembrada(Long empresa, Long producto, Long bodega, Long usuario, String cantidad) {
+        jdbc.update("INSERT INTO movimiento_inventario (empresa_id, producto_id, bodega_origen_id, usuario_id, tipo, "
+                + "cantidad, stock_resultante, costo_unitario, creado_en) VALUES (?, ?, ?, ?, 'SALIDA_VENTA', ?, 0, 100, "
+                + "NOW() - INTERVAL 10 DAY)", empresa, producto, bodega, usuario, new java.math.BigDecimal(cantidad));
+    }
+
+    /**
+     * Spec 058: dos empresas con la misma categoría, productos y orden de gasto muy distinto. Cada una recalcula y ve
+     * solo lo suyo: gasto, proveedores activos, cumplimiento y salidas no se mezclan; los productos de la otra son 404;
+     * los umbrales y la tarea programada tampoco cruzan.
+     */
+    @Test
+    void laClasificacionDeProductosNoSeCruzaEntreEmpresas() throws Exception {
+        Long prodA = productoNuevo(empresaA, categoriaA, "CLF-A");
+        Long prodB = productoNuevo(empresaB, categoriaB, "CLF-B");
+        Long provA = proveedorNuevo(empresaA, "812000001");
+        Long provB1 = proveedorNuevo(empresaB, "812000002");
+        Long provB2 = proveedorNuevo(empresaB, "812000003");
+        jdbc.update("UPDATE proveedor SET estado = 'HABILITADO' WHERE id IN (?, ?, ?)", provA, provB1, provB2);
+        jdbc.update("INSERT INTO proveedor_categoria (proveedor_id, categoria_producto_id) VALUES (?, ?)", provA, categoriaA);
+        jdbc.update("INSERT INTO proveedor_categoria (proveedor_id, categoria_producto_id) VALUES (?, ?)", provB1, categoriaB);
+        jdbc.update("INSERT INTO proveedor_categoria (proveedor_id, categoria_producto_id) VALUES (?, ?)", provB2, categoriaB);
+        Long[] oa = sembrarOrden(empresaA, provA, bodegaA, prodA, "OC-CLF-A");
+        Long[] ob = sembrarOrden(empresaB, provB1, bodegaB, prodB, "OC-CLF-B");
+        jdbc.update("UPDATE orden_compra_linea SET subtotal = 999999 WHERE id = ?", ob[1]);
+        jdbc.update("INSERT INTO evaluacion_proveedor (empresa_id, proveedor_id, orden_compra_id, puntualidad, "
+                + "cumplimiento_cantidad, incidencias) VALUES (?, ?, ?, 100, 100, 100)", empresaA, provA, oa[0]);
+        jdbc.update("INSERT INTO evaluacion_proveedor (empresa_id, proveedor_id, orden_compra_id, puntualidad, "
+                + "cumplimiento_cantidad, incidencias) VALUES (?, ?, ?, 0, 0, 0)", empresaB, provB1, ob[0]);
+        salidaSembrada(empresaA, prodA, bodegaA, usuarioA, "3");
+        salidaSembrada(empresaB, prodB, bodegaB, usuarioB, "500");
+        String compraA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        String compraB = token(empresaB, usuarioB, "ADMIN_COMPRAS");
+        String base = "/api/compras/clasificacion";
+        try {
+            mvc.perform(post(base + "/recalcular").header(HttpHeaders.AUTHORIZATION, compraA)).andExpect(status().isOk());
+            mvc.perform(post(base + "/recalcular").header(HttpHeaders.AUTHORIZATION, compraB)).andExpect(status().isOk());
+
+            // (1) ninguna fila apunta a un producto de otra empresa
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM clasificacion_producto c JOIN producto p "
+                    + "ON p.id = c.producto_id WHERE c.empresa_id <> p.empresa_id", Integer.class));
+
+            // (2) gasto, proveedores activos, cumplimiento y salidas de A no suman nada de B
+            java.util.Map<String, Object> filaA = jdbc.queryForMap("SELECT * FROM clasificacion_producto "
+                    + "WHERE empresa_id = ? AND producto_id = ? AND vigente = 1", empresaA, prodA);
+            java.util.Map<String, Object> filaB = jdbc.queryForMap("SELECT * FROM clasificacion_producto "
+                    + "WHERE empresa_id = ? AND producto_id = ? AND vigente = 1", empresaB, prodB);
+            assertEquals(new java.math.BigDecimal("1000.00"), filaA.get("gasto_12m"));
+            assertEquals(new java.math.BigDecimal("999999.00"), filaB.get("gasto_12m"));
+            int activosA = jdbc.queryForObject("SELECT COUNT(DISTINCT p.id) FROM proveedor_categoria pc "
+                    + "JOIN proveedor p ON p.id = pc.proveedor_id WHERE p.empresa_id = ? AND pc.categoria_producto_id = ? "
+                    + "AND p.estado = 'HABILITADO' AND p.eliminado_en IS NULL", Integer.class, empresaA, categoriaA);
+            int activosPorNombre = jdbc.queryForObject("SELECT COUNT(DISTINCT p.id) FROM proveedor_categoria pc "
+                    + "JOIN categoria_producto c ON c.id = pc.categoria_producto_id JOIN proveedor p ON p.id = pc.proveedor_id "
+                    + "WHERE c.nombre = 'Eléctricos' AND p.estado = 'HABILITADO' AND p.eliminado_en IS NULL", Integer.class);
+            assertEquals(activosA, filaA.get("proveedores_activos"));
+            assertEquals(2, filaB.get("proveedores_activos"));
+            assertTrue(activosPorNombre > activosA, "la prueba necesita proveedores de B en la misma categoría");
+            assertEquals(new java.math.BigDecimal("100.00"), filaA.get("cumplimiento"));
+            assertEquals(new java.math.BigDecimal("0.00"), filaB.get("cumplimiento"));
+            assertEquals(new java.math.BigDecimal("300.00"), filaA.get("valor_salidas_12m"));
+            assertEquals(new java.math.BigDecimal("50000.00"), filaB.get("valor_salidas_12m"));
+
+            // (3) A no ve ni corrige ni quita la corrección de un producto de B
+            mvc.perform(get(base + "/productos/" + prodB).header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isNotFound());
+            mvc.perform(put(base + "/productos/" + prodB + "/correccion").header(HttpHeaders.AUTHORIZATION, compraA)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"cuadrante\":\"ESTRATEGICO\",\"justificacion\":\"Intento de cruzar empresas\"}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(delete(base + "/productos/" + prodB + "/correccion").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isNotFound());
+            assertNull(jdbc.queryForObject("SELECT cuadrante_manual FROM clasificacion_producto WHERE empresa_id = ? "
+                    + "AND producto_id = ? AND vigente = 1", String.class, empresaB, prodB));
+            // y lo suyo sí se corrige y se quita
+            mvc.perform(put(base + "/productos/" + prodA + "/correccion").header(HttpHeaders.AUTHORIZATION, compraA)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"cuadrante\":\"ESTRATEGICO\",\"justificacion\":\"Es lo que más rota en la obra\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.cuadrante").value("ESTRATEGICO"));
+            mvc.perform(post(base + "/recalcular").header(HttpHeaders.AUTHORIZATION, compraA)).andExpect(status().isOk());
+            mvc.perform(get(base + "/productos/" + prodA).header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.fila.cuadranteManual").value("ESTRATEGICO"))
+                    .andExpect(jsonPath("$.justificacionManual").value("Es lo que más rota en la obra"));
+            mvc.perform(delete(base + "/productos/" + prodA + "/correccion").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk());
+            mvc.perform(delete(base + "/productos/" + prodA + "/correccion").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("SIN_CORRECCION"));
+
+            // (4) las etiquetas de ids de B salen vacías para A
+            mvc.perform(get(base + "/etiquetas?productoIds=" + prodB).header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            mvc.perform(get(base + "/etiquetas?productoIds=" + prodB + "," + prodA)
+                    .header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].productoId").value(prodA));
+
+            // (5) la matriz, la lista y los proveedores en riesgo de A no muestran nada de B
+            int unidadesA = jdbc.queryForObject("SELECT COUNT(*) FROM clasificacion_producto WHERE empresa_id = ? "
+                    + "AND vigente = 1 AND tipo_unidad <> 'VARIANTE'", Integer.class, empresaA);
+            mvc.perform(get(base + "/matriz").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.unidades").value(unidadesA));
+            mvc.perform(get(base + "/productos?q=CLF-B").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(0));
+            mvc.perform(get(base + "/productos?q=CLF-A").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1));
+            mvc.perform(get(base + "/productos?q=CLF-A").header(HttpHeaders.AUTHORIZATION, compraB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(0));
+            mvc.perform(get(base + "/proveedores-riesgo").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.proveedorId==" + provB1 + ")]").isEmpty())
+                    .andExpect(jsonPath("$[?(@.proveedorId==" + proveedorB + ")]").isEmpty())
+                    .andExpect(jsonPath("$[?(@.proveedorId==" + provA + ")]").isNotEmpty());
+            mvc.perform(get(base + "/proveedores-riesgo").header(HttpHeaders.AUTHORIZATION, compraB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.proveedorId==" + provA + ")]").isEmpty());
+
+            // (6) los umbrales de A no cambian los de B
+            mvc.perform(put(base + "/umbrales").header(HttpHeaders.AUTHORIZATION, compraA)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"impacto\":90,\"riesgo\":40,\"xyzX\":0.4,\"xyzZ\":1.5,\"minEstrategico\":3,"
+                            + "\"minApalancado\":4,\"minCuelloBotella\":3,\"minRutinario\":2}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.impacto").value(90.0));
+            mvc.perform(get(base + "/umbrales").header(HttpHeaders.AUTHORIZATION, compraB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.impacto").value(80.0))
+                    .andExpect(jsonPath("$.riesgo").value(50.0)).andExpect(jsonPath("$.minApalancado").value(3));
+            mvc.perform(put(base + "/umbrales").header(HttpHeaders.AUTHORIZATION, compraA)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"impacto\":80,\"riesgo\":50,\"xyzX\":1,\"xyzZ\":0.5,\"minEstrategico\":2,"
+                            + "\"minApalancado\":3,\"minCuelloBotella\":2,\"minRutinario\":1}"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("UMBRAL_INVALIDO"));
+
+            // (7) la tarea programada recalcula las dos empresas, cada una con sus filas, una sola vigente por producto
+            clasificacionJob.recalcular();
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM clasificacion_producto c JOIN producto p "
+                    + "ON p.id = c.producto_id WHERE c.empresa_id <> p.empresa_id", Integer.class));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM clasificacion_producto WHERE empresa_id = ? "
+                    + "AND producto_id = ? AND vigente = 1", Integer.class, empresaA, prodA));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM clasificacion_producto WHERE empresa_id = ? "
+                    + "AND producto_id = ? AND vigente = 1", Integer.class, empresaB, prodB));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM clasificacion_producto WHERE empresa_id = ? "
+                    + "AND producto_id = ?", Integer.class, empresaA, prodB));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT empresa_id, producto_id "
+                    + "FROM clasificacion_producto WHERE vigente = 1 GROUP BY empresa_id, producto_id HAVING COUNT(*) > 1) x",
+                    Integer.class));
+        } finally {
+            jdbc.update("DELETE FROM clasificacion_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM auditoria WHERE accion LIKE 'CLASIFICACION_%' AND empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM notificacion WHERE evento = 'FUENTE_UNICA' AND empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM evaluacion_proveedor WHERE orden_compra_id IN (?, ?)", oa[0], ob[0]);
+            jdbc.update("DELETE FROM movimiento_inventario WHERE producto_id IN (?, ?)", prodA, prodB);
+            jdbc.update("DELETE FROM proveedor_categoria WHERE proveedor_id IN (?, ?, ?)", provA, provB1, provB2);
+            borrarOrdenSembrada(oa[0]);
+            borrarOrdenSembrada(ob[0]);
+            jdbc.update("DELETE FROM producto WHERE id IN (?, ?)", prodA, prodB);
+            jdbc.update("DELETE FROM proveedor WHERE id IN (?, ?, ?)", provA, provB1, provB2);
+            jdbc.update("UPDATE empresa SET kraljic_umbral_impacto = 80, kraljic_umbral_riesgo = 50, xyz_umbral_x = 0.5, "
+                    + "xyz_umbral_z = 1, min_prov_estrategico = 2, min_prov_apalancado = 3, min_prov_cuello_botella = 2, "
+                    + "min_prov_rutinario = 1 WHERE id IN (?, ?)", empresaA, empresaB);
         }
     }
 }

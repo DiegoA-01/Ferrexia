@@ -40,7 +40,7 @@ describe('Producto completo', () => {
     abrirNuevo(c);
     expect(c['impuestos']().map((t: { id: number }) => t.id)).toEqual([5]);
     c['nuevo'].setValue({ codigo: 'BRK-30', nombre: 'Breaker 30 A', categoriaId: 3, unidadMedidaId: 1, stockMinimo: 2,
-      stockMaximo: 10, costoReferencia: 25000, tarifaImpuestoId: 5, proveedorReferenciaId: 7, costoReferenciaFecha: '2026-11-20' });
+      stockMaximo: 10, costoReferencia: 25000, tarifaImpuestoId: 5, proveedorReferenciaId: 7, costoReferenciaFecha: '2026-11-20', sinSustituto: false });
     c['crearProducto']();
     const r = backend.expectOne(x => x.url === '/api/productos' && x.method === 'POST');
     expect(r.request.body.tarifaImpuestoId).toBe(5);

@@ -64,6 +64,8 @@ export const ROLES_CAJA = conPermiso(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUD
 export const ROLES_ANULACIONES = conPermiso(['ADMIN_SISTEMA', 'AUDITOR'], 'REPORTE_VENTAS_DUENO');
 /** Roles que ven el tablero del dueño (mismos que {@code GET /api/reportes/tablero}). */
 export const ROLES_TABLERO = conPermiso(['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'AUDITOR'], 'TABLERO_VER');
+/** Roles que ven la clasificación de productos (mismos que {@code GET /api/compras/clasificacion}, spec 058). */
+export const ROLES_CLASIFICACION = conPermiso(['ADMIN_SISTEMA', 'ADMINISTRADOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'AUDITOR'], 'KRALJIC_VER');
 /** Roles que ven los indicadores de compras (mismos que {@code GET /api/reportes/indicadores-compras}, spec 057). */
 export const ROLES_INDICADORES_COMPRAS = conPermiso(['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'AUDITOR'], 'INDICADOR_COMPRAS_VER');
 /** Roles que leen los reportes de gasto. */
@@ -148,6 +150,7 @@ export const MENU: SeccionMenu[] = [
       { texto: 'Traslados entre empresas', icono: 'local_shipping', ruta: '/app/inventario/traslados-grupo', roles: ROLES_TRASLADOS_GRUPO, modulo: 'INVENTARIO' },
       { texto: 'Despachos', icono: 'outbox', ruta: '/app/despachos', roles: ROLES_DESPACHOS, modulo: 'DESPACHOS' },
       { texto: 'Plan de reabastecimiento', icono: 'event_repeat', ruta: '/app/inventario/reabastecimiento', roles: ROLES_REABASTECIMIENTO, modulo: 'COMPRAS' },
+      { texto: 'Clasificación de productos', icono: 'grid_view', ruta: '/app/compras/clasificacion', roles: ROLES_CLASIFICACION, modulo: 'COMPRAS' },
     ],
   },
   {

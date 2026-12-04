@@ -295,6 +295,7 @@ public class ProductoService {
         if (req.proveedorReferenciaId() != null) {
             p.setProveedorReferencia(proveedor(req.proveedorReferenciaId()));
         }
+        p.setSinSustituto(Boolean.TRUE.equals(req.sinSustituto()));
         // spec 026: el costo de referencia lleva su fecha; si no se escribe, es la de hoy
         p.setCostoReferenciaFecha(req.costoReferenciaFecha() != null ? req.costoReferenciaFecha()
                 : req.costoReferencia() != null ? java.time.LocalDate.now() : null);
@@ -361,6 +362,10 @@ public class ProductoService {
         }
         if (req.costoReferenciaFecha() != null) {
             p.setCostoReferenciaFecha(req.costoReferenciaFecha());
+        }
+        // spec 058: la marca de sin sustituto (suma 10 puntos al riesgo); lo que no se envía no cambia
+        if (req.sinSustituto() != null) {
+            p.setSinSustituto(req.sinSustituto());
         }
         if (general != null) {
             // spec 028: el nombre de la variante lo arma el sistema con el del producto general y sus valores
@@ -844,7 +849,8 @@ public class ProductoService {
      */
     private static String describir(Producto p) {
         return "codigo=" + p.getCodigo() + ", nombre=" + p.getNombre() + ", categoria=" + p.getCategoria().getId()
-                + ", unidad=" + p.getUnidadMedida().getCodigo() + ", minimo=" + p.getStockMinimo().toPlainString();
+                + ", unidad=" + p.getUnidadMedida().getCodigo() + ", minimo=" + p.getStockMinimo().toPlainString()
+                + ", sinSustituto=" + p.isSinSustituto();
     }
 
     /**

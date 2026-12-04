@@ -203,6 +203,10 @@ public final class Permisos {
     public static final String INDICADOR_COMPRAS_VER = "INDICADOR_COMPRAS_VER";
     /** Cambiar las metas de los indicadores de compras (spec 057). */
     public static final String META_COMPRAS_GESTIONAR = "META_COMPRAS_GESTIONAR";
+    /** Ver la clasificación de productos (Kraljic y ABC-XYZ) y los proveedores en riesgo (spec 058). */
+    public static final String KRALJIC_VER = "KRALJIC_VER";
+    /** Recalcular y corregir la clasificación y cambiar sus umbrales (spec 058). */
+    public static final String KRALJIC_GESTIONAR = "KRALJIC_GESTIONAR";
     // ----------------------------------------------------------------- configuracion
     /** Administrar bodegas. */
     public static final String BODEGA_GESTIONAR = "BODEGA_GESTIONAR";

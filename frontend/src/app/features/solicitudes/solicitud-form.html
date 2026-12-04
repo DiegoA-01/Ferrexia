@@ -91,7 +91,7 @@
             <tbody>
               @for (l of lineas(); track l.producto.id; let i = $index) {
                 <tr>
-                  <td><strong>{{ l.producto.nombre }}</strong><span class="sub">{{ l.producto.codigo }}</span></td>
+                  <td><strong>{{ l.producto.nombre }}</strong><span class="sub">{{ l.producto.codigo }}</span><sc-etiqueta-cuadrante [productoId]="l.producto.id" /></td>
                   <td class="num">
                     @if (editable()) {
                       <span class="cantidad"><input scCifra [decimales]="l.presentacionId != null ? 0 : 4" min="0.0001" class="entrada num" [attr.aria-label]="(l.presentacionId != null ? 'Cantidad de presentaciones de ' : 'Cantidad de ') + l.producto.nombre"

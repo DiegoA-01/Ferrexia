@@ -324,3 +324,52 @@ export interface EntregaAtrasada { ordenId: number; consecutivo: string; proveed
 export interface FacturaPorPagar { numero: string; orden: string; proveedor: string; fechaFactura: string; plazoDias: number; vence: string; total: number; saldo: number; vencida: boolean; }
 export interface SemanaPagos { inicio: string; total: number; facturas: FacturaPorPagar[]; }
 export interface CalendarioPagos { totalPendiente: number; totalVencido: number; semanas: SemanaPagos[]; }
+
+// ------------------------------------------------------------ clasificación de productos (spec 058, V74)
+/** Cuadrante de la matriz de Kraljic. */
+export type Cuadrante = 'ESTRATEGICO' | 'APALANCADO' | 'CUELLO_BOTELLA' | 'RUTINARIO';
+/** Si la fila es un producto suelto, un agrupador o una variante. */
+export type TipoUnidad = 'SIMPLE' | 'AGRUPADOR' | 'VARIANTE';
+/** Una unidad clasificada (todo lo calcula el backend). */
+export interface ClasificacionFila {
+  productoId: number; codigo: string; nombre: string; tipoUnidad: TipoUnidad;
+  cuadranteCalculado: Cuadrante; cuadranteManual?: Cuadrante | null; cuadrante: Cuadrante; provisional: boolean;
+  gasto12m: number; participacionGasto: number; compras12m: number; proveedoresActivos: number; plazoDias: number;
+  cumplimiento?: number | null; puntajeRiesgo: number; claseAbc?: string | null; claseXyz?: string | null;
+  valorSalidas12m?: number | null; coefVariacion?: number | null; fuenteUnica: boolean; bajoMeta: boolean; calculadoEn: string;
+}
+export interface FactorRiesgo { codigo: string; nombre: string; dato: string; puntos: number; }
+export interface VersionClasificacion {
+  calculadoEn: string; cuadranteCalculado: Cuadrante; cuadranteManual?: Cuadrante | null; cuadrante: Cuadrante;
+  claseAbc?: string | null; claseXyz?: string | null; puntajeRiesgo: number; vigente: boolean; usuarioId?: number | null;
+}
+export interface ProveedorCategoria { proveedorId: number; razonSocial: string; }
+/** Detalle de una unidad: factores del riesgo, historial y proveedores activos de su categoría. */
+export interface ClasificacionDetalle {
+  fila: ClasificacionFila; agrupadorId?: number | null; sinSustituto: boolean; justificacionManual?: string | null;
+  manualEn?: string | null; manualUsuarioId?: number | null; objetivo: string; estrategia: string; accion: string;
+  factores: FactorRiesgo[]; historia: VersionClasificacion[]; proveedores: ProveedorCategoria[];
+}
+export interface CuadranteResumen {
+  cuadrante: Cuadrante; nombre: string; objetivo: string; estrategia: string; accion: string; productos: number;
+  gasto: number; fuentesUnicas: number; bajoMeta: number; minimoProveedores: number;
+}
+export interface MatrizClasificacion {
+  calculadoEn?: string | null; unidades: number; provisionales: number; faltanCompras: boolean; cuadrantes: CuadranteResumen[];
+}
+export interface EtiquetaCuadrante {
+  productoId: number; cuadrante: Cuadrante; nombre: string; manual: boolean; provisional: boolean; fuenteUnica: boolean;
+  claseAbc?: string | null; claseXyz?: string | null;
+}
+export interface RecalculoClasificacion {
+  unidades: number; porCuadrante: Record<string, number>; fuentesUnicas: number; nuevasFuentes: number; duracionMs: number;
+}
+export interface UmbralesClasificacion {
+  impacto: number; riesgo: number; xyzX: number; xyzZ: number;
+  minEstrategico: number; minApalancado: number; minCuelloBotella: number; minRutinario: number; nota?: string | null;
+}
+export type UmbralesNuevos = Omit<UmbralesClasificacion, 'nota'>;
+export interface ProveedorRiesgo {
+  proveedorId: number; razonSocial: string; ordenes: number; promedioEvaluacion?: number | null;
+  probabilidad: number; impacto: number; riesgo: number; nivel: string;
+}

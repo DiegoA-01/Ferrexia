@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Lee de las migraciones V43, V44, V47, V48, V51, V52, V53, V55, V56, V57, V59, V61, V64, V65 y V70 qué permisos recibe cada plantilla del sistema (spec 022). Lo usan las pruebas que no
+ * Lee de las migraciones V43, V44, V47, V48, V51, V52, V53, V55, V56, V57, V59, V61, V64, V65, V70 y V74 qué permisos recibe cada plantilla del sistema (spec 022). Lo usan las pruebas que no
  * tienen base de datos ({@code @WebMvcTest} y las de servicios con Mockito) para que el acceso sea el mismo que en
  * producción.
  */
@@ -25,7 +25,8 @@ public final class PermisosDeMigraciones {
         "/db/migration/V59__pedido_interno_gestionar_dueno.sql",
         "/db/migration/V61__solicitudes_compras_dueno.sql",
         "/db/migration/V64__dueno_todos_los_permisos.sql",
-        "/db/migration/V65__turno_operar_ajeno.sql", "/db/migration/V70__indicadores_compras.sql" };
+        "/db/migration/V65__turno_operar_ajeno.sql", "/db/migration/V70__indicadores_compras.sql",
+        "/db/migration/V74__clasificacion_productos.sql" };
     private static final Pattern PAR = Pattern.compile("\\('([A-Z_]+)', '([A-Z_]+)'\\)");
     private static final Pattern CODIGO_PERMISO = Pattern.compile("\\('([A-Z_]+)', '");
     private static Map<String, Set<String>> porRol;

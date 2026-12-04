@@ -5329,6 +5329,7 @@ export interface components {
             proveedorReferenciaId?: number;
             /** Format: date */
             costoReferenciaFecha?: string;
+            sinSustituto?: boolean;
             rangoStockValido?: boolean;
         };
         ProductoResponse: {
@@ -5368,6 +5369,7 @@ export interface components {
             /** Format: date-time */
             eliminadoEn?: string;
             eliminadoPor?: string;
+            sinSustituto?: boolean;
         };
         AtributoVariante: {
             nombre: string;
@@ -6466,6 +6468,7 @@ export interface components {
             proveedorReferenciaId?: number;
             /** Format: date */
             costoReferenciaFecha?: string;
+            sinSustituto?: boolean;
             rangoStockValido?: boolean;
         };
         ProductoConVariantesRequest: {

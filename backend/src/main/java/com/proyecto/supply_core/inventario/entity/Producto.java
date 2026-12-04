@@ -124,6 +124,10 @@ public class Producto {
     @Column(name = "es_servicio", nullable = false)
     private boolean esServicio;
 
+    /** {@code true} si no tiene sustituto o es importado: suma 10 puntos al riesgo de suministro (spec 058, V74). */
+    @Column(name = "sin_sustituto", nullable = false)
+    private boolean sinSustituto;
+
     /** {@code true} si solo agrupa variantes: no tiene stock, no se vende ni se compra (spec 028, V50). */
     @Column(name = "es_agrupador", nullable = false)
     private boolean esAgrupador;

@@ -80,7 +80,7 @@
             <tbody>
               @for (l of s.lineas; track l.id) {
                 <tr>
-                  <td><strong>{{ l.productoNombre }}</strong><span class="sub">{{ l.productoCodigo }}</span></td>
+                  <td><strong>{{ l.productoNombre }}</strong><span class="sub">{{ l.productoCodigo }}</span><sc-etiqueta-cuadrante [productoId]="l.productoId" /></td>
                   <td class="num">{{ l.cantidad | cantidadLinea: l.unidadCodigo : l.presentacionNombre : l.cantidadPresentaciones }}</td>
                   <td class="num">{{ l.costoReferencia | pesos }}</td>
                 </tr>

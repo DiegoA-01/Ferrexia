@@ -13,6 +13,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
+import { ProveedoresRiesgo } from './proveedores-riesgo';
 
 /**
  * Proveedores de la empresa. Spec 031: ya no tienen cuenta; compras los crea (basta el nombre) y les envía un enlace
@@ -22,7 +23,7 @@ import { conPermiso } from '../../core/sesion/acceso';
  */
 @Component({
   selector: 'sc-proveedores',
-  imports: [FormsModule, RouterLink, VentanaVidrio, Estado, FechaPipe, NumeroPipe, PuntajePipe],
+  imports: [FormsModule, RouterLink, VentanaVidrio, Estado, FechaPipe, NumeroPipe, PuntajePipe, ProveedoresRiesgo],
   templateUrl: './proveedores.html',
   styleUrl: './proveedores.scss',
 })

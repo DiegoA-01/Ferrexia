@@ -53,6 +53,26 @@ class ExportacionControllerTest extends WebTestBase {
     }
 
     @Test
+    void laClasificacionDeProductosSePideConKraljicVerYPasaLosFiltros() throws Exception {
+        when(exportacionService.clasificacion(eq("xlsx"), any(), eq(DestinoExportacion.DESCARGA)))
+                .thenReturn(new ArchivoExportado("clasificacion-productos-20261204-1000.xlsx", FormatoExportacion.XLSX,
+                        BYTES, 3));
+
+        mvc.perform(get("/api/exportaciones/compras/clasificacion?formato=xlsx&cuadrante=ESTRATEGICO&abc=A&fuenteUnica=true")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR")))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(BYTES));
+        verify(exportacionService).clasificacion(eq("xlsx"),
+                eq(new com.proyecto.supply_core.compra.clasificacion.service.ClasificacionService.Filtro(
+                        com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante.ESTRATEGICO, "A", null, true,
+                        null)),
+                eq(DestinoExportacion.DESCARGA));
+        mvc.perform(get("/api/exportaciones/compras/clasificacion?formato=xlsx")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("SOLICITANTE")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void elProveedorNoExportaNadaYSinTokenEs401() throws Exception {
         mvc.perform(get("/api/exportaciones/inventario/stock?formato=xlsx")
                         .header(HttpHeaders.AUTHORIZATION, bearerProveedor(40L)))

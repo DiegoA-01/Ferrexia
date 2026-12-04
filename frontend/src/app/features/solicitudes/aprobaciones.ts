@@ -9,6 +9,7 @@ import { CantidadLineaPipe, FechaPipe, NumeroPipe, PesosPipe, horasDesde } from 
 import { ComprasService } from '../../core/servicios/compras.service';
 import { Avisos, descargar } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { EtiquetaCuadranteComponente, EtiquetasCuadrante } from '../../core/ui/etiqueta-cuadrante';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
 
@@ -20,13 +21,14 @@ type Pestana = 'pendientes' | 'APROBADA' | 'todas';
  */
 @Component({
   selector: 'sc-aprobaciones',
-  imports: [FormsModule, RouterLink, Estado, PesosPipe, NumeroPipe, FechaPipe, CantidadLineaPipe, VentanaVidrio],
+  imports: [FormsModule, RouterLink, Estado, PesosPipe, NumeroPipe, FechaPipe, CantidadLineaPipe, VentanaVidrio, EtiquetaCuadranteComponente],
   templateUrl: './aprobaciones.html',
   styleUrl: './aprobaciones.scss',
 })
 export class Aprobaciones implements OnInit {
   private readonly compras = inject(ComprasService);
   private readonly avisos = inject(Avisos);
+  private readonly etiquetas = inject(EtiquetasCuadrante);
   protected readonly sesion = inject(SesionService);
 
   /** Texto de búsqueda que llega desde el buscador del encabezado. */
@@ -141,6 +143,7 @@ export class Aprobaciones implements OnInit {
     this.compras.obtener(s.id!).subscribe({
       next: sol => {
         this.seleccionada.set(sol);
+        this.etiquetas.cargar((sol.lineas ?? []).map(l => l.productoId));
         this.cargarPresupuesto(sol);
         if (this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA', 'AUDITOR'], 'USUARIO_VER'))) {
           this.compras.usuario(sol.usuarioSolicitanteId!).pipe(catchError(() => of(null)))

@@ -400,6 +400,42 @@ class ExportacionServiceTest {
                 null, null, DestinoExportacion.DESCARGA));
     }
 
+    @Test
+    void laClasificacionDeProductosSaleEnExcelYPdfConLosMismosDatosDeLaLista() throws Exception {
+        var clasificacion = mock(com.proyecto.supply_core.compra.clasificacion.service.ClasificacionService.class);
+        service.setClasificacionService(clasificacion);
+        var filtro = new com.proyecto.supply_core.compra.clasificacion.service.ClasificacionService.Filtro(
+                com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante.ESTRATEGICO, null, null, false, null);
+        var fila = new com.proyecto.supply_core.compra.clasificacion.dto.ClasificacionFila(7L, "TUB-1", "Tubo cobre",
+                com.proyecto.supply_core.compra.clasificacion.enums.TipoUnidad.SIMPLE, null,
+                com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante.ESTRATEGICO,
+                com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante.ESTRATEGICO, false,
+                new BigDecimal("1500000.00"), new BigDecimal("80.0000"), 6, 1, 20, null, new BigDecimal("80.00"), "A",
+                "Z", new BigDecimal("900000.00"), new BigDecimal("7.1414"), true, true, LocalDateTime.of(2026, 12, 1, 2, 30));
+        when(clasificacion.lista(eq(filtro), any(Pageable.class)))
+                .thenReturn(new PageResponse<>(List.of(fila), 0, 10000, 1, 1));
+
+        ArchivoExportado xlsx = service.clasificacion("xlsx", filtro, DestinoExportacion.DESCARGA);
+
+        assertEquals(1, xlsx.filas());
+        assertTrue(xlsx.nombre().startsWith("clasificacion-productos-") && xlsx.nombre().endsWith(".xlsx"));
+        try (XSSFWorkbook libro = new XSSFWorkbook(new ByteArrayInputStream(xlsx.contenido()))) {
+            Sheet hoja = libro.getSheetAt(0);
+            assertEquals("Código", hoja.getRow(4).getCell(0).getStringCellValue());
+            assertEquals("TUB-1", hoja.getRow(5).getCell(0).getStringCellValue());
+            assertEquals("Estratégico", hoja.getRow(5).getCell(3).getStringCellValue());
+            assertEquals("Sí", hoja.getRow(5).getCell(4).getStringCellValue());
+        }
+        ArchivoExportado pdf = service.clasificacion("pdf", filtro, DestinoExportacion.DESCARGA);
+        try (PDDocument doc = Loader.loadPDF(pdf.contenido())) {
+            assertTrue(new PDFTextStripper().getText(doc).contains("Clasificación de productos"));
+        }
+        verify(auditoria, times(2)).exito(eq(AccionAuditoria.EXPORTAR_ARCHIVO), eq(EntidadAuditada.EXPORTACION),
+                isNull(), contains("CLASIFICACION_PRODUCTOS"));
+        assertThrows(FormatoNoSoportadoException.class,
+                () -> service.clasificacion("csv", filtro, DestinoExportacion.DESCARGA));
+    }
+
     private static UsuarioResponse usuario(Long id, String nombre) {
         return new UsuarioResponse(id, nombre, "u" + id + "@ferreteria.com", true, Set.of("COMPRADOR"), null, null,
                 null, null, false, com.proyecto.supply_core.usuario.enums.TipoCredencial.CLAVE);

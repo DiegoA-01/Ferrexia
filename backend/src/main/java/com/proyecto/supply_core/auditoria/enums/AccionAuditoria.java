@@ -304,5 +304,13 @@ public enum AccionAuditoria {
     /** Se recibió un traslado enviado por otra empresa del grupo (spec 035). */
     TRASLADO_GRUPO_RECIBIR,
     /** Se anuló un traslado en tránsito a otra empresa del grupo (spec 035). */
-    TRASLADO_GRUPO_ANULAR
+    TRASLADO_GRUPO_ANULAR,
+    /** Recálculo manual de la clasificación de productos (spec 058). */
+    CLASIFICACION_RECALCULAR,
+    /** Corrección manual del cuadrante de un producto (spec 058). */
+    CLASIFICACION_CORREGIR,
+    /** Se quitó la corrección manual de un producto (spec 058). */
+    CLASIFICACION_QUITAR_CORRECCION,
+    /** Cambio de los umbrales de la clasificación de la empresa (spec 058). */
+    CLASIFICACION_UMBRALES
 }

@@ -1,0 +1,146 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div><h1>Clasificación de productos</h1>
+      <p>Cada producto según cuánto pesa en el gasto y qué tan difícil es conseguirlo (matriz de Kraljic), más su clase ABC-XYZ.
+        Toque un cuadrante para filtrar la lista.</p></div>
+    <div class="acciones">
+      <button type="button" class="boton" (click)="exportar()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Exportar a Excel</button>
+      @if (puedeGestionar()) {
+        <button type="button" class="boton" (click)="abrirUmbrales()">Umbrales</button>
+        <button type="button" class="boton primario" (click)="recalcular()" [disabled]="ocupado()">Recalcular ahora</button>
+      }
+    </div>
+  </div>
+
+  @if (matriz(); as m) {
+    @if (m.faltanCompras) {
+      <div class="aviso ambar"><span class="material-symbols-outlined">info</span>
+        <div><strong>Aún hay pocas compras.</strong>Los productos con menos de 3 compras quedan como rutinarios (provisional).</div></div>
+    }
+    <div class="matriz" role="group" aria-label="Matriz de Kraljic">
+      @for (r of resumenes(); track r.cuadrante) {
+        <button type="button" class="tarjeta cuadrante" [class]="color[r.cuadrante]" [class.activo]="cuadrante() === r.cuadrante"
+          [attr.aria-pressed]="cuadrante() === r.cuadrante" (click)="elegirCuadrante(r.cuadrante)">
+          <h2>{{ r.nombre }}</h2>
+          <span class="cifra">{{ r.productos | numero }}</span>
+          <p class="sub">{{ r.objetivo }}</p>
+          <p class="sub"><strong>Qué hacer:</strong> {{ r.accion }}</p>
+          <p class="sub">Gasto 12 meses: {{ r.gasto | pesos }}
+            @if (r.fuentesUnicas) { · {{ r.fuentesUnicas }} de fuente única }
+            @if (r.bajoMeta) { · {{ r.bajoMeta }} con pocos proveedores }</p>
+        </button>
+      }
+    </div>
+    <div class="ejes"><span>Menos impacto en el gasto</span><span>Más impacto en el gasto</span></div>
+    <p class="sub">Arriba, más riesgo de suministro; abajo, menos. {{ m.unidades | numero }} productos.
+      @if (m.calculadoEn) { Calculado el {{ m.calculadoEn }}. } @else { Aún no se ha calculado. }</p>
+  }
+
+  <section class="tarjeta sin-relleno">
+    <div class="filtros">
+      <div class="campo"><label for="cl-q">Buscar</label>
+        <input id="cl-q" class="entrada" [ngModel]="q()" (ngModelChange)="q.set($event)" (keyup.enter)="consultar(0)" placeholder="Código o nombre"></div>
+      <div class="campo"><label for="cl-abc">Clase ABC</label>
+        <select id="cl-abc" class="entrada" [ngModel]="abc()" (ngModelChange)="abc.set($event); consultar(0)">
+          <option [ngValue]="null">Todas</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></div>
+      <div class="campo"><label for="cl-xyz">Clase XYZ</label>
+        <select id="cl-xyz" class="entrada" [ngModel]="xyz()" (ngModelChange)="xyz.set($event); consultar(0)">
+          <option [ngValue]="null">Todas</option><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option></select></div>
+      <label class="check"><input type="checkbox" [ngModel]="fuenteUnica()" (ngModelChange)="fuenteUnica.set($event); consultar(0)"> Solo fuente única</label>
+      <button type="button" class="boton" (click)="consultar(0)">Buscar</button>
+      <button type="button" class="boton" (click)="limpiar()">Limpiar</button>
+    </div>
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Producto</th><th>Cuadrante</th><th>ABC-XYZ</th><th class="num">Gasto 12 m</th><th class="num">% del gasto</th>
+          <th class="num">Proveedores</th><th class="num">Riesgo</th></tr></thead>
+        <tbody>
+          @for (f of filas(); track f.productoId) {
+            <tr class="fila-clic" tabindex="0" (click)="abrir(f)" (keyup.enter)="abrir(f)">
+              <td><strong>{{ f.nombre }}</strong><span class="sub">{{ f.codigo }} · {{ textoTipo[f.tipoUnidad] }}</span></td>
+              <td><span class="chip" [class]="color[f.cuadrante]">{{ f.cuadrante }}</span>
+                @if (f.cuadranteManual) { <span class="chip">a mano</span> }
+                @if (f.provisional) { <span class="chip ambar">provisional</span> }
+                @if (f.fuenteUnica) { <span class="chip ambar">fuente única</span> }</td>
+              <td>{{ f.claseAbc ?? '—' }}{{ f.claseXyz ?? '' }}</td>
+              <td class="num">{{ f.gasto12m | pesos }}</td>
+              <td class="num">{{ f.participacionGasto | numero }} %</td>
+              <td class="num">{{ f.proveedoresActivos }}</td>
+              <td class="num">{{ f.puntajeRiesgo | numero }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="vacio">{{ cargando() ? 'Cargando…' : 'No hay productos con estos filtros.' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pie-pagina">
+      <span class="sub">{{ total() | numero }} resultado(s) · página {{ pagina() + 1 }} de {{ paginas() || 1 }}</span>
+      <button type="button" class="boton chico" (click)="consultar(pagina() - 1)" [disabled]="pagina() === 0">Anterior</button>
+      <button type="button" class="boton chico" (click)="consultar(pagina() + 1)" [disabled]="pagina() + 1 >= paginas()">Siguiente</button>
+    </div>
+  </section>
+
+  @if (detalle(); as d) {
+    <sc-ventana-vidrio [abierta]="true" [titulo]="d.fila.nombre" idTitulo="t-clasificacion" [bloquearEscape]="ocupado()" (cerrar)="detalle.set(null)">
+      <p class="sub">{{ d.fila.codigo }} · {{ textoTipo[d.fila.tipoUnidad] }}</p>
+      <p><span class="chip" [class]="color[d.fila.cuadrante]">{{ d.fila.cuadrante }}</span>
+        @if (d.fila.cuadranteManual) { <span class="chip">corregido a mano</span> }
+        @if (d.fila.provisional) { <span class="chip ambar">provisional</span> }</p>
+      <p><strong>Objetivo:</strong> {{ d.objetivo }}</p>
+      <p><strong>Estrategia:</strong> {{ d.estrategia }}</p>
+      <p><strong>Qué hacer:</strong> {{ d.accion }}</p>
+      @if (d.justificacionManual) { <p class="sub">Justificación de la corrección: {{ d.justificacionManual }}</p> }
+
+      <h3>Riesgo de suministro: {{ d.fila.puntajeRiesgo | numero }} de 100</h3>
+      <div class="tabla-contenedor"><table class="tabla">
+        <thead><tr><th>Factor</th><th>Dato</th><th class="num">Puntos</th></tr></thead>
+        <tbody>@for (x of d.factores; track x.codigo) { <tr><td>{{ x.nombre }}</td><td>{{ x.dato }}</td><td class="num">{{ x.puntos | numero }}</td></tr> }</tbody>
+      </table></div>
+
+      <h3>Proveedores activos de su categoría</h3>
+      @if (d.proveedores.length) { <p>@for (p of d.proveedores; track p.proveedorId) { <span class="chip">{{ p.razonSocial }}</span> }</p> }
+      @else { <p class="sub">Ninguno.</p> }
+
+      <h3>Historia</h3>
+      <div class="tabla-contenedor"><table class="tabla">
+        <thead><tr><th>Fecha</th><th>Calculado</th><th>Manual</th><th>Vigente</th><th class="num">Riesgo</th></tr></thead>
+        <tbody>@for (v of d.historia; track v.calculadoEn) {
+          <tr><td>{{ v.calculadoEn }}</td><td>{{ v.cuadranteCalculado }}</td><td>{{ v.cuadranteManual ?? '—' }}</td>
+            <td>{{ v.vigente ? 'Sí' : '' }}</td><td class="num">{{ v.puntajeRiesgo | numero }}</td></tr>
+        }</tbody>
+      </table></div>
+
+      @if (puedeGestionar()) {
+        <h3>Corregir a mano</h3>
+        <div class="campo"><label for="cl-cuad">Cuadrante</label>
+          <select id="cl-cuad" class="entrada" [ngModel]="cuadranteNuevo()" (ngModelChange)="cuadranteNuevo.set($event)">
+            <option [ngValue]="null">Elija…</option>
+            @for (c of cuadrantes; track c) { <option [ngValue]="c">{{ c }}</option> }
+          </select></div>
+        <div class="campo"><label for="cl-just">Justificación (mínimo 10 caracteres)</label>
+          <textarea id="cl-just" class="entrada" rows="3" maxlength="500" [ngModel]="justificacion()" (ngModelChange)="justificacion.set($event)"></textarea></div>
+        <div class="acciones">
+          <button type="button" class="boton primario" (click)="corregir()" [disabled]="ocupado() || !cuadranteNuevo() || !justificacionValida()">Guardar corrección</button>
+          @if (d.fila.cuadranteManual) {
+            <button type="button" class="boton" (click)="quitarCorreccion()" [disabled]="ocupado()">Quitar corrección</button>
+          }
+        </div>
+      }
+    </sc-ventana-vidrio>
+  }
+
+  @if (umbrales(); as u) {
+    <sc-ventana-vidrio [abierta]="true" titulo="Umbrales de la clasificación" idTitulo="t-umbrales" [bloquearEscape]="ocupado()" (cerrar)="umbrales.set(null)">
+      <p class="sub">Los cambios se aplican la próxima vez que se recalcule. El backend valida los rangos.</p>
+      @for (c of camposUmbral; track c.campo) {
+        <div class="campo"><label [for]="'um-' + c.campo">{{ c.texto }}</label>
+          <input [id]="'um-' + c.campo" type="number" class="entrada" step="any" [ngModel]="u[c.campo]" (ngModelChange)="cambiarUmbral(c.campo, $event)"></div>
+      }
+      <div pie class="fila">
+        <button type="button" class="boton" (click)="umbrales.set(null)" [disabled]="ocupado()">Cancelar</button>
+        <button type="button" class="boton primario" (click)="guardarUmbrales()" [disabled]="ocupado()">Guardar umbrales</button>
+      </div>
+    </sc-ventana-vidrio>
+  }
+</div>
