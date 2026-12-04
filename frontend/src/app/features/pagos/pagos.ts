@@ -9,7 +9,9 @@ import { OrdenesService } from '../../core/servicios/ordenes.service';
 import { ReportesService } from '../../core/servicios/reportes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { PagoAcciones } from '../ordenes/pago-acciones';
+import { CalendarioPagosVista } from './calendario-pagos';
 import { conPermiso } from '../../core/sesion/acceso';
 
 /**
@@ -19,7 +21,7 @@ import { conPermiso } from '../../core/sesion/acceso';
  */
 @Component({
   selector: 'sc-pagos',
-  imports: [NumeroPipe, FormsModule, RouterLink, Estado, EtiquetaPipe, FechaPipe, PesosPipe, PagoAcciones],
+  imports: [NumeroPipe, FormsModule, RouterLink, Estado, EtiquetaPipe, FechaPipe, PesosPipe, PagoAcciones, VentanaVidrio, CalendarioPagosVista],
   templateUrl: './pagos.html',
   styleUrl: './pagos.scss',
 })
@@ -37,6 +39,8 @@ export class Pagos implements OnInit {
   protected readonly proveedorId = signal<number | null>(null);
   protected readonly desde = signal('');
   protected readonly hasta = signal('');
+  /** Calendario de facturas por pagar abierto (spec 057). */
+  protected readonly verCalendario = signal(false);
 
   protected readonly puedeEditar = computed(() => this.sesion.tieneRol(conPermiso(['ADMINISTRATIVO'], 'PAGO_REGISTRAR')) && !this.sesion.soloLectura());
 

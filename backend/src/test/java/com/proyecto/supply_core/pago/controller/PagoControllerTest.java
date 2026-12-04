@@ -34,6 +34,9 @@ class PagoControllerTest extends WebTestBase {
     @MockitoBean
     private PagoService pagoService;
 
+    @MockitoBean
+    private com.proyecto.supply_core.pago.service.CalendarioPagosService calendarioPagosService;
+
     private final PagoResponse pago = new PagoResponse(900L, 11L, "OC-000001", 1, "Tech SAS", 60L,
             MetodoPago.TRANSFERENCIA, TipoPago.ANTICIPO, new BigDecimal("400.00"), LocalDate.now(), "TR-123", EstadoPago.REGISTRADO, true,
             null, null, null, null, null);

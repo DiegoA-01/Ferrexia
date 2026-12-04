@@ -1,9 +1,9 @@
 # 057 - Indicadores de compras, metas y alertas de entrega
 
-**Estado:** Propuesta (2026-12-03) · **Rama:** `spec/compras-estrategicas` (la construcción, en una rama `feature/` propia) · **Depende de:** 040
+**Estado:** En construcción (2026-12-03; falta T9 y la demo de T10) · **Rama:** `spec/compras-estrategicas` (la construcción, en una rama `feature/` propia) · **Depende de:** 040
 (tablero), 051 (avisos); 055 para que las alertas salgan por correo · **Responsable:** por asignar · **Origen:** guía
 "Ferrexia: modelo de compras estratégicas" (reunión 4), partes 1A, 1C, 3 y prioridades 3, 6 y 10 · **Migración:** V70
-(a reservar) · **Decisiones:** D37 (ahorro), D38 (fecha esperada)
+(reservada) · **Decisiones:** D37 y D38 tomadas (2026-12-03)
 
 ## Objetivo
 Que el Dueño y el jefe de compras sepan **si compras funciona bien**: cuántas órdenes llegan a tiempo y completas,
@@ -27,17 +27,23 @@ Gasto por categoría y proveedor y la rotación ya existen en el tablero; no se 
 1. **Pantalla "Indicadores de compras"** (sección Reportes): los 5 indicadores del mes elegido, cada uno con su meta,
    el valor del mes anterior y un semáforo: verde si cumple, amarillo si está a 10 % o menos de la meta, rojo si no.
    Al hacer clic se ve el detalle (por proveedor, por categoría o la lista de órdenes que lo explican).
-2. **Filtros:** mes, sede, proveedor y categoría. Cuando exista la 058, también por cuadrante.
-3. **Metas por empresa:** se editan en Configuración → Metas de compras. Sin meta propia vale la meta inicial de la
+2. **Filtros:** mes, sede (la de la bodega destino de la orden) y proveedor. La categoría queda para cuando exista la
+   058, junto con el cuadrante (una orden mezcla productos de varias categorías).
+3. **Metas por empresa:** se editan en la misma pantalla de indicadores (botón "Cambiar meta", con
+   `META_COMPRAS_GESTIONAR`); la auditoría guarda el valor anterior y el nuevo. Sin meta propia vale la meta inicial de la
    tabla. Cambiar una meta guarda la anterior (vigencia), como los pesos.
 4. **Alerta de indicador en rojo:** el primer día de cada mes, si un indicador del mes cerrado quedó en rojo, se
-   notifica a quien tenga el permiso de ver los indicadores (campana; correo cuando exista la 055).
+   notifica a los roles ADMIN_SISTEMA y ADMIN_COMPRAS en un solo mensaje (campana; correo cuando exista la 055).
+   Cron `app.compras.indicadores-cron` (por defecto el día 1 a las 8:00).
 5. **Entregas atrasadas:** una tarea diaria marca las órdenes con fecha esperada vencida y recepción incompleta.
    - Lista "Entregas atrasadas" en Recepción, con días de atraso y lo pendiente.
    - Aviso al comprador que emitió la orden (campana) y texto copiable para el proveedor en los avisos (como la 051).
    - Se avisa una sola vez por orden y fecha esperada; si la orden cambia de fecha, se vuelve a evaluar.
+   - También se avisa al rol ADMIN_COMPRAS. Cron `app.compras.atrasos-cron` (por defecto todos los días a las 7:30).
 6. **Calendario de pagos:** en Pagos, vista por semana de las facturas por vencer y vencidas (fecha de factura + plazo
-   de pago de la orden), con el total por semana.
+   de pago de la orden), con el total por semana. El plazo se lee de las condiciones de la cotización adjudicada
+   ("Contado" = 0, "A N días" = N; 30 si no dice nada). Los pagos registrados de la orden cubren primero la factura
+   más vieja.
 7. Exportar los indicadores y sus detalles a Excel y PDF con el módulo de exportación que ya existe.
 
 ## Soluciones a los choques de la guía
@@ -48,23 +54,25 @@ Gasto por categoría y proveedor y la rotación ya existen en el tablero; no se 
 - **Léxico (052):** en pantalla se usan los textos de la tabla; "OTIF" y "lead time" solo en el glosario y la ayuda.
 
 ## Decisiones
-- **D37 ¿Contra qué se mide el ahorro?** Recomendada: contra la **mediana de las ofertas válidas** de cada línea de la
+- **D37 ¿Contra qué se mide el ahorro?** **Tomada (2026-12-03): contra la **mediana de las ofertas válidas** de cada línea de la
   RFQ (ahorro por competencia) y, como segundo dato, contra el **último precio pagado** por ese producto (ahorro frente
-  a la compra anterior). Las órdenes por contrato miden contra el último precio sin contrato. Alternativa: contra un
-  precio objetivo escrito por el comprador (depende de la 059).
-- **D38 ¿Qué fecha esperada cuenta?** Recomendada: la de la última versión aceptada; se excluyen las órdenes
-  rechazadas por el proveedor y las anuladas.
+  a la compra anterior).** Ofertas válidas: cotizaciones ENVIADA, EN_ANALISIS, SELECCIONADA o NO_SELECCIONADA, con
+  el precio normalizado por unidad del producto. Por ahora solo cuentan las líneas que salieron de una RFQ; las
+  órdenes por contrato no entran al ahorro (no tienen ofertas que comparar).
+- **D38 ¿Qué fecha esperada cuenta?** **Tomada (2026-12-03): la de la versión de la orden que se recibió** (las
+  versiones nuevas solo se crean antes del despacho, así que es la última aceptada); se excluyen las órdenes
+  rechazadas por el proveedor y las canceladas.
 
 ## Permisos y módulos
-- Permisos nuevos `INDICADOR_COMPRAS_VER` y `META_COMPRAS_GESTIONAR`, en la plantilla de ADMIN_COMPRAS y AUDITOR (ver)
-  y **siempre también en ADMIN_SISTEMA** (regla de la V64).
+- Permisos nuevos `INDICADOR_COMPRAS_VER` y `META_COMPRAS_GESTIONAR`: los dos para ADMIN_SISTEMA (regla de la V64),
+  ADMINISTRADOR y ADMIN_COMPRAS; AUDITOR solo ve.
 - Módulo `REPORTES` para la pantalla y `RECEPCION` para la lista de atrasos. Botones por permiso (D33, 053).
 
 ## Criterios de aceptación
-- [ ] Con datos de prueba conocidos, cada indicador da el valor calculado a mano (pruebas JUnit escritas antes).
-- [ ] Las órdenes rechazadas o anuladas no cuentan; la fecha esperada es la de la última versión aceptada.
-- [ ] El semáforo cambia con la meta de la empresa; una empresa no ve los indicadores ni las metas de otra.
-- [ ] La tarea diaria avisa una sola vez por orden atrasada y no avisa las ya recibidas completas.
+- [x] Con datos de prueba conocidos, cada indicador da el valor calculado a mano (pruebas JUnit escritas antes).
+- [x] Las órdenes rechazadas o anuladas no cuentan; la fecha esperada es la de la última versión aceptada.
+- [x] El semáforo cambia con la meta de la empresa; una empresa no ve los indicadores ni las metas de otra.
+- [x] La tarea diaria avisa una sola vez por orden atrasada y no avisa las ya recibidas completas.
 - [ ] El calendario de pagos suma lo mismo que el estado de cuenta de cada proveedor.
 - [ ] Revisado en Docker con el Dueño y el jefe de compras; la demo trae órdenes a tiempo, tarde e incompletas.
 

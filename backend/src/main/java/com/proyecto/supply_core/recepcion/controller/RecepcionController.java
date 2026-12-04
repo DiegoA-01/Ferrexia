@@ -1,5 +1,8 @@
 package com.proyecto.supply_core.recepcion.controller;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,11 +16,13 @@ import com.proyecto.supply_core.security.annotation.RequiereModulo;
 import com.proyecto.supply_core.security.context.Modulos;
 import com.proyecto.supply_core.security.context.Permisos;
 import com.proyecto.supply_core.recepcion.dto.CerrarRecepcionRequest;
+import com.proyecto.supply_core.recepcion.dto.EntregaAtrasada;
 import com.proyecto.supply_core.recepcion.dto.LineaRecepcionResponse;
 import com.proyecto.supply_core.recepcion.dto.RecepcionResponse;
 import com.proyecto.supply_core.recepcion.dto.RegistrarRecepcionRequest;
 import com.proyecto.supply_core.recepcion.dto.ResolverExcesoRequest;
 import com.proyecto.supply_core.recepcion.dto.ResumenRecepcionResponse;
+import com.proyecto.supply_core.recepcion.service.EntregasAtrasadasService;
 import com.proyecto.supply_core.recepcion.service.RecepcionService;
 import com.proyecto.supply_core.security.annotation.RequierePermiso;
 
@@ -35,12 +40,26 @@ import jakarta.validation.constraints.Positive;
 public class RecepcionController {
 
     private final RecepcionService recepcionService;
+    private final EntregasAtrasadasService entregasAtrasadasService;
 
     /**
-     * @param recepcionService lógica de recepción
+     * @param recepcionService         lógica de recepción
+     * @param entregasAtrasadasService órdenes que pasaron su fecha de entrega (spec 057)
      */
-    public RecepcionController(RecepcionService recepcionService) {
+    public RecepcionController(RecepcionService recepcionService,
+            EntregasAtrasadasService entregasAtrasadasService) {
         this.recepcionService = recepcionService;
+        this.entregasAtrasadasService = entregasAtrasadasService;
+    }
+
+    /**
+     * Órdenes que pasaron su fecha de entrega sin recibirse completas (spec 057).
+     *
+     * @return entregas atrasadas, la más atrasada primero
+     */
+    @GetMapping("/recepciones/atrasadas")
+    public List<EntregaAtrasada> atrasadas() {
+        return entregasAtrasadasService.listar(LocalDate.now());
     }
 
     /**

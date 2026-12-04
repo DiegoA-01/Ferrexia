@@ -423,24 +423,26 @@ describe('Marco de la empresa: campana y menú', () => {
 
     const textos = () => pestanas().map(p => p.querySelector('span:not(.material-symbols-outlined)')?.textContent?.trim());
 
-    it('el auditor en el Tablero ve sus cuatro pantallas de Reportes, con el Tablero activo', async () => {
+    it('el auditor en el Tablero ve sus pantallas de Reportes, con el Tablero activo', async () => {
       crear(['AUDITOR']);
       await ir('/app/tablero');
       // Spec 019: "Precios y margen" pasó a Ventas
       expect(textos()).toEqual([
-        'Tablero del dueño', 'Reportes de compras', 'Reportes de ventas', 'Anulaciones', 'Rotación de productos',
+        'Tablero del dueño', 'Indicadores de compras', 'Reportes de compras', 'Reportes de ventas', 'Anulaciones',
+        'Rotación de productos',
       ]);
       const activa = html().querySelector('main nav.pestanas .pestana.activa');
       expect(activa?.getAttribute('href')).toBe('/app/tablero');
       expect(activa?.getAttribute('aria-current')).toBe('page');
     });
 
-    it('el dueño ve en Reportes sus cuatro pantallas (sin Reportes de compras)', async () => {
+    it('el dueño ve en Reportes sus pantallas (sin Reportes de compras)', async () => {
       crear(['ADMIN_SISTEMA']);
       backend.match(r => r.url === '/api/proveedores').forEach(r => r.flush(pagina([])));
       await ir('/app/tablero');
       expect(textos()).toEqual([
-        'Tablero del dueño', 'Reportes de ventas', 'Anulaciones', 'Rotación de productos', 'Informe de compras',
+        'Tablero del dueño', 'Indicadores de compras', 'Reportes de ventas', 'Anulaciones', 'Rotación de productos',
+        'Informe de compras',
       ]);
     });
 

@@ -2,7 +2,9 @@
   <div>
     <p class="migas"><a routerLink="/app/inicio">Inicio</a> / Pagos</p>
     <div class="encabezado"><div><h1>Pagos</h1>
-      <p>Los pagos que se han registrado a proveedores. Supply-Core no mueve dinero: solo lleva el registro y su comprobante.</p></div></div>
+      <p>Los pagos que se han registrado a proveedores. Supply-Core no mueve dinero: solo lleva el registro y su comprobante.</p></div>
+      <button type="button" class="boton" (click)="verCalendario.set(true)">
+        <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> Calendario de pagos</button></div>
   </div>
 
   <section class="tarjeta">
@@ -62,5 +64,11 @@
         <button type="button" class="boton chico" [disabled]="numeroPagina() + 1 >= (p.totalPaginas ?? 0)" (click)="buscar(numeroPagina() + 1)">Siguiente</button>
       </div>
     }
+  }
+
+  @if (verCalendario()) {
+    <sc-ventana-vidrio [abierta]="true" titulo="Calendario de pagos" idTitulo="t-calendario-pagos" (cerrar)="verCalendario.set(false)">
+      <sc-calendario-pagos [proveedorId]="proveedorId()" />
+    </sc-ventana-vidrio>
   }
 </div>

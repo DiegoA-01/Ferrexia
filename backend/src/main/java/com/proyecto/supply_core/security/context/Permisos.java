@@ -199,6 +199,10 @@ public final class Permisos {
     public static final String REPORTE_VENTAS_DUENO = "REPORTE_VENTAS_DUENO";
     /** Ver el tablero de compras. */
     public static final String TABLERO_VER = "TABLERO_VER";
+    /** Ver los indicadores de compras: entregas a tiempo, días, ahorro, contratos y pagos (spec 057). */
+    public static final String INDICADOR_COMPRAS_VER = "INDICADOR_COMPRAS_VER";
+    /** Cambiar las metas de los indicadores de compras (spec 057). */
+    public static final String META_COMPRAS_GESTIONAR = "META_COMPRAS_GESTIONAR";
     // ----------------------------------------------------------------- configuracion
     /** Administrar bodegas. */
     public static final String BODEGA_GESTIONAR = "BODEGA_GESTIONAR";

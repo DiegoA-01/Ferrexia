@@ -28,6 +28,8 @@ import com.proyecto.supply_core.pago.dto.PagoResponse;
 import com.proyecto.supply_core.pago.dto.PagosOrdenResponse;
 import com.proyecto.supply_core.pago.dto.RegistrarPagoRequest;
 import com.proyecto.supply_core.pago.enums.EstadoPago;
+import com.proyecto.supply_core.pago.dto.CalendarioPagosResponse;
+import com.proyecto.supply_core.pago.service.CalendarioPagosService;
 import com.proyecto.supply_core.pago.service.PagoService;
 import com.proyecto.supply_core.security.annotation.RequierePermiso;
 
@@ -45,12 +47,28 @@ import jakarta.validation.constraints.Positive;
 public class PagoController {
 
     private final PagoService pagoService;
+    private final CalendarioPagosService calendarioService;
 
     /**
-     * @param pagoService lógica de pagos
+     * @param pagoService       lógica de pagos
+     * @param calendarioService calendario de facturas por pagar (spec 057)
      */
-    public PagoController(PagoService pagoService) {
+    public PagoController(PagoService pagoService, CalendarioPagosService calendarioService) {
         this.pagoService = pagoService;
+        this.calendarioService = calendarioService;
+    }
+
+    /**
+     * Facturas con saldo por pagar, agrupadas por la semana en que vencen (spec 057).
+     *
+     * @param proveedorId solo este proveedor, opcional
+     * @return calendario con totales
+     */
+    @GetMapping("/pagos/calendario")
+    @RequierePermiso(Permisos.PAGO_BUSCAR)
+    public CalendarioPagosResponse calendario(
+            @RequestParam(required = false) @Positive(message = "debe ser un id válido") Long proveedorId) {
+        return calendarioService.calendario(proveedorId, LocalDate.now());
     }
 
     /**

@@ -40,6 +40,9 @@ class RecepcionControllerTest extends WebTestBase {
     @MockitoBean
     private RecepcionService recepcionService;
 
+    @MockitoBean
+    private com.proyecto.supply_core.recepcion.service.EntregasAtrasadasService entregasAtrasadasService;
+
     private final LineaRecepcionResponse linea = new LineaRecepcionResponse(1L, 5L, 11L, "CAB-1", "Cable",
             BigDecimal.TEN, BigDecimal.valueOf(2), BigDecimal.valueOf(8), BigDecimal.ZERO, BigDecimal.valueOf(2),
             EstadoRecepcionLinea.ACEPTADA, null, null, null, null, null);
