@@ -110,6 +110,32 @@ class ProductoCompletoTest {
     }
 
     @Test
+    void laMarcaSinSustitutoSeGuardaAlCrearYSoloCambiaSiSeEnvia() {
+        // spec 058: por defecto en falso; marcada, suma al riesgo; al editar sin enviarla no cambia
+        assertFalse(servicio.crear(alta(5L, null, null, null)).sinSustituto());
+        var marcado = servicio.crear(new ProductoRequest("BRK-31", "Breaker 31", null, 1L, 1L, BigDecimal.ONE, null,
+                null, 5L, null, null, true));
+        assertTrue(marcado.sinSustituto());
+
+        Producto p = new Producto();
+        p.setId(20L);
+        p.setCodigo("BRK-30");
+        p.setNombre("Breaker");
+        p.setCategoria(categorias.findById(1L).orElseThrow());
+        p.setUnidadMedida(unidades.findById(1L).orElseThrow());
+        p.setSinSustituto(true);
+        when(productos.findWithRelacionesById(20L)).thenReturn(Optional.of(p));
+        when(stock.totalDeProducto(20L)).thenReturn(BigDecimal.ZERO);
+
+        var sinEnviar = servicio.actualizar(20L, new ProductoUpdateRequest("BRK-30", "Breaker", null, 1L, 1L,
+                BigDecimal.ONE, null, null));
+        assertTrue(sinEnviar.sinSustituto());
+        var quitado = servicio.actualizar(20L, new ProductoUpdateRequest("BRK-30", "Breaker", null, 1L, 1L,
+                BigDecimal.ONE, null, null, null, null, null, false));
+        assertFalse(quitado.sinSustituto());
+    }
+
+    @Test
     void conCostoYSinFechaLaFechaEsHoy() {
         var r = servicio.crear(alta(5L, null, null, "25000"));
 

@@ -27,6 +27,7 @@ import jakarta.validation.constraints.Size;
  * @param tarifaImpuestoId      impuesto de venta (spec 026); vacío = no cambia
  * @param proveedorReferenciaId proveedor del costo de referencia (spec 026); vacío = no cambia
  * @param costoReferenciaFecha  fecha del costo de referencia (spec 026); vacío = no cambia
+ * @param sinSustituto          sin sustituto o importado (spec 058); vacío = no cambia
  */
 public record ProductoUpdateRequest(
         @NotBlank(message = "es obligatorio")
@@ -66,7 +67,31 @@ public record ProductoUpdateRequest(
         @Positive(message = "debe ser un id válido") Long proveedorReferenciaId,
 
         @jakarta.validation.constraints.PastOrPresent(message = "no puede ser una fecha futura")
-        java.time.LocalDate costoReferenciaFecha) {
+        java.time.LocalDate costoReferenciaFecha,
+
+        Boolean sinSustituto) {
+
+    /**
+     * Edición sin la marca de sin sustituto (spec 058): no cambia.
+     *
+     * @param codigo                código
+     * @param nombre                nombre
+     * @param descripcion           descripción
+     * @param categoriaId           categoría
+     * @param unidadMedidaId        unidad
+     * @param stockMinimo           mínimo
+     * @param stockMaximo           máximo
+     * @param costoReferencia       costo de referencia
+     * @param tarifaImpuestoId      impuesto de venta
+     * @param proveedorReferenciaId proveedor del costo de referencia
+     * @param costoReferenciaFecha  fecha del costo de referencia
+     */
+    public ProductoUpdateRequest(String codigo, String nombre, String descripcion, Long categoriaId,
+            Long unidadMedidaId, BigDecimal stockMinimo, BigDecimal stockMaximo, BigDecimal costoReferencia,
+            Long tarifaImpuestoId, Long proveedorReferenciaId, java.time.LocalDate costoReferenciaFecha) {
+        this(codigo, nombre, descripcion, categoriaId, unidadMedidaId, stockMinimo, stockMaximo, costoReferencia,
+                tarifaImpuestoId, proveedorReferenciaId, costoReferenciaFecha, null);
+    }
 
     /**
      * Edición sin los datos de la spec 026 (como antes): impuesto, proveedor y fecha no cambian.

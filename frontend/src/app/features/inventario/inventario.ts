@@ -94,6 +94,8 @@ export class Inventario implements OnInit {
     tarifaImpuestoId: [null as number | null],
     proveedorReferenciaId: [null as number | null],
     costoReferenciaFecha: [null as string | null],
+    // spec 058: sin sustituto o importado (suma 10 puntos al riesgo de suministro)
+    sinSustituto: [false],
   });
 
   /** Spec 026: impuestos de venta y proveedores para el formulario, y el alta corta "Nueva" encima del formulario. */
@@ -303,7 +305,7 @@ export class Inventario implements OnInit {
       this.conVariantes.set(false);
       this.heredados(false);
       this.nuevo.reset({ codigo: '', nombre: '', categoriaId: 0, unidadMedidaId: 0, stockMinimo: 0, stockMaximo: null, costoReferencia: null,
-        tarifaImpuestoId: null, proveedorReferenciaId: null, costoReferenciaFecha: null });
+        tarifaImpuestoId: null, proveedorReferenciaId: null, costoReferenciaFecha: null, sinSustituto: false });
       this.alVuelo.set(null);
       this.cargarUnidades();
     }
@@ -384,7 +386,7 @@ export class Inventario implements OnInit {
           codigo: p.codigo ?? '', nombre: p.nombre ?? '', categoriaId: p.categoria?.id ?? 0, unidadMedidaId: p.unidadMedida?.id ?? 0,
           stockMinimo: p.stockMinimo ?? 0, stockMaximo: p.stockMaximo ?? null, costoReferencia: p.costoReferencia ?? null,
           tarifaImpuestoId: p.tarifaImpuestoId ?? null, proveedorReferenciaId: p.proveedorReferenciaId ?? null,
-          costoReferenciaFecha: p.costoReferenciaFecha ?? null,
+          costoReferenciaFecha: p.costoReferenciaFecha ?? null, sinSustituto: p.sinSustituto ?? false,
         });
         // spec 028: una variante hereda nombre, categoría, unidad e impuesto de su producto general
         this.heredados(!!p.agrupadorId);

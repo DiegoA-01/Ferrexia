@@ -1,5 +1,8 @@
 package com.proyecto.supply_core.reporte.service;
 
+import static com.proyecto.supply_core.reporte.service.SqlCompras.EMITIDA;
+import static com.proyecto.supply_core.reporte.service.SqlCompras.ORDEN_NO_VALIDA;
+
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.YearMonth;
@@ -34,12 +37,6 @@ import com.proyecto.supply_core.reporte.service.CalculadoraIndicadoresCompras.So
  */
 @Service
 public class IndicadoresComprasService {
-
-    /** Órdenes que no cuentan como compra hecha. */
-    private static final String ORDEN_NO_VALIDA = "('CANCELADA','REEMPLAZADA','RECHAZADA_PROVEEDOR')";
-    /** Fecha de emisión de la orden: la de su primera versión. */
-    private static final String EMITIDA = "(SELECT MIN(x.creado_en) FROM orden_compra x "
-            + "WHERE x.empresa_id = o.empresa_id AND x.consecutivo = o.consecutivo)";
 
     private final JdbcTemplate jdbc;
     private final MetaComprasService metaService;

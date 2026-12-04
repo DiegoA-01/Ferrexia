@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante;
+import com.proyecto.supply_core.compra.clasificacion.service.ClasificacionService;
 import com.proyecto.supply_core.compra.solicitud.enums.EstadoSolicitud;
 import com.proyecto.supply_core.exportacion.dto.ArchivoExportado;
 import com.proyecto.supply_core.exportacion.dto.CorreoExportacionResponse;
@@ -162,6 +164,28 @@ public class ExportacionController {
             @RequestParam(required = false) @Positive(message = "debe ser un id válido") Long productoId,
             @RequestParam(required = false) @Positive(message = "debe ser un id válido") Long bodegaId) {
         return descarga(exportacionService.stock(formato, productoId, bodegaId, DestinoExportacion.DESCARGA));
+    }
+
+    /**
+     * Descarga la clasificación de productos (Kraljic y ABC-XYZ, spec 058) con los mismos filtros de la pantalla.
+     *
+     * @param formato     {@code xlsx} o {@code pdf}
+     * @param cuadrante   cuadrante, opcional
+     * @param abc         clase ABC, opcional
+     * @param xyz         clase XYZ, opcional
+     * @param fuenteUnica solo los críticos con un proveedor activo o menos
+     * @param q           texto del código o el nombre, opcional
+     * @return archivo adjunto
+     */
+    @GetMapping("/compras/clasificacion")
+    @RequiereModulo(Modulos.COMPRAS)
+    @RequierePermiso(Permisos.KRALJIC_VER)
+    public ResponseEntity<byte[]> clasificacion(@RequestParam(required = false) String formato,
+            @RequestParam(required = false) Cuadrante cuadrante, @RequestParam(required = false) String abc,
+            @RequestParam(required = false) String xyz, @RequestParam(defaultValue = "false") boolean fuenteUnica,
+            @RequestParam(required = false) String q) {
+        return descarga(exportacionService.clasificacion(formato,
+                new ClasificacionService.Filtro(cuadrante, abc, xyz, fuenteUnica, q), DestinoExportacion.DESCARGA));
     }
 
     /**

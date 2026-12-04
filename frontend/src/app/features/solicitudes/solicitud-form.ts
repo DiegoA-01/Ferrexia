@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, debounceTime, expand, filter, forkJoin, map, of, switchMap, take } from 'rxjs';
@@ -15,6 +15,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 
 import { Cifra } from '../../core/ui/cifra';
+import { EtiquetaCuadranteComponente, EtiquetasCuadrante } from '../../core/ui/etiqueta-cuadrante';
 import { conPermiso } from '../../core/sesion/acceso';
 /** Producto pedido en la solicitud. */
 interface LineaPedida {
@@ -28,7 +29,7 @@ interface LineaPedida {
  */
 @Component({
   selector: 'sc-solicitud-form',
-  imports: [Cifra, FormsModule, RouterLink, Estado, PesosPipe, NumeroPipe],
+  imports: [Cifra, FormsModule, RouterLink, Estado, PesosPipe, NumeroPipe, EtiquetaCuadranteComponente],
   templateUrl: './solicitud-form.html',
   styleUrl: './solicitud-form.scss',
 })
@@ -39,6 +40,9 @@ export class SolicitudForm implements OnInit {
   private readonly router = inject(Router);
   private readonly sesion = inject(SesionService);
   private readonly pedidos = inject(PedidosService);
+  private readonly etiquetas = inject(EtiquetasCuadrante);
+  /** Pide en una sola llamada la etiqueta de cuadrante de los productos de la solicitud (sin KRALJIC_VER no hace nada). */
+  private readonly pedirEtiquetas = effect(() => this.etiquetas.cargar(this.lineas().map(l => l.producto.id)));
 
   /** Id de la solicitud a editar (de la ruta); vacío al crear. */
   readonly id = input<string>();

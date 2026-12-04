@@ -82,6 +82,8 @@
             <input id="fcosto" type="date" class="entrada" readonly formControlName="costoReferenciaFecha">
             <span class="ayuda">Solo lectura: las recepciones la actualizan.</span></div>
         }
+        <div class="campo"><label class="check"><input id="sinsust" type="checkbox" formControlName="sinSustituto"> Sin sustituto o importado</label>
+          <span class="ayuda">Suma 10 puntos al riesgo de suministro en la clasificación de productos.</span></div>
         }
         @if (alVuelo(); as tipo) {
           <div class="al-vuelo" role="group" [attr.aria-label]="tipo === 'categoria' ? 'Nueva categoría' : 'Nuevo proveedor'">

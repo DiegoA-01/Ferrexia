@@ -20,6 +20,7 @@ describe('Nueva solicitud: elegir productos', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
         { provide: SesionService, useValue: {
+          usuario: signal(null),
           tieneRol: (r?: string[]) => !r?.length || r.some(x => roles.includes(x)),
           tienePermiso: (p: string) => permisos.includes(p),
         } }],
@@ -171,7 +172,7 @@ describe('Nueva solicitud desde un pedido interno (spec 038)', () => {
     permisos.set(['PEDIDO_INTERNO_GESTIONAR']);
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
-        { provide: SesionService, useValue: { tieneRol: () => true, tienePermiso: (p: string) => permisos().includes(p) } }],
+        { provide: SesionService, useValue: { usuario: signal(null), tieneRol: () => true, tienePermiso: (p: string) => permisos().includes(p) } }],
     });
     backend = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SolicitudForm);

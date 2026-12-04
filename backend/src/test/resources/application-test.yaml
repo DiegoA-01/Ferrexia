@@ -17,6 +17,7 @@ app:
   compras:
     atrasos-cron: "-"         # las entregas atrasadas se prueban llamando al servicio
     indicadores-cron: "-"
+    clasificacion-cron: "-"     # el recálculo mensual se prueba llamando al servicio o al job
   ventas:
     cuadre-cron: "-"            # el cuadre diario se prueba llamándolo, no a la 01:00
   portal:

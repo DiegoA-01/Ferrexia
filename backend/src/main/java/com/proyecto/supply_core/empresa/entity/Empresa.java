@@ -101,6 +101,38 @@ public class Empresa {
     @Column(name = "meta_ventas_dia", precision = 18, scale = 2)
     private BigDecimal metaVentasDia;
 
+    /** Porcentaje acumulado de gasto hasta donde un producto tiene impacto alto en Kraljic (spec 058, V74). */
+    @Column(name = "kraljic_umbral_impacto", nullable = false, precision = 5, scale = 2)
+    private BigDecimal kraljicUmbralImpacto = new BigDecimal("80.00");
+
+    /** Puntaje de riesgo de suministro desde el cual el riesgo es alto en Kraljic (spec 058, V74). */
+    @Column(name = "kraljic_umbral_riesgo", nullable = false, precision = 5, scale = 2)
+    private BigDecimal kraljicUmbralRiesgo = new BigDecimal("50.00");
+
+    /** Coeficiente de variación bajo el cual la demanda es X (spec 058, V74). */
+    @Column(name = "xyz_umbral_x", nullable = false, precision = 4, scale = 2)
+    private BigDecimal xyzUmbralX = new BigDecimal("0.50");
+
+    /** Coeficiente de variación sobre el cual la demanda es Z (spec 058, V74). */
+    @Column(name = "xyz_umbral_z", nullable = false, precision = 4, scale = 2)
+    private BigDecimal xyzUmbralZ = new BigDecimal("1.00");
+
+    /** Proveedores mínimos para un producto estratégico (spec 058, V74). */
+    @Column(name = "min_prov_estrategico", nullable = false)
+    private int minProvEstrategico = 2;
+
+    /** Proveedores mínimos para un producto apalancado (spec 058, V74). */
+    @Column(name = "min_prov_apalancado", nullable = false)
+    private int minProvApalancado = 3;
+
+    /** Proveedores mínimos para un producto cuello de botella (spec 058, V74). */
+    @Column(name = "min_prov_cuello_botella", nullable = false)
+    private int minProvCuelloBotella = 2;
+
+    /** Proveedores mínimos para un producto rutinario (spec 058, V74). */
+    @Column(name = "min_prov_rutinario", nullable = false)
+    private int minProvRutinario = 1;
+
     @Column(name = "creado_en", nullable = false, updatable = false, insertable = false)
     private LocalDateTime creadoEn;
 }

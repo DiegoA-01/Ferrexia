@@ -28,6 +28,8 @@ import com.proyecto.supply_core.common.exception.FormatoNoSoportadoException;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
+import com.proyecto.supply_core.compra.clasificacion.dto.ClasificacionFila;
+import com.proyecto.supply_core.compra.clasificacion.service.ClasificacionService;
 import com.proyecto.supply_core.compra.orden.dto.OrdenResponse;
 import com.proyecto.supply_core.compra.orden.service.OrdenCompraService;
 import com.proyecto.supply_core.compra.solicitud.dto.SolicitudResumenResponse;
@@ -108,6 +110,17 @@ public class ExportacionService {
     @org.springframework.beans.factory.annotation.Autowired
     public void setAvisoProveedor(com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor) {
         this.avisoProveedor = avisoProveedor;
+    }
+
+    /** Clasificación de productos (spec 058). */
+    private ClasificacionService clasificacionService;
+
+    /**
+     * @param clasificacionService clasificación de productos (spec 058)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void setClasificacionService(ClasificacionService clasificacionService) {
+        this.clasificacionService = clasificacionService;
     }
 
     /** Ventas anuladas (spec 049). */
@@ -432,6 +445,44 @@ public class ExportacionService {
                 List.of("Código", "Producto", "Unidad", "Bodega", "Cantidad"), filas);
         ArchivoExportado archivo = new ArchivoExportado(nombre("inventario-stock", f), f, bytes, filas.size());
         return entregar(archivo, destino, bodegaId, "STOCK; bodegaId=" + bodegaId + "; productoId=" + productoId);
+    }
+
+    /**
+     * Clasificación de productos (spec 058) en Excel o PDF, con los mismos filtros y datos de la lista de la pantalla
+     * (usa {@link ClasificacionService#lista}).
+     *
+     * @param formato {@code xlsx} o {@code pdf}
+     * @param filtro  filtros de la lista
+     * @param destino descarga o correo
+     * @return archivo generado
+     * @throws FormatoNoSoportadoException si el formato no es xlsx ni pdf
+     * @throws ParametroInvalidoException  si supera {@link #MAX_FILAS}
+     */
+    public ArchivoExportado clasificacion(String formato, ClasificacionService.Filtro filtro,
+            DestinoExportacion destino) {
+        FormatoExportacion f = exigir(formato, EXCEL_Y_PDF, "La clasificación de productos");
+        PageResponse<ClasificacionFila> pagina = clasificacionService.lista(filtro, PageRequest.of(0, MAX_FILAS));
+        exigirTope(pagina.totalElementos());
+        List<String> columnas = List.of("Código", "Producto", "Tipo", "Cuadrante", "Corregido a mano", "Provisional",
+                "Gasto 12 meses", "% del gasto", "Compras 12 meses", "Proveedores activos", "Plazo (días hábiles)",
+                "Cumplimiento", "Riesgo", "ABC", "XYZ", "Valor de salidas", "Variación", "Fuente única");
+        List<List<Object>> filas = pagina.contenido().stream().<List<Object>>map(c -> Arrays.asList(c.codigo(),
+                c.nombre(), c.tipoUnidad() == null ? null : switch (c.tipoUnidad()) {
+                    case SIMPLE -> "Simple";
+                    case AGRUPADOR -> "General";
+                    case VARIANTE -> "Variante";
+                }, c.cuadrante() == null ? null : c.cuadrante().nombre(), c.cuadranteManual() != null ? "Sí" : "No",
+                c.provisional() ? "Sí" : "No", c.gasto12m(), c.participacionGasto(), c.compras12m(),
+                c.proveedoresActivos(), c.plazoDias(), c.cumplimiento(), c.puntajeRiesgo(), c.claseAbc(),
+                c.claseXyz(), c.valorSalidas12m(), c.coefVariacion(), c.fuenteUnica() ? "Sí" : "No")).toList();
+        byte[] bytes = f == FormatoExportacion.PDF
+                ? tablaPdf.generar("Clasificación de productos", "Kraljic y ABC-XYZ de los últimos 12 meses",
+                        empresa(), usuario().nombre(),
+                        List.of(new TablaPdfGenerador.Seccion("Productos clasificados", columnas, filas)))
+                : excel.generar("Clasificación de productos", empresa(), usuario().nombre(), columnas, filas);
+        ArchivoExportado archivo = new ArchivoExportado(nombre("clasificacion-productos", f), f, bytes, filas.size());
+        return entregar(archivo, destino, null, "CLASIFICACION_PRODUCTOS; cuadrante=" + filtro.cuadrante()
+                + "; abc=" + filtro.abc() + "; xyz=" + filtro.xyz() + "; fuenteUnica=" + filtro.fuenteUnica());
     }
 
     /**

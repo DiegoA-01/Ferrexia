@@ -100,7 +100,9 @@ public enum EventoNotificacion {
     /** Una orden pasó su fecha esperada sin llegar completa (destino: quien la emitió y ADMIN_COMPRAS, spec 057). */
     ENTREGA_ATRASADA("Entrega atrasada de una orden de compra"),
     /** Un indicador de compras del mes cerrado quedó por debajo de su meta (destino: ADMIN_SISTEMA y ADMIN_COMPRAS, spec 057). */
-    INDICADOR_EN_ROJO("Indicador de compras por debajo de la meta");
+    INDICADOR_EN_ROJO("Indicador de compras por debajo de la meta"),
+    /** Un producto crítico quedó con un solo proveedor activo (destino: quien gestiona la clasificación, spec 058). */
+    FUENTE_UNICA("Producto crítico con un solo proveedor activo");
 
     /** Asunto del correo. */
     private final String asunto;

@@ -86,8 +86,8 @@ decisiones y se aprueban antes de escribir el plan.
 | [055-correo-y-whatsapp](055-correo-y-whatsapp/spec.md) | 5 | Correo y WhatsApp reales para los avisos (reunión 4, punto 1) | `feature/reunion-4` | 051 | por asignar | Por aprobar (D34; V69 reservada) |
 | [056-dueno-aprueba-adjudicacion](056-dueno-aprueba-adjudicacion/spec.md) | 5 | El Dueño aprueba su propia adjudicación como autoaprobación y termina la compra (pago, orden por contrato, factura) | `feature/dueno-aprueba-adjudicacion` | 050, 051 | DiegoA-01 | Aprobada (D35 y D36 tomadas; sin migración) |
 | [057-indicadores-de-compras](057-indicadores-de-compras/spec.md) | 5 | Indicadores de compras con metas y semáforo, entregas atrasadas y calendario de pagos (guía de compras estratégicas) | `spec/compras-estrategicas` | 040, 051 | por asignar | En construcción (V70; falta exportar, glosario y demo) |
-| [058-clasificacion-de-productos](058-clasificacion-de-productos/spec.md) | 5 | Kraljic, ABC-XYZ, fuente única, riesgo de proveedor y ruta de compra sugerida (guía de compras estratégicas) | `spec/compras-estrategicas` | 026, 028, 033, 046 | por asignar | Propuesta (D39, D40; V71) |
-| [059-proveedores-por-cuadrante](059-proveedores-por-cuadrante/spec.md) | 5 | Pesos por cuadrante, evaluación ponderada, plan de mejora, proveedores en observación y preparación de la negociación (guía de compras estratégicas) | `spec/compras-estrategicas` | 058, 051, 054 | por asignar | Propuesta (D41 a D44; V72) |
+| [058-clasificacion-de-productos](058-clasificacion-de-productos/spec.md) | 5 | Kraljic, ABC-XYZ, fuente única, riesgo de proveedor y ruta de compra sugerida (guía de compras estratégicas); en dos entregas: 058-A clasificación y riesgo, 058-B ruta, reabastecimiento y cronograma | `feature/clasificacion-productos` | 026, 028, 033, 046, 057 | por asignar | Aprobada (2026-12-04; D39, D40, D48 a D50 tomadas); entrega A construida (V74; falta el cierre T10: Docker y PR), B pendiente |
+| [059-proveedores-por-cuadrante](059-proveedores-por-cuadrante/spec.md) | 5 | Pesos por cuadrante, evaluación ponderada, plan de mejora, proveedores en observación y preparación de la negociación (guía de compras estratégicas) | `spec/compras-estrategicas` | 058 (entrega A), 051, 054 | por asignar | Propuesta (D41 a D44; migración: la siguiente libre, ya no V72, D50) |
 
 Al terminar la 006 el negocio ya puede **vender y cuadrar caja**. De la 007 en adelante se suman crédito, márgenes y
 control fino.
@@ -137,12 +137,15 @@ referencias cruzadas; catálogos de proveedor en PDF leídos con IA; correo real
 | D36 | ¿La excepción del Dueño a la segregación se extiende a pago, orden por contrato y aprobación de factura? (revisa D25) (056) | Recomendada: sí, a los tres, auditado (`porDueno` / `autoaprobacion`); los demás siguen sin hacer lo suyo. | **Tomada (2026-12-03): sí, a los tres** | 056 |
 | D37 | ¿Contra qué se mide el ahorro en compras? (057) | Recomendada: contra la mediana de las ofertas válidas de cada línea de la RFQ y, como segundo dato, contra el último precio pagado; no contra la "primera oferta" (hay una sola por proveedor). | Tomada (2026-12-03): mediana de las ofertas válidas + último precio pagado | 057 |
 | D38 | ¿Qué fecha esperada cuenta para las entregas a tiempo y completas? (057) | Recomendada: la de la última versión aceptada de la orden; sin órdenes rechazadas por el proveedor ni anuladas. | Tomada (2026-12-03): la de la versión recibida (la última aceptada) | 057 |
-| D39 | ¿Qué se clasifica en Kraljic y ABC-XYZ? (058) | Recomendada: Kraljic por agrupador de variantes (suma su gasto); ABC-XYZ por producto vendible. | Abierta | 058 |
-| D40 | ¿Umbrales iniciales de la clasificación? (058) | Recomendada: impacto 80 % del gasto, riesgo 50, X < 0,5, Z > 1; mínimo de proveedores: estratégicos 2, apalancados 3, cuello de botella 2, rutinarios 1; editables por empresa. | Abierta | 058 |
+| D39 | ¿Qué se clasifica en Kraljic y ABC-XYZ? (058) | Recomendada: (a) Kraljic por agrupador de variantes (suma su gasto) y ABC-XYZ por producto con stock (simple o variante); la variante muestra el cuadrante de su agrupador. Alternativas: (b) todo por producto con stock (el gasto se reparte entre medidas y lo estratégico sale rutinario); (c) todo por agrupador (se pierde el ABC-XYZ de cada medida, que usa el reabastecimiento). | **Tomada (2026-12-04): la recomendada** | 058 |
+| D40 | ¿Umbrales iniciales de la clasificación? (058) | Recomendada: impacto 80 % del gasto, riesgo 50, X < 0,5, Z > 1; mínimo de proveedores: estratégicos 2, apalancados 3, cuello de botella 2, rutinarios 1; editables por empresa con `KRALJIC_GESTIONAR`, auditados y aplicados en el siguiente recálculo; ABC 80/95 fijo. Alternativa: fijos en el código. | **Tomada (2026-12-04): la recomendada** | 058 |
 | D41 | ¿Qué cuadrante tiene una RFQ con varios productos? (059) | Recomendada: el de la línea de mayor valor estimado, desempate por la más crítica, editable en borrador. | Abierta | 059 |
 | D42 | ¿El puntaje ponderado de proveedores recalcula el pasado? (059) | Recomendada: no, solo hacia adelante; los análisis publicados guardan su versión. | Abierta | 059 |
 | D43 | ¿"En observación" es un estado o una marca del proveedor? (059) | Recomendada: marca; la invitación automática lo salta y incluirlo exige permiso y justificación auditada (cierra 054 T6). | Abierta | 059 |
 | D44 | ¿Segunda ronda de negociación en la RFQ? (059) | Recomendada: no por ahora; sería una spec aparte. | Abierta | 059 |
+| D48 | ¿Cuánta seguridad da cada clase ABC-XYZ en el reabastecimiento? (058) | Recomendada: (a) multiplicar los días de seguridad de la empresa: AY y BZ × 1,5, AZ × 2, el resto × 1 (hacia arriba); CZ "bajo pedido" (solo repone hasta el mínimo y "Elegir todos" lo salta); el producto con días propios y el sin clasificar no cambian. Alternativas: (b) días extra fijos; (c) tabla 3×3 por empresa. | **Tomada (2026-12-04): la recomendada** | 058 |
+| D49 | ¿Qué vale un dato que falta en el riesgo? (058) | Recomendada: producto sin evaluaciones = 10 de 20 puntos de cumplimiento (neutral); proveedor sin evaluaciones = probabilidad 2. Alternativas: 0 (no suma riesgo; un producto nuevo de un solo proveedor no sale crítico) o 20 (lo desconocido es riesgoso). | **Tomada (2026-12-04): la recomendada** | 058 |
+| D50 | ¿Cómo se numeran las migraciones de ramas en paralelo? (058, 059, 055) | Recomendada: renumerar al construir a un número mayor que cualquiera ya aplicado (058 → V74; 059 y 055 toman la siguiente libre al empezar) y mezclar la 045 (V73) antes que la 058; no activar `outOfOrder` de Flyway. Ver la nota de la reserva de migraciones. | **Tomada (2026-12-04): la recomendada** | 058 |
 
 Una decisión **Recomendada** pasa a **Tomada** cuando la aprueba el equipo; se anota aquí antes de aprobar la spec.
 
@@ -191,11 +194,21 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | V66 | `feature/cotizaciones-avisos` | Registro de avisos al proveedor `aviso_proveedor` (spec 051) |
 | V67 | `feature/presentaciones` | Presentaciones por producto y `presentacion_id` en las líneas de venta y pedido (spec 045) |
 | V68 | `feature/eliminar-sin-perder-historial` | Borrado lógico de producto y proveedor: `eliminado_en`, `eliminado_por` (046, D28) |
-| V69 | `feature/reunion-4` | Medio y canal `WHATSAPP` en avisos y notificaciones, error del envío (spec 055) |
+| ~~V69~~ | `feature/reunion-4` | Medio y canal `WHATSAPP` en avisos y notificaciones, error del envío (spec 055). **Ya no sirve (D50):** la V70 está aplicada, así que la 055 toma el siguiente número libre al construirse |
 | V70 | `spec/compras-estrategicas` (propuesta) | Metas de compras y aviso de entrega atrasada (spec 057) |
-| V71 | `spec/compras-estrategicas` (propuesta) | Clasificación de productos: Kraljic y ABC-XYZ, umbrales y `producto.sin_sustituto` (spec 058) |
-| V72 | `spec/compras-estrategicas` (propuesta) | Pesos por cuadrante, evaluación ponderada, plan de mejora, observación y negociación (spec 059) |
-| V73 en adelante | libre | Se reserva al empezar cada spec |
+| ~~V71~~ | — | Era la propuesta de la 058; pasa a la V74 (D50). No usar |
+| ~~V72~~ | — | Era la propuesta de la 059; toma el siguiente número libre al empezar (D50). No usar |
+| V73 | `feature/presentaciones-compra` | Foto de la presentación (`presentacion_id`, `presentacion_nombre`, `presentacion_unidades`) en `solicitud_compra_linea`, `rfq_linea` y `orden_compra_linea` (spec 045, segunda parte, D45) |
+| V74 | `feature/clasificacion-productos` | Clasificación de productos: `clasificacion_producto`, umbrales en `empresa`, `producto.sin_sustituto`, permisos `KRALJIC_*` y evento `FUENTE_UNICA` (spec 058, entrega A) |
+| V75 en adelante | libre | Se reserva al empezar cada spec (la 059 y la 055 toman de aquí) |
+
+**Migraciones fuera de orden (D50, tomada 2026-12-04).** Flyway corre sin `outOfOrder`: si una base ya aplicó la
+V*n*, una migración con número menor que llegue después hace fallar el arranque ("Detected resolved migration not
+applied to database"). Por eso un número reservado que quede por debajo de uno ya mezclado o aplicado en cualquier
+base (incluida la de Docker de alguien) se renumera al construir, y las ramas con migración se mezclan en el orden de
+su número. No se recomienda `outOfOrder: true`: una base nueva y una vieja aplicarían las migraciones en orden distinto
+(si dos tocan lo mismo, el esquema final depende de la base), tapa errores de numeración y habría que activarlo en
+todos los perfiles (local, test, prod) y dejarlo así para siempre.
 
 **Numeración propuesta en los planes 018 a 035 (no es reserva):** V41 (020), V42 (021), V43 y V44 (022), V45 (023),
 V46 (025), V47 (026), V48 (028), V49 (029), V50 (030), V51 (031), V52 (032), V53 (033), V54 (035). Las specs 018, 019,
