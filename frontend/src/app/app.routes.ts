@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { ROLES_DOMICILIOS } from './core/navegacion/menu';
-import { INTERNOS, ROLES_ORDENES, ROLES_PROVEEDORES, ROLES_REABASTECIMIENTO, ROLES_REPORTES, ROLES_RFQ, ROLES_ROTACION, ROLES_PAGOS, ROLES_DESPACHOS, ROLES_TABLERO, ROLES_PRECIOS, ROLES_CATALOGOS, ROLES_CLIENTES, ROLES_CAJA, ROLES_POS, ROLES_MI_TURNO, ROLES_VENTAS, ROLES_PEDIDOS_VENTA, ROLES_CARTERA, ROLES_RECEPCION, ROLES_REPORTES_VENTAS, ROLES_ANULACIONES, ROLES_CONFIGURACION,
+import { INTERNOS, ROLES_ORDENES, ROLES_PROVEEDORES, ROLES_REABASTECIMIENTO, ROLES_REPORTES, ROLES_RFQ, ROLES_ROTACION, ROLES_PAGOS, ROLES_DESPACHOS, ROLES_TABLERO, ROLES_PRECIOS, ROLES_CATALOGOS, ROLES_CLIENTES, ROLES_CAJA, ROLES_POS, ROLES_MI_TURNO, ROLES_VENTAS, ROLES_PEDIDOS_VENTA, ROLES_CARTERA, ROLES_RECEPCION, ROLES_REPORTES_VENTAS, ROLES_ANULACIONES, ROLES_INDICADORES_COMPRAS, ROLES_CONFIGURACION,
   ROLES_CATALOGOS_BASE, ROLES_USUARIOS, ROLES_AUDITORIA, ROLES_INFORMES, ROLES_NOTIFICACIONES, ROLES_EMPRESA, ROLES_IMPORTACION,
   ROLES_SOLICITAR, ROLES_SOLICITAR_DESDE_PEDIDO, ROLES_CREAR_RFQ, ROLES_EMITIR_ORDEN, ROLES_TRASLADOS_GRUPO } from './core/navegacion/menu';
 import { empresaGuard, invitadoGuard, grupoGuard, permisoGuard, plataformaGuard } from './core/sesion/guards';
@@ -199,6 +199,13 @@ export const routes: Routes = [
         canActivate: [permisoGuard],
         data: { roles: ROLES_REPORTES_VENTAS, modulo: 'VENTAS' },
         loadComponent: () => import('./features/ventas/reportes-ventas').then(m => m.ReportesVentas),
+      },
+      {
+        path: 'reportes/indicadores-compras',
+        title: 'Indicadores de compras · Supply-Core',
+        canActivate: [permisoGuard],
+        data: { roles: ROLES_INDICADORES_COMPRAS, modulo: 'REPORTES' },
+        loadComponent: () => import('./features/reportes/indicadores-compras').then(m => m.IndicadoresComprasPantalla),
       },
       {
         path: 'reportes/anulaciones',

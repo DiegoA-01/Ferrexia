@@ -1,0 +1,95 @@
+<div class="pagina">
+  <div class="encabezado"><div><h1>Indicadores de compras</h1>
+    <p>Cómo van las compras del mes frente a la meta de la empresa. Verde cumple, amarillo está cerca y rojo no cumple.</p></div></div>
+
+  <section class="tarjeta sin-relleno">
+    <div class="filtros">
+      <div class="campo"><label for="ind-mes">Mes</label>
+        <input id="ind-mes" type="month" class="entrada" [ngModel]="mes()" (ngModelChange)="mes.set($event)"></div>
+      <sc-selector-sede [(sede)]="sedeId" />
+      <div class="campo"><label for="ind-prov">Proveedor</label>
+        <select id="ind-prov" class="entrada" [ngModel]="proveedorId()" (ngModelChange)="proveedorId.set($event)">
+          <option [ngValue]="null">Todos</option>
+          @for (p of proveedores(); track p.id) { <option [ngValue]="p.id">{{ p.razonSocial }}</option> }
+        </select></div>
+      <button type="button" class="boton primario" (click)="consultar()" [disabled]="cargando()">Consultar</button>
+    </div>
+  </section>
+
+  @if (datos(); as d) {
+    <div class="tarjetas">
+      @for (i of d.indicadores; track i.indicador) {
+        <section class="tarjeta indicador" [class]="i.semaforo ?? ''" [attr.aria-label]="i.nombre">
+          <h2>{{ i.nombre }}</h2>
+          @if (i.valor != null) {
+            <p class="valor">{{ i.valor | numero }}<small>{{ i.unidad }}</small></p>
+            <span class="chip" [class.verde]="i.semaforo === 'VERDE'" [class.ambar]="i.semaforo === 'AMARILLO'" [class.rojo]="i.semaforo === 'ROJO'">{{ textoSemaforo[i.semaforo ?? ''] }}</span>
+          } @else {
+            <p class="valor">—</p>
+            <p class="sub">Sin datos en este mes.</p>
+          }
+          <p class="sub">Meta: {{ i.mayorEsMejor ? 'al menos' : 'como máximo' }} {{ i.meta | numero }} {{ i.unidad }}</p>
+          @if (i.indicador === 'AHORRO' && i.secundario != null) {
+            <p class="sub">Frente al último precio pagado: {{ i.secundario | numero }} %</p>
+          }
+          <p class="sub">
+            Mes anterior: {{ i.valorAnterior != null ? (i.valorAnterior | numero) + ' ' + i.unidad : 'sin datos' }}
+            @switch (tendencia(i.valor, i.valorAnterior, i.mayorEsMejor)) {
+              @case ('mejor') { <span class="mejor">· mejoró</span> }
+              @case ('peor') { <span class="peor">· empeoró</span> }
+              @case ('igual') { <span>· igual</span> }
+            }
+          </p>
+          <p class="sub">{{ i.casos }} caso(s) en el cálculo</p>
+          <div class="acciones">
+            <button type="button" class="boton chico" (click)="verDetalle(i)" [disabled]="!i.casos">Ver detalle</button>
+            @if (puedeCambiarMetas()) {
+              <button type="button" class="boton chico" (click)="abrirMeta(i)">Cambiar meta</button>
+            }
+          </div>
+        </section>
+      }
+    </div>
+    <p class="nota">El ahorro se mide contra la mediana de las ofertas válidas de cada línea. La fecha de entrega que cuenta es la
+      de la versión de la orden que se recibió; las órdenes rechazadas y canceladas no entran.</p>
+  } @else if (cargando()) {
+    <p class="sub">Cargando…</p>
+  }
+
+  @if (enDetalle(); as i) {
+    <sc-ventana-vidrio [abierta]="true" [titulo]="i.nombre + ' · ' + mes()" idTitulo="t-detalle-indicador" (cerrar)="enDetalle.set(null)">
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead><tr><th>Referencia</th><th>Proveedor</th><th>Qué pasó</th><th class="num">Cifra</th><th></th></tr></thead>
+          <tbody>
+            @for (f of filasDetalle() ?? []; track $index) {
+              <tr>
+                <td><strong>{{ f.referencia }}</strong></td><td>{{ f.proveedor }}</td><td>{{ f.descripcion }}</td>
+                <td class="num">{{ f.valor | numero }}</td>
+                <td>@if (f.cumple != null) {
+                  <span class="chip" [class.verde]="f.cumple" [class.rojo]="!f.cumple">{{ f.cumple ? 'Ayuda' : 'No ayuda' }}</span>
+                }</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="vacio">{{ filasDetalle() == null ? 'Cargando…' : 'No hay casos.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </sc-ventana-vidrio>
+  }
+
+  @if (enMeta(); as i) {
+    <sc-ventana-vidrio [abierta]="true" [titulo]="'Meta de ' + i.nombre" idTitulo="t-meta-indicador" [bloquearEscape]="guardando()" (cerrar)="enMeta.set(null)">
+      <p class="sub">{{ i.mayorEsMejor ? 'Se cumple cuando el valor es igual o mayor que la meta.' : 'Se cumple cuando el valor es igual o menor que la meta.' }}
+        La meta anterior queda guardada en la historia.</p>
+      <div class="campo"><label for="meta-valor">Meta ({{ i.unidad }})</label>
+        <input id="meta-valor" type="number" class="entrada" min="0" [attr.max]="i.unidad === '%' ? 100 : null" step="0.01"
+          [ngModel]="nuevaMeta()" (ngModelChange)="nuevaMeta.set($event)"></div>
+      <div pie class="fila">
+        <button type="button" class="boton" (click)="enMeta.set(null)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="boton primario" (click)="guardarMeta()" [disabled]="guardando()">Guardar meta</button>
+      </div>
+    </sc-ventana-vidrio>
+  }
+</div>

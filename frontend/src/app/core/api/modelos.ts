@@ -303,3 +303,24 @@ export interface InformeCompras {
 export type Presentacion = S['PresentacionResponse'];
 export type PresentacionNueva = S['PresentacionRequest'];
 export type PresentacionParaVender = S['PresentacionParaVender'];
+
+// ------------------------------------------------------------ indicadores de compras (spec 057, V70)
+/** Semáforo de un indicador frente a su meta. */
+export type Semaforo = 'VERDE' | 'AMARILLO' | 'ROJO';
+/** Un indicador de compras en un mes: valor, mes anterior, meta y semáforo (todo lo calcula el backend). */
+export interface IndicadorComprasFila {
+  indicador: string; nombre: string; unidad: string; mayorEsMejor: boolean;
+  valor?: number | null; secundario?: number | null; casos: number; valorAnterior?: number | null; meta: number;
+  semaforo?: Semaforo | null;
+}
+export interface IndicadoresCompras { mes: string; indicadores: IndicadorComprasFila[]; }
+/** Orden, línea o factura que explica un indicador. */
+export interface IndicadorDetalleFila { referencia: string; proveedor: string; descripcion: string; valor?: number | null; cumple?: boolean | null; }
+/** Meta vigente de un indicador ({@code propia} = la puso la empresa). */
+export interface MetaCompras { indicador: string; nombre: string; unidad: string; mayorEsMejor: boolean; valorMeta: number; propia: boolean; vigenteDesde?: string | null; }
+/** Orden que pasó su fecha de entrega sin recibirse completa. */
+export interface EntregaAtrasada { ordenId: number; consecutivo: string; proveedor: string; estado: string; fechaEsperada: string; diasAtraso: number; }
+/** Factura con saldo en el calendario de pagos. */
+export interface FacturaPorPagar { numero: string; orden: string; proveedor: string; fechaFactura: string; plazoDias: number; vence: string; total: number; saldo: number; vencida: boolean; }
+export interface SemanaPagos { inicio: string; total: number; facturas: FacturaPorPagar[]; }
+export interface CalendarioPagos { totalPendiente: number; totalVencido: number; semanas: SemanaPagos[]; }

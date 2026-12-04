@@ -64,6 +64,8 @@ export const ROLES_CAJA = conPermiso(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUD
 export const ROLES_ANULACIONES = conPermiso(['ADMIN_SISTEMA', 'AUDITOR'], 'REPORTE_VENTAS_DUENO');
 /** Roles que ven el tablero del dueño (mismos que {@code GET /api/reportes/tablero}). */
 export const ROLES_TABLERO = conPermiso(['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'AUDITOR'], 'TABLERO_VER');
+/** Roles que ven los indicadores de compras (mismos que {@code GET /api/reportes/indicadores-compras}, spec 057). */
+export const ROLES_INDICADORES_COMPRAS = conPermiso(['ADMIN_SISTEMA', 'ADMIN_COMPRAS', 'AUDITOR'], 'INDICADOR_COMPRAS_VER');
 /** Roles que leen los reportes de gasto. */
 export const ROLES_REPORTES = conPermiso(['AUDITOR', 'ADMIN_COMPRAS', 'COMPRADOR', 'APROBADOR', 'ADMINISTRATIVO'], 'REPORTE_COMPRAS');
 /** Roles que leen proveedores. */
@@ -153,6 +155,7 @@ export const MENU: SeccionMenu[] = [
     icono: 'bar_chart',
     opciones: [
       { texto: 'Tablero del dueño', icono: 'monitoring', ruta: '/app/tablero', roles: ROLES_TABLERO, modulo: 'REPORTES' },
+      { texto: 'Indicadores de compras', icono: 'speed', ruta: '/app/reportes/indicadores-compras', roles: ROLES_INDICADORES_COMPRAS, modulo: 'REPORTES' },
       { texto: 'Reportes de compras', icono: 'bar_chart', ruta: '/app/reportes', roles: ROLES_REPORTES, modulo: 'REPORTES', exacta: true },
       { texto: 'Reportes de ventas', icono: 'query_stats', ruta: '/app/reportes/ventas', roles: ROLES_REPORTES_VENTAS, modulo: 'VENTAS' },
       { texto: 'Anulaciones', icono: 'block', ruta: '/app/reportes/anulaciones', roles: ROLES_ANULACIONES, modulo: 'VENTAS' },

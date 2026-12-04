@@ -49,6 +49,8 @@ public enum EntidadAuditada {
     COTIZACION,
     /** Tabla {@code config_pesos_evaluacion}. */
     CONFIG_PESOS,
+    /** Tabla {@code meta_compras} (spec 057). */
+    META_COMPRAS,
     /** Tabla {@code analisis_cotizacion}. */
     ANALISIS,
     /** Tabla {@code adjudicacion}. */

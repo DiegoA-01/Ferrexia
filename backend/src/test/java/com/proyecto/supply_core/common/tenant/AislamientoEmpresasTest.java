@@ -343,7 +343,7 @@ class AislamientoEmpresasTest {
             }
         });
         assertEquals(List.of(), diferencias);
-        assertEquals(120, jdbc.queryForObject("SELECT COUNT(*) FROM permiso", Integer.class)); // 107 + 3 (V47) + 2 (V51) + 1 (V52) + 2 (V53) + 1 (V55) + 1 (V56) + 2 (V57) + 1 (V65)
+        assertEquals(122, jdbc.queryForObject("SELECT COUNT(*) FROM permiso", Integer.class)); // 107 + 3 (V47) + 2 (V51) + 1 (V52) + 2 (V53) + 1 (V55) + 1 (V56) + 2 (V57) + 1 (V65) + 2 (V70)
         assertEquals(13, jdbc.queryForObject("SELECT COUNT(*) FROM rol WHERE es_plantilla AND empresa_id IS NULL", Integer.class));
     }
 
@@ -7475,6 +7475,119 @@ class AislamientoEmpresasTest {
             assertFalse(EmpresaContexto.como(empresaA, () -> proveedores.existsByNitIgnoreCase("833000001")));
         } finally {
             jdbc.update("DELETE FROM proveedor WHERE id = ?", prov);
+        }
+    }
+
+    // ------------------------------------------------------------------ indicadores y entregas atrasadas (spec 057)
+
+    @Autowired private com.proyecto.supply_core.recepcion.service.EntregasAtrasadasService entregasAtrasadas;
+
+    @Test
+    void lasEntregasAtrasadasSonDeCadaEmpresaYSeAvisanUnaSolaVez() {
+        Long[] o = sembrarOrden(empresaA, proveedorA, bodegaA, productoA, "OC-ATRASO-A");
+        jdbc.update("UPDATE orden_compra SET fecha_entrega_esperada = CURRENT_DATE - INTERVAL 5 DAY, usuario_id = ? "
+                + "WHERE id = ?", usuarioA, o[0]);
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        try {
+            assertTrue(EmpresaContexto.como(empresaA, () -> entregasAtrasadas.listar(hoy)).stream()
+                    .anyMatch(e -> e.ordenId().equals(o[0]) && e.diasAtraso() == 5));
+            assertTrue(EmpresaContexto.como(empresaB, () -> entregasAtrasadas.listar(hoy)).stream()
+                    .noneMatch(e -> e.ordenId().equals(o[0])));
+
+            assertEquals(0, EmpresaContexto.como(empresaB, () -> entregasAtrasadas.avisar(hoy)));
+            assertEquals(1, EmpresaContexto.como(empresaA, () -> entregasAtrasadas.avisar(hoy)));
+            assertEquals(0, EmpresaContexto.como(empresaA, () -> entregasAtrasadas.avisar(hoy)), "una sola vez");
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM aviso_proveedor WHERE empresa_id = ? "
+                    + "AND evento = 'ENTREGA_ATRASADA' AND orden_id = ?", Integer.class, empresaA, o[0]));
+
+            // si la orden cambia de fecha y vuelve a atrasarse, se avisa otra vez
+            jdbc.update("UPDATE orden_compra SET fecha_entrega_esperada = CURRENT_DATE - INTERVAL 1 DAY WHERE id = ?", o[0]);
+            assertEquals(1, EmpresaContexto.como(empresaA, () -> entregasAtrasadas.avisar(hoy)));
+        } finally {
+            jdbc.update("DELETE FROM aviso_proveedor WHERE orden_id = ?", o[0]);
+            jdbc.update("DELETE FROM notificacion WHERE empresa_id = ? AND evento = 'ENTREGA_ATRASADA'", empresaA);
+            jdbc.update("DELETE FROM orden_compra_linea WHERE orden_compra_id = ?", o[0]);
+            jdbc.update("DELETE FROM orden_compra WHERE id = ?", o[0]);
+        }
+    }
+
+    @Test
+    void lasMetasDeComprasSonDeCadaEmpresa() throws Exception {
+        String compraA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        String compraB = token(empresaB, usuarioB, "ADMIN_COMPRAS");
+        try {
+            mvc.perform(put("/api/reportes/indicadores-compras/metas/OTIF").header(HttpHeaders.AUTHORIZATION, compraA)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"valorMeta\":95}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.propia").value(true));
+            mvc.perform(get("/api/reportes/indicadores-compras/metas").header(HttpHeaders.AUTHORIZATION, compraB))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].indicador").value("OTIF"))
+                    .andExpect(jsonPath("$[0].propia").value(false))
+                    .andExpect(jsonPath("$[0].valorMeta").value(90));
+            mvc.perform(get("/api/reportes/indicadores-compras?mes=2026-11").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.indicadores[0].meta").value(95));
+            mvc.perform(put("/api/reportes/indicadores-compras/metas/OTIF").header(HttpHeaders.AUTHORIZATION, compraA)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"valorMeta\":120}"))
+                    .andExpect(status().is4xxClientError());
+            mvc.perform(get("/api/reportes/indicadores-compras/metas")
+                    .header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ALMACENISTA")))
+                    .andExpect(status().isForbidden());
+        } finally {
+            jdbc.update("DELETE FROM meta_compras WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    @Test
+    void losIndicadoresDeComprasSalenDeLosDatosDeLaEmpresa() throws Exception {
+        // Octubre de 2026 en la empresa A: una orden recibida completa un día antes de lo esperado, facturada el 5 y
+        // pagada el 20 (15 días). La empresa B no tiene nada ese mes.
+        Long[] o = sembrarOrden(empresaA, proveedorA, bodegaA, productoA, "OC-IND-A");
+        String compraA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        try {
+            jdbc.update("UPDATE orden_compra SET estado = 'RECIBIDA_TOTAL', fecha_entrega_esperada = '2026-10-10', "
+                    + "creado_en = '2026-10-01 09:00:00' WHERE id = ?", o[0]);
+            jdbc.update("INSERT INTO recepcion (empresa_id, orden_compra_id, usuario_id, bodega_id, recibido_en) "
+                    + "VALUES (?, ?, ?, ?, '2026-10-09 10:00:00')", empresaA, o[0], usuarioA, bodegaA);
+            Long recepcion = jdbc.queryForObject("SELECT MAX(id) FROM recepcion WHERE orden_compra_id = ?", Long.class, o[0]);
+            jdbc.update("INSERT INTO recepcion_linea (recepcion_id, orden_compra_linea_id, cantidad_recibida, "
+                    + "cantidad_aceptada) VALUES (?, ?, 10, 10)", recepcion, o[1]);
+            jdbc.update("INSERT INTO factura_proveedor (empresa_id, orden_compra_id, proveedor_id, usuario_id, numero, "
+                    + "fecha_factura, subtotal, impuestos, total, esperado_subtotal, esperado_impuestos, esperado_total, "
+                    + "diferencia, estado) VALUES (?, ?, ?, ?, 'FE-IND-1', '2026-10-05', 1000, 0, 1000, 1000, 0, 1000, 0, "
+                    + "'CUADRADA')", empresaA, o[0], proveedorA, usuarioA);
+            jdbc.update("INSERT INTO pago (empresa_id, orden_compra_id, tipo, usuario_id, metodo, valor, fecha_pago, "
+                    + "estado) VALUES (?, ?, 'PAGO_FINAL', ?, 'TRANSFERENCIA', 1000, '2026-10-20', 'REGISTRADO')",
+                    empresaA, o[0], usuarioA);
+
+            mvc.perform(get("/api/reportes/indicadores-compras?mes=2026-10").header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.indicadores[0].indicador").value("OTIF"))
+                    .andExpect(jsonPath("$.indicadores[0].valor").value(100.00))
+                    .andExpect(jsonPath("$.indicadores[0].casos").value(1))
+                    .andExpect(jsonPath("$.indicadores[0].semaforo").value("VERDE"))
+                    .andExpect(jsonPath("$.indicadores[3].indicador").value("COMPRAS_CONTRATO"))
+                    .andExpect(jsonPath("$.indicadores[3].valor").value(0.00))
+                    .andExpect(jsonPath("$.indicadores[4].indicador").value("DIAS_PAGO"))
+                    .andExpect(jsonPath("$.indicadores[4].valor").value(15.00));
+            mvc.perform(get("/api/reportes/indicadores-compras/OTIF/detalle?mes=2026-10&sedeId=999999")
+                    .header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            mvc.perform(get("/api/reportes/indicadores-compras?mes=2026-10")
+                    .header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "ADMIN_COMPRAS")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.indicadores[0].valor").doesNotExist())
+                    .andExpect(jsonPath("$.indicadores[4].casos").value(0));
+            mvc.perform(get("/api/pagos/calendario").header(HttpHeaders.AUTHORIZATION,
+                    token(empresaA, usuarioA, "ADMIN_COMPRAS")))
+                    .andExpect(status().isOk());
+        } finally {
+            jdbc.update("DELETE FROM pago WHERE orden_compra_id = ?", o[0]);
+            jdbc.update("DELETE FROM factura_proveedor WHERE orden_compra_id = ?", o[0]);
+            jdbc.update("DELETE FROM recepcion_linea WHERE orden_compra_linea_id = ?", o[1]);
+            jdbc.update("DELETE FROM recepcion WHERE orden_compra_id = ?", o[0]);
+            jdbc.update("DELETE FROM orden_compra_linea WHERE orden_compra_id = ?", o[0]);
+            jdbc.update("DELETE FROM orden_compra WHERE id = ?", o[0]);
         }
     }
 }

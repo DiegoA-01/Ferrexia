@@ -14,6 +14,9 @@ app:
     cierre-automatico: false     # sin jobs en segundo plano durante las pruebas
   aprobacion:
     sla-automatico: false
+  compras:
+    atrasos-cron: "-"         # las entregas atrasadas se prueban llamando al servicio
+    indicadores-cron: "-"
   ventas:
     cuadre-cron: "-"            # el cuadre diario se prueba llamándolo, no a la 01:00
   portal:

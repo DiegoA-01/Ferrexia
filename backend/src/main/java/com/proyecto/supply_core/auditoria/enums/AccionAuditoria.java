@@ -165,6 +165,8 @@ public enum AccionAuditoria {
     COTIZACION_DIGITAR,
     /** Nueva versión de la matriz de pesos de evaluación. */
     PESOS_CAMBIAR,
+    /** Nueva meta de un indicador de compras (spec 057); la anterior queda cerrada. */
+    META_COMPRAS_CAMBIAR,
     /** Generación del análisis comparativo (ranking en borrador). */
     ANALISIS_GENERAR,
     /** Publicación del ranking de un análisis. */
