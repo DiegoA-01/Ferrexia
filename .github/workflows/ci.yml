@@ -185,11 +185,37 @@ jobs:
           cache: npm
           cache-dependency-path: e2e/package-lock.json
 
+      - name: Versión de Playwright (llave de la caché)
+        id: pw
+        working-directory: e2e
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+
+      # El navegador se guarda entre corridas: si la versión no cambia, no se vuelve a descargar
+      - name: Caché del navegador de Playwright
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      # Una descarga colgada (servidor lento o apt) se corta a los 5 minutos y se reintenta hasta 3 veces,
+      # en vez de esperar los 40 minutos del job
       - name: Instalar Playwright
         working-directory: e2e
+        timeout-minutes: 20
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            comando="npx playwright install-deps chromium"
+          else
+            comando="npx playwright install --with-deps chromium"
+          fi
+          for intento in 1 2 3; do
+            if timeout 300 $comando; then exit 0; fi
+            echo "::warning::La instalación de Playwright falló o se colgó (intento $intento de 3); se reintenta"
+            sleep 10
+          done
+          exit 1
 
       - name: Prueba de punta a punta (Playwright)
         working-directory: e2e
