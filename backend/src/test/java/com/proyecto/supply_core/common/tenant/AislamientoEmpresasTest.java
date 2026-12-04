@@ -7906,4 +7906,59 @@ class AislamientoEmpresasTest {
                     + "min_prov_rutinario = 1 WHERE id IN (?, ?)", empresaA, empresaB);
         }
     }
+
+    // ------------------------------------------------------------------ cronograma de compras (spec 058-B)
+
+    /**
+     * Spec 058-B: B tiene un producto con salidas bajo su mínimo y un contrato activo que vence en 20 días; el
+     * cronograma de A no trae ni el producto ni el contrato, y el de B sí (prueba de que el caso no está vacío). Sin
+     * REABASTECIMIENTO_VER es 403. (La oferta de contrato de una solicitud de B desde A ya la cubre
+     * {@code laOrdenDirectaDeContratoUsaLaBaseRealRespetaElTopeYNoCruzaEmpresas}: 404.)
+     */
+    @Test
+    void elCronogramaDeComprasNoSeCruzaEntreEmpresas() throws Exception {
+        String estadoB = jdbc.queryForObject("SELECT estado FROM proveedor WHERE id = ?", String.class, proveedorB);
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        String compradorA = token(empresaA, usuarioA, "COMPRADOR");
+        String compradorB = token(empresaB, usuarioB, "COMPRADOR");
+        String adminComprasB = token(empresaB, usuarioB, "ADMIN_COMPRAS");
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        try {
+            jdbc.update("UPDATE proveedor SET estado = 'HABILITADO' WHERE id = ?", proveedorB);
+            jdbc.update("UPDATE producto SET stock_minimo = 100 WHERE id = ?", productoB);
+            jdbc.update("INSERT INTO movimiento_inventario (empresa_id, producto_id, bodega_origen_id, usuario_id, tipo, "
+                    + "cantidad, stock_resultante, creado_en) VALUES (?, ?, ?, ?, 'SALIDA_CONSUMO', 900, 0, NOW())",
+                    empresaB, productoB, bodegaB, usuarioB);
+            mvc.perform(post("/api/contratos").header(HttpHeaders.AUTHORIZATION, adminComprasB).contentType(json)
+                            .content(contratoJson(proveedorB, "CT-CRONO", productoB, "800", null, hoy, hoy.plusDays(20))))
+                    .andExpect(status().isCreated());
+
+            // B sí los ve: el producto bajo su mínimo y el contrato que vence (el caso no está vacío)
+            mvc.perform(get("/api/reabastecimiento/cronograma?meses=6").header(HttpHeaders.AUTHORIZATION, compradorB))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.meses.length()").value(6))
+                    .andExpect(jsonPath("$.meses[*].compras[?(@.productoId==" + productoB + ")]").isNotEmpty())
+                    .andExpect(jsonPath("$.meses[*].contratos[?(@.numero=='CT-CRONO')]").isNotEmpty());
+            // A no ve nada de B
+            mvc.perform(get("/api/reabastecimiento/cronograma?meses=6").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.meses.length()").value(6))
+                    .andExpect(jsonPath("$.meses[*].compras[?(@.productoId==" + productoB + ")]").isEmpty())
+                    .andExpect(jsonPath("$.meses[*].contratos[?(@.numero=='CT-CRONO')]").isEmpty());
+            // sin REABASTECIMIENTO_VER no entra, y los meses fuera de 1 a 6 se rechazan
+            mvc.perform(get("/api/reabastecimiento/cronograma").header(HttpHeaders.AUTHORIZATION,
+                            token(empresaA, usuarioA, "CAJERO")))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/reabastecimiento/cronograma?meses=7").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.codigo").value("MESES_INVALIDO"));
+        } finally {
+            jdbc.update("DELETE FROM contrato_precio WHERE contrato_id IN (SELECT id FROM contrato_proveedor "
+                    + "WHERE numero = 'CT-CRONO')");
+            jdbc.update("DELETE FROM contrato_proveedor WHERE numero = 'CT-CRONO'");
+            jdbc.update("DELETE FROM movimiento_inventario WHERE empresa_id = ? AND cantidad = 900", empresaB);
+            jdbc.update("UPDATE producto SET stock_minimo = 0 WHERE id = ?", productoB);
+            jdbc.update("UPDATE proveedor SET estado = ? WHERE id = ?", estadoB, proveedorB);
+        }
+    }
 }

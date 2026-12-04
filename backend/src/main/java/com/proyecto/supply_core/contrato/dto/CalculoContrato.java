@@ -71,11 +71,21 @@ public record CalculoContrato(Contrato contrato, List<Linea> lineas, List<String
     }
 
     /**
+     * Indica si el proveedor del contrato puede operar hoy (habilitado y no eliminado), lo mismo que exige la
+     * emisión de la orden directa.
+     *
+     * @return {@code true} si el proveedor puede operar
+     */
+    public boolean proveedorPuedeOperar() {
+        return contrato.getProveedor().puedeOperar();
+    }
+
+    /**
      * Indica si la orden directa se puede emitir con este contrato.
      *
-     * @return {@code true} si cubre todo, cabe en el tope y no supera lo aprobado
+     * @return {@code true} si cubre todo, cabe en el tope, no supera lo aprobado y el proveedor puede operar
      */
     public boolean puedeEmitirse() {
-        return cubreTodo() && dentroDelTope() && dentroDeLoAprobado();
+        return cubreTodo() && dentroDelTope() && dentroDeLoAprobado() && proveedorPuedeOperar();
     }
 }

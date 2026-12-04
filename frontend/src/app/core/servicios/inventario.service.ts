@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  Bodega, CambioVariantes, CargaMasiva, Categoria, CorreoExportacion, Movimiento, MovimientoNuevo, RegistroMovimiento, StockBodega, InventarioResumen, Pagina, Producto, ProductoConVariantes, ProductoEnSede, ProductoNuevo, Proveedor, Reabastecimiento, ResumenSede, Solicitud, SugerenciaReorden, UnidadMedida, Variantes, Presentacion, PresentacionNueva } from '../api/modelos';
+  Bodega, CambioVariantes, CargaMasiva, Categoria, CorreoExportacion, Cronograma, Movimiento, MovimientoNuevo, RegistroMovimiento, StockBodega, InventarioResumen, Pagina, Producto, ProductoConVariantes, ProductoEnSede, ProductoNuevo, Proveedor, Reabastecimiento, ResumenSede, Solicitud, SugerenciaReorden, UnidadMedida, Variantes, Presentacion, PresentacionNueva } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
 /** Filtros del kardex; los vacíos no se envían. */
@@ -168,6 +168,16 @@ export class InventarioService {
    */
   reabastecimiento(sedeId: number | null = null): Observable<Reabastecimiento> {
     return this.http.get<Reabastecimiento>(api('/api/reabastecimiento'), { params: parametros({ sedeId }) });
+  }
+
+  /**
+   * Cronograma de compras de los próximos meses: compras previstas con su valor estimado y contratos por vencer (lo
+   * calcula el backend).
+   *
+   * @param meses cuántos meses mostrar, de 1 a 6
+   */
+  cronograma(meses = 3): Observable<Cronograma> {
+    return this.http.get<Cronograma>(api('/api/reabastecimiento/cronograma'), { params: parametros({ meses }) });
   }
 
   /** Comparación de sedes: productos por pedir y traslados posibles en cada una (lo calcula el backend). */

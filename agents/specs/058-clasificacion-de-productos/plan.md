@@ -280,23 +280,229 @@ Paquete nuevo `com.proyecto.supply_core.compra.clasificacion` (`controller`, `dt
 9. **Producto:** `sin_sustituto` en `Producto`, `ProductoRequest`/`ProductoResponse` y la carga por Excel no lo
    exige (por defecto falso). Lo edita quien ya edita productos (`PRODUCTO_GESTIONAR`).
 
-### Entrega B
-10. **Ruta sugerida (sin endpoint nuevo):** arreglar `CalculoContrato.puedeEmitirse()` para que exija también
-    `contrato().getProveedor().puedeOperar()` (así la oferta coincide con lo que `OrdenDirectaService.emitir`
-    acepta). La ruta es `ORDEN_POR_CONTRATO` si alguna oferta de `GET /api/contratos/ofertas` tiene
-    `puedeEmitirse`; si no, `CREAR_RFQ`. La calcula el front con ese booleano (no suma ni compara montos).
-11. **Reabastecimiento con ABC-XYZ (D48):** en `planBase`, leer `ClasificacionService.clasesDe(ids)` (una consulta)
-    y, solo si el producto **no** tiene `dias_seguridad` propio, `seguridad = ceil(defecto × factor)` con el factor de
-    D48. CZ: `bajoPedido = true`, motivo "Comprar bajo pedido (CZ)…", y `cantidadSugerida` solo repone hasta el
-    mínimo (0 si no está bajo el mínimo). Sin clasificación vigente: como hoy. Agregar a `ReabastecimientoItem`
-    `claseAbc`, `claseXyz`, `cuadrante`, `bajoPedido` y conservar `conTraslado`. `calcular(...)` sigue estático: el
-    factor entra por `Parametros` (nuevo campo `bajoPedido`).
-12. **Cronograma:** `GET /api/reabastecimiento/cronograma?meses=3` (1 a 6) con `REABASTECIMIENTO_VER`, en
-    `ReabastecimientoService.cronograma(meses)`: por mes, (a) productos del plan con `pedirAntesDe` en ese mes y
-    `cantidadComprar > 0` (URGENTE y PEDIR_YA caen en el mes actual), con `valorEstimado = cantidad ×
-    COALESCE(costo_promedio, costo_referencia)` escala 2 (sin costo: NULL y "sin costo"); (b) contratos ACTIVOS cuyo
-    `vigente_hasta` cae en ese mes. Totales por mes en Java. Solo la próxima compra de cada producto (no proyecta
-    compras repetidas).
+### Entrega B (sin migración)
+Revisado contra el código de `feature/clasificacion-productos` (4d08a5f) el 2026-12-04. **No necesita migración:**
+lee `clasificacion_producto` (V74), usa los permisos que ya existen (`CONTRATO_OFERTAS`, `REABASTECIMIENTO_VER`,
+`KRALJIC_VER`) y las tablas de contratos; no se reserva ningún número. Decisiones **D51** (cómo queda
+el estado de un CZ "bajo pedido") y **D52** (cómo se siembran 12 meses de historia en la demo): Tomada (2026-12-04): la recomendada (a) en las
+dos; el plan va escrito con esa opción.
+
+10. **Ruta sugerida (T11, sin endpoint nuevo).**
+    - `contrato/dto/CalculoContrato.java`: método nuevo `proveedorPuedeOperar()` = `contrato.getProveedor().puedeOperar()`
+      y `puedeEmitirse()` = `cubreTodo() && dentroDelTope() && dentroDeLoAprobado() && proveedorPuedeOperar()` (Javadoc
+      actualizado). Así la oferta exige lo mismo que `OrdenDirectaService.emitir`, que valida, en orden: solicitud
+      `APROBADA`; contrato `ACTIVO` y vigente hoy (`ContratoService.exigirVigente`; las ofertas ya solo traen esos por
+      `ContratoRepository.vigentesConProductos`); `ContratoService.proveedorPermitido` (las ofertas ya lo filtran);
+      `puedeOperar()` del proveedor (**lo que faltaba**); cubre todo; tope; monto completo y dentro de lo aprobado.
+      `emitir` no cambia (sigue lanzando `PROVEEDOR_NO_HABILITADO` antes de calcular).
+    - `contrato/dto/OfertaContratoResponse.java`: campo nuevo `boolean proveedorHabilitado` justo después de
+      `dentroDeLoAprobado`, con su `@param`; `of(...)` lo llena con `c.proveedorPuedeOperar()`. La orden directa lo
+      usa para decir por qué no se puede.
+    - La segregación (el solicitante no emite la orden de su propia solicitud, salvo ADMIN_SISTEMA, D36) depende de
+      quién mira, no del contrato: **no** entra en `puedeEmitirse`; el front oculta el enlace.
+    - Front `features/solicitudes/aprobaciones.ts` y `.html` (la ventana del detalle, donde ya está "Crear RFQ" con
+      `puedeCrearRfq`): bloque "Ruta sugerida" solo si la seleccionada está `APROBADA`,
+      `sesion.tienePermiso('CONTRATO_OFERTAS')` y `sesion.tieneModulo('COMPRAS')`. Al abrir el detalle llama una vez a
+      `OrdenesService.ofertasContrato(id)` (ya existe); si falla, no muestra el bloque (sin aviso de error).
+      - Alguna oferta con `puedeEmitirse` ⇒ "Orden por contrato (OC global)" con el número y el proveedor de la
+        **primera** oferta emitible (el back ya las ordena: emitibles primero y la más barata antes). Enlace
+        `routerLink="/app/ordenes/directa" [queryParams]="{ solicitud: s.id }"` solo si
+        `sesion.tieneRol(ROLES_EMITIR_ORDEN)`, `sesion.tieneModulo('ORDENES_PAGOS')`, `!sesion.soloLectura()` y no
+        (`esMia()` y no ADMIN_SISTEMA); si es suya, el texto "La orden la emite otra persona".
+      - Ninguna ⇒ "Crear RFQ (OC puntual)" con el motivo de la primera oferta si hay una (no cubre todos los
+        productos / pasa el tope / supera lo aprobado / proveedor no habilitado, leído de los booleanos) y el botón
+        "Crear RFQ" que ya existe (con `puedeCrearRfq`). Sin ofertas: "Ningún contrato vigente cubre esta solicitud".
+      - El front no suma ni compara montos: solo lee booleanos.
+    - Front `features/ordenes/orden-directa.ts`: `readonly solicitud = input<string>()` (query param `?solicitud=`,
+      igual que `rfq-nueva`; `withComponentInputBinding` ya está en `app.config.ts`); en `ngOnInit`, si es un número,
+      `elegirSolicitud(id)`. En `orden-directa.html`, la oferta con `!proveedorHabilitado` dice "Proveedor no
+      habilitado".
+
+11. **Reabastecimiento con ABC-XYZ (T12, D48 y D51).** Archivos: `reorden/service/ReabastecimientoService.java` y
+    `reorden/dto/ReabastecimientoItem.java`.
+    - Inyectar `ClasificacionService` en los **dos** constructores (el público y el de pruebas con `Clock`). No hay
+      ciclo: `ClasificacionService` no depende de nada de `reorden`.
+    - En `planBase`, después de cargar `productos`: `Map<Long, ClaseAbcXyz> clases = clasificacionService.clasesDe(ids)`
+      y, solo si `verClasificacion = SesionActual.opcional().map(u -> u.tienePermiso(Permisos.KRALJIC_VER)).orElse(false)`,
+      `Map<Long, Cuadrante> cuadrantes = clasificacionService.cuadrantesDe(ids)`. Dos consultas por plan (no por
+      producto). `opcional()` porque `ReabastecimientoAvisoService` corre en una tarea sin sesión.
+    - Estáticos nuevos en `ReabastecimientoService` (se prueban con números a mano):
+      `static int seguridadPorClase(int defecto, ClaseAbcXyz clase)`: AY o BZ ⇒ `ceil(defecto × 1,5)`; AZ ⇒
+      `defecto × 2`; cualquier otra o `null` ⇒ `defecto`. `static boolean esBajoPedido(ClaseAbcXyz clase)` = abc `C` y
+      xyz `Z`. Los factores son constantes de la clase (D48: no se editan).
+    - `Parametros` pasa a `(int plazo, boolean plazoPropio, int seguridad, int cobertura, boolean bajoPedido)`.
+      Seguridad = `p.getDiasSeguridad()` si el producto tiene días propios; si no,
+      `seguridadPorClase(empresa.diasSeguridadDefecto(), clases.get(id))`. `bajoPedido = esBajoPedido(clase)` aunque
+      el producto tenga días propios (los días propios solo mandan sobre la seguridad).
+    - En `calcular(...)`, si `prm.bajoPedido()` (**D51 (a), tomada 2026-12-04**): no se proyecta por consumo.
+      `cantidad = stock < mínimo ? ceil(max(0, mínimo − disponible)) : 0` (sin llevar al máximo ni a la cobertura; en
+      la vista por sede el mínimo es el de la sede, como hoy). Estado `PEDIR_YA` con motivo "Comprar bajo pedido (CZ):
+      está bajo el mínimo." y `pedirAntesDe = hoy` si `cantidad > 0`; si no, `OK` con motivo "Comprar bajo pedido
+      (CZ): se pide cuando haya un pedido del cliente." y `pedirAntesDe = null`. Consumo, cobertura y agotamiento se
+      siguen calculando y mostrando. (D51 tomada (a): no se implementan (b) ni (c).)
+    - `ReabastecimientoItem`: cinco campos nuevos **al final** del record (después de `cantidadComprar`), con su
+      `@param`: `String claseAbc`, `String claseXyz`, `String cuadrante`, `boolean bajoPedido`,
+      `BigDecimal cantidadProximaCompra`. `conTraslado` los copia; método nuevo
+      `conClasificacion(String abc, String xyz, String cuadrante)` (copia). `calcular` deja las tres etiquetas en
+      `null` y `planBase` llama a `conClasificacion` solo con `verClasificacion` (comportamiento 5 de la spec:
+      ALMACENISTA tiene `REABASTECIMIENTO_VER` y no `KRALJIC_VER`, así que no recibe las etiquetas). `bajoPedido` y
+      los días de seguridad se aplican siempre: son el cálculo, no la etiqueta.
+    - `cantidadProximaCompra` (la usa el cronograma), en `calcular`: `cantidad` si es mayor que 0; si no, con consumo
+      y sin bajo pedido, `max(0, objetivo − puntoPedido)` redondeado hacia arriba a entero (lo que se pediría el día
+      en que lo disponible baje al punto de pedido, con el mismo tope del máximo que ya se aplica a `objetivo`); sin
+      consumo o bajo pedido, 0. **Corrección de la revisión:** sin esto el cronograma solo vería lo que hay que pedir
+      hoy (un producto en `OK` tiene hoy cantidad 0) y los meses 2 a 6 saldrían vacíos.
+    - Quienes leen `estado` (`ReabastecimientoAvisoService`, `TableroService`, `CatalogoService.oportunidades`) no se
+      tocan: con D51 (a) un CZ sobre su mínimo deja de salir como urgente en el aviso diario y en el tablero.
+    - Front `features/inventario/reabastecimiento.ts` y `.html`: columnas "ABC-XYZ" (texto `AZ`) y "Cuadrante"
+      (pastilla con el texto que llega, sin llamar a `/etiquetas`; las dos columnas no se pintan si ningún item trae
+      `claseAbc`) y la marca "Bajo pedido" en la fila. `elegirTodos()`, `todosElegidos()` y la casilla del encabezado
+      usan `pedibles().filter(i => !i.bajoPedido)`; un "bajo pedido" con cantidad se puede marcar a mano.
+      **Aceptado en la revisión:** la selección por defecto al cargar (urgentes y pedir ya) tampoco marca los "bajo
+      pedido" (es la misma regla de D48: lo automático los salta), y `cuadrante` lleva el nombre legible
+      (`Cuadrante.nombre()`, "Cuello de botella"), no el código del enum: la pantalla solo lo muestra.
+
+12. **Cronograma de compras (T13).**
+    - DTO nuevo `reorden/dto/CronogramaResponse.java` (records anidados, con Javadoc):
+      `CronogramaResponse(LocalDate hoy, List<MesCronograma> meses)`;
+      `MesCronograma(String mes, List<CompraPrevista> compras, List<ContratoPorVencer> contratos,
+      BigDecimal totalEstimado, int comprasSinCosto)` (`mes` como `"2026-12"`);
+      `CompraPrevista(Long productoId, String codigo, String nombre, String unidad, EstadoReabastecimiento estado,
+      LocalDate fecha, BigDecimal cantidad, BigDecimal costoUnitario, BigDecimal valorEstimado, boolean bajoPedido)`;
+      `ContratoPorVencer(Long contratoId, String numero, String proveedor, LocalDate vigenteHasta, long diasRestantes)`.
+    - `contrato/repository/ContratoRepository.activosQueVencenEntre(LocalDate desde, LocalDate hasta)`: JPQL con
+      `@EntityGraph(attributePaths = "proveedor")`, `c.estado = ACTIVO and c.vigenteHasta between :desde and :hasta
+      order by c.vigenteHasta, c.id` (la empresa la pone el `@TenantId` de `Contrato`).
+    - `ReabastecimientoService.cronograma(int meses)`, `@Transactional(readOnly = true)`: `meses` fuera de 1..6 ⇒
+      `ParametroInvalidoException("MESES_INVALIDO", ...)` (400). Ventana: del mes de `hoy` (con el `reloj`) al mes
+      `hoy + meses − 1`. Base: `plan(null)` (toda la empresa; el cronograma no es por sede ni lleva traslados).
+      - Compras: items con `cantidadProximaCompra > 0`; `fecha = pedirAntesDe`, o `hoy` si es `null`; van al mes de
+        `fecha` y lo que cae después de la ventana se omite (URGENTE y PEDIR_YA tienen `pedirAntesDe = hoy`, así que
+        caen en el mes actual). Orden: fecha y nombre.
+      - Valor: `costoUnitario = COALESCE(costoPromedio, costoReferencia)` del `Producto` (una sola
+        `productoRepository.findAllById` con los ids que entran); `valorEstimado = cantidad × costoUnitario`, escala
+        2, HALF_UP; sin costo ⇒ `costoUnitario` y `valorEstimado` en `null` y suma 1 a `comprasSinCosto`.
+      - Contratos: `activosQueVencenEntre(hoy, último día del último mes)`; `diasRestantes` = días de calendario
+        desde hoy. El contrato no tiene un monto único, así que **no suma dinero** al mes.
+      - `totalEstimado` = Σ `valorEstimado` no nulos del mes, escala 2. Todo en Java; los meses sin nada salen igual
+        (listas vacías, total 0,00).
+    - `reorden/controller/ReabastecimientoController`: `GET /api/reabastecimiento/cronograma?meses=3`
+      (`@RequestParam(defaultValue = "3") int meses`) con `@RequierePermiso(Permisos.REABASTECIMIENTO_VER)` (la clase
+      ya tiene `@RequiereModulo(Modulos.COMPRAS)`).
+    - Front: método `cronograma(meses)` en `core/servicios/inventario.service.ts` (el que ya llama a
+      `/api/reabastecimiento`); pestaña "Cronograma" en `features/inventario/reabastecimiento.html` con selector de
+      1 a 6 meses; por mes: compras (producto, fecha, cantidad, valor o "sin costo", marca bajo pedido), contratos que
+      vencen y el total que llega del back. La UI no suma.
+
+13. **Demo de 12 meses (T14, D52 (a) y D53 (a) tomadas 2026-12-04).** Revisión del arquitecto (2026-12-04)
+    contra lo construido: `scripts/sembrar_demo.py` **no crea órdenes de compra, recepciones ni evaluaciones** (nunca
+    las creó: el plan anterior decía "sigue creando" por error); crea por la API la empresa, usuarios, productos con
+    su existencia inicial (`AJUSTE_POSITIVO`) y salidas (`SALIDA_CONSUMO`), y precios de venta.
+    - **Construido y aceptado:** con `--historia` las salidas de `PAREJOS` se parten en 52 movimientos y las de `PICOS`
+      en 4, **por la API** (no por SQL). Es una aclaración de D52 (a), no un cambio: las filas nuevas son movimientos
+      reales de la app (el stock solo cambia por `movimiento_inventario`) y el SQL sigue solo moviendo fechas. Al
+      final corre por `docker compose exec -T db` (el servicio se llama `db`, no `mysql`; la clave es la de root que
+      ya tiene el contenedor, `$MYSQL_ROOT_PASSWORD`, no se lee del `.env` ni se escribe) unos `UPDATE` con
+      `@e = empresa de la demo por NIT` y `empresa_id = @e` en cada tabla: órdenes, recepciones y evaluaciones (si
+      las hay), existencias iniciales 370 días atrás y salidas repartidas en las semanas 0..51 de la ventana (X
+      parejo, Z con picos en 4 semanas).
+    - **Arreglo pendiente (programador, sin decisión):** `cada = max(sale // partes, 1)` cambia el total de salidas
+      respecto al modo normal (CEM-50 260 de 280, GUA-01 52 de 100, BRK-20 8 de 10, LAM-09 4 de 6). Repartir el
+      residuo: las primeras `sale % partes` partes llevan una unidad más; si `sale < partes`, solo `sale` partes de 1
+      (para un parejo con `sale < 52` el CV ya no es 0: elegir parejos con `sale ≥ 52`, como CEM-50 y GUA-01).
+      Comprobar a mano que ABC deja al menos un A parejo (AX), un A con picos (AZ) y un C con picos (CZ).
+    - **D53 (a), tomada 2026-12-04: compras reales por la API.** Sin órdenes, toda unidad tiene `compras_12m < 3` y
+      Kraljic sale RUTINARIO provisional. Con `--historia`, **después del paso 7** (proveedor Electro Sur) y **antes**
+      de escribir las credenciales y de `repartir_historia()`, una función nueva `sembrar_compras()` hace todo por la
+      API (nada por SQL). Pide de nuevo los tokens con `sesion()` antes de empezar (el JWT dura 15 min). Verificado
+      contra el código el 2026-12-04:
+      - **Quién hace qué** (segregación y permisos de V43): pide `bodeguero@` (SOLICITANTE); aprueba `jefe.compras@`
+        (la política SOLICITUD del paso 6 es de ADMIN_COMPRAS); proveedores, contratos y plazo los crea
+        `jefe.compras@` (CONTRATO_GESTIONAR, PRODUCTO_GESTIONAR); emite la orden directa y registra lo del proveedor
+        `comprador@` (COMPRADOR tiene ORDEN_GESTIONAR; el solicitante no puede emitir la de su propia solicitud);
+        recibe y cierra `bodeguero@` (ALMACENISTA: RECEPCION_REGISTRAR y RECEPCION_CERRAR).
+      - **Endpoints, en este orden** (todos existen; cuerpos según los DTO):
+        1. Productos (solo con `--historia`): en el `POST /api/productos` del paso 5 sumar `'sinSustituto': True`
+           a BRK-20 y CAB-12 (`ProductoRequest.sinSustituto`); después `PATCH /api/productos/{id}/plazo`
+           `{plazoEntregaDias: 20, diasSeguridad: null}` a esos dos (`ProductoPlazoRequest`, máximo 120).
+        2. Proveedores: `POST /api/proveedores` (`ProveedorNuevoRequest`: `razonSocial`, `nit`, `correo`,
+           `telefono`, `categoriaIds`; queda HABILITADO) tres veces, cada uno con Construcción, Herramientas y
+           Pintura (nombres inventados, NIT de 9 dígitos con `-d`, correos `@*.local`). Electro Sur sigue con
+           Eléctrico y Herramientas. Resultado: Eléctrico 1 proveedor; Construcción 3; Pintura 3; Herramientas 4.
+        3. Contratos: `POST /api/contratos` (`ContratoRequest`: `proveedorId`, `numero`, `descripcion`,
+           `vigenteDesde`, `vigenteHasta`, `precios[{productoId, precioUnitario, impuestoPct, cantidadMaxima}]`),
+           uno por proveedor: `CT-DEMO-ELE` (Electro Sur: CAB-12, BRK-20, LAM-09) y `CT-DEMO-1..3` (los nuevos:
+           CEM-50, TOR-01, GUA-01, PIN-20, BRO-03). `vigenteDesde` = hoy − 380 días (el API lo acepta en el
+           pasado; así no hace falta moverlo por SQL), `vigenteHasta` = hoy + 40, + 75, + 130 y + 170 días (el
+           cronograma muestra vencimientos en meses distintos). `impuestoPct` 19, `cantidadMaxima` null.
+           **`precioUnitario` = el costo del producto en la lista `productos` del script, igual en los cuatro
+           contratos**: la recepción copia el precio de la orden al `costo_referencia` y la solicitud se estima con
+           él; si un contrato fuera más caro que otro, la siguiente orden directa fallaría con
+           `ORDEN_SUPERA_APROBADO` (subtotal > monto aprobado).
+        4. Por cada orden de la tabla de abajo, **una a la vez** (si hay otra solicitud abierta del mismo centro de
+           costo con el mismo producto, `enviar` falla con `SOLICITUD_DUPLICADA`; la orden directa la deja
+           ADJUDICADA):
+           a. `POST /api/solicitudes` (`SolicitudRequest`: `motivo`, `fechaRequerida` = hoy + 7, `lineas
+              [{productoId, unidadMedidaId: UND, cantidad}]`, sin `modoProveedor`) → BORRADOR.
+           b. `POST /api/solicitudes/{id}/enviar` sin cuerpo → PENDIENTE_APROBACION.
+           c. `POST /api/solicitudes/{id}/decision` `{decision: 'APROBADA'}` (`DecisionRequest`) → APROBADA.
+           d. `POST /api/ordenes/directa` (`EmitirDirectaRequest`: `solicitudId`, `contratoId`,
+              `bodegaDestinoId`, `lugarEntrega` 'Bodega principal', `fechaEntregaEsperada` = hoy + 5, o + 20 en
+              BRK-20 y CAB-12; debe ser futura) → orden EMITIDA (guardar `id` y `lineas[].id`).
+           e. `POST /api/ordenes/{id}/proveedor/aceptar`, luego `/preparar`, luego `/despachar`, sin cuerpo
+              (`OrdenProveedorComprasController`; la recepción exige DESPACHADA: EMITIDA → ACEPTADA_PROVEEDOR →
+              EN_PREPARACION → DESPACHADA, no se puede saltar).
+           f. `POST /api/ordenes/{id}/recepciones` (`RegistrarRecepcionRequest`: `bodegaId`, `lineas[{ordenLineaId,
+              cantidadRecibida}]`) con la cantidad completa → RECIBIDA_TOTAL; sube el stock con `ENTRADA_COMPRA`
+              (regla de oro 2).
+           g. `POST /api/ordenes/{id}/recepciones/cerrar` `{}` (`CerrarRecepcionRequest`) → CERRADA. **La evaluación
+              no tiene endpoint propio:** el cierre llama a `EvaluacionProveedorService.registrar` (puntualidad y
+              cumplimiento calculados por Java). Excepción a propósito: la **primera** orden de CAB-12 se recibe al
+              80 % (80 de 100) y se cierra con `{motivo: 'Faltante de la demostración'}` (con faltante el motivo es
+              obligatorio), para que haya un cumplimiento menor a 100 en el riesgo de proveedor.
+      - **Órdenes** (26; los dos primeros suman el 87 % del gasto, así el impacto alto queda en CEM-50 y BRK-20,
+        porque el corte marca a quien tiene acumulado previo < 80 %):
+
+        | Producto | Órdenes × cantidad | Contratos | Gasto |
+        |---|---|---|---|
+        | CEM-50 | 4 × 100 | CT-DEMO-1, 2, 3, 1 | 12.800.000 |
+        | BRK-20 | 4 × 150 | CT-DEMO-ELE | 12.600.000 |
+        | PIN-20 | 3 × 2 | CT-DEMO-1, 2, 3 | 1.110.000 |
+        | CAB-12 | 3 × 100 | CT-DEMO-ELE | 840.000 |
+        | TOR-01 | 3 × 50 | CT-DEMO-1, 2, 3 | 675.000 |
+        | GUA-01 | 3 × 20 | CT-DEMO-1, 2, 3 | 450.000 |
+        | LAM-09 | 3 × 20 | CT-DEMO-ELE | 408.000 |
+        | BRO-03 | 3 × 10 | CT-DEMO-1, 2, 3 | 270.000 |
+
+        Riesgo esperado (umbral 50): BRK-20 y CAB-12 = 40 (un proveedor) + 30 (plazo 20) + 10 (sin sustituto) +
+        cumplimiento ≥ 80 → alto; CEM-50 y GUA-01 = 8 (tres o más) + plazo de la empresa + ~0 → bajo. Resultado:
+        CEM-50 APALANCADO, BRK-20 ESTRATEGICO, CAB-12 CUELLO_BOTELLA, GUA-01 RUTINARIO (LAM-09 puede salir cuello
+        de botella según el plazo por defecto de la empresa; no importa). El ABC-XYZ no cambia (sale de las
+        salidas, no de las compras). Consecuencia aceptada: el stock final sube (BRK-20 queda con 600 unidades);
+        el reabastecimiento de la demo muestra menos urgentes.
+      - **`UPDATE` de fechas** (en `sql_historia()`, en este orden; **todas** con `empresa_id = @e`; las tablas
+        hijas sin `empresa_id` se filtran por su padre). Solo mueven fechas, no insertan ni tocan cantidades:
+        1. `orden_compra`: `creado_en` y `fecha_entrega_esperada` (ya construido).
+        2. Nuevo: `solicitud_compra s JOIN orden_compra o ON o.solicitud_id = s.id`: `s.creado_en = o.creado_en −
+           3 días`, `s.enviado_en = o.creado_en − 2 días`, `s.fecha_requerida = DATE(o.creado_en) + 7 días`;
+           `WHERE s.empresa_id = @e AND o.empresa_id = @e`.
+        3. Nuevo: `aprobacion_solicitud a JOIN solicitud_compra s ON s.id = a.solicitud_compra_id JOIN orden_compra
+           o ON o.solicitud_id = s.id`: `a.decidido_en = o.creado_en − 1 día`; `WHERE s.empresa_id = @e AND
+           o.empresa_id = @e`.
+        4. Nuevo: `orden_compra_estado_historial h JOIN orden_compra o ON o.id = h.orden_compra_id`:
+           `h.creado_en = LEAST(NOW(), o.creado_en + INTERVAL n DAY)` con n = 0 EMITIDA, 1 ACEPTADA_PROVEEDOR,
+           2 EN_PREPARACION, 3 DESPACHADA, 5 RECIBIDA_PARCIAL/RECIBIDA_TOTAL, 7 CERRADA; `WHERE o.empresa_id = @e`.
+        5. `recepcion.recibido_en` (+ 5 días) y `evaluacion_proveedor.creado_en` (+ 7 días) (ya construidos).
+        6. Nuevo, **después del 5**: `movimiento_inventario m JOIN recepcion r ON r.id = m.referencia_id AND
+           m.referencia_tipo = 'RECEPCION'`: `m.creado_en = r.recibido_en`; `WHERE m.empresa_id = @e AND
+           r.empresa_id = @e AND m.tipo = 'ENTRADA_COMPRA'` (si no, el kardex muestra las entradas hoy).
+        7. Existencia inicial y salidas (ya construidos).
+        `contrato` no se toca (la vigencia ya se creó en el pasado por el API); `auditoria` y notificaciones
+        tampoco (son registro de lo que pasó de verdad). Limitación aceptada: `stock_resultante` de cada movimiento
+        guarda el saldo del orden en que se creó, así que en el kardex ordenado por fecha la columna de saldo no
+        sigue la secuencia; el stock final sí es correcto.
+    - Meta tras "Recalcular ahora": AX, AZ y CZ (ya con lo construido más el arreglo) y, con D53 (a), al menos un
+      producto en cada cuadrante. Solo para la base de Docker de la demo; el script lo dice en su ayuda.
 
 ## Frontend
 - **A:** `features/compras/clasificacion/` (carpeta nueva): `clasificacion.ts` con la matriz 2×2 (conteo, gasto,
@@ -310,9 +516,10 @@ Paquete nuevo `com.proyecto.supply_core.compra.clasificacion` (`controller`, `dt
   análisis no muestran productos). Sin `KRALJIC_VER` no se pide ni se muestra (no da error).
 - **A:** pestaña o sección "Proveedores en riesgo" en Proveedores (visible con `KRALJIC_VER`); casilla "Sin sustituto
   o importado" en el formulario del producto.
-- **B:** "Ruta sugerida" en el detalle de la solicitud APROBADA (con `CONTRATO_OFERTAS`): "Orden por contrato" con
-  enlace a la orden directa, o "Crear RFQ". Columnas ABC-XYZ, cuadrante y la marca "bajo pedido" en el plan de
-  reabastecimiento ("Elegir todos" salta los "bajo pedido"); pestaña "Cronograma" en Reabastecimiento.
+- **B:** el detalle (archivos, condiciones de visibilidad y enlaces) está en "Backend › Entrega B", puntos 10 a 12:
+  "Ruta sugerida" en la ventana del detalle de `aprobaciones` (solicitud APROBADA, con `CONTRATO_OFERTAS`), la orden
+  directa acepta `?solicitud=`, columnas ABC-XYZ, cuadrante y "bajo pedido" en el plan de reabastecimiento ("Elegir
+  todos" salta los "bajo pedido") y pestaña "Cronograma" en Reabastecimiento.
 - Textos con el glosario de la 052; `npm run api:tipos` después de cada entrega.
 
 ## Casos borde
@@ -329,6 +536,16 @@ Paquete nuevo `com.proyecto.supply_core.compra.clasificacion` (`controller`, `dt
   `uq_clasif_vigente` impide dos vigentes aunque algo falle.
 - Corrección de un producto recién creado (sin fila): se permite y queda provisional + manual.
 - Umbral de impacto 95 con un solo proveedor: válido; X debe ser menor que Z (400 si no).
+- (B) Contrato con proveedor suspendido o eliminado: la oferta sale con `puedeEmitirse = false` y
+  `proveedorHabilitado = false`; la ruta dice "Crear RFQ" aunque el contrato cubra todo y quepa.
+- (B) Quien mira es el solicitante (no ADMIN_SISTEMA): ve la ruta pero no el enlace a la orden directa (D36).
+- (B) Empresa con seguridad por defecto 0: AY, BZ y AZ siguen en 0 (multiplicar 0 da 0).
+- (B) CZ con stock bajo el mínimo pero con lo que viene en camino ya por encima: cantidad 0 y `OK` (D51 (a)).
+- (B) Producto clasificado que pasa a tener días de seguridad propios: mandan los propios; sigue "bajo pedido" si
+  es CZ.
+- (B) Variante: usa su propia clase ABC-XYZ y el cuadrante de su agrupador (`cuadrantesDe` ya lo resuelve).
+- (B) Producto sin costo en el cronograma: valor "sin costo", no cuenta en el total.
+- (B) Contrato ACTIVO que vence hoy: entra en el mes actual con `diasRestantes = 0`; uno ya vencido no entra.
 
 ## Pruebas
 **Unitarias (JUnit, sin Spring):**
@@ -339,9 +556,24 @@ Paquete nuevo `com.proyecto.supply_core.compra.clasificacion` (`controller`, `dt
   Los dos primeros criterios de aceptación con sus números.
 - `ClasificacionServiceTest` (Mockito): la corrección manual se arrastra en el recálculo; quitar corrección; VARIANTE
   ⇒ 409; justificación corta ⇒ 400; el aviso solo sale por las que pasan a fuente única; auditoría en cada acción.
-- Entrega B: `ReabastecimientoServiceTest` (extender): seguridad por clase con y sin `dias_seguridad` propio; CZ
-  bajo pedido; sin clasificación igual que hoy. `CalculoContratoTest`: proveedor suspendido ⇒ `puedeEmitirse` falso.
-  Cronograma: URGENTE en el mes actual, contrato que vence en el mes 2, valor sin costo NULL.
+- Entrega B (los nombres son los del código: no existe `ReabastecimientoServiceTest` ni `CalculoContratoTest`):
+  - `contrato/dto/CalculoContratoTest` (nuevo, JUnit puro): todo en regla con proveedor HABILITADO ⇒
+    `puedeEmitirse` verdadero; el mismo con proveedor SUSPENDIDO ⇒ falso; con proveedor eliminado ⇒ falso;
+    `OfertaContratoResponse.of` copia `proveedorHabilitado`.
+  - `ContratoServiceTest` (extender): `ofertas` con dos contratos, uno de proveedor suspendido ⇒ ese sale con
+    `puedeEmitirse = false` y después del emitible. `OrdenDirectaServiceTest` ya cubre `PROVEEDOR_NO_HABILITADO`
+    (verificar que siga en verde): oferta y emisión dicen lo mismo.
+  - `reorden/service/ReabastecimientoCalculoTest` (extender; es la prueba del `calcular` estático):
+    `seguridadPorClase` con defecto 3 ⇒ AY 5, BZ 5, AZ 6, AX 3, CZ 3, `null` 3; defecto 0 ⇒ 0. CZ: mínimo 10, stock
+    4, por recibir 2 ⇒ cantidad 4, `PEDIR_YA`, `bajoPedido`; CZ sobre el mínimo con consumo alto ⇒ cantidad 0, `OK`,
+    `pedirAntesDe` nulo. `cantidadProximaCompra` de un producto en `OK` con números a mano (consumo × cobertura) y
+    con máximo que la recorta; sin consumo ⇒ 0.
+  - `reorden/service/ReabastecimientoServiceTest` (nuevo, Mockito, con el constructor de `Clock`): producto con días
+    propios no cambia aunque sea AZ; sin clasificación vigente sale igual que hoy; sin `KRALJIC_VER` (o sin sesión)
+    las etiquetas van nulas pero la seguridad por clase sí se aplica. Cronograma con reloj fijo: URGENTE en el mes
+    actual; OK con `pedirAntesDe` en el mes 2 y su `cantidadProximaCompra`; uno con fecha después de la ventana no
+    sale; contrato que vence en el mes 2; producto sin costo ⇒ valor nulo y `comprasSinCosto = 1`; total del mes a
+    mano; `meses` 0 y 7 ⇒ `MESES_INVALIDO`.
 
 **Integración (perfil `test`, MySQL real):**
 - `ClasificacionIntegracionTest`: con órdenes (una `REEMPLAZADA`, una `CANCELADA`), un proveedor suspendido y uno
@@ -352,15 +584,24 @@ Paquete nuevo `com.proyecto.supply_core.compra.clasificacion` (`controller`, `dt
   gasto, los proveedores activos y el cumplimiento de A no suman nada de B (mismo nombre de categoría en las dos);
   (3) `GET /productos/{idDeB}` y `PUT/DELETE /productos/{idDeB}/correccion` desde A ⇒ 404; (4) `/etiquetas` con ids
   de B ⇒ lista vacía; (5) `/matriz`, `/productos`, `/proveedores-riesgo` de A no muestran nada de B; (6) los
-  umbrales de A no cambian los de B; (7) la tarea programada con las dos empresas deja a cada una con sus filas. En la
-  entrega B, `/api/reabastecimiento/cronograma` de A sin productos ni contratos de B.
+  umbrales de A no cambian los de B; (7) la tarea programada con las dos empresas deja a cada una con sus filas.
+- `AislamientoEmpresasTest`, entrega B (método nuevo `elCronogramaDeComprasNoSeCruzaEntreEmpresas`): B tiene un
+  contrato ACTIVO que vence en 20 días y un producto con salidas bajo su mínimo; `GET
+  /api/reabastecimiento/cronograma?meses=6` de A no trae ni el producto ni el contrato de B, y el de B sí los trae
+  (prueba de que el caso no está vacío). Más: `GET /api/contratos/ofertas?solicitudId={solicitud de B}` desde A ⇒ 404
+  (si ya lo cubre la prueba de contratos de la 18-b, citarla y no duplicar).
 - Permisos (`@WebMvcTest` o integración): sin `KRALJIC_VER` ⇒ 403 en las lecturas; sin `KRALJIC_GESTIONAR` ⇒ 403
-  en recalcular, corregir y umbrales; módulo COMPRAS apagado ⇒ 403 `MODULO_NO_CONTRATADO`.
+  en recalcular, corregir y umbrales; módulo COMPRAS apagado ⇒ 403 `MODULO_NO_CONTRATADO`. (B) Sin
+  `REABASTECIMIENTO_VER` ⇒ 403 en `/api/reabastecimiento/cronograma` (en `reorden/controller`, como las demás rutas
+  del reabastecimiento).
 - Migración: la V74 corre en la base de prueba (Flyway la recrea) y ADMIN_SISTEMA tiene los dos permisos.
 
 **Frontend (Vitest):** matriz con 4 cuadrantes y clic que filtra; corregir exige justificación; botones ocultos sin
-`KRALJIC_GESTIONAR`; la etiqueta no llama a la API sin `KRALJIC_VER`; (B) ruta sugerida según `puedeEmitirse`;
-"Elegir todos" salta los "bajo pedido".
+`KRALJIC_GESTIONAR`; la etiqueta no llama a la API sin `KRALJIC_VER`. (B) `aprobaciones.spec.ts`: ruta "Orden por
+contrato" con enlace si una oferta tiene `puedeEmitirse`; "Crear RFQ" si ninguna (incluido el caso de proveedor no
+habilitado); sin `CONTRATO_OFERTAS` no llama a las ofertas; el solicitante no ve el enlace. `orden-directa`: con
+`?solicitud=` elige la solicitud. `reabastecimiento.spec.ts`: "Elegir todos" salta los "bajo pedido"; sin
+`claseAbc` no pinta las columnas; la pestaña Cronograma pinta los meses y el total que llega.
 
 **Cierre:** `./mvnw verify` (con doclint), `npm test`, `npm run api:tipos`; revisión en Docker con la demo (B: 12
-meses de órdenes en `scripts/sembrar_demo.py`, con productos que caigan en los cuatro cuadrantes y en AX, AZ y CZ).
+meses de salidas en `scripts/sembrar_demo.py --historia` con AX, AZ y CZ; los cuatro cuadrantes, según D53).

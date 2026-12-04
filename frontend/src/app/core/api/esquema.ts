@@ -8021,6 +8021,11 @@ export interface components {
             trasladoDesdeSedeId?: number;
             trasladoDesdeSede?: string;
             cantidadComprar?: number;
+            claseAbc?: string;
+            claseXyz?: string;
+            cuadrante?: string;
+            bajoPedido?: boolean;
+            cantidadProximaCompra?: number;
         };
         RotacionItem: {
             /** Format: int64 */
@@ -8411,6 +8416,44 @@ export interface components {
             sinMaximo?: boolean;
             yaCubierto?: boolean;
             contratoSugerido?: components["schemas"]["ContratoSugerido"];
+        };
+        CronogramaResponse: {
+            /** Format: date */
+            hoy?: string;
+            meses?: components["schemas"]["MesCronograma"][];
+        };
+        MesCronograma: {
+            mes?: string;
+            compras?: components["schemas"]["CompraPrevista"][];
+            contratos?: components["schemas"]["ContratoPorVencer"][];
+            totalEstimado?: number;
+            /** Format: int32 */
+            comprasSinCosto?: number;
+        };
+        CompraPrevista: {
+            /** Format: int64 */
+            productoId?: number;
+            codigo?: string;
+            nombre?: string;
+            unidad?: string;
+            /** @enum {string} */
+            estado?: "URGENTE" | "PEDIR_YA" | "PRONTO" | "OK" | "SIN_CONSUMO";
+            /** Format: date */
+            fecha?: string;
+            cantidad?: number;
+            costoUnitario?: number;
+            valorEstimado?: number;
+            bajoPedido?: boolean;
+        };
+        ContratoPorVencer: {
+            /** Format: int64 */
+            contratoId?: number;
+            numero?: string;
+            proveedor?: string;
+            /** Format: date */
+            vigenteHasta?: string;
+            /** Format: int64 */
+            diasRestantes?: number;
         };
         ReabastecimientoResponse: {
             /** Format: date */
@@ -8815,6 +8858,7 @@ export interface components {
             productosSinCubrir?: string[];
             dentroDelTope?: boolean;
             dentroDeLoAprobado?: boolean;
+            proveedorHabilitado?: boolean;
             puedeEmitirse?: boolean;
             subtotal?: number;
             impuestos?: number;

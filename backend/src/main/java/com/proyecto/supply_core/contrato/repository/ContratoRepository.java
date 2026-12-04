@@ -91,6 +91,23 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     List<Contrato> vigentesConProductos(@Param("productoIds") Collection<Long> productoIds, @Param("hoy") LocalDate hoy);
 
     /**
+     * Contratos ACTIVOS cuya vigencia termina dentro del rango (los que ya vencieron no entran). La empresa la pone el
+     * filtro del tenant de {@link Contrato}.
+     *
+     * @param desde primer día del rango
+     * @param hasta último día del rango
+     * @return contratos con su proveedor, del que vence antes al que vence después
+     */
+    @EntityGraph(attributePaths = "proveedor")
+    @Query("""
+            select c from Contrato c
+            where c.estado = com.proyecto.supply_core.contrato.enums.EstadoContrato.ACTIVO
+              and c.vigenteHasta between :desde and :hasta
+            order by c.vigenteHasta, c.id
+            """)
+    List<Contrato> activosQueVencenEntre(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
+    /**
      * Búsqueda paginada con filtros opcionales ({@code null} = no filtrar).
      *
      * @param proveedorId proveedor

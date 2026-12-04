@@ -8,7 +8,64 @@
     </div>
   </div>
 
-  @if (datos(); as d) {
+  <div class="pastillas" role="group" aria-label="Qué ver">
+    <button type="button" class="pastilla" [class.activa]="vista() === 'plan'" [attr.aria-pressed]="vista() === 'plan'" (click)="cambiarVista('plan')">Plan</button>
+    <button type="button" class="pastilla" [class.activa]="vista() === 'cronograma'" [attr.aria-pressed]="vista() === 'cronograma'" (click)="cambiarVista('cronograma')">Cronograma</button>
+  </div>
+
+  @if (vista() === 'cronograma') {
+    <section class="tarjeta">
+      <div class="fila">
+        <label for="meses">Meses a mostrar</label>
+        <select id="meses" class="entrada" [ngModel]="meses()" (ngModelChange)="cambiarMeses($event)">
+          @for (n of opcionesMeses; track n) { <option [ngValue]="n">{{ n }}</option> }
+        </select>
+      </div>
+      <p class="texto-chico texto-2 sin-margen">Lo que el plan prevé pedir mes a mes, con el costo vigente de cada producto, y los contratos que vencen. Los valores son estimados y los calcula el sistema; los productos sin costo no entran en el total.</p>
+    </section>
+    @if (cargandoCronograma() && !cronograma()) {
+      <p class="cargando">Calculando el cronograma…</p>
+    }
+    @for (m of cronograma()?.meses ?? []; track m.mes) {
+      <section class="tarjeta sin-relleno">
+        <div class="cabecera-comparar">
+          <h2>{{ nombreMes(m.mes) }}</h2>
+          <p class="texto-chico texto-2 sin-margen">Total estimado: <strong>{{ m.totalEstimado | pesos }}</strong>
+            @if ((m.comprasSinCosto ?? 0) > 0) { · {{ m.comprasSinCosto }} compra(s) sin costo no suman }</p>
+        </div>
+        @if (m.compras?.length) {
+          <div class="tabla-contenedor">
+            <table class="tabla">
+              <thead><tr><th>Producto</th><th>Pedir antes del</th><th class="num">Cantidad</th><th class="num">Valor estimado</th></tr></thead>
+              <tbody>
+                @for (c of m.compras; track c.productoId) {
+                  <tr>
+                    <td><strong>{{ c.nombre }}</strong><span class="sub">{{ c.codigo }}</span>
+                      @if (c.bajoPedido) { <span class="chip gris bajo-pedido">Bajo pedido</span> }</td>
+                    <td>{{ c.fecha | fecha }}</td>
+                    <td class="num">{{ c.cantidad | numero }} <span class="texto-chico texto-2">{{ c.unidad }}</span></td>
+                    <td class="num">@if (c.valorEstimado != null) { {{ c.valorEstimado | pesos }} } @else { <span class="texto-2">sin costo</span> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="texto-chico texto-2 relleno">No hay compras previstas este mes.</p>
+        }
+        @if (m.contratos?.length) {
+          <div class="relleno">
+            <h3>Contratos que vencen</h3>
+            <ul class="sin-margen">
+              @for (c of m.contratos; track c.contratoId) {
+                <li>{{ c.numero }} · {{ c.proveedor }} · vence el {{ c.vigenteHasta | fecha }} ({{ c.diasRestantes }} días)</li>
+              }
+            </ul>
+          </div>
+        }
+      </section>
+    }
+  } @else if (datos(); as d) {
     <div class="rejilla kpis">
       @for (e of estados; track e) {
         <button type="button" class="tarjeta kpi filtro-kpi" [class.activo]="filtro() === e" (click)="cambiarFiltro(filtro() === e ? null : e)">
@@ -64,7 +121,7 @@
         <div class="derecha">
           @if (puedePedir() && pedibles().length) {
             <div class="seleccion" role="group" aria-label="Selección para la solicitud">
-              <span class="texto-chico texto-2">{{ elegidosEnLista() }} de {{ pedibles().length }} elegidos</span>
+              <span class="texto-chico texto-2">{{ elegidosEnLista() }} de {{ elegibles().length }} elegidos</span>
               <button type="button" class="boton chico" [disabled]="todosElegidos()" (click)="elegirTodos()">
                 <span class="material-symbols-outlined">done_all</span> Elegir todos</button>
               <button type="button" class="boton chico" [disabled]="!elegidos().size" (click)="quitarTodos()">
@@ -80,10 +137,12 @@
           <thead>
             <tr>
               @if (puedePedir()) {
-                <th class="angosta"><input type="checkbox" aria-label="Elegir todos los productos por pedir" [disabled]="!pedibles().length"
+                <th class="angosta"><input type="checkbox" aria-label="Elegir todos los productos por pedir" [disabled]="!elegibles().length"
                   [checked]="todosElegidos()" [indeterminate]="elegidosEnLista() > 0 && !todosElegidos()" (change)="alternarTodos()"></th>
               }
-              <th>Producto</th><th>Estado</th><th class="num">Stock</th><th class="num">Consumo / día</th><th class="num">Alcanza</th>
+              <th>Producto</th><th>Estado</th>
+              @if (hayClasificacion()) { <th>ABC-XYZ</th><th>Cuadrante</th> }
+              <th class="num">Stock</th><th class="num">Consumo / día</th><th class="num">Alcanza</th>
               <th>Plazo</th><th>Pedir antes del</th><th class="num">{{ sede() === null ? 'Cantidad sugerida' : 'Qué hacer' }}</th><th></th>
             </tr>
           </thead>
@@ -94,8 +153,13 @@
                   <td class="angosta"><input type="checkbox" [attr.aria-label]="'Pedir ' + i.nombre" [disabled]="!(+(i.cantidadComprar ?? 0) > 0)"
                     [checked]="elegidos().has(i.productoId!)" (change)="alternar(i.productoId!)"></td>
                 }
-                <td><strong>{{ i.nombre }}</strong><span class="sub">{{ i.codigo }} · {{ i.categoria }}</span></td>
+                <td><strong>{{ i.nombre }}</strong><span class="sub">{{ i.codigo }} · {{ i.categoria }}</span>
+                  @if (i.bajoPedido) { <span class="chip gris bajo-pedido" title="Poco valor y consumo irregular: se compra cuando hay un pedido del cliente">Bajo pedido</span> }</td>
                 <td><span class="chip {{ tono(i.estado) }}">{{ etiqueta(i.estado) }}</span></td>
+                @if (hayClasificacion()) {
+                  <td>{{ (i.claseAbc ?? '') + (i.claseXyz ?? '') || '—' }}</td>
+                  <td>@if (i.cuadrante) { <span class="chip">{{ i.cuadrante }}</span> } @else { — }</td>
+                }
                 <td class="num">{{ i.stock | numero }} <span class="texto-chico texto-2">{{ i.unidad }}</span>
                   @if (+(i.porRecibir ?? 0) > 0 || +(i.enSolicitudes ?? 0) > 0) { <span class="sub">+{{ (+(i.porRecibir ?? 0) > 0 ? i.porRecibir : i.enSolicitudes) | numero }} en camino</span> }</td>
                 <td class="num">{{ i.consumoDiario | numero }}</td>
@@ -116,7 +180,7 @@
                   aria-haspopup="dialog">Detalle</button></td>
               </tr>
             } @empty {
-              <tr><td [attr.colspan]="puedePedir() ? 10 : 9" class="vacio">{{ filtro() === 'PEDIR' ? 'No hay nada que pedir por ahora: todo alcanza mientras llega un pedido.' : 'No hay productos con este filtro.' }}</td></tr>
+              <tr><td [attr.colspan]="columnas()" class="vacio">{{ filtro() === 'PEDIR' ? 'No hay nada que pedir por ahora: todo alcanza mientras llega un pedido.' : 'No hay productos con este filtro.' }}</td></tr>
             }
           </tbody>
         </table>

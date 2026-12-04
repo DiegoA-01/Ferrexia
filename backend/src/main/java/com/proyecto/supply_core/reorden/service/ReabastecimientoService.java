@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -25,15 +27,21 @@ import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.common.exception.NegocioException;
+import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.common.util.DiasHabiles;
+import com.proyecto.supply_core.compra.clasificacion.dto.ClaseAbcXyz;
+import com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante;
+import com.proyecto.supply_core.compra.clasificacion.service.ClasificacionService;
 import com.proyecto.supply_core.compra.solicitud.dto.LineaSolicitudRequest;
 import com.proyecto.supply_core.compra.solicitud.dto.SolicitudRequest;
 import com.proyecto.supply_core.compra.solicitud.dto.SolicitudResponse;
 import com.proyecto.supply_core.compra.solicitud.service.SolicitudService;
+import com.proyecto.supply_core.contrato.repository.ContratoRepository;
 import com.proyecto.supply_core.empresa.dto.EmpresaResponse;
 import com.proyecto.supply_core.empresa.service.EmpresaService;
 import com.proyecto.supply_core.inventario.entity.Producto;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
+import com.proyecto.supply_core.reorden.dto.CronogramaResponse;
 import com.proyecto.supply_core.reorden.dto.EntregaHistorica;
 import com.proyecto.supply_core.reorden.dto.ReabastecimientoBorradorRequest;
 import com.proyecto.supply_core.reorden.dto.ReabastecimientoItem;
@@ -46,6 +54,8 @@ import com.proyecto.supply_core.reorden.repository.ReordenRepository;
 import com.proyecto.supply_core.reporte.dto.RotacionItem;
 import com.proyecto.supply_core.reporte.dto.RotacionResponse;
 import com.proyecto.supply_core.reporte.service.RotacionService;
+import com.proyecto.supply_core.security.context.Permisos;
+import com.proyecto.supply_core.security.context.SesionActual;
 
 /**
  * Plan de reabastecimiento: pedir a tiempo según lo que se consume y lo que tarda el proveedor.
@@ -75,6 +85,8 @@ public class ReabastecimientoService {
     public static final int DIAS_PRONTO = 5;
     /** Días hacia atrás de órdenes usadas para el plazo histórico. */
     static final int DIAS_HISTORIAL = 365;
+    /** Máximo de meses del cronograma de compras. */
+    static final int MESES_MAXIMOS = 6;
     /** Texto del motivo de las solicitudes creadas desde el plan. */
     static final String MOTIVO_BORRADOR = "Reabastecimiento por consumo y plazo de entrega";
     private static final int ESCALA = 4;
@@ -92,6 +104,8 @@ public class ReabastecimientoService {
     private final SolicitudService solicitudService;
     private final AuditoriaService auditoriaService;
     private final ProductoSedeRepository productoSedeRepository;
+    private final ClasificacionService clasificacionService;
+    private final ContratoRepository contratoRepository;
     private final Clock reloj;
 
     /**
@@ -103,14 +117,18 @@ public class ReabastecimientoService {
      * @param solicitudService   creación del borrador
      * @param auditoriaService   registro de borradores generados
      * @param productoSedeRepository mínimos y máximos propios de cada sede
+     * @param clasificacionService   clase ABC-XYZ y cuadrante vigentes de cada producto
+     * @param contratoRepository     contratos que vencen (cronograma de compras)
      */
     @Autowired
     public ReabastecimientoService(RotacionService rotacionService, ProductoRepository productoRepository,
             ReordenService reordenService, ReordenRepository reordenRepository, EmpresaService empresaService,
             SolicitudService solicitudService, AuditoriaService auditoriaService,
-            ProductoSedeRepository productoSedeRepository) {
+            ProductoSedeRepository productoSedeRepository, ClasificacionService clasificacionService,
+            ContratoRepository contratoRepository) {
         this(rotacionService, productoRepository, reordenService, reordenRepository, empresaService, solicitudService,
-                auditoriaService, productoSedeRepository, Clock.systemDefaultZone());
+                auditoriaService, productoSedeRepository, clasificacionService, contratoRepository,
+                Clock.systemDefaultZone());
     }
 
     /**
@@ -122,13 +140,18 @@ public class ReabastecimientoService {
      * @param solicitudService   creación del borrador
      * @param auditoriaService   registro de borradores generados
      * @param productoSedeRepository mínimos y máximos propios de cada sede
+     * @param clasificacionService   clase ABC-XYZ y cuadrante vigentes de cada producto
+     * @param contratoRepository     contratos que vencen (cronograma de compras)
      * @param reloj              reloj para saber qué día es hoy (se cambia en las pruebas)
      */
     ReabastecimientoService(RotacionService rotacionService, ProductoRepository productoRepository,
             ReordenService reordenService, ReordenRepository reordenRepository, EmpresaService empresaService,
             SolicitudService solicitudService, AuditoriaService auditoriaService,
-            ProductoSedeRepository productoSedeRepository, Clock reloj) {
+            ProductoSedeRepository productoSedeRepository, ClasificacionService clasificacionService,
+            ContratoRepository contratoRepository, Clock reloj) {
         this.productoSedeRepository = productoSedeRepository;
+        this.clasificacionService = clasificacionService;
+        this.contratoRepository = contratoRepository;
         this.rotacionService = rotacionService;
         this.productoRepository = productoRepository;
         this.reordenService = reordenService;
@@ -281,6 +304,10 @@ public class ReabastecimientoService {
         }
         Map<Long, Producto> productos = productoRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(Producto::getId, Function.identity()));
+        // dos consultas por plan (no por producto); sin sesión (tarea del aviso diario) no hay etiquetas
+        Map<Long, ClaseAbcXyz> clases = clasificacionService.clasesDe(ids);
+        boolean verClasificacion = SesionActual.opcional().map(u -> u.tienePermiso(Permisos.KRALJIC_VER)).orElse(false);
+        Map<Long, Cuadrante> cuadrantes = verClasificacion ? clasificacionService.cuadrantesDe(ids) : Map.of();
         Map<Long, BigDecimal> porRecibir = reordenService.porRecibir(ids, sedeId);
         Map<Long, BigDecimal> enSolicitudes = sedeId == null ? reordenService.enSolicitudes(ids) : Map.of();
         Map<Long, Historial> historial = historial(ids, hoy);
@@ -294,19 +321,28 @@ public class ReabastecimientoService {
             if (p == null) {
                 continue;
             }
+            ClaseAbcXyz clase = clases.get(r.productoId());
+            // los días propios del producto mandan sobre la seguridad; "bajo pedido" (CZ) aplica siempre
             Parametros parametros = new Parametros(
                     p.getPlazoEntregaDias() != null ? p.getPlazoEntregaDias() : empresa.plazoEntregaDiasDefecto(),
                     p.getPlazoEntregaDias() != null,
-                    p.getDiasSeguridad() != null ? p.getDiasSeguridad() : empresa.diasSeguridadDefecto(),
-                    empresa.diasCoberturaDefecto());
+                    p.getDiasSeguridad() != null ? p.getDiasSeguridad()
+                            : seguridadPorClase(empresa.diasSeguridadDefecto(), clase),
+                    empresa.diasCoberturaDefecto(), esBajoPedido(clase));
             ProductoSede limite = limitesSede.get(r.productoId());
             RotacionItem base = sedeId == null ? r
                     : conMinimo(r, limite == null ? BigDecimal.ZERO : limite.getStockMinimo());
             BigDecimal maximo = sedeId == null ? p.getStockMaximo() : limite == null ? null : limite.getStockMaximo();
-            items.add(calcular(base, maximo,
+            ReabastecimientoItem item = calcular(base, maximo,
                     porRecibir.getOrDefault(r.productoId(), BigDecimal.ZERO),
                     enSolicitudes.getOrDefault(r.productoId(), BigDecimal.ZERO), rotacion.dias(), parametros,
-                    historial.get(r.productoId()), hoy));
+                    historial.get(r.productoId()), hoy);
+            if (verClasificacion) {
+                Cuadrante cuadrante = cuadrantes.get(r.productoId());
+                item = item.conClasificacion(clase == null ? null : clase.abc(), clase == null ? null : clase.xyz(),
+                        cuadrante == null ? null : cuadrante.nombre());
+            }
+            items.add(item);
         }
         items.sort(Comparator.comparing(ReabastecimientoItem::estado)
                 .thenComparing(ReabastecimientoItem::pedirAntesDe, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -320,6 +356,78 @@ public class ReabastecimientoService {
                 conteo.getOrDefault(EstadoReabastecimiento.PRONTO, 0L),
                 conteo.getOrDefault(EstadoReabastecimiento.OK, 0L),
                 conteo.getOrDefault(EstadoReabastecimiento.SIN_CONSUMO, 0L), List.copyOf(items));
+    }
+
+    /**
+     * Cronograma de compras de los próximos meses, desde el mes de hoy: lo que el plan prevé pedir (con su costo
+     * vigente, para estimar el valor) y los contratos activos que vencen. Parte del plan de toda la empresa (no es por
+     * sede ni lleva traslados). Todo lo calcula Java; no compra nada.
+     *
+     * @param meses cuántos meses mostrar, de 1 a {@value #MESES_MAXIMOS}
+     * @return un renglón por mes, aunque no tenga nada
+     * @throws ParametroInvalidoException {@code MESES_INVALIDO} si {@code meses} no está entre 1 y {@value #MESES_MAXIMOS}
+     */
+    @Transactional(readOnly = true)
+    public CronogramaResponse cronograma(int meses) {
+        if (meses < 1 || meses > MESES_MAXIMOS) {
+            throw new ParametroInvalidoException("MESES_INVALIDO",
+                    "Los meses del cronograma van de 1 a " + MESES_MAXIMOS + ".");
+        }
+        LocalDate hoy = LocalDate.now(reloj);
+        YearMonth primero = YearMonth.from(hoy);
+        YearMonth ultimo = primero.plusMonths(meses - 1L);
+
+        // lo que se prevé pedir: la fecha es el último día para pedir (hoy si ya hay que pedir)
+        List<ReabastecimientoItem> previstas = plan(null).items().stream()
+                .filter(i -> i.cantidadProximaCompra() != null && i.cantidadProximaCompra().signum() > 0)
+                .filter(i -> !YearMonth.from(fechaDe(i, hoy)).isAfter(ultimo))
+                .sorted(Comparator.comparing((ReabastecimientoItem i) -> fechaDe(i, hoy))
+                        .thenComparing(ReabastecimientoItem::nombre))
+                .toList();
+        Map<Long, Producto> productos = previstas.isEmpty() ? Map.of()
+                : productoRepository.findAllById(previstas.stream().map(ReabastecimientoItem::productoId).toList())
+                        .stream().collect(Collectors.toMap(Producto::getId, Function.identity()));
+
+        Map<YearMonth, List<CronogramaResponse.CompraPrevista>> comprasPorMes = new HashMap<>();
+        for (ReabastecimientoItem i : previstas) {
+            Producto p = productos.get(i.productoId());
+            BigDecimal costo = p == null ? null : p.costoVigente();
+            BigDecimal valor = costo == null ? null
+                    : i.cantidadProximaCompra().multiply(costo).setScale(2, RoundingMode.HALF_UP);
+            LocalDate fecha = fechaDe(i, hoy);
+            comprasPorMes.computeIfAbsent(YearMonth.from(fecha), k -> new ArrayList<>())
+                    .add(new CronogramaResponse.CompraPrevista(i.productoId(), i.codigo(), i.nombre(), i.unidad(),
+                            i.estado(), fecha, i.cantidadProximaCompra(), costo, valor, i.bajoPedido()));
+        }
+
+        Map<YearMonth, List<CronogramaResponse.ContratoPorVencer>> contratosPorMes = new HashMap<>();
+        contratoRepository.activosQueVencenEntre(hoy, ultimo.atEndOfMonth()).forEach(c ->
+                contratosPorMes.computeIfAbsent(YearMonth.from(c.getVigenteHasta()), k -> new ArrayList<>())
+                        .add(new CronogramaResponse.ContratoPorVencer(c.getId(), c.getNumero(),
+                                c.getProveedor().getRazonSocial(), c.getVigenteHasta(),
+                                ChronoUnit.DAYS.between(hoy, c.getVigenteHasta()))));
+
+        List<CronogramaResponse.MesCronograma> filas = new ArrayList<>();
+        for (YearMonth mes = primero; !mes.isAfter(ultimo); mes = mes.plusMonths(1)) {
+            List<CronogramaResponse.CompraPrevista> compras = comprasPorMes.getOrDefault(mes, List.of());
+            BigDecimal total = compras.stream().map(CronogramaResponse.CompraPrevista::valorEstimado)
+                    .filter(v -> v != null).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+            int sinCosto = (int) compras.stream().filter(c -> c.valorEstimado() == null).count();
+            filas.add(new CronogramaResponse.MesCronograma(mes.toString(), List.copyOf(compras),
+                    List.copyOf(contratosPorMes.getOrDefault(mes, List.of())), total, sinCosto));
+        }
+        return new CronogramaResponse(hoy, List.copyOf(filas));
+    }
+
+    /**
+     * Fecha en que se prevé pedir un producto del plan.
+     *
+     * @param i   producto del plan
+     * @param hoy día del cálculo
+     * @return el último día para pedir, o hoy si el plan no trae fecha
+     */
+    private static LocalDate fechaDe(ReabastecimientoItem i, LocalDate hoy) {
+        return i.pedirAntesDe() != null ? i.pedirAntesDe() : hoy;
     }
 
     /**
@@ -366,8 +474,41 @@ public class ReabastecimientoService {
      * @param plazoPropio {@code true} si el plazo es del producto
      * @param seguridad   días hábiles de colchón
      * @param cobertura   días de calendario que debe cubrir el pedido al llegar
+     * @param bajoPedido  {@code true} si es CZ (poco valor y consumo irregular): se compra bajo pedido, sin proyectar
      */
-    record Parametros(int plazo, boolean plazoPropio, int seguridad, int cobertura) {
+    record Parametros(int plazo, boolean plazoPropio, int seguridad, int cobertura, boolean bajoPedido) {
+    }
+
+    /**
+     * Días de seguridad según la clase ABC-XYZ (D48; los factores son constantes, no se editan): AY o BZ suben la
+     * seguridad a 1,5 veces (hacia arriba), AZ al doble; cualquier otra clase, o sin clasificar, queda igual.
+     *
+     * @param defecto días de seguridad por defecto de la empresa
+     * @param clase   clase vigente del producto, o {@code null}
+     * @return días de seguridad que se aplican
+     */
+    static int seguridadPorClase(int defecto, ClaseAbcXyz clase) {
+        if (clase == null || clase.abc() == null || clase.xyz() == null) {
+            return defecto;
+        }
+        String c = clase.abc() + clase.xyz();
+        if ("AZ".equals(c)) {
+            return defecto * 2;
+        }
+        if ("AY".equals(c) || "BZ".equals(c)) {
+            return (defecto * 3 + 1) / 2;   // techo de defecto × 1,5
+        }
+        return defecto;
+    }
+
+    /**
+     * Indica si la clase obliga a comprar bajo pedido en vez de proyectar por consumo.
+     *
+     * @param clase clase vigente del producto, o {@code null}
+     * @return {@code true} si es CZ: se compra bajo pedido en vez de proyectar por consumo
+     */
+    static boolean esBajoPedido(ClaseAbcXyz clase) {
+        return clase != null && "C".equals(clase.abc()) && "Z".equals(clase.xyz());
     }
 
     /**
@@ -417,8 +558,12 @@ public class ReabastecimientoService {
             objetivo = hayConsumo ? objetivo.min(stockMaximo.max(puntoPedido)) : stockMaximo;
         }
         boolean bajoMinimo = stock.compareTo(minimo) < 0;
-        // sin consumo no hay con qué proyectar: solo se repone si está bajo el mínimo
-        BigDecimal cantidad = !hayConsumo && !bajoMinimo ? BigDecimal.ZERO.setScale(ESCALA)
+        // sin consumo no hay con qué proyectar: solo se repone si está bajo el mínimo; bajo pedido (CZ, D51 a) tampoco
+        // se proyecta: solo se repone hasta el mínimo
+        BigDecimal cantidad = prm.bajoPedido()
+                ? (bajoMinimo ? minimo.subtract(disponible).max(BigDecimal.ZERO).setScale(0, RoundingMode.CEILING)
+                        : BigDecimal.ZERO).setScale(ESCALA)
+                : !hayConsumo && !bajoMinimo ? BigDecimal.ZERO.setScale(ESCALA)
                 : objetivo.subtract(disponible).max(BigDecimal.ZERO).setScale(0, RoundingMode.CEILING).setScale(ESCALA);
 
         BigDecimal cobertura = null;
@@ -435,7 +580,17 @@ public class ReabastecimientoService {
 
         EstadoReabastecimiento estado;
         String motivo;
-        if (hayConsumo && stock.add(porRecibir).compareTo(consumoEn(r.salidas(), diasLlegada, diasPeriodo)) < 0) {
+        if (prm.bajoPedido()) {
+            if (cantidad.signum() > 0) {
+                estado = EstadoReabastecimiento.PEDIR_YA;
+                motivo = "Comprar bajo pedido (CZ): está bajo el mínimo.";
+                pedirAntesDe = hoy;
+            } else {
+                estado = EstadoReabastecimiento.OK;
+                motivo = "Comprar bajo pedido (CZ): se pide cuando haya un pedido del cliente.";
+                pedirAntesDe = null;
+            }
+        } else if (hayConsumo && stock.add(porRecibir).compareTo(consumoEn(r.salidas(), diasLlegada, diasPeriodo)) < 0) {
             estado = EstadoReabastecimiento.URGENTE;
             motivo = "Se acaba hacia el " + texto(agotamiento, hoy) + " y un pedido hecho hoy llega el "
                     + texto(llegada, hoy) + " (" + prm.plazo() + " días hábiles).";
@@ -454,13 +609,19 @@ public class ReabastecimientoService {
             motivo = "Alcanza; pedir a más tardar el " + texto(pedirAntesDe, hoy) + ".";
         }
 
+        // lo que se pediría el día en que lo disponible baje al punto de pedido (lo usa el cronograma de compras)
+        BigDecimal proxima = cantidad.signum() > 0 ? cantidad
+                : hayConsumo && !prm.bajoPedido()
+                        ? objetivo.subtract(puntoPedido).max(BigDecimal.ZERO).setScale(0, RoundingMode.CEILING).setScale(ESCALA)
+                        : BigDecimal.ZERO.setScale(ESCALA);
+
         return new ReabastecimientoItem(r.productoId(), r.codigo(), r.nombre(), r.categoria(), r.unidad(), stock,
                 minimo, stockMaximo, porRecibir.setScale(ESCALA, RoundingMode.HALF_UP),
                 enSolicitudes.setScale(ESCALA, RoundingMode.HALF_UP), consumo.setScale(ESCALA, RoundingMode.HALF_UP),
                 cobertura, agotamiento, prm.plazo(), prm.plazoPropio(), prm.seguridad(),
                 historial == null ? null : historial.promedio(), historial == null ? 0 : historial.entregas(),
                 llegada, puntoPedido, pedirAntesDe, cantidad, estado, motivo, sobrante,
-                BigDecimal.ZERO.setScale(ESCALA), null, null, cantidad);
+                BigDecimal.ZERO.setScale(ESCALA), null, null, cantidad, null, null, null, prm.bajoPedido(), proxima);
     }
 
     /**

@@ -251,6 +251,30 @@ class ContratoServiceTest {
     }
 
     @Test
+    void unContratoDeUnProveedorSuspendidoSaleNoEmitibleYDespuesDelEmitible() {
+        SolicitudCompra s = solicitud(EstadoSolicitud.APROBADA, "20000.00", false, linea(cable, "10"));
+        when(solicitudes.findWithLineasById(7L)).thenReturn(Optional.of(s));
+        Contrato habilitado = contrato(1L, EstadoContrato.ACTIVO, hoy, hoy.plusDays(10), precioDe(10L, cable, "900", "0", null));
+        Contrato deSuspendido = contrato(2L, EstadoContrato.ACTIVO, hoy, hoy.plusDays(10), precioDe(20L, cable, "400", "0", null));
+        Proveedor suspendido = new Proveedor();
+        suspendido.setId(41L);
+        suspendido.setRazonSocial("Suspendido SAS");
+        suspendido.setEstado(EstadoProveedor.SUSPENDIDO);
+        deSuspendido.setProveedor(suspendido);
+        when(contratos.vigentesConProductos(any(), any())).thenReturn(List.of(deSuspendido, habilitado));
+        when(contratos.consumo(any(), any())).thenReturn(List.of());
+
+        var ofertas = service.ofertas(7L);
+
+        assertEquals(List.of(1L, 2L), ofertas.stream().map(o -> o.contratoId()).toList());
+        assertTrue(ofertas.get(0).puedeEmitirse());
+        assertTrue(ofertas.get(0).proveedorHabilitado());
+        assertFalse(ofertas.get(1).puedeEmitirse()); // el más barato, pero no se puede emitir
+        assertFalse(ofertas.get(1).proveedorHabilitado());
+        assertTrue(ofertas.get(1).cubreTodo());
+    }
+
+    @Test
     void unaSolicitudAProveedoresEspecificosSoloVeContratosDeEsosProveedores() {
         SolicitudCompra s = solicitud(EstadoSolicitud.APROBADA, "20000.00", false, linea(cable, "10"));
         s.setModoProveedor(com.proyecto.supply_core.compra.solicitud.enums.ModoProveedor.ESPECIFICA);

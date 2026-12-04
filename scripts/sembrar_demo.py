@@ -2,6 +2,15 @@
 
 Uso (con el stack arriba y un .env en la raíz):
     py scripts/sembrar_demo.py
+    py scripts/sembrar_demo.py --historia
+
+Con --historia (spec 058, D52 a y D53 a) las salidas de los productos se crean en varios movimientos por la API; se
+crean además 3 proveedores por categoría, 4 contratos y 26 órdenes directas recibidas y cerradas (todo por la API,
+una orden a la vez); y al final unos UPDATE a la base de Docker solo mueven fechas hacia atrás (solicitudes,
+aprobaciones, órdenes, recepciones, evaluaciones y movimientos de la empresa de la demo) para repartirlas en las 52
+semanas anteriores con un patrón fijo por producto: parejo (una salida por semana, da X) o con picos (cuatro
+semanas, da Z). No inserta filas ni toca cantidades ni dinero. Sirve para ver la clasificación ABC-XYZ y la matriz
+de Kraljic con "Recalcular ahora". SOLO para la base de Docker de la demostración: mueve fechas reales de la empresa.
 
 Crea, con contraseñas aleatorias fuertes: la empresa, su administrador, un jefe de compras, un jefe de bodega,
 un bodeguero, un solicitante, un aprobador, un comprador, tesorería, un auditor y un proveedor sin cuenta, más
@@ -10,7 +19,8 @@ sede, centro de costo, bodega, productos con existencias y políticas de aprobac
 Las claves y los secretos de la app autenticadora se guardan en `credenciales-docker.local.txt` (ignorado por git).
 Solo usa la biblioteca estándar de Python 3.
 """
-import base64, hashlib, hmac, json, secrets, string, struct, sys, time, urllib.error, urllib.request
+import base64, hashlib, hmac, json, secrets, string, struct, subprocess, sys, time, urllib.error, urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -18,6 +28,33 @@ SALIDA = RAIZ / 'credenciales-docker.local.txt'
 SALIDA_JSON = RAIZ / 'credenciales-docker.local.json'
 ENV = dict(l.split('=', 1) for l in (RAIZ / '.env').read_text(encoding='utf-8').splitlines() if '=' in l and not l.startswith('#'))
 BASE = ENV.get('PUBLIC_URL', 'http://localhost:' + ENV.get('WEB_PORT', '8088')).rstrip('/')
+HISTORIA = '--historia' in sys.argv
+NIT_DEMO = '901234567'
+
+# Patrón de salidas de cada producto con --historia (spec 058): parejo = una salida por semana (X); picos = cuatro
+# semanas (Z). Los demás productos quedan con sus salidas sueltas.
+PAREJOS = ('CEM-50', 'GUA-01')
+PICOS = ('TOR-01', 'CAB-12', 'BRK-20', 'LAM-09')
+# Con --historia (D53 a): productos de un solo proveedor y sin sustituto, con plazo de 20 días (riesgo de proveedor alto)
+SIN_SUSTITUTO = ('BRK-20', 'CAB-12')
+# Contratos de la demo: número, días de vigencia hacia adelante, productos (precio = costo del producto, en los cuatro)
+CONTRATOS = (('CT-DEMO-ELE', 40, ('CAB-12', 'BRK-20', 'LAM-09')),
+             ('CT-DEMO-1', 75, ('CEM-50', 'TOR-01', 'GUA-01', 'PIN-20', 'BRO-03')),
+             ('CT-DEMO-2', 130, ('CEM-50', 'TOR-01', 'GUA-01', 'PIN-20', 'BRO-03')),
+             ('CT-DEMO-3', 170, ('CEM-50', 'TOR-01', 'GUA-01', 'PIN-20', 'BRO-03')))
+# 26 órdenes directas: producto, cantidad y contrato de cada una, en el orden en que se hacen
+ORDENES = ([('CEM-50', 100, c) for c in ('CT-DEMO-1', 'CT-DEMO-2', 'CT-DEMO-3', 'CT-DEMO-1')]
+           + [('BRK-20', 150, 'CT-DEMO-ELE')] * 4
+           + [('PIN-20', 2, c) for c in ('CT-DEMO-1', 'CT-DEMO-2', 'CT-DEMO-3')]
+           + [('CAB-12', 100, 'CT-DEMO-ELE')] * 3
+           + [('TOR-01', 50, c) for c in ('CT-DEMO-1', 'CT-DEMO-2', 'CT-DEMO-3')]
+           + [('GUA-01', 20, c) for c in ('CT-DEMO-1', 'CT-DEMO-2', 'CT-DEMO-3')]
+           + [('LAM-09', 20, 'CT-DEMO-ELE')] * 3
+           + [('BRO-03', 10, c) for c in ('CT-DEMO-1', 'CT-DEMO-2', 'CT-DEMO-3')])
+# Proveedores nuevos (cada uno con Construcción, Herramientas y Pintura): razón social, NIT, correo
+PROVEEDORES_NUEVOS = (('Distribuciones Andina S.A.S.', '900111222-1', 'ventas@andina.local'),
+                      ('Suministros del Valle Ltda.', '900333444-2', 'ventas@delvalle.local'),
+                      ('Comercial Montecarlo S.A.S.', '900555666-3', 'ventas@montecarlo.local'))
 
 
 def clave():
@@ -157,14 +194,24 @@ def main():
     for codigo, nombre, cat, costo, entra, sale in productos:
         p = exigir('producto ' + codigo, llamar('POST', '/api/productos', {
             'codigo': codigo, 'nombre': nombre, 'categoriaId': categorias[cat], 'unidadMedidaId': unidad,
-            'stockMinimo': 5, 'costoReferencia': costo}, tok_compras))
+            'stockMinimo': 5, 'costoReferencia': costo,
+            **({'sinSustituto': True} if HISTORIA and codigo in SIN_SUSTITUTO else {})}, tok_compras))
         ids_producto[codigo] = p['id']
+        if HISTORIA and codigo in SIN_SUSTITUTO:
+            exigir('plazo de entrega ' + codigo, llamar('PATCH', f"/api/productos/{p['id']}/plazo", {
+                'plazoEntregaDias': 20, 'diasSeguridad': None}, tok_compras))
         exigir('existencia inicial ' + codigo, llamar('POST', '/api/inventario/movimientos', {
             'productoId': p['id'], 'tipo': 'AJUSTE_POSITIVO', 'bodegaDestinoId': bodega['id'],
             'cantidad': entra, 'motivo': 'Inventario inicial de la demostración'}, tok_bodega))
-        if sale:
-            exigir('salida de ' + codigo, llamar('POST', '/api/inventario/movimientos', {
-                'productoId': p['id'], 'tipo': 'SALIDA_CONSUMO', 'bodegaOrigenId': bodega['id'], 'cantidad': sale}, tok_bodega))
+        # con --historia la salida se parte en 52 movimientos (parejo) o 4 (picos) para poder repartirla en el tiempo
+        partes = (52 if codigo in PAREJOS else 4 if codigo in PICOS else 1) if HISTORIA else 1
+        partes = min(partes, sale) if sale else 0  # sin partes de 0 unidades
+        base, resto = divmod(sale, partes) if partes else (0, 0)
+        for n in range(partes):
+            cada = base + (1 if n < resto else 0)  # el residuo se reparte: la suma da exactamente `sale`
+            exigir(f'salida de {codigo}' + (f' ({n + 1}/{partes})' if partes > 1 else ''),
+                   llamar('POST', '/api/inventario/movimientos', {
+                       'productoId': p['id'], 'tipo': 'SALIDA_CONSUMO', 'bodegaOrigenId': bodega['id'], 'cantidad': cada}, tok_bodega))
 
     # 5b. Precios de venta en la lista General (los fija el dueño). Son datos de ejemplo: el margen lo calcula el
     #     backend. Los guantes también se venden por docena (DOC), con precio propio (decisión D9).
@@ -218,6 +265,10 @@ def main():
         'correoContacto': prov_correo, 'telefono': '3001234567', 'direccion': 'Carrera 5 # 6-7',
         'categoriaIds': [categorias['Eléctrico'], categorias['Herramientas']]}, tok_compras))
 
+    # 7b. Compras reales por la API (spec 058, D53 a): proveedores por categoría, contratos y 26 órdenes directas
+    if HISTORIA:
+        sembrar_compras(sesion, categorias, productos, ids_producto, unidad, bodega['id'], proveedor['id'])
+
     # 8. Archivo local de credenciales (nunca se sube a git)
     filas = ''.join(f'{n:<18}{c:<40}{claves[c]}\n' for n, c, _ in cuentas)
     SALIDA.write_text(f"""CUENTAS DE LA DEMO EN DOCKER - archivo local, NO se sube a git (credenciales-docker.local.txt)
@@ -252,6 +303,167 @@ Electro Sur Ltda. ({prov_correo}): cotiza desde el enlace que se crea al abrir c
         'cuentas': claves, 'pinSupervisor': pin_supervisor, 'caja': 'Caja 1 mostrador', 'producto': 'CEM-50',
     }, ensure_ascii=False, indent=2), encoding='utf-8')
     print(f'\nListo. Credenciales guardadas en {SALIDA}')
+    if HISTORIA:
+        repartir_historia()
+
+
+def sembrar_compras(sesion, categorias, productos, ids_producto, unidad, bodega_id, electro_sur_id):
+    """Compras reales por la API (D53 a): 3 proveedores por categoría, 4 contratos y 26 órdenes directas recibidas.
+
+    Quién hace qué (segregación de funciones): el bodeguero pide y recibe; el jefe de compras crea proveedores y
+    contratos y aprueba; el comprador emite la orden y registra lo del proveedor. Cada orden va sola de principio a
+    fin (si quedara otra solicitud abierta del mismo producto, `enviar` fallaría con SOLICITUD_DUPLICADA).
+    """
+    print('\nSembrando compras de la demo (proveedores, contratos y 26 órdenes directas)...')
+    costos = {codigo: costo for codigo, _, _, costo, _, _ in productos}
+    hoy = date.today()
+    sesiones = {}
+
+    def token(correo):
+        """Sesión de ese correo, renovada cada 10 minutos (el JWT dura 15)."""
+        vigente = sesiones.get(correo)
+        if not vigente or time.time() - vigente[1] > 600:
+            sesiones[correo] = (sesion(correo), time.time())
+        return sesiones[correo][0]
+
+    jefe, bodeguero, comprador = ('jefe.compras@ferreteriademo.local', 'bodeguero@ferreteriademo.local',
+                                  'comprador@ferreteriademo.local')
+
+    # Proveedores: cada uno nuevo con Construcción, Herramientas y Pintura (Electro Sur ya tiene Eléctrico y Herramientas)
+    categorias_nuevos = [categorias['Construcción'], categorias['Herramientas'], categorias['Pintura']]
+    ids_proveedor = {'CT-DEMO-ELE': electro_sur_id}
+    for (razon, nit, correo), numero in zip(PROVEEDORES_NUEVOS, ('CT-DEMO-1', 'CT-DEMO-2', 'CT-DEMO-3')):
+        ids_proveedor[numero] = exigir('proveedor ' + razon, llamar('POST', '/api/proveedores', {
+            'razonSocial': razon, 'nit': nit, 'correo': correo, 'telefono': '3001234567',
+            'categoriaIds': categorias_nuevos}, token(jefe)))['id']
+
+    # Contratos: uno por proveedor, vigentes desde hace 380 días; el precio es el costo del producto en los cuatro
+    ids_contrato = {}
+    for numero, dias, codigos in CONTRATOS:
+        ids_contrato[numero] = exigir('contrato ' + numero, llamar('POST', '/api/contratos', {
+            'proveedorId': ids_proveedor[numero], 'numero': numero, 'descripcion': 'Contrato de la demostración',
+            'vigenteDesde': (hoy - timedelta(days=380)).isoformat(),
+            'vigenteHasta': (hoy + timedelta(days=dias)).isoformat(),
+            'precios': [{'productoId': ids_producto[c], 'precioUnitario': costos[c], 'impuestoPct': 19,
+                         'cantidadMaxima': None} for c in codigos]}, token(jefe)))['id']
+
+    # Órdenes directas, una a la vez: solicitud -> enviar -> decisión -> orden -> proveedor -> recepción -> cierre
+    primera_cab = True
+    for n, (codigo, cantidad, contrato) in enumerate(ORDENES, 1):
+        etiqueta = f'orden {n}/{len(ORDENES)} {codigo}'
+        entrega = 20 if codigo in SIN_SUSTITUTO else 5
+        sol = exigir(f'{etiqueta}: solicitud', llamar('POST', '/api/solicitudes', {
+            'motivo': 'Reposición de la demostración', 'fechaRequerida': (hoy + timedelta(days=7)).isoformat(),
+            'lineas': [{'productoId': ids_producto[codigo], 'unidadMedidaId': unidad, 'cantidad': cantidad}]},
+            token(bodeguero)))
+        exigir(f'{etiqueta}: enviar', llamar('POST', f"/api/solicitudes/{sol['id']}/enviar", None, token(bodeguero)))
+        exigir(f'{etiqueta}: aprobar', llamar('POST', f"/api/solicitudes/{sol['id']}/decision",
+                                              {'decision': 'APROBADA'}, token(jefe)))
+        orden = exigir(f'{etiqueta}: orden directa', llamar('POST', '/api/ordenes/directa', {
+            'solicitudId': sol['id'], 'contratoId': ids_contrato[contrato], 'bodegaDestinoId': bodega_id,
+            'lugarEntrega': 'Bodega principal', 'fechaEntregaEsperada': (hoy + timedelta(days=entrega)).isoformat()},
+            token(comprador)))
+        for accion in ('aceptar', 'preparar', 'despachar'):
+            exigir(f'{etiqueta}: {accion}', llamar('POST', f"/api/ordenes/{orden['id']}/proveedor/{accion}", None,
+                                                   token(comprador)))
+        # la primera de CAB-12 llega al 80 % y se cierra con motivo (con faltante es obligatorio)
+        faltante = codigo == 'CAB-12' and primera_cab
+        primera_cab = primera_cab and codigo != 'CAB-12'
+        recibida = cantidad * 80 // 100 if faltante else cantidad
+        exigir(f'{etiqueta}: recepción', llamar('POST', f"/api/ordenes/{orden['id']}/recepciones", {
+            'bodegaId': bodega_id,
+            'lineas': [{'ordenLineaId': orden['lineas'][0]['id'], 'cantidadRecibida': recibida}]}, token(bodeguero)))
+        exigir(f'{etiqueta}: cierre', llamar('POST', f"/api/ordenes/{orden['id']}/recepciones/cerrar",
+                                             {'motivo': 'Faltante de la demostración'} if faltante else {},
+                                             token(bodeguero)))
+
+
+def sql_historia():
+    """UPDATE que solo mueven fechas de la empresa de la demo (cada sentencia filtra por su empresa_id)."""
+    parejos = ', '.join(f"'{c}'" for c in PAREJOS)
+    picos = ', '.join(f"'{c}'" for c in PICOS)
+    return f"""
+SET @e = (SELECT id FROM empresa WHERE nit = '{NIT_DEMO}' LIMIT 1);
+SELECT IF(@e IS NULL, 'ERROR: no hay empresa de la demo', CONCAT('Empresa de la demo: ', @e)) AS paso;
+
+-- Órdenes: cada orden (todas sus versiones) cae en una semana distinta de las últimas 52 (7 y 52 no tienen divisores
+-- comunes); la fecha de entrega esperada se corre lo mismo. La fecha de la orden es la de su versión 1.
+UPDATE orden_compra o
+JOIN (SELECT consecutivo, MIN(id) AS min_id, DENSE_RANK() OVER (ORDER BY MIN(id)) AS rn
+      FROM orden_compra WHERE empresa_id = @e GROUP BY consecutivo) g ON g.consecutivo = o.consecutivo
+JOIN (SELECT DISTINCT id, DATE(creado_en) AS dia_anterior FROM orden_compra WHERE empresa_id = @e) v ON v.id = o.id
+SET o.fecha_entrega_esperada = DATE_ADD(o.fecha_entrega_esperada, INTERVAL
+        DATEDIFF(DATE_SUB(CURDATE(), INTERVAL (360 - 7 * ((g.rn * 7) % 52)) DAY), v.dia_anterior) DAY),
+    o.creado_en = TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL (360 - 7 * ((g.rn * 7) % 52)) DAY), '09:00:00')
+                  + INTERVAL (o.id - g.min_id) MINUTE
+WHERE o.empresa_id = @e;
+
+-- Solicitudes de las órdenes: creada 3 días antes, enviada 2 antes y requerida 7 días después de la orden.
+UPDATE solicitud_compra s JOIN orden_compra o ON o.solicitud_id = s.id
+SET s.creado_en = o.creado_en - INTERVAL 3 DAY,
+    s.enviado_en = o.creado_en - INTERVAL 2 DAY,
+    s.fecha_requerida = DATE(o.creado_en) + INTERVAL 7 DAY
+WHERE s.empresa_id = @e AND o.empresa_id = @e;
+
+-- Aprobación de esas solicitudes: un día antes de la orden.
+UPDATE aprobacion_solicitud a
+JOIN solicitud_compra s ON s.id = a.solicitud_compra_id
+JOIN orden_compra o ON o.solicitud_id = s.id
+SET a.decidido_en = o.creado_en - INTERVAL 1 DAY
+WHERE s.empresa_id = @e AND o.empresa_id = @e;
+
+-- Historial de estados de la orden: cada estado unos días después de emitida (sin pasar de ahora).
+UPDATE orden_compra_estado_historial h JOIN orden_compra o ON o.id = h.orden_compra_id
+SET h.creado_en = LEAST(NOW(), o.creado_en + INTERVAL (CASE h.estado
+        WHEN 'EMITIDA' THEN 0 WHEN 'ACEPTADA_PROVEEDOR' THEN 1 WHEN 'EN_PREPARACION' THEN 2
+        WHEN 'DESPACHADA' THEN 3 WHEN 'RECIBIDA_PARCIAL' THEN 5 WHEN 'RECIBIDA_TOTAL' THEN 5
+        WHEN 'CERRADA' THEN 7 ELSE 0 END) DAY)
+WHERE o.empresa_id = @e;
+
+-- Recepciones y evaluaciones: unos días después de su orden (sin pasar de ahora).
+UPDATE recepcion r JOIN orden_compra o ON o.id = r.orden_compra_id
+SET r.recibido_en = LEAST(NOW(), o.creado_en + INTERVAL 5 DAY)
+WHERE r.empresa_id = @e AND o.empresa_id = @e;
+UPDATE evaluacion_proveedor e JOIN orden_compra o ON o.id = e.orden_compra_id
+SET e.creado_en = LEAST(NOW(), o.creado_en + INTERVAL 7 DAY)
+WHERE e.empresa_id = @e AND o.empresa_id = @e;
+
+-- Entradas por compra: la fecha de su recepción (si no, el kardex las muestra hoy).
+UPDATE movimiento_inventario m JOIN recepcion r ON r.id = m.referencia_id AND m.referencia_tipo = 'RECEPCION'
+SET m.creado_en = r.recibido_en
+WHERE m.empresa_id = @e AND r.empresa_id = @e AND m.tipo = 'ENTRADA_COMPRA';
+
+-- Existencia inicial: antes de la ventana, para que el kardex quede en orden.
+UPDATE movimiento_inventario m
+SET m.creado_en = TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 370 DAY), '08:00:00')
+WHERE m.empresa_id = @e AND m.tipo = 'AJUSTE_POSITIVO';
+
+-- Salidas: parejo (una por semana: la fila n cae en la semana n) o con picos (cuatro semanas fijas). La semana 0 es
+-- la más lejana de la ventana de 52 semanas y la 51 la de hoy.
+UPDATE movimiento_inventario m
+JOIN (SELECT id, ROW_NUMBER() OVER (PARTITION BY producto_id ORDER BY id) AS rn
+      FROM movimiento_inventario
+      WHERE empresa_id = @e AND tipo IN ('SALIDA_CONSUMO', 'SALIDA_VENTA')) r ON r.id = m.id
+JOIN producto p ON p.id = m.producto_id AND p.empresa_id = m.empresa_id
+SET m.creado_en = TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL (360 - 7 * (CASE
+        WHEN p.codigo IN ({parejos}) THEN (r.rn - 1) % 52
+        WHEN p.codigo IN ({picos}) THEN ELT(((r.rn - 1) % 4) + 1, 3, 4, 30, 44)
+        ELSE 5 + (m.id % 40) END)) DAY), '10:00:00')
+WHERE m.empresa_id = @e AND p.empresa_id = @e AND m.tipo IN ('SALIDA_CONSUMO', 'SALIDA_VENTA');
+
+SELECT CONCAT('Órdenes de la demo: ', COUNT(DISTINCT consecutivo)) AS resultado FROM orden_compra WHERE empresa_id = @e;
+"""
+
+
+def repartir_historia():
+    """Corre los UPDATE de fechas dentro del contenedor de MySQL (con la clave de root que ya tiene el contenedor)."""
+    print('\nRepartiendo la historia en 52 semanas (solo mueve fechas de la empresa de la demo)...')
+    r = subprocess.run(['docker', 'compose', 'exec', '-T', 'db', 'sh', '-c',
+                        'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 -t supply_core'],
+                       input=sql_historia(), text=True, encoding='utf-8', cwd=RAIZ)
+    if r.returncode != 0:
+        sys.exit('FALLA al repartir la historia (¿el servicio de base de datos se llama "db" y está arriba?).')
+    print('Listo. Ahora entra como administrador y usa "Recalcular ahora" en Compras > Clasificación de productos.')
 
 
 if __name__ == '__main__':

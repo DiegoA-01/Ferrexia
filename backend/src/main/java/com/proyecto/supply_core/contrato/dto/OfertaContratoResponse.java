@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param productosSinCubrir   productos de la solicitud que el contrato no incluye
  * @param dentroDelTope        si todas las cantidades caben en lo que queda de cada tope
  * @param dentroDeLoAprobado   si el subtotal no supera el monto con que se aprobó la solicitud
+ * @param proveedorHabilitado  si el proveedor del contrato puede operar (habilitado y no eliminado)
  * @param puedeEmitirse        si la orden directa se puede emitir hoy con este contrato
  * @param subtotal             suma de netos al precio pactado
  * @param impuestos            suma de impuestos
@@ -28,7 +29,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 public record OfertaContratoResponse(Long contratoId, String numero, Long proveedorId, String proveedorRazonSocial,
         LocalDate vigenteHasta, boolean cubreTodo, List<String> productosSinCubrir, boolean dentroDelTope,
-        boolean dentroDeLoAprobado, boolean puedeEmitirse, BigDecimal subtotal, BigDecimal impuestos,
+        boolean dentroDeLoAprobado, boolean proveedorHabilitado, boolean puedeEmitirse, BigDecimal subtotal, BigDecimal impuestos,
         BigDecimal total, BigDecimal montoAprobado, List<Linea> lineas) {
 
     /**
@@ -41,7 +42,7 @@ public record OfertaContratoResponse(Long contratoId, String numero, Long provee
         return new OfertaContratoResponse(c.contrato().getId(), c.contrato().getNumero(),
                 c.contrato().getProveedor().getId(), c.contrato().getProveedor().getRazonSocial(),
                 c.contrato().getVigenteHasta(), c.cubreTodo(), c.sinCubrir(), c.dentroDelTope(),
-                c.dentroDeLoAprobado(), c.puedeEmitirse(), c.subtotal(), c.impuestos(), c.total(), c.montoAprobado(),
+                c.dentroDeLoAprobado(), c.proveedorPuedeOperar(), c.puedeEmitirse(), c.subtotal(), c.impuestos(), c.total(), c.montoAprobado(),
                 c.lineas().stream().map(l -> new Linea(l.producto().getId(), l.producto().getNombre(), l.cantidad(),
                         l.precioUnitario(), l.impuestoPct(), l.subtotal(), l.disponible(), l.excedeTope())).toList());
     }

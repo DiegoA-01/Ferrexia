@@ -40,6 +40,12 @@ import com.proyecto.supply_core.reorden.enums.EstadoReabastecimiento;
  * @param trasladoDesdeSedeId sede de la que conviene trasladar ({@code null} si no aplica)
  * @param trasladoDesdeSede   nombre de esa sede ({@code null} si no aplica)
  * @param cantidadComprar     lo que queda por comprar después del traslado
+ * @param claseAbc            clase ABC vigente ({@code null} sin clasificar o sin el permiso de ver la clasificación)
+ * @param claseXyz            clase XYZ vigente ({@code null} sin consumo, sin clasificar o sin el permiso)
+ * @param cuadrante           cuadrante de Kraljic efectivo, con su nombre ({@code null} sin clasificar o sin el permiso)
+ * @param bajoPedido          {@code true} si es CZ: se compra bajo pedido y el plan no proyecta por consumo
+ * @param cantidadProximaCompra lo que se pediría la próxima vez que haga falta (la cantidad de hoy si ya hay que
+ *                            pedir; si no, la que se pediría al llegar al punto de pedido); la usa el cronograma
  */
 public record ReabastecimientoItem(Long productoId, String codigo, String nombre, String categoria, String unidad,
         BigDecimal stock, BigDecimal stockMinimo, BigDecimal stockMaximo, BigDecimal porRecibir,
@@ -47,7 +53,8 @@ public record ReabastecimientoItem(Long productoId, String codigo, String nombre
         int plazoEntregaDias, boolean plazoPropio, int diasSeguridad, BigDecimal plazoHistorico,
         int entregasHistoricas, LocalDate llegadaSiPidoHoy, BigDecimal puntoPedido, LocalDate pedirAntesDe,
         BigDecimal cantidadSugerida, EstadoReabastecimiento estado, String motivo, BigDecimal sobrante,
-        BigDecimal cantidadTraslado, Long trasladoDesdeSedeId, String trasladoDesdeSede, BigDecimal cantidadComprar) {
+        BigDecimal cantidadTraslado, Long trasladoDesdeSedeId, String trasladoDesdeSede, BigDecimal cantidadComprar,
+        String claseAbc, String claseXyz, String cuadrante, boolean bajoPedido, BigDecimal cantidadProximaCompra) {
 
     /**
      * Copia con un traslado sugerido: se trae de otra sede antes de comprar.
@@ -62,6 +69,23 @@ public record ReabastecimientoItem(Long productoId, String codigo, String nombre
                 porRecibir, enSolicitudes, consumoDiario, diasCobertura, fechaAgotamiento, plazoEntregaDias,
                 plazoPropio, diasSeguridad, plazoHistorico, entregasHistoricas, llegadaSiPidoHoy, puntoPedido,
                 pedirAntesDe, cantidadSugerida, estado, motivo, sobrante, cantidad, sedeId, sede,
-                cantidadSugerida.subtract(cantidad).max(BigDecimal.ZERO));
+                cantidadSugerida.subtract(cantidad).max(BigDecimal.ZERO), claseAbc, claseXyz, cuadrante, bajoPedido,
+                cantidadProximaCompra);
+    }
+
+    /**
+     * Copia con las etiquetas de la clasificación (solo para quien puede verlas).
+     *
+     * @param abc       clase ABC
+     * @param xyz       clase XYZ
+     * @param cuadrante nombre del cuadrante de Kraljic
+     * @return copia con las etiquetas
+     */
+    public ReabastecimientoItem conClasificacion(String abc, String xyz, String cuadrante) {
+        return new ReabastecimientoItem(productoId, codigo, nombre, categoria, unidad, stock, stockMinimo, stockMaximo,
+                porRecibir, enSolicitudes, consumoDiario, diasCobertura, fechaAgotamiento, plazoEntregaDias,
+                plazoPropio, diasSeguridad, plazoHistorico, entregasHistoricas, llegadaSiPidoHoy, puntoPedido,
+                pedirAntesDe, cantidadSugerida, estado, motivo, sobrante, cantidadTraslado, trasladoDesdeSedeId,
+                trasladoDesdeSede, cantidadComprar, abc, xyz, cuadrante, bajoPedido, cantidadProximaCompra);
     }
 }

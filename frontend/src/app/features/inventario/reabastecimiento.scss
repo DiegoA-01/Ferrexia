@@ -10,6 +10,8 @@
 
 .reglas { display: flex; gap: 10px; align-items: flex-start; .material-symbols-outlined { color: var(--sc-primario); } }
 .sin-margen { margin: 0; }
+.relleno { padding: 12px 20px; }
+.bajo-pedido { margin-left: 6px; }
 
 .barra-herramientas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--sc-borde); }
 .pastillas { display: flex; gap: 8px; flex-wrap: wrap; }

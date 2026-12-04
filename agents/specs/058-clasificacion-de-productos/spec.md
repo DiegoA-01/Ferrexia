@@ -1,9 +1,9 @@
 # 058 - Clasificación de productos: Kraljic, ABC-XYZ y ruta de compra
 
-**Estado:** Aprobada (2026-12-04; entrega A en construcción, B pendiente) · **Rama:** `feature/clasificacion-productos`
+**Estado:** Aprobada (2026-12-04; entrega A construida, B aprobada y lista para construir) · **Rama:** `feature/clasificacion-productos` (A), `feature/clasificacion-productos-b` (B)
 · **Depende de:** 026, 028 (variantes), 033 (proveedores por categoría), 046 (borrado lógico), 057 (reglas de orden
 válida) · **Responsable:** por asignar · **Origen:** guía de compras estratégicas, partes 1A, 1B, 2 y 4; prioridades 1,
-5, 7 y 9 · **Migración:** V74 (reservada, D50) · **Decisiones:** D39, D40, D48, D49, D50 (tomadas) · **Entregas:** 058-A
+5, 7 y 9 · **Migración:** V74 (reservada, D50) · **Decisiones:** D39, D40, D48 a D53 (tomadas) · **Entregas:** 058-A
 (clasificación y riesgo) y 058-B (ruta, reabastecimiento y cronograma)
 
 ## Objetivo
@@ -101,6 +101,29 @@ antes, sin `outOfOrder`. Abajo, las opciones que se consideraron.
   (b) 0 (no suma riesgo); (c) 20 (lo desconocido es riesgoso). Proveedor sin evaluaciones en "Proveedores en
   riesgo": probabilidad 2 (media). **Recomendada: (a)** y probabilidad 2: no premia ni castiga la falta de historia;
   con (b) un producto nuevo con un solo proveedor y plazo corto sale con riesgo 46 y no se ve como crítico.
+- **D51 ¿Cómo queda el estado de un CZ "bajo pedido" en el plan?** (Tomada (2026-12-04): la recomendada (a); revisión de la entrega B: D48 fijó la
+  cantidad, no el estado, y el estado lo leen el aviso diario, el tablero y las oportunidades del catálogo).
+  Opciones: (a) no se proyecta por consumo: `PEDIR_YA` solo si está bajo el mínimo (y pide hasta el mínimo); si no,
+  `OK` con "comprar bajo pedido"; (b) conservar el estado por consumo (URGENTE, PRONTO...) y solo cambiar la
+  cantidad; (c) estado nuevo `BAJO_PEDIDO`. **Recomendada: (a).** Con (b) el aviso diario y el tablero marcan
+  urgente algo con cantidad 0; (c) es más claro en pantalla pero toca el resumen por estado, el tablero, el catálogo
+  y el front.
+- **D52 ¿Cómo se siembran 12 meses de historia en la demo?** (Tomada (2026-12-04): la recomendada (a): `sembrar_demo.py` usa solo la API y todo lo
+  que crea queda con fecha de hoy, así que el XYZ saldría todo Z). Opciones: (a) crear por la API y, con una opción
+  `--historia`, mover solo las fechas hacia atrás con `UPDATE` en la base de Docker de la demo
+  (`docker compose exec mysql`); (b) insertar órdenes y movimientos directo por SQL (rápido, pero el stock y el
+  kardex pueden no cuadrar: rompe la regla de oro 2 en la demo); (c) no sembrar historia y revisar ABC-XYZ solo con
+  las pruebas de integración (se cambia el último criterio). **Recomendada: (a).**
+- **D53 ¿Cómo tiene la demo al menos 3 órdenes por producto en 12 meses?** (Tomada (2026-12-04): la recomendada (a). Origen, revisión de T14:
+  `sembrar_demo.py` no crea órdenes, recepciones ni evaluaciones, así que con D52 (a) el ABC-XYZ sale con datos pero
+  Kraljic queda todo RUTINARIO provisional y el último criterio de la entrega B no se cumple.) Opciones: (a) con
+  `--historia`, crear por la API proveedores por categoría (uno solo en Eléctrico, tres en las demás), un contrato por
+  proveedor y 3 a 5 órdenes directas por producto desde solicitudes aprobadas, con recepción total y evaluación;
+  luego los `UPDATE` de fechas de D52 (a) las reparten en las 52 semanas; (b) el ciclo completo por RFQ, cotización
+  del proveedor, análisis y adjudicación (más fiel, mucho más largo y frágil); (c) dejar Kraljic provisional en la
+  demo y ver los cuatro cuadrantes solo en `ClasificacionIntegracionTest` (se cambia el último criterio).
+  **Recomendada: (a):** usa el flujo de la 18-b que ya existe, el stock sube solo por la recepción (regla de oro 2)
+  y de paso deja contratos para la ruta sugerida y el cronograma.
 - **D50 ¿Cómo se numeran las migraciones de las ramas en paralelo?** Ver `agents/specs/README.md` › Reserva de
   migraciones. **Recomendada:** renumerar al construir (058 → V74; 059 y 055 toman la siguiente libre cuando
   empiecen) y mezclar la 045 (V73) antes que la 058; no activar `outOfOrder`.
@@ -125,10 +148,18 @@ Entrega A:
 - [x] Una empresa no ve ni cambia la clasificación de otra (prueba de fuga).
 
 Entrega B:
-- [ ] El reabastecimiento aplica los días de seguridad de su clase (D48) y CZ sale "bajo pedido".
-- [ ] La ruta sugerida coincide con lo que permite la orden directa (incluido un contrato con proveedor suspendido).
-- [ ] El cronograma muestra la próxima compra de cada producto y los contratos que vencen, solo de la empresa.
-- [ ] Revisado en Docker con la demo de 12 meses.
+- [ ] Con 3 días de seguridad de la empresa, AY y BZ usan 5, AZ 6 y AX 3; un producto con días propios los conserva
+  y uno sin clasificación sigue como hoy (D48).
+- [ ] Un CZ sale "bajo pedido": sobre su mínimo pide 0 y no entra en el aviso diario; bajo el mínimo pide solo hasta
+  el mínimo; "Elegir todos" lo salta (D51).
+- [ ] Quien no tiene `KRALJIC_VER` ve el plan sin ABC-XYZ ni cuadrante (la seguridad por clase sí se aplica).
+- [ ] La ruta sugerida coincide con lo que permite la orden directa: un contrato con proveedor suspendido da
+  `puedeEmitirse = false` y la ruta dice "Crear RFQ"; con el proveedor habilitado dice "Orden por contrato" y la
+  orden directa se emite.
+- [ ] El cronograma muestra en su mes la próxima compra de cada producto (las urgentes en el actual, también las que
+  hoy están en OK) con valor y total por mes calculados por Java, y los contratos activos que vencen; una empresa
+  no ve los de otra (prueba de fuga).
+- [ ] Revisado en Docker con la demo de 12 meses: hay productos en los cuatro cuadrantes y en AX, AZ y CZ (D52 y D53).
 
 ## Fuera de alcance
 - Pesos de RFQ y evaluación por cuadrante (059). Indicadores por cuadrante (filtro de la 057).

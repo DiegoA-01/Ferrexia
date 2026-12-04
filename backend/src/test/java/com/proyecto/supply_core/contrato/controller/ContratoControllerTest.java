@@ -147,7 +147,7 @@ class ContratoControllerTest extends WebTestBase {
     @Test
     void lasOfertasSonDeCompradorYAdminComprasYPidenLaSolicitud() throws Exception {
         when(contratoService.ofertas(7L)).thenReturn(List.of(new OfertaContratoResponse(5L, "CT-1", 40L, "Tech SAS", HASTA,
-                true, List.of(), true, true, true, new BigDecimal("11000.00"), new BigDecimal("1900.00"),
+                true, List.of(), true, true, true, true, new BigDecimal("11000.00"), new BigDecimal("1900.00"),
                 new BigDecimal("12900.00"), new BigDecimal("20000.00"), List.of())));
 
         mvc.perform(get("/api/contratos/ofertas?solicitudId=7").header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR")))

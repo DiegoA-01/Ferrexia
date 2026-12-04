@@ -10,6 +10,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.proyecto.supply_core.compra.clasificacion.dto.ClaseAbcXyz;
 import com.proyecto.supply_core.reorden.dto.ReabastecimientoItem;
 import com.proyecto.supply_core.reorden.dto.ReabastecimientoResponse;
 import com.proyecto.supply_core.reorden.enums.EstadoReabastecimiento;
@@ -25,7 +26,7 @@ class ReabastecimientoCalculoTest {
 
     private static final LocalDate HOY = LocalDate.of(2026, 11, 18);
     private static final ReabastecimientoService.Parametros PLAZO_6 =
-            new ReabastecimientoService.Parametros(6, true, 2, 30);
+            new ReabastecimientoService.Parametros(6, true, 2, 30, false);
 
     private static RotacionItem rotacion(String stock, String minimo, String salidas) {
         return new RotacionItem(1L, "TOR-001", "Tornillo", "Tornillería", "UND", new BigDecimal(stock),
@@ -42,6 +43,80 @@ class ReabastecimientoCalculoTest {
 
     private static void igual(String esperado, BigDecimal real) {
         assertEquals(0, new BigDecimal(esperado).compareTo(real), "esperado " + esperado + " y fue " + real);
+    }
+
+    private static ReabastecimientoItem calcularBajoPedido(String stock, String minimo, String salidas, String porRecibir) {
+        return ReabastecimientoService.calcular(rotacion(stock, minimo, salidas), null, new BigDecimal(porRecibir),
+                BigDecimal.ZERO, 90, new ReabastecimientoService.Parametros(6, true, 2, 30, true), null, HOY);
+    }
+
+    @Test
+    void laSeguridadSubeSegunLaClaseAbcXyz() {
+        // AY y BZ: defecto x 1,5 hacia arriba; AZ: x 2; el resto y sin clasificar: igual (D48)
+        assertEquals(5, ReabastecimientoService.seguridadPorClase(3, new ClaseAbcXyz("A", "Y")));
+        assertEquals(5, ReabastecimientoService.seguridadPorClase(3, new ClaseAbcXyz("B", "Z")));
+        assertEquals(6, ReabastecimientoService.seguridadPorClase(3, new ClaseAbcXyz("A", "Z")));
+        assertEquals(3, ReabastecimientoService.seguridadPorClase(3, new ClaseAbcXyz("A", "X")));
+        assertEquals(3, ReabastecimientoService.seguridadPorClase(3, new ClaseAbcXyz("C", "Z")));
+        assertEquals(3, ReabastecimientoService.seguridadPorClase(3, new ClaseAbcXyz("A", null)));
+        assertEquals(3, ReabastecimientoService.seguridadPorClase(3, null));
+        // multiplicar 0 da 0
+        assertEquals(0, ReabastecimientoService.seguridadPorClase(0, new ClaseAbcXyz("A", "Z")));
+        assertEquals(0, ReabastecimientoService.seguridadPorClase(0, new ClaseAbcXyz("A", "Y")));
+        assertEquals(4, ReabastecimientoService.seguridadPorClase(2, new ClaseAbcXyz("A", "Z")));
+    }
+
+    @Test
+    void soloLaClaseCzSeCompraBajoPedido() {
+        assertTrue(ReabastecimientoService.esBajoPedido(new ClaseAbcXyz("C", "Z")));
+        assertTrue(!ReabastecimientoService.esBajoPedido(new ClaseAbcXyz("C", "Y")));
+        assertTrue(!ReabastecimientoService.esBajoPedido(new ClaseAbcXyz("A", "Z")));
+        assertTrue(!ReabastecimientoService.esBajoPedido(new ClaseAbcXyz("C", null)));
+        assertTrue(!ReabastecimientoService.esBajoPedido(null));
+    }
+
+    @Test
+    void czBajoElMinimoPideSoloLoQueFaltaParaElMinimo() {
+        // mínimo 10, stock 4, por recibir 2: faltan 4 (no se lleva al máximo ni a la cobertura)
+        ReabastecimientoItem i = calcularBajoPedido("4", "10", "90", "2");
+        assertEquals(EstadoReabastecimiento.PEDIR_YA, i.estado());
+        igual("4", i.cantidadSugerida());
+        igual("4", i.cantidadComprar());
+        assertTrue(i.bajoPedido());
+        assertEquals(HOY, i.pedirAntesDe());
+        assertEquals("Comprar bajo pedido (CZ): está bajo el mínimo.", i.motivo());
+        igual("4", i.cantidadProximaCompra());
+        igual("1", i.consumoDiario());   // el consumo se sigue mostrando
+    }
+
+    @Test
+    void czSobreElMinimoNoSePideAunqueConsumaMucho() {
+        ReabastecimientoItem i = calcularBajoPedido("50", "10", "900", "0");
+        assertEquals(EstadoReabastecimiento.OK, i.estado());
+        igual("0", i.cantidadSugerida());
+        assertNull(i.pedirAntesDe());
+        assertEquals("Comprar bajo pedido (CZ): se pide cuando haya un pedido del cliente.", i.motivo());
+        igual("0", i.cantidadProximaCompra());
+        assertTrue(i.bajoPedido());
+        // bajo el mínimo pero lo que viene en camino ya lo cubre: cantidad 0 y OK
+        ReabastecimientoItem cubierto = calcularBajoPedido("4", "10", "90", "10");
+        assertEquals(EstadoReabastecimiento.OK, cubierto.estado());
+        igual("0", cubierto.cantidadSugerida());
+    }
+
+    @Test
+    void laCantidadDeLaProximaCompraEsLoQueSePideraAlLlegarAlPuntoDePedido() {
+        // consumo 1/día: objetivo 42, punto de pedido 12 -> 30
+        ReabastecimientoItem ok = calcular("100", "0", "90", null, "0");
+        assertEquals(EstadoReabastecimiento.OK, ok.estado());
+        igual("0", ok.cantidadSugerida());
+        igual("30", ok.cantidadProximaCompra());
+        // con máximo 20 el objetivo se recorta a 20: 20 - 12 = 8
+        igual("8", calcular("100", "0", "90", "20", "0").cantidadProximaCompra());
+        // sin consumo no hay próxima compra
+        igual("0", calcular("10", "5", "0", null, "0").cantidadProximaCompra());
+        // si ya hay que pedir hoy, es la cantidad de hoy
+        igual("32", calcular("10", "0", "90", null, "0").cantidadProximaCompra());
     }
 
     @Test
