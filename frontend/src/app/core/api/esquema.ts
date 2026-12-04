@@ -5026,6 +5026,8 @@ export interface components {
             /** Format: int64 */
             unidadMedidaId: number;
             cantidad: number;
+            /** Format: int64 */
+            presentacionId?: number;
         };
         SolicitudRequest: {
             motivo: string;
@@ -5061,6 +5063,11 @@ export interface components {
             unidadCodigo?: string;
             cantidad?: number;
             costoReferencia?: number;
+            /** Format: int64 */
+            presentacionId?: number;
+            presentacionNombre?: string;
+            presentacionUnidades?: number;
+            cantidadPresentaciones?: number;
         };
         ProveedorElegidoResponse: {
             /** Format: int64 */
@@ -5157,6 +5164,9 @@ export interface components {
             unidadCodigo?: string;
             cantidad?: number;
             especificaciones?: string;
+            presentacionNombre?: string;
+            presentacionUnidades?: number;
+            cantidadPresentaciones?: number;
         };
         RfqResponse: {
             /** Format: int64 */
@@ -6417,6 +6427,8 @@ export interface components {
             /** Format: date-time */
             resueltoEn?: string;
             motivoResolucion?: string;
+            presentacionNombre?: string;
+            aceptadaPresentaciones?: number;
         };
         ReabastecimientoBorradorRequest: {
             /** Format: date */
@@ -6532,6 +6544,10 @@ export interface components {
             precioUnitario?: number;
             impuestoPct?: number;
             subtotal?: number;
+            presentacionNombre?: string;
+            presentacionUnidades?: number;
+            cantidadPresentaciones?: number;
+            precioPresentacion?: number;
         };
         OrdenResponse: {
             /** Format: int64 */
@@ -6750,6 +6766,7 @@ export interface components {
             /** @enum {string} */
             motivoRechazo?: "DANADO" | "NO_CUMPLE_ESPECIFICACION" | "VENCIDO" | "CANTIDAD_ERRADA" | "OTRO";
             observacionCalidad?: string;
+            enPresentaciones?: boolean;
             rechazoNoSuperaRecibido?: boolean;
             motivoPresenteSiRechaza?: boolean;
         };

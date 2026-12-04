@@ -94,9 +94,17 @@
                   <td><strong>{{ l.producto.nombre }}</strong><span class="sub">{{ l.producto.codigo }}</span></td>
                   <td class="num">
                     @if (editable()) {
-                      <span class="cantidad"><input scCifra [decimales]="4" min="0.0001" class="entrada num" [attr.aria-label]="'Cantidad de ' + l.producto.nombre"
-                             [ngModel]="l.cantidad" (ngModelChange)="cambiarCantidad(i, $event)"> {{ l.producto.unidadMedida?.codigo }}</span>
-                    } @else { {{ l.cantidad | numero }} {{ l.producto.unidadMedida?.codigo }} }
+                      <span class="cantidad"><input scCifra [decimales]="l.presentacionId != null ? 0 : 4" min="0.0001" class="entrada num" [attr.aria-label]="(l.presentacionId != null ? 'Cantidad de presentaciones de ' : 'Cantidad de ') + l.producto.nombre"
+                             [ngModel]="l.cantidad" (ngModelChange)="cambiarCantidad(i, $event)">
+                        @if (l.presentaciones.length) {
+                          <select class="entrada" [attr.aria-label]="'Presentación de ' + l.producto.nombre" [ngModel]="l.presentacionId"
+                                  (ngModelChange)="cambiarPresentacion(i, $event)">
+                            <option [ngValue]="null">{{ l.producto.unidadMedida?.codigo }}</option>
+                            @for (p of l.presentaciones; track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
+                          </select>
+                        } @else { {{ l.producto.unidadMedida?.codigo }} }</span>
+                    } @else if (equivalencia(l); as eq) { {{ eq }} } @else { {{ l.cantidad | numero }} {{ l.producto.unidadMedida?.codigo }} }
+                    @if (editable() && equivalencia(l); as eq) { <span class="sub">{{ eq }}</span> }
                   </td>
                   <td class="num">{{ l.producto.costoReferencia ? (l.producto.costoReferencia | pesos) : 'sin costo' }}</td>
                   @if (editable()) {

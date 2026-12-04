@@ -41,10 +41,17 @@
                 @for (a of resumen()?.lineas ?? []; track a.ordenLineaId) {
                   <tr>
                     <td><strong>{{ a.productoNombre }}</strong><span class="sub">Ya aceptado: {{ a.aceptado | numero }} · falta: {{ a.faltante | numero }}</span></td>
-                    <td class="num">{{ a.pedido | numero }}</td>
+                    <td class="num">@if (presentacion(a); as p) { {{ p.cantidad | cantidadLinea: p.unidad : p.presentacionNombre : p.cantidadPresentaciones }} } @else { {{ a.pedido | numero }} }</td>
                     <td class="num">
                       <input scCifra [decimales]="4" min="0" class="entrada num corta" [attr.aria-label]="'Llegó de ' + a.productoNombre"
                              [disabled]="!puedeRecibir()" [ngModel]="valor(a).recibido" (ngModelChange)="cambiar(a, 'recibido', $event)">
+                      @if (presentacion(a); as p) {
+                        <select class="entrada" [attr.aria-label]="'Se cuenta en, de ' + a.productoNombre" [disabled]="!puedeRecibir()"
+                                [ngModel]="valor(a).enCajas" (ngModelChange)="cambiar(a, 'enCajas', $event)">
+                          <option [ngValue]="true">{{ p.presentacionNombre }}</option>
+                          <option [ngValue]="false">{{ p.unidad }}</option>
+                        </select>
+                      }
                     </td>
                     <td class="num">
                       <input scCifra [decimales]="4" min="0" class="entrada num corta" [attr.aria-label]="'Rechazado de ' + a.productoNombre"
@@ -62,7 +69,7 @@
                     <td>
                       @if (resultado(a); as r) {
                         <div class="chips">
-                          @if (r.cantidadAceptada) { <span class="chip verde">{{ r.cantidadAceptada | numero }} aceptadas</span> }
+                          @if (r.cantidadAceptada) { <span class="chip verde">{{ r.cantidadAceptada | numero }} aceptadas@if (r.presentacionNombre) { ({{ r.aceptadaPresentaciones | numero }} {{ r.presentacionNombre }}) }</span> }
                           @if (r.cantidadRechazada) { <span class="chip rojo">{{ r.cantidadRechazada | numero }} rechazadas</span> }
                           @if (r.cantidadFaltante) { <span class="chip ambar">faltan {{ r.cantidadFaltante | numero }}</span> }
                           @if (r.cantidadExcedente) { <span class="chip">{{ r.cantidadExcedente | numero }} de excedente</span> }

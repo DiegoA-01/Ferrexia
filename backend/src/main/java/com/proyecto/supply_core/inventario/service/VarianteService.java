@@ -31,6 +31,7 @@ import com.proyecto.supply_core.inventario.dto.ProductoResponse;
 import com.proyecto.supply_core.inventario.dto.VarianteNuevaRequest;
 import com.proyecto.supply_core.inventario.dto.VariantesResponse;
 import com.proyecto.supply_core.inventario.entity.Producto;
+import com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository.TotalPorProducto;
@@ -61,6 +62,7 @@ public class VarianteService {
     private final ListaPrecioRepository listaRepository;
     private final PreciosService preciosService;
     private final AuditoriaService auditoriaService;
+    private final ProductoPresentacionRepository presentacionRepository;
 
     /**
      * @param productoRepository  productos
@@ -71,11 +73,14 @@ public class VarianteService {
      * @param listaRepository     listas de precios (la General)
      * @param preciosService      fija el precio de cada variante en la General
      * @param auditoriaService    registro de cambios
+     * @param presentacionRepository presentaciones (su código de barras no puede repetir el de una variante)
      */
     public VarianteService(ProductoRepository productoRepository, CategoriaProductoRepository categoriaRepository,
             UnidadMedidaRepository unidadRepository, TarifaImpuestoRepository tarifaRepository,
             StockProductoBodegaRepository stockRepository, ListaPrecioRepository listaRepository,
-            PreciosService preciosService, AuditoriaService auditoriaService) {
+            PreciosService preciosService, AuditoriaService auditoriaService,
+            ProductoPresentacionRepository presentacionRepository) {
+        this.presentacionRepository = presentacionRepository;
         this.productoRepository = productoRepository;
         this.categoriaRepository = categoriaRepository;
         this.unidadRepository = unidadRepository;
@@ -361,6 +366,9 @@ public class VarianteService {
             String b = barras(f.codigoBarras());
             if (b != null && (!barras.add(b) || productoRepository.existsByCodigoBarras(b))) {
                 throw new NegocioException("CODIGO_BARRAS_DUPLICADO", "Otro producto ya usa el código de barras " + b);
+            }
+            if (b != null && presentacionRepository.codigoBarrasEnUsoPorPresentacion(b)) {
+                throw new NegocioException("CODIGO_BARRAS_DUPLICADO", "Una presentación ya usa el código de barras " + b);
             }
         }
     }

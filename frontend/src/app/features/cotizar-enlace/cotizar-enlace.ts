@@ -3,7 +3,7 @@ import { Component, ElementRef, OnDestroy, OnInit, computed, inject, input, sign
 import { FormsModule } from '@angular/forms';
 
 import { Cotizacion, CotizacionPublica } from '../../core/api/modelos';
-import { FechaPipe, NumeroPipe, PesosPipe } from '../../core/formato/formato';
+import { CantidadLineaPipe, FechaPipe, PesosPipe } from '../../core/formato/formato';
 import { CotizarEnlaceService } from '../../core/servicios/cotizar-enlace.service';
 import { iso } from '../../core/servicios/reportes.service';
 import { Avisos } from '../../core/ui/avisos';
@@ -30,7 +30,7 @@ const SCRIPT_TURNSTILE = 'https://challenges.cloudflare.com/turnstile/v0/api.js?
  */
 @Component({
   selector: 'sc-cotizar-enlace',
-  imports: [Cifra, FormsModule, PesosPipe, NumeroPipe, FechaPipe],
+  imports: [Cifra, FormsModule, PesosPipe, FechaPipe, CantidadLineaPipe],
   templateUrl: './cotizar-enlace.html',
   styleUrl: './cotizar-enlace.scss',
 })
@@ -110,7 +110,11 @@ export class CotizarEnlace implements OnInit, OnDestroy {
     }
     const lineas = (rfq.lineas ?? []).map(l => ({ l, o: this.oferta(l.id) })).filter(({ o }) => (o.precio ?? 0) > 0)
       .map(({ l, o }) => ({
-        rfqLineaId: l.id!, cantidadOfertada: l.cantidad ?? 0, unidadOfertada: l.unidadCodigo ?? '', factorConversion: 1,
+        rfqLineaId: l.id!,
+        // spec 045: con presentación se ofrece por presentación (cantidad, nombre y unidades que manda el servidor)
+        ...(l.presentacionNombre && l.cantidadPresentaciones != null && l.presentacionUnidades != null
+          ? { cantidadOfertada: l.cantidadPresentaciones, unidadOfertada: l.presentacionNombre.slice(0, 50), factorConversion: l.presentacionUnidades }
+          : { cantidadOfertada: l.cantidad ?? 0, unidadOfertada: l.unidadCodigo ?? '', factorConversion: 1 }),
         precioUnitarioOfertado: o.precio ?? 0, impuestoPct: o.impuesto,
       }));
     if (!lineas.length) {

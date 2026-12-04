@@ -3,6 +3,7 @@ package com.proyecto.supply_core.recepcion.dto;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.proyecto.supply_core.inventario.service.ConversionPresentacion;
 import com.proyecto.supply_core.recepcion.entity.RecepcionLinea;
 import com.proyecto.supply_core.recepcion.enums.EstadoRecepcionLinea;
 import com.proyecto.supply_core.recepcion.enums.MotivoRechazo;
@@ -26,12 +27,14 @@ import com.proyecto.supply_core.recepcion.enums.MotivoRechazo;
  * @param resueltoPorUsuarioId quién resolvió el excedente
  * @param resueltoEn          cuándo se resolvió
  * @param motivoResolucion    por qué se resolvió así
+ * @param presentacionNombre  presentación de la línea de la orden (foto); {@code null} si va en unidades
+ * @param aceptadaPresentaciones lo aceptado expresado en presentaciones (calculado en el servidor); {@code null} sin ella
  */
 public record LineaRecepcionResponse(Long id, Long ordenLineaId, Long productoId, String productoCodigo,
         String productoNombre, BigDecimal cantidadRecibida, BigDecimal cantidadRechazada, BigDecimal cantidadAceptada,
         BigDecimal cantidadExcedente, BigDecimal cantidadFaltante, EstadoRecepcionLinea estado,
         MotivoRechazo motivoRechazo, String observacionCalidad, Long resueltoPorUsuarioId, LocalDateTime resueltoEn,
-        String motivoResolucion) {
+        String motivoResolucion, String presentacionNombre, BigDecimal aceptadaPresentaciones) {
 
     /**
      * Convierte la entidad.
@@ -44,6 +47,8 @@ public record LineaRecepcionResponse(Long id, Long ordenLineaId, Long productoId
         return new LineaRecepcionResponse(l.getId(), l.getOrdenLinea().getId(), producto.getId(), producto.getCodigo(),
                 producto.getNombre(), l.getCantidadRecibida(), l.getCantidadRechazada(), l.getCantidadAceptada(),
                 l.getCantidadExcedente(), l.getCantidadFaltante(), l.getEstado(), l.getMotivoRechazo(),
-                l.getObservacionCalidad(), l.getResueltoPorUsuarioId(), l.getResueltoEn(), l.getMotivoResolucion());
+                l.getObservacionCalidad(), l.getResueltoPorUsuarioId(), l.getResueltoEn(), l.getMotivoResolucion(),
+                l.getOrdenLinea().getPresentacionNombre(), ConversionPresentacion.enPresentaciones(
+                        l.getCantidadAceptada(), l.getOrdenLinea().getPresentacionUnidades()));
     }
 }

@@ -38,10 +38,11 @@
                   @for (l of d.rfq?.lineas; track l.id) {
                     <tr>
                       <td><strong>{{ l.productoNombre }}</strong><span class="sub">{{ l.especificaciones || l.productoCodigo }}</span></td>
-                      <td class="num">{{ l.cantidad | numero }} {{ l.unidadCodigo }}</td>
+                      <td class="num">Pedimos {{ l.cantidad | cantidadLinea: l.unidadCodigo : l.presentacionNombre : l.cantidadPresentaciones }}</td>
                       <td class="num">
                         <input scCifra min="0" class="entrada num precio" [attr.aria-label]="'Precio de ' + l.productoNombre"
                                [ngModel]="oferta(l.id).precio" (ngModelChange)="cambiar(l.id, 'precio', $event)">
+                        @if (l.presentacionNombre) { <span class="sub">por {{ l.presentacionNombre }}</span> }
                       </td>
                       <td class="num">
                         <input scCifra min="0" max="100" class="entrada num impuesto" [attr.aria-label]="'Impuesto de ' + l.productoNombre"

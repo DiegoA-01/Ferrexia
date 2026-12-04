@@ -146,8 +146,10 @@ public class OrdenPdfGenerador {
             t.addCell(new Phrase(l.productoCodigo(), NORMAL));
             t.addCell(new Phrase(l.productoNombre(), NORMAL));
             t.addCell(new Phrase(l.unidad(), NORMAL));
-            t.addCell(alDerecha(cantidad(l.cantidad())));
-            t.addCell(numero(l.precioUnitario()));
+            t.addCell(alDerecha(textoCantidad(l)));
+            t.addCell(l.presentacionNombre() == null ? numero(l.precioUnitario())
+                    : alDerecha(formato(l.precioPresentacion()) + " por " + l.presentacionNombre() + " ("
+                            + formato(l.precioUnitario()) + " c/u)"));
             t.addCell(alDerecha(cantidad(l.impuestoPct())));
             t.addCell(numero(l.subtotal()));
         }
@@ -186,6 +188,20 @@ public class OrdenPdfGenerador {
         v.setBorder(Rectangle.NO_BORDER);
         t.addCell(k);
         t.addCell(v);
+    }
+
+    /**
+     * Cantidad de la línea; con presentación "2 Caja de 100 (200 UND)". Usa los valores que calcula el servidor.
+     *
+     * @param l línea de la orden
+     * @return texto de la cantidad
+     */
+    private static String textoCantidad(OrdenResponse.Linea l) {
+        if (l.presentacionNombre() == null) {
+            return cantidad(l.cantidad());
+        }
+        return cantidad(l.cantidadPresentaciones()) + " " + l.presentacionNombre() + " (" + cantidad(l.cantidad())
+                + " " + l.unidad() + ")";
     }
 
     /**

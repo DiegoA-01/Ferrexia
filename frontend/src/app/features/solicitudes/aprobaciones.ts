@@ -5,7 +5,7 @@ import { catchError, of } from 'rxjs';
 
 import { CentroCosto, DecisionSolicitud, PasoRecorrido, Politica, Presupuesto, Solicitud, SolicitudResumen } from '../../core/api/modelos';
 import { Estado } from '../../core/formato/etiquetas';
-import { FechaPipe, NumeroPipe, PesosPipe, horasDesde } from '../../core/formato/formato';
+import { CantidadLineaPipe, FechaPipe, NumeroPipe, PesosPipe, horasDesde } from '../../core/formato/formato';
 import { ComprasService } from '../../core/servicios/compras.service';
 import { Avisos, descargar } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
@@ -20,7 +20,7 @@ type Pestana = 'pendientes' | 'APROBADA' | 'todas';
  */
 @Component({
   selector: 'sc-aprobaciones',
-  imports: [FormsModule, RouterLink, Estado, PesosPipe, NumeroPipe, FechaPipe, VentanaVidrio],
+  imports: [FormsModule, RouterLink, Estado, PesosPipe, NumeroPipe, FechaPipe, CantidadLineaPipe, VentanaVidrio],
   templateUrl: './aprobaciones.html',
   styleUrl: './aprobaciones.scss',
 })

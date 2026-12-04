@@ -170,6 +170,9 @@ public class OrdenDirectaService {
             linea.setPrecioUnitario(l.precioUnitario());
             linea.setImpuestoPct(l.impuestoPct());
             linea.setSubtotal(l.subtotal());
+            linea.setPresentacionId(l.origen().getPresentacionId());
+            linea.setPresentacionNombre(l.origen().getPresentacionNombre());
+            linea.setPresentacionUnidades(l.origen().getPresentacionUnidades());
             o.agregarLinea(linea);
         }
         OrdenCompraService.totalizar(o);

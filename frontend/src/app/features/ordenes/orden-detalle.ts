@@ -6,7 +6,7 @@ import { catchError, forkJoin, of } from 'rxjs';
 
 import { Bodega, Factura, FacturaNueva, NuevaVersionOrden, Orden, OrdenLinea, PagosOrden, RegistrarPago, ResumenRecepcion } from '../../core/api/modelos';
 import { Estado, EtiquetaPipe } from '../../core/formato/etiquetas';
-import { FechaPipe, NumeroPipe, PesosPipe } from '../../core/formato/formato';
+import { CantidadLineaPipe, FechaPipe, NumeroPipe, PesosPipe } from '../../core/formato/formato';
 import { CotizacionesService } from '../../core/servicios/cotizaciones.service';
 import { OrdenesService } from '../../core/servicios/ordenes.service';
 import { iso } from '../../core/servicios/reportes.service';
@@ -23,7 +23,7 @@ import { conPermiso } from '../../core/sesion/acceso';
  */
 @Component({
   selector: 'sc-orden-detalle',
-  imports: [Cifra, VentanaVidrio, FormsModule, RouterLink, LowerCasePipe, Estado, EtiquetaPipe, PesosPipe, NumeroPipe, FechaPipe, PagoAcciones],
+  imports: [Cifra, VentanaVidrio, FormsModule, RouterLink, LowerCasePipe, Estado, EtiquetaPipe, PesosPipe, NumeroPipe, FechaPipe, CantidadLineaPipe, PagoAcciones],
   templateUrl: './orden-detalle.html',
   styleUrl: './orden-detalle.scss',
 })

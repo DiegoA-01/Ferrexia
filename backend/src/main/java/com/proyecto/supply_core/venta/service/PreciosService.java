@@ -26,6 +26,7 @@ import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.empresa.service.EmpresaService;
 import com.proyecto.supply_core.inventario.entity.Producto;
+import com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository.TotalPorProducto;
@@ -74,6 +75,7 @@ public class PreciosService {
     private final AuditoriaService auditoriaService;
     private final UnidadMedidaService unidadMedidaService;
     private final UnidadMedidaRepository unidadRepository;
+    private final ProductoPresentacionRepository presentacionRepository;
 
     /**
      * @param tarifaRepository  impuestos de venta
@@ -86,12 +88,14 @@ public class PreciosService {
      * @param auditoriaService  registro de cambios
      * @param unidadMedidaService conversión entre la unidad del precio y la del producto
      * @param unidadRepository  unidades de medida
+     * @param presentacionRepository presentaciones (su código de barras no puede repetir el del producto)
      */
     public PreciosService(TarifaImpuestoRepository tarifaRepository, ListaPrecioRepository listaRepository,
             PrecioProductoRepository precioRepository, ProductoRepository productoRepository,
             StockProductoBodegaRepository stockRepository, UsuarioRepository usuarioRepository,
             EmpresaService empresaService, AuditoriaService auditoriaService, UnidadMedidaService unidadMedidaService,
-            UnidadMedidaRepository unidadRepository) {
+            UnidadMedidaRepository unidadRepository, ProductoPresentacionRepository presentacionRepository) {
+        this.presentacionRepository = presentacionRepository;
         this.unidadMedidaService = unidadMedidaService;
         this.unidadRepository = unidadRepository;
         this.tarifaRepository = tarifaRepository;
@@ -341,6 +345,10 @@ public class PreciosService {
         String codigoBarras = req.codigoBarras() == null || req.codigoBarras().isBlank() ? null : req.codigoBarras().trim();
         if (codigoBarras != null && precioRepository.codigoBarrasEnUso(codigoBarras, productoId)) {
             throw new NegocioException("CODIGO_BARRAS_DUPLICADO", "Otro producto ya usa el código de barras " + codigoBarras);
+        }
+        if (codigoBarras != null && presentacionRepository.codigoBarrasEnUsoPorPresentacion(codigoBarras)) {
+            throw new NegocioException("CODIGO_BARRAS_DUPLICADO",
+                    "Una presentación ya usa el código de barras " + codigoBarras);
         }
         String antes = "impuesto=" + (p.getTarifaImpuesto() == null ? "—" : p.getTarifaImpuesto().getCodigo())
                 + ", vendible=" + p.isVendible() + ", incluye=" + p.isPrecioIncluyeImpuesto() + ", barras=" + p.getCodigoBarras();

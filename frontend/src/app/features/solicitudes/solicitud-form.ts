@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, debounceTime, expand, filter, forkJoin, map, of, switchMap, take } from 'rxjs';
 
-import { Categoria, LineaPedido, PedidoInterno, Producto, ProveedorElegido, Solicitud, UnidadMedida } from '../../core/api/modelos';
+import { Categoria, LineaPedido, PedidoInterno, Presentacion, Producto, ProveedorElegido, Solicitud, UnidadMedida } from '../../core/api/modelos';
 import { Estado } from '../../core/formato/etiquetas';
 import { NumeroPipe, PesosPipe } from '../../core/formato/formato';
 import { codigoError, mensajeError } from '../../core/http/api';
@@ -19,7 +19,12 @@ import { conPermiso } from '../../core/sesion/acceso';
 /** Producto pedido en la solicitud. */
 interface LineaPedida {
   producto: Producto;
+  /** Con presentación son presentaciones (cajas); sin ella, la unidad del producto. */
   cantidad: number | null;
+  /** Spec 045: presentación elegida; {@code null} = comprar por la unidad del producto. */
+  presentacionId: number | null;
+  /** Presentaciones activas del producto, para el selector (el servidor decide qué vale). */
+  presentaciones: Presentacion[];
 }
 
 /**
@@ -174,7 +179,10 @@ export class SolicitudForm implements OnInit {
     const conProducto = (p.lineas ?? []).filter(l => l.productoId);
     if (conProducto.length) {
       forkJoin(conProducto.map(l => this.inventario.producto(l.productoId!))).subscribe({
-        next: productos => this.lineas.set(productos.map((pr, i) => ({ producto: pr, cantidad: conProducto[i].cantidad ?? 1 }))),
+        next: productos => {
+          this.lineas.set(productos.map((pr, i) => ({ producto: pr, cantidad: conProducto[i].cantidad ?? 1, presentacionId: null, presentaciones: [] })));
+          productos.forEach(pr => this.traerPresentaciones(pr.id!));
+        },
         error: e => this.avisos.error(e),
       });
     }
@@ -221,8 +229,9 @@ export class SolicitudForm implements OnInit {
   /** @param p producto elegido de la búsqueda */
   protected agregar(p: Producto): void {
     if (!this.lineas().some(l => l.producto.id === p.id)) {
-      this.lineas.update(l => [...l, { producto: p, cantidad: 1 }]);
+      this.lineas.update(l => [...l, { producto: p, cantidad: 1, presentacionId: null, presentaciones: [] }]);
       this.sinGuardar.set(true);
+      this.traerPresentaciones(p.id!);
     }
     this.busqueda.set('');
     this.resultados.set([]);
@@ -273,6 +282,60 @@ export class SolicitudForm implements OnInit {
     this.sinGuardar.set(true);
   }
 
+  /**
+   * Spec 045: trae las presentaciones activas del producto para el selector de cada línea.
+   *
+   * @param productoId producto de la línea
+   */
+  private traerPresentaciones(productoId: number): void {
+    this.inventario.presentaciones(productoId).subscribe({
+      next: l => this.lineas.update(ls => ls.map(x => (x.producto.id === productoId ? { ...x, presentaciones: this.conLaElegida(x, l.filter(p => p.activo)) } : x))),
+      error: () => undefined,
+    });
+  }
+
+  /**
+   * Si la línea guardada usa una presentación que ya no está activa, se conserva en la lista para no perderla de
+   * vista; el servidor responde que está inactiva al guardar.
+   *
+   * @param linea línea de la solicitud
+   * @param activas presentaciones activas del producto
+   * @returns las activas, más la elegida si falta
+   */
+  private conLaElegida(linea: LineaPedida, activas: Presentacion[]): Presentacion[] {
+    const elegida = linea.presentacionId;
+    if (elegida == null || activas.some(p => p.id === elegida)) {
+      return activas;
+    }
+    const guardada = (this.guardada()?.lineas ?? []).find(g => g.presentacionId === elegida);
+    return [...activas, { id: elegida, nombre: guardada?.presentacionNombre ?? 'Presentación inactiva', cantidad: guardada?.presentacionUnidades, activo: false } as Presentacion];
+  }
+
+  /**
+   * @param i posición de la línea
+   * @param id presentación elegida, o {@code null} para la unidad del producto
+   */
+  protected cambiarPresentacion(i: number, id: number | null): void {
+    this.lineas.update(l => l.map((x, j) => (j === i
+      ? { ...x, presentacionId: id, cantidad: id != null && x.cantidad != null ? Math.max(1, Math.round(x.cantidad)) : x.cantidad }
+      : x)));
+    this.sinGuardar.set(true);
+  }
+
+  /**
+   * Lo que el servidor guardó para la línea ("2 Caja de 100 (200 UND)"); solo se muestra si no hay cambios sin guardar.
+   *
+   * @param l línea de la pantalla
+   * @returns la equivalencia que calculó el servidor, o cadena vacía
+   */
+  protected equivalencia(l: LineaPedida): string {
+    if ((this.editable() && this.sinGuardar()) || l.presentacionId == null) {
+      return '';
+    }
+    const g = (this.guardada()?.lineas ?? []).find(x => x.productoId === l.producto.id && x.presentacionId === l.presentacionId);
+    return g?.presentacionNombre ? `${g.cantidadPresentaciones} ${g.presentacionNombre} (${g.cantidad} ${g.unidadCodigo})` : '';
+  }
+
   /** @param modo a quién se le pide (spec 033) */
   protected cambiarModo(modo: 'ABIERTA' | 'ESPECIFICA'): void {
     this.modo.set(modo);
@@ -304,7 +367,10 @@ export class SolicitudForm implements OnInit {
     const datos = {
       motivo: this.motivo().trim(),
       fechaRequerida: this.fecha(),
-      lineas: this.lineas().map(l => ({ productoId: l.producto.id!, unidadMedidaId: l.producto.unidadMedida!.id!, cantidad: l.cantidad! })),
+      lineas: this.lineas().map(l => ({
+        productoId: l.producto.id!, unidadMedidaId: l.producto.unidadMedida!.id!, cantidad: l.cantidad!,
+        ...(l.presentacionId != null ? { presentacionId: l.presentacionId } : {}),
+      })),
       modoProveedor: this.modo(),
       proveedorIds: this.modo() === 'ESPECIFICA' ? this.elegidos() : [],
     };
@@ -400,7 +466,11 @@ export class SolicitudForm implements OnInit {
         id: l.productoId, codigo: l.productoCodigo, nombre: l.productoNombre, costoReferencia: l.costoReferencia,
         unidadMedida: { id: l.unidadMedidaId, codigo: l.unidadCodigo },
       },
-      cantidad: l.cantidad ?? null,
+      // con presentación se edita en presentaciones (cajas): el servidor manda cuántas son
+      cantidad: l.presentacionId != null ? (l.cantidadPresentaciones ?? null) : (l.cantidad ?? null),
+      presentacionId: l.presentacionId ?? null,
+      presentaciones: [],
     })));
+    (s.lineas ?? []).forEach(l => this.traerPresentaciones(l.productoId!));
   }
 }

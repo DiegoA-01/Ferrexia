@@ -37,6 +37,7 @@ import com.proyecto.supply_core.notificacion.service.NotificacionService;
 import com.proyecto.supply_core.pedido.service.PedidoInternoService;
 import com.proyecto.supply_core.proveedor.dto.IndicadoresEvaluacion;
 import com.proyecto.supply_core.proveedor.service.EvaluacionProveedorService;
+import com.proyecto.supply_core.inventario.service.ConversionPresentacion;
 import com.proyecto.supply_core.recepcion.dto.LineaRecepcionRequest;
 import com.proyecto.supply_core.recepcion.dto.LineaRecepcionResponse;
 import com.proyecto.supply_core.recepcion.dto.RecepcionResponse;
@@ -161,18 +162,31 @@ public class RecepcionService {
         r.setBodega(bodega);
         r.setUsuarioId(SesionActual.usuario().id());
         r.setObservaciones(textoOpcional(req.observaciones()));
+        List<String> enPresentaciones = new ArrayList<>();
         for (LineaRecepcionRequest lr : req.lineas()) {
             OrdenCompraLinea ol = lineasOrden.get(lr.ordenLineaId());
             if (ol == null) {
                 throw new NoEncontradoException("Línea de la orden", lr.ordenLineaId());
             }
+            BigDecimal recibida = lr.cantidadRecibida();
+            BigDecimal rechazada = lr.rechazada();
+            if (lr.contadaEnPresentaciones()) {
+                // spec 045: el bodeguero contó cajas; con la foto de la orden pasan a unidades y de ahí todo sigue igual
+                if (ol.getPresentacionUnidades() == null) {
+                    throw new NegocioException("LINEA_SIN_PRESENTACION", "La línea de "
+                            + ol.getProducto().getNombre() + " no se pidió por presentación; cuéntela en unidades");
+                }
+                recibida = ConversionPresentacion.aUnidades(recibida, ol.getPresentacionUnidades());
+                rechazada = ConversionPresentacion.aUnidades(rechazada, ol.getPresentacionUnidades());
+                enPresentaciones.add(ol.getPresentacionNombre());
+            }
             var reparto = CalculadoraRecepcion.repartir(ol.getCantidad(),
-                    aceptadoPrevio.getOrDefault(ol.getId(), BigDecimal.ZERO), lr.cantidadRecibida(), lr.rechazada());
+                    aceptadoPrevio.getOrDefault(ol.getId(), BigDecimal.ZERO), recibida, rechazada);
             RecepcionLinea l = new RecepcionLinea();
             l.setOrdenLinea(ol);
-            l.setCantidadRecibida(lr.cantidadRecibida());
-            l.setCantidadRechazada(lr.rechazada());
-            l.setMotivoRechazo(lr.rechazada().signum() > 0 ? lr.motivoRechazo() : null);
+            l.setCantidadRecibida(recibida);
+            l.setCantidadRechazada(rechazada);
+            l.setMotivoRechazo(rechazada.signum() > 0 ? lr.motivoRechazo() : null);
             l.setCantidadAceptada(reparto.aceptada());
             l.setCantidadExcedente(reparto.excedente());
             l.setCantidadFaltante(reparto.faltante());
@@ -220,7 +234,8 @@ public class RecepcionService {
                     solicitudId -> pedidoInternoService.cerrarPorRecepcion(solicitudId, o.getConsecutivo()));
         }
         auditoriaService.exito(AccionAuditoria.RECEPCION_REGISTRAR, EntidadAuditada.RECEPCION, guardada.getId(),
-                o.getConsecutivo() + " v" + o.getVersion() + " → " + destino + "; " + resumen);
+                o.getConsecutivo() + " v" + o.getVersion() + " → " + destino + "; " + resumen
+                        + (enPresentaciones.isEmpty() ? "" : "; contada en cajas: " + enPresentaciones));
         log.info("Recepción {} de {} registrada: {}", guardada.getId(), o.getConsecutivo(), destino);
         return RecepcionResponse.of(guardada);
     }

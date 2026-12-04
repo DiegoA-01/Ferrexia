@@ -41,6 +41,7 @@ import com.proyecto.supply_core.inventario.dto.ProductoResponse;
 import com.proyecto.supply_core.inventario.dto.VarianteNuevaRequest;
 import com.proyecto.supply_core.inventario.dto.VariantesResponse;
 import com.proyecto.supply_core.inventario.entity.Producto;
+import com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository;
 import com.proyecto.supply_core.venta.dto.PrecioRequest;
@@ -61,8 +62,9 @@ class VarianteServiceTest {
     private final ListaPrecioRepository listas = mock(ListaPrecioRepository.class);
     private final PreciosService precios = mock(PreciosService.class);
     private final AuditoriaService auditoria = mock(AuditoriaService.class);
+    private final ProductoPresentacionRepository presentaciones = mock(ProductoPresentacionRepository.class);
     private final VarianteService servicio = new VarianteService(productos, categorias, unidades, tarifas, stock, listas,
-            precios, auditoria);
+            precios, auditoria, presentaciones);
 
     /** Productos guardados en esta prueba, en orden. */
     private final List<Producto> guardados = new ArrayList<>();
@@ -195,6 +197,18 @@ class VarianteServiceTest {
         when(productos.existsByCodigoIgnoreCase("TD-3")).thenReturn(true);
         e = assertThrows(NegocioException.class, () -> servicio.crear(tornillo(seisFilas())));
         assertEquals("CODIGO_DUPLICADO", e.getCodigo());
+        verify(productos, never()).save(any());
+    }
+
+    @Test
+    void codigoDeBarrasDeUnaPresentacionDa409() {
+        List<VarianteNuevaRequest> filas = new ArrayList<>(seisFilas());
+        VarianteNuevaRequest f = filas.get(0);
+        filas.set(0, new VarianteNuevaRequest(f.valores(), f.codigo(), "880456", null, null, BigDecimal.ZERO, null));
+        when(presentaciones.codigoBarrasEnUsoPorPresentacion("880456")).thenReturn(true);
+
+        NegocioException e = assertThrows(NegocioException.class, () -> servicio.crear(tornillo(filas)));
+        assertEquals("CODIGO_BARRAS_DUPLICADO", e.getCodigo());
         verify(productos, never()).save(any());
     }
 

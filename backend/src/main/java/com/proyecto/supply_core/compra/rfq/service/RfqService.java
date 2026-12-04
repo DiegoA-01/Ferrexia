@@ -147,6 +147,9 @@ public class RfqService {
             linea.setProducto(l.getProducto());
             linea.setUnidadMedida(l.getUnidadMedida());
             linea.setCantidad(l.getCantidad());
+            linea.setPresentacionId(l.getPresentacionId());
+            linea.setPresentacionNombre(l.getPresentacionNombre());
+            linea.setPresentacionUnidades(l.getPresentacionUnidades());
             rfq.agregarLinea(linea);
         }
         Rfq guardada = rfqRepository.save(rfq); // con id: ya se puede invitar

@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { Proveedor, Rfq, Solicitud, SolicitudResumen } from '../../core/api/modelos';
-import { FechaPipe, NumeroPipe, PesosPipe } from '../../core/formato/formato';
+import { CantidadLineaPipe, FechaPipe, PesosPipe } from '../../core/formato/formato';
 import { ComprasService } from '../../core/servicios/compras.service';
 import { CotizacionesService } from '../../core/servicios/cotizaciones.service';
 import { ReportesService, iso } from '../../core/servicios/reportes.service';
@@ -15,7 +15,7 @@ import { Avisos } from '../../core/ui/avisos';
  */
 @Component({
   selector: 'sc-rfq-nueva',
-  imports: [FormsModule, RouterLink, PesosPipe, NumeroPipe, FechaPipe],
+  imports: [FormsModule, RouterLink, PesosPipe, FechaPipe, CantidadLineaPipe],
   templateUrl: './rfq-nueva.html',
   styleUrl: './rfq-nueva.scss',
 })

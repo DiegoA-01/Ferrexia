@@ -43,7 +43,10 @@ import com.proyecto.supply_core.empresa.enums.TipoPolitica;
 import com.proyecto.supply_core.empresa.repository.CentroCostoRepository;
 import com.proyecto.supply_core.empresa.service.PoliticaAprobacionService;
 import com.proyecto.supply_core.inventario.entity.Producto;
+import com.proyecto.supply_core.inventario.entity.ProductoPresentacion;
+import com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
+import com.proyecto.supply_core.inventario.service.ConversionPresentacion;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
 import com.proyecto.supply_core.pedido.service.PedidoInternoService;
@@ -84,6 +87,7 @@ public class SolicitudService {
     private final SolicitudCompraRepository solicitudRepository;
     private final AprobacionSolicitudRepository aprobacionRepository;
     private final ProductoRepository productoRepository;
+    private final ProductoPresentacionRepository presentacionRepository;
     private final UnidadMedidaRepository unidadRepository;
     private final UnidadMedidaService unidadMedidaService;
     private final UsuarioRepository usuarioRepository;
@@ -100,6 +104,7 @@ public class SolicitudService {
      * @param solicitudRepository  solicitudes
      * @param aprobacionRepository historial de decisiones
      * @param productoRepository   productos de las líneas
+     * @param presentacionRepository presentaciones elegidas en las líneas (spec 045)
      * @param unidadRepository     unidades de las líneas
      * @param unidadMedidaService  conversión de unidades
      * @param usuarioRepository    solicitante (centro de costo)
@@ -114,7 +119,7 @@ public class SolicitudService {
      */
     public SolicitudService(SolicitudCompraRepository solicitudRepository,
             AprobacionSolicitudRepository aprobacionRepository, ProductoRepository productoRepository,
-            UnidadMedidaRepository unidadRepository, UnidadMedidaService unidadMedidaService,
+            ProductoPresentacionRepository presentacionRepository, UnidadMedidaRepository unidadRepository, UnidadMedidaService unidadMedidaService,
             UsuarioRepository usuarioRepository, CentroCostoRepository centroCostoRepository,
             PoliticaAprobacionService politicaService, ConsecutivoGenerator consecutivos,
             AuditoriaService auditoriaService, NotificacionService notificacionService,
@@ -124,6 +129,7 @@ public class SolicitudService {
         this.solicitudRepository = solicitudRepository;
         this.aprobacionRepository = aprobacionRepository;
         this.productoRepository = productoRepository;
+        this.presentacionRepository = presentacionRepository;
         this.unidadRepository = unidadRepository;
         this.unidadMedidaService = unidadMedidaService;
         this.usuarioRepository = usuarioRepository;
@@ -436,14 +442,49 @@ public class SolicitudService {
             producto.exigirNoAgrupador();
             UnidadMedida unidad = unidadRepository.findById(l.unidadMedidaId())
                     .orElseThrow(() -> new NoEncontradoException("Unidad de medida", l.unidadMedidaId()));
-            // lanza 409 UNIDADES_INCOMPATIBLES si la unidad no mide lo mismo que la del producto
-            unidadMedidaService.convertir(l.cantidad(), unidad.getId(), producto.getUnidadMedida().getId());
             SolicitudCompraLinea linea = new SolicitudCompraLinea();
             linea.setProducto(producto);
-            linea.setUnidadMedida(unidad);
-            linea.setCantidad(l.cantidad());
+            if (l.presentacionId() == null) {
+                // lanza 409 UNIDADES_INCOMPATIBLES si la unidad no mide lo mismo que la del producto
+                unidadMedidaService.convertir(l.cantidad(), unidad.getId(), producto.getUnidadMedida().getId());
+                linea.setUnidadMedida(unidad);
+                linea.setCantidad(l.cantidad());
+            } else {
+                aplicarPresentacion(linea, l, producto, unidad);
+            }
             s.agregarLinea(linea);
         }
+    }
+
+    /**
+     * Línea en presentaciones (spec 045): la cantidad se guarda en unidades del producto y la línea conserva la foto de
+     * la presentación. Con presentación la unidad debe ser la del producto y las presentaciones, un número entero.
+     *
+     * @param linea    línea destino
+     * @param l        línea pedida (con {@code presentacionId})
+     * @param producto producto de la línea
+     * @param unidad   unidad pedida
+     * @throws NoEncontradoException si la presentación no existe en la empresa o es de otro producto
+     * @throws NegocioException      {@code PRESENTACION_INACTIVA}, {@code PRESENTACION_UNIDAD} o
+     *                               {@code CANTIDAD_PRESENTACION_ENTERA}
+     */
+    private void aplicarPresentacion(SolicitudCompraLinea linea, LineaSolicitudRequest l, Producto producto,
+            UnidadMedida unidad) {
+        ProductoPresentacion p = presentacionRepository.findById(l.presentacionId())
+                .filter(x -> x.getProductoId().equals(producto.getId()))
+                .orElseThrow(() -> new NoEncontradoException("Presentación", l.presentacionId()));
+        if (!p.isActivo()) {
+            throw new NegocioException("PRESENTACION_INACTIVA", "La presentación " + p.getNombre() + " está inactiva");
+        }
+        if (!unidad.getId().equals(producto.getUnidadMedida().getId())) {
+            throw new NegocioException("PRESENTACION_UNIDAD", "Con una presentación la unidad es la del producto");
+        }
+        ConversionPresentacion.exigirEntera(l.cantidad());
+        linea.setUnidadMedida(producto.getUnidadMedida());
+        linea.setCantidad(ConversionPresentacion.aUnidades(l.cantidad(), p.getCantidad()));
+        linea.setPresentacionId(p.getId());
+        linea.setPresentacionNombre(p.getNombre());
+        linea.setPresentacionUnidades(p.getCantidad());
     }
 
     /**
