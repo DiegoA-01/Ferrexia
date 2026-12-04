@@ -8,6 +8,7 @@ import java.util.List;
 import com.proyecto.supply_core.compra.orden.entity.OrdenCompra;
 import com.proyecto.supply_core.compra.orden.entity.OrdenEstadoHistorial;
 import com.proyecto.supply_core.compra.orden.enums.EstadoOrden;
+import com.proyecto.supply_core.inventario.service.ConversionPresentacion;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -56,7 +57,11 @@ public record OrdenResponse(Long id, String consecutivo, int version, Long orden
                 o.getFechaEntregaEsperada(), o.getSubtotal(), o.getImpuestos(), o.getTotal(), o.getCreadoEn(),
                 o.getLineas().stream().map(l -> new Linea(l.getId(), l.getProducto().getId(), l.getProducto().getCodigo(),
                         l.getProducto().getNombre(), l.getProducto().getUnidadMedida().getCodigo(), l.getCantidad(),
-                        l.getPrecioUnitario(), l.getImpuestoPct(), l.getSubtotal())).toList(),
+                        l.getPrecioUnitario(), l.getImpuestoPct(), l.getSubtotal(), l.getPresentacionNombre(),
+                        l.getPresentacionUnidades(),
+                        ConversionPresentacion.enPresentaciones(l.getCantidad(), l.getPresentacionUnidades()),
+                        ConversionPresentacion.precioPresentacion(l.getPrecioUnitario(),
+                                l.getPresentacionUnidades()))).toList(),
                 historial.stream().map(h -> new Cambio(h.getEstado(), h.getUsuarioId(), h.getObservacion(), h.getCreadoEn()))
                         .toList());
     }
@@ -73,10 +78,16 @@ public record OrdenResponse(Long id, String consecutivo, int version, Long orden
      * @param precioUnitario precio sin impuesto
      * @param impuestoPct    impuesto %
      * @param subtotal       neto
+     * @param presentacionNombre   presentación con que se pidió (foto); {@code null} si va en unidades
+     * @param presentacionUnidades unidades del producto que traía la presentación; {@code null} sin ella
+     * @param cantidadPresentaciones cantidad en presentaciones (puede no ser entera); {@code null} sin ella
+     * @param precioPresentacion   precio de una presentación, solo para mostrar (el subtotal no se recalcula)
      */
     @Schema(name = "OrdenLinea")
     public record Linea(Long id, Long productoId, String productoCodigo, String productoNombre, String unidad,
-            BigDecimal cantidad, BigDecimal precioUnitario, BigDecimal impuestoPct, BigDecimal subtotal) {
+            BigDecimal cantidad, BigDecimal precioUnitario, BigDecimal impuestoPct, BigDecimal subtotal,
+            String presentacionNombre, BigDecimal presentacionUnidades, BigDecimal cantidadPresentaciones,
+            BigDecimal precioPresentacion) {
     }
 
     /**

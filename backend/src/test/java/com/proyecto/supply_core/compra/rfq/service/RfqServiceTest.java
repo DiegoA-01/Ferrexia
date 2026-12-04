@@ -137,6 +137,23 @@ class RfqServiceTest {
     }
 
     @Test
+    void crearCopiaLaFotoDeLaPresentacionDeLaSolicitud() {
+        var l = solicitud.getLineas().get(0);
+        l.setCantidad(new BigDecimal("200"));
+        l.setPresentacionId(7L);
+        l.setPresentacionNombre("Caja de 100");
+        l.setPresentacionUnidades(new BigDecimal("100"));
+
+        var r = service.crear(crear(datos(null, null)));
+
+        var linea = r.lineas().get(0);
+        assertEquals("Caja de 100", linea.presentacionNombre());
+        assertEquals(0, new BigDecimal("100").compareTo(linea.presentacionUnidades()));
+        assertEquals(0, new BigDecimal("2").compareTo(linea.cantidadPresentaciones()));
+        assertEquals(7L, guardada.getLineas().iterator().next().getPresentacionId());
+    }
+
+    @Test
     void alertaSiLaCategoriaNoTieneProveedoresHabilitados() {
         when(proveedorService.habilitadosDeCategoria(1L)).thenReturn(List.of());
 

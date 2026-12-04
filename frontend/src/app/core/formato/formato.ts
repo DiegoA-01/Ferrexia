@@ -52,6 +52,30 @@ export class NumeroPipe implements PipeTransform {
   }
 }
 
+/**
+ * Spec 045: cantidad de una línea de compra. Sin presentación "200 UND"; con presentación "2 Caja de 100 (200 UND)".
+ * Solo junta los valores que mandó el servidor (la conversión la hace el backend).
+ */
+export function cantidadConPresentacion(cantidad: number | null | undefined, unidad: string | null | undefined,
+  presentacion: string | null | undefined, cantidadPresentaciones: number | null | undefined): string {
+  const base = `${numero(cantidad)} ${unidad ?? ''}`.trim();
+  return presentacion && cantidadPresentaciones != null ? `${numero(cantidadPresentaciones)} ${presentacion} (${base})` : base;
+}
+
+@Pipe({ name: 'cantidadLinea' })
+export class CantidadLineaPipe implements PipeTransform {
+  /**
+   * @param cantidad cantidad en la unidad del producto
+   * @param unidad código de la unidad
+   * @param presentacion nombre de la presentación (foto), si la línea la tiene
+   * @param cantidadPresentaciones cantidad en presentaciones, calculada por el servidor
+   */
+  transform(cantidad: number | null | undefined, unidad: string | null | undefined, presentacion?: string | null,
+    cantidadPresentaciones?: number | null): string {
+    return cantidadConPresentacion(cantidad, unidad, presentacion, cantidadPresentaciones);
+  }
+}
+
 @Pipe({ name: 'puntaje' })
 export class PuntajePipe implements PipeTransform {
   /** @param valor puntaje del análisis; "91,4" */

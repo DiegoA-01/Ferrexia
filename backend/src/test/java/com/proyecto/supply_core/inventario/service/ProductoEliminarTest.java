@@ -40,7 +40,9 @@ import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.service.DocumentosAbiertosService;
 import com.proyecto.supply_core.inventario.dto.ProductoResponse;
 import com.proyecto.supply_core.inventario.entity.Producto;
+import com.proyecto.supply_core.inventario.entity.ProductoPresentacion;
 import com.proyecto.supply_core.inventario.repository.MovimientoInventarioRepository;
+import com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository;
 import com.proyecto.supply_core.security.context.SesionActual;
@@ -56,9 +58,10 @@ class ProductoEliminarTest {
     private final AuditoriaService auditoria = mock(AuditoriaService.class);
     private final DocumentosAbiertosService documentos = mock(DocumentosAbiertosService.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
+    private final ProductoPresentacionRepository presentaciones = mock(ProductoPresentacionRepository.class);
     private final ProductoService servicio = new ProductoService(productos, mock(CategoriaProductoRepository.class),
             mock(UnidadMedidaRepository.class), stock, mock(MovimientoInventarioRepository.class), auditoria, null,
-            null, documentos, usuarios);
+            null, documentos, usuarios, presentaciones);
 
     private Usuario yo;
 
@@ -279,6 +282,33 @@ class ProductoEliminarTest {
 
         assertNotNull(p.getEliminadoEn());
         assertFalse(p.isActivo());
+    }
+
+    @Test
+    void siUnaPresentacionTomoElCodigoDeBarrasDelProductoNoSeRestaura() {
+        Producto p = producto(10L, "CAB-1");
+        p.setEliminadoEn(LocalDateTime.now());
+        p.setCodigoBarras("770123");
+        when(presentaciones.codigoBarrasEnUsoPorPresentacion("770123")).thenReturn(true);
+
+        assertEquals("CODIGO_EN_USO", codigoDe(() -> servicio.restaurar(10L)));
+
+        assertNotNull(p.getEliminadoEn());
+    }
+
+    @Test
+    void siUnProductoVigenteTomoElCodigoDeUnaPresentacionDelRestauradoNoSeRestaura() {
+        Producto p = producto(10L, "CAB-1");
+        p.setEliminadoEn(LocalDateTime.now());
+        var caja = new ProductoPresentacion();
+        caja.setNombre("Caja de 12");
+        caja.setCodigoBarras("880456");
+        when(presentaciones.findByProductoIdOrderByCantidadAscIdAsc(10L)).thenReturn(List.of(caja));
+        when(productos.existsByCodigoBarras("880456")).thenReturn(true);
+
+        assertEquals("CODIGO_EN_USO", codigoDe(() -> servicio.restaurar(10L)));
+
+        assertNotNull(p.getEliminadoEn());
     }
 
     @Test

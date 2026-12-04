@@ -58,6 +58,35 @@ describe('CotizarEnlace', () => {
     expect(texto()).toContain('¡Cotización enviada!');
   });
 
+  it('spec 045: una línea pedida por presentación se ofrece por presentación con los valores del servidor', () => {
+    const d = datos();
+    d.rfq!.lineas = [{ id: 5, productoNombre: 'Cable 12', productoCodigo: 'CAB-12', cantidad: 200, unidadCodigo: 'UND',
+      presentacionNombre: 'Caja de 100', presentacionUnidades: 100, cantidadPresentaciones: 2 }];
+    crear(d);
+    expect(texto()).toContain('Pedimos 2 Caja de 100 (200 UND)');
+
+    c()['cambiar'](5, 'precio', 10000);
+    c()['guardar']();
+    const guardar = backend.expectOne(r => r.method === 'PUT' && r.url === '/api/publico/cotizar/7.firma');
+    expect(guardar.request.body.lineas).toEqual([{ rfqLineaId: 5, cantidadOfertada: 2, unidadOfertada: 'Caja de 100',
+      factorConversion: 100, precioUnitarioOfertado: 10000, impuestoPct: 19 }]);
+    guardar.flush({ id: 1, estado: 'BORRADOR', subtotal: 20000, impuestos: 3800, total: 23800, lineas: [] });
+  });
+
+  it('spec 045: el nombre de presentación de 60 caracteres se recorta a 50 al ofertar (límite de unidad_ofertada)', () => {
+    const d = datos();
+    const nombre = 'P'.repeat(60);
+    d.rfq!.lineas = [{ id: 5, productoNombre: 'Cable 12', productoCodigo: 'CAB-12', cantidad: 200, unidadCodigo: 'UND',
+      presentacionNombre: nombre, presentacionUnidades: 100, cantidadPresentaciones: 2 }];
+    crear(d);
+    c()['cambiar'](5, 'precio', 10000);
+    c()['guardar']();
+    const guardar = backend.expectOne(r => r.method === 'PUT' && r.url === '/api/publico/cotizar/7.firma');
+    expect(guardar.request.body.lineas[0].unidadOfertada).toBe('P'.repeat(50));
+    expect(guardar.request.body.lineas[0].factorConversion).toBe(100);
+    guardar.flush({ id: 1, estado: 'BORRADOR', subtotal: 20000, impuestos: 3800, total: 23800, lineas: [] });
+  });
+
   it('un enlace vencido, usado o inventado muestra que ya no está disponible', () => {
     crear(null);
     expect(texto()).toContain('Este enlace ya no está disponible');

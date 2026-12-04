@@ -31,6 +31,7 @@ import com.proyecto.supply_core.inventario.dto.ProductoResponse;
 import com.proyecto.supply_core.inventario.dto.ProductoUpdateRequest;
 import com.proyecto.supply_core.inventario.entity.Producto;
 import com.proyecto.supply_core.inventario.repository.MovimientoInventarioRepository;
+import com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository.TotalPorProducto;
@@ -61,6 +62,8 @@ public class ProductoService {
     private final DocumentosAbiertosService documentosAbiertos;
     /** Para guardar quién elimina (spec 046); {@code null} en pruebas que no lo usan. */
     private final UsuarioRepository usuarioRepository;
+    /** Para que los códigos de barras no choquen con los de las presentaciones (spec 045); {@code null} en pruebas. */
+    private final ProductoPresentacionRepository presentacionRepository;
 
     /**
      * @param productoRepository   acceso a productos
@@ -125,13 +128,38 @@ public class ProductoService {
      * @param documentosAbiertos   documentos en curso que impiden eliminar un producto (spec 046)
      * @param usuarioRepository    quién elimina o restaura (spec 046)
      */
-    @org.springframework.beans.factory.annotation.Autowired
     public ProductoService(ProductoRepository productoRepository, CategoriaProductoRepository categoriaRepository,
             UnidadMedidaRepository unidadRepository, StockProductoBodegaRepository stockRepository,
             MovimientoInventarioRepository movimientoRepository, AuditoriaService auditoriaService,
             com.proyecto.supply_core.venta.repository.TarifaImpuestoRepository tarifaRepository,
             com.proyecto.supply_core.proveedor.repository.ProveedorRepository proveedorRepository,
             DocumentosAbiertosService documentosAbiertos, UsuarioRepository usuarioRepository) {
+        this(productoRepository, categoriaRepository, unidadRepository, stockRepository, movimientoRepository,
+                auditoriaService, tarifaRepository, proveedorRepository, documentosAbiertos, usuarioRepository, null);
+    }
+
+    /**
+     * @param productoRepository   acceso a productos
+     * @param categoriaRepository  acceso a categorías
+     * @param unidadRepository     acceso a unidades
+     * @param stockRepository      totales de stock (solo lectura)
+     * @param movimientoRepository para saber si el producto ya tiene movimientos
+     * @param auditoriaService     registro de cambios
+     * @param tarifaRepository     impuestos de venta de la empresa
+     * @param proveedorRepository  proveedor del costo de referencia (spec 026)
+     * @param documentosAbiertos   documentos en curso que impiden eliminar un producto (spec 046)
+     * @param usuarioRepository    quién elimina o restaura (spec 046)
+     * @param presentacionRepository presentaciones, para revisar su código de barras al restaurar (spec 045)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProductoService(ProductoRepository productoRepository, CategoriaProductoRepository categoriaRepository,
+            UnidadMedidaRepository unidadRepository, StockProductoBodegaRepository stockRepository,
+            MovimientoInventarioRepository movimientoRepository, AuditoriaService auditoriaService,
+            com.proyecto.supply_core.venta.repository.TarifaImpuestoRepository tarifaRepository,
+            com.proyecto.supply_core.proveedor.repository.ProveedorRepository proveedorRepository,
+            DocumentosAbiertosService documentosAbiertos, UsuarioRepository usuarioRepository,
+            ProductoPresentacionRepository presentacionRepository) {
+        this.presentacionRepository = presentacionRepository;
         this.documentosAbiertos = documentosAbiertos;
         this.usuarioRepository = usuarioRepository;
         this.tarifaRepository = tarifaRepository;
@@ -501,6 +529,7 @@ public class ProductoService {
                 throw new NegocioException("CODIGO_EN_USO", "No se puede restaurar: otro producto ya usa el código de "
                         + "barras " + a.getCodigoBarras() + " del producto " + a.getCodigo());
             }
+            exigirBarrasLibresDePresentaciones(a);
         }
         exigirCombinacionLibre(afectados);
         for (Producto a : afectados) {
@@ -513,6 +542,30 @@ public class ProductoService {
                         ? ", variantes=" + afectados.stream().skip(1).map(Producto::getCodigo)
                                 .collect(Collectors.joining("/")) : ""));
         return ProductoResponse.of(p, total(p));
+    }
+
+    /**
+     * El código de barras del producto que se restaura no puede ser el de una presentación vigente, ni las
+     * presentaciones del producto pueden traer un código que ya use un producto vigente (spec 045).
+     *
+     * @param a producto que se va a restaurar
+     * @throws NegocioException {@code CODIGO_EN_USO} si hay choque de códigos de barras
+     */
+    private void exigirBarrasLibresDePresentaciones(Producto a) {
+        if (presentacionRepository == null) {
+            return;
+        }
+        if (a.getCodigoBarras() != null && presentacionRepository.codigoBarrasEnUsoPorPresentacion(a.getCodigoBarras())) {
+            throw new NegocioException("CODIGO_EN_USO", "No se puede restaurar: una presentación ya usa el código de "
+                    + "barras " + a.getCodigoBarras() + " del producto " + a.getCodigo());
+        }
+        for (var p : presentacionRepository.findByProductoIdOrderByCantidadAscIdAsc(a.getId())) {
+            if (p.getCodigoBarras() != null && productoRepository.existsByCodigoBarras(p.getCodigoBarras())) {
+                throw new NegocioException("CODIGO_EN_USO", "No se puede restaurar: otro producto ya usa el código de "
+                        + "barras " + p.getCodigoBarras() + " de la presentación " + p.getNombre() + " de "
+                        + a.getCodigo());
+            }
+        }
     }
 
     /**

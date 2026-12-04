@@ -447,7 +447,7 @@ class ExportacionServiceTest {
                 new BigDecimal("1000000.00"), new BigDecimal("190000.00"), new BigDecimal("1190000.00"),
                 LocalDateTime.of(2026, 10, 28, 10, 0),
                 List.of(new OrdenResponse.Linea(1L, 7L, "CAB-12", "Cable 12 AWG", "M", new BigDecimal("100"),
-                        new BigDecimal("10000.00"), new BigDecimal("19.00"), new BigDecimal("1000000.00"))),
+                        new BigDecimal("10000.00"), new BigDecimal("19.00"), new BigDecimal("1000000.00"), null, null, null, null)),
                 List.of());
     }
 }

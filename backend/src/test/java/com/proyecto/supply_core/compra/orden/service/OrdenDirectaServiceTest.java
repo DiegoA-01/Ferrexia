@@ -169,6 +169,26 @@ class OrdenDirectaServiceTest {
     }
 
     @Test
+    void laOrdenPorContratoCopiaLaFotoDeLaPresentacionDeLaSolicitud() {
+        var l = solicitud.getLineas().get(0);
+        l.setCantidad(new BigDecimal("10"));
+        l.setPresentacionId(7L);
+        l.setPresentacionNombre("Rollo de 5");
+        l.setPresentacionUnidades(new BigDecimal("5"));
+
+        emitir();
+
+        ArgumentCaptor<OrdenCompra> guardada = ArgumentCaptor.forClass(OrdenCompra.class);
+        verify(ordenes).save(guardada.capture());
+        var cable = guardada.getValue().getLineas().get(0);
+        assertEquals(7L, cable.getPresentacionId());
+        assertEquals("Rollo de 5", cable.getPresentacionNombre());
+        assertEquals(0, new BigDecimal("5").compareTo(cable.getPresentacionUnidades()));
+        assertNull(guardada.getValue().getLineas().get(1).getPresentacionId());
+        assertEquals(new BigDecimal("11000.00"), guardada.getValue().getSubtotal()); // los montos no cambian
+    }
+
+    @Test
     void elSolicitanteNoPuedeEmitirLaOrdenDeSuPropiaSolicitud() {
         sesion(10L);
 

@@ -297,7 +297,7 @@ public class ContratoService {
             BigDecimal disponible = precio.getCantidadMaxima() == null ? null
                     : precio.getCantidadMaxima().subtract(consumido.getOrDefault(precio.getId(), BigDecimal.ZERO));
             lineas.add(new CalculoContrato.Linea(precio, l.getProducto(), cantidad, precio.getPrecioUnitario(),
-                    precio.getImpuestoPct(), neto, disponible, disponible != null && cantidad.compareTo(disponible) > 0));
+                    precio.getImpuestoPct(), neto, disponible, disponible != null && cantidad.compareTo(disponible) > 0, l));
             subtotal = subtotal.add(neto);
             impuestos = impuestos.add(neto.multiply(precio.getImpuestoPct()).divide(BigDecimal.valueOf(100), 2,
                     RoundingMode.HALF_UP));

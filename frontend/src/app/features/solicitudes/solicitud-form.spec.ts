@@ -77,10 +77,47 @@ describe('Nueva solicitud: elegir productos', () => {
   it('agregar un producto lo pone en la solicitud con cantidad 1 y cierra la lista', () => {
     crear(['SOLICITANTE']);
     c()['agregar'](producto(1, 'Cemento gris 50 kg'));
+    backend.expectOne('/api/productos/1/presentaciones').flush([]);
 
     expect(c()['lineas']().length).toBe(1);
     expect(c()['lineas']()[0].cantidad).toBe(1);
     expect(c()['listaAbierta']()).toBe(false);
+  });
+
+  it('spec 045: elegir una presentación manda presentacionId con la unidad del producto y la cantidad entera de cajas', () => {
+    crear(['SOLICITANTE']);
+    c()['agregar'](producto(1, 'Cemento gris 50 kg'));
+    backend.expectOne('/api/productos/1/presentaciones').flush([
+      { id: 7, nombre: 'Caja de 100', cantidad: 100, activo: true }, { id: 8, nombre: 'Caja vieja', cantidad: 50, activo: false }]);
+    expect(c()['lineas']()[0].presentaciones.map((p: any) => p.id)).toEqual([7]);
+    c()['cambiarCantidad'](0, 2.5);
+    c()['cambiarPresentacion'](0, 7);
+    expect(c()['lineas']()[0].cantidad).toBe(3);
+    c()['cambiarCantidad'](0, 2);
+    c()['motivo'].set('Obra del cliente');
+    c()['guardar']();
+
+    const r = backend.expectOne('/api/solicitudes');
+    expect(r.request.body.lineas).toEqual([{ productoId: 1, unidadMedidaId: 1, cantidad: 2, presentacionId: 7 }]);
+    r.flush({ id: 3, consecutivo: 'SOL-000003', estado: 'BORRADOR', lineas: [{ id: 1, productoId: 1, unidadMedidaId: 1, unidadCodigo: 'UND',
+      cantidad: 200, presentacionId: 7, presentacionNombre: 'Caja de 100', presentacionUnidades: 100, cantidadPresentaciones: 2 }] });
+    backend.expectOne('/api/productos/1/presentaciones').flush([{ id: 7, nombre: 'Caja de 100', cantidad: 100, activo: true }]);
+    // el equivalente lo manda el servidor (no se multiplica en el navegador)
+    expect(c()['equivalencia'](c()['lineas']()[0])).toBe('2 Caja de 100 (200 UND)');
+  });
+
+  it('spec 045: al editar una solicitud con cajas se precargan la presentación y el número de cajas', () => {
+    TestBed.resetTestingModule();
+    crear(['SOLICITANTE']);
+    c()['aplicar']({ id: 3, consecutivo: 'SOL-000003', estado: 'DEVUELTA', lineas: [{ id: 1, productoId: 1, productoNombre: 'Cemento', unidadMedidaId: 1,
+      unidadCodigo: 'UND', cantidad: 200, presentacionId: 7, presentacionNombre: 'Caja de 100', presentacionUnidades: 100, cantidadPresentaciones: 2 }] });
+    backend.expectOne('/api/productos/1/presentaciones').flush([]);
+
+    const l = c()['lineas']()[0];
+    expect(l.presentacionId).toBe(7);
+    expect(l.cantidad).toBe(2);
+    // la presentación guardada (ya inactiva) se conserva para que el servidor responda por qué no vale
+    expect(l.presentaciones.map((p: any) => p.id)).toEqual([7]);
   });
 
   it('quien administra compras crea el producto desde la misma pantalla y queda agregado', () => {
@@ -99,6 +136,7 @@ describe('Nueva solicitud: elegir productos', () => {
     expect(p.request.method).toBe('POST');
     expect(p.request.body).toMatchObject({ codigo: 'CAB-14', nombre: 'Cable 14 AWG', categoriaId: 5, unidadMedidaId: 1, costoReferencia: 2500 });
     p.flush(producto(9, 'Cable 14 AWG'));
+    backend.expectOne('/api/productos/9/presentaciones').flush([]);
 
     expect(c()['lineas']().map((l: any) => l.producto.id)).toEqual([9]);
     expect(c()['creando']()).toBe(false);
@@ -112,6 +150,7 @@ describe('Nueva solicitud: elegir productos', () => {
   it('spec 033: a proveedores específicos exige elegir uno y envía los elegidos', () => {
     crear(['SOLICITANTE']);
     c()['agregar'](producto(1, 'Cemento gris 50 kg'));
+    backend.expectOne('/api/productos/1/presentaciones').flush([]);
     c()['motivo'].set('Obra del cliente');
     c()['cambiarModo']('ESPECIFICA');
     c()['guardar']();
@@ -183,6 +222,8 @@ describe('Nueva solicitud desde un pedido interno (spec 038)', () => {
       { contenido: [pedido], pagina: 0, tamano: 20, totalElementos: 1, totalPaginas: 1 });
     backend.expectOne('/api/productos/3').flush(producto(3, 'Cable'));
     backend.expectOne('/api/productos/4').flush(producto(4, 'Breaker'));
+    backend.expectOne('/api/productos/3/presentaciones').flush([]);
+    backend.expectOne('/api/productos/4/presentaciones').flush([]);
     fixture.detectChanges();
   });
   afterEach(() => backend.verify());
