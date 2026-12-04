@@ -3,10 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
-import { CentroCosto, DecisionSolicitud, PasoRecorrido, Politica, Presupuesto, Solicitud, SolicitudResumen } from '../../core/api/modelos';
+import { CentroCosto, DecisionSolicitud, OfertaContrato, PasoRecorrido, Politica, Presupuesto, Solicitud, SolicitudResumen } from '../../core/api/modelos';
 import { Estado } from '../../core/formato/etiquetas';
 import { CantidadLineaPipe, FechaPipe, NumeroPipe, PesosPipe, horasDesde } from '../../core/formato/formato';
+import { ROLES_EMITIR_ORDEN } from '../../core/navegacion/menu';
 import { ComprasService } from '../../core/servicios/compras.service';
+import { OrdenesService } from '../../core/servicios/ordenes.service';
 import { Avisos, descargar } from '../../core/ui/avisos';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { EtiquetaCuadranteComponente, EtiquetasCuadrante } from '../../core/ui/etiqueta-cuadrante';
@@ -27,6 +29,7 @@ type Pestana = 'pendientes' | 'APROBADA' | 'todas';
 })
 export class Aprobaciones implements OnInit {
   private readonly compras = inject(ComprasService);
+  private readonly ordenes = inject(OrdenesService);
   private readonly avisos = inject(Avisos);
   private readonly etiquetas = inject(EtiquetasCuadrante);
   protected readonly sesion = inject(SesionService);
@@ -50,6 +53,17 @@ export class Aprobaciones implements OnInit {
     return s?.modoProveedor === 'ESPECIFICA' ? (s.proveedores ?? []).map(p => p.razonSocial).join(', ')
       : 'Abierta a todos los proveedores de la categoría';
   });
+  /** Spec 058-B: contratos vigentes que cubren la solicitud aprobada abierta; `null` si no se pidieron o fallaron. */
+  protected readonly ofertas = signal<OfertaContrato[] | null>(null);
+  /** Primera oferta emitible (el back ya las ordena: emitibles primero y la más barata antes). */
+  protected readonly ofertaEmitible = computed(() => this.ofertas()?.find(o => o.puedeEmitirse) ?? null);
+  /** La ruta sugerida solo se muestra con la solicitud aprobada y las ofertas ya cargadas. */
+  protected readonly mostrarRuta = computed(() => this.seleccionada()?.estado === 'APROBADA' && this.ofertas() !== null);
+  /** Quien mira puede emitir la orden directa: rol, módulo, no solo lectura y no es su propia solicitud (D36, salvo ADMIN_SISTEMA). */
+  protected readonly puedeEmitirOrden = computed(() => this.sesion.tieneRol(ROLES_EMITIR_ORDEN) && this.sesion.tieneModulo('ORDENES_PAGOS')
+    && !this.sesion.soloLectura() && !(this.esMia() && !this.sesion.tieneRol(['ADMIN_SISTEMA'])));
+  /** La orden por contrato existe pero la emite otra persona (la solicitud es de quien mira). */
+  protected readonly laEmiteOtro = computed(() => this.esMia() && !this.sesion.tieneRol(['ADMIN_SISTEMA']));
   private abiertaPorTexto = false;
   private readonly centros = signal<Map<number, CentroCosto>>(new Map());
   private readonly politicas = signal<Map<number, Politica>>(new Map());
@@ -139,10 +153,12 @@ export class Aprobaciones implements OnInit {
     this.presupuesto.set(null);
     this.solicitante.set(null);
     this.recorrido.set(null);
+    this.ofertas.set(null);
     this.compras.recorrido(s.id!).subscribe({ next: l => this.recorrido.set(l), error: () => this.recorrido.set([]) });
     this.compras.obtener(s.id!).subscribe({
       next: sol => {
         this.seleccionada.set(sol);
+        this.cargarOfertas(sol);
         this.etiquetas.cargar((sol.lineas ?? []).map(l => l.productoId));
         this.cargarPresupuesto(sol);
         if (this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA', 'AUDITOR'], 'USUARIO_VER'))) {
@@ -152,6 +168,44 @@ export class Aprobaciones implements OnInit {
       },
       error: e => this.avisos.error(e),
     });
+  }
+
+  /**
+   * Pide una sola vez las ofertas de contrato de la solicitud aprobada, solo con permiso y módulo; si falla, no muestra
+   * el bloque (sin aviso de error).
+   * @param sol solicitud abierta
+   */
+  private cargarOfertas(sol: Solicitud): void {
+    this.ofertas.set(null);
+    if (sol.estado !== 'APROBADA' || !sol.id || !this.sesion.tienePermiso('CONTRATO_OFERTAS') || !this.sesion.tieneModulo('COMPRAS')) {
+      return;
+    }
+    // una respuesta tardía de otra solicitud no se pinta en la que está abierta ahora
+    const esLaAbierta = () => this.seleccionada()?.id === sol.id;
+    this.ordenes.ofertasContrato(sol.id).subscribe({
+      next: l => { if (esLaAbierta()) { this.ofertas.set(l); } },
+      error: () => { if (esLaAbierta()) { this.ofertas.set(null); } },
+    });
+  }
+
+  /**
+   * @param o primera oferta de contrato, la que no se puede emitir
+   * @returns por qué no se puede, leído de los booleanos que calcula el servidor
+   */
+  protected motivoSinContrato(o: OfertaContrato): string {
+    if (!o.cubreTodo) {
+      return 'no cubre todos los productos';
+    }
+    if (o.dentroDelTope === false) {
+      return 'pasa el tope del contrato';
+    }
+    if (o.dentroDeLoAprobado === false) {
+      return 'supera lo aprobado';
+    }
+    if (o.proveedorHabilitado === false) {
+      return 'el proveedor no está habilitado';
+    }
+    return 'no se puede emitir';
   }
 
   /** @param tipo tipo del paso del recorrido @returns icono de Material Symbols */
@@ -185,6 +239,7 @@ export class Aprobaciones implements OnInit {
         this.enviando.set(false);
         this.avisos.ok(`${r.consecutivo}: ${d === 'APROBADA' ? 'aprobada' : d === 'DEVUELTA' ? 'devuelta al solicitante' : 'rechazada'}.`);
         this.seleccionada.set(r);
+        this.cargarOfertas(r);
         this.refrescarRecorrido(r.id!);
         this.cargar();
       },

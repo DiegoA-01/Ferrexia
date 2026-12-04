@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { CatalogoItem, EstadoReabastecimiento, ItemReabastecimiento, ProductoEnSede, Reabastecimiento, ResumenSede } from '../../core/api/modelos';
+import { CatalogoItem, Cronograma, EstadoReabastecimiento, ItemReabastecimiento, ProductoEnSede, Reabastecimiento, ResumenSede } from '../../core/api/modelos';
 import { FechaPipe, NumeroPipe, PesosPipe } from '../../core/formato/formato';
 import { ROLES_CATALOGOS } from '../../core/navegacion/menu';
 import { CatalogosProveedorService } from '../../core/servicios/catalogos.proveedor.service';
@@ -65,6 +65,14 @@ export class PlanReabastecimiento implements OnInit {
   protected readonly veOfertas = computed(() => this.sesion.tieneRol(ROLES_CATALOGOS) && this.sesion.tieneModulo('PROVEEDORES'));
   /** Sede del plan; {@code null} = toda la empresa. */
   protected readonly sede = signal<number | null>(null);
+  /** Pestaña abierta: el plan o el cronograma de compras (spec 058-B). */
+  protected readonly vista = signal<'plan' | 'cronograma'>('plan');
+  /** Meses del cronograma, de 1 a 6. */
+  protected readonly meses = signal(3);
+  protected readonly opcionesMeses = [1, 2, 3, 4, 5, 6];
+  /** Cronograma que llegó del backend; todas las sumas las hace el backend. */
+  protected readonly cronograma = signal<Cronograma | null>(null);
+  protected readonly cargandoCronograma = signal(false);
 
   /** El SOLICITANTE convierte el plan en una solicitud; el ADMIN_COMPRAS ajusta los plazos. */
   protected readonly puedePedir = computed(() => this.sesion.tieneRol(conPermiso(['SOLICITANTE'], 'REABASTECIMIENTO_SOLICITAR')) && !this.sesion.soloLectura());
@@ -79,6 +87,12 @@ export class PlanReabastecimiento implements OnInit {
   });
   /** Productos que se pueden pasar a la solicitud: lo que queda por comprar después de un posible traslado. */
   protected readonly pedibles = computed(() => this.items().filter(i => Number(i.cantidadComprar) > 0));
+  /** Los que "Elegir todos" marca: los "bajo pedido" (CZ) se saltan, pero se pueden marcar a mano. */
+  protected readonly elegibles = computed(() => this.pedibles().filter(i => !i.bajoPedido));
+  /** Spec 058-B: las columnas ABC-XYZ y cuadrante solo se pintan si el plan trae la clasificación (permiso KRALJIC_VER). */
+  protected readonly hayClasificacion = computed(() => (this.datos()?.items ?? []).some(i => !!i.claseAbc));
+  /** Columnas de la tabla (para el renglón de "sin resultados"). */
+  protected readonly columnas = computed(() => 9 + (this.puedePedir() ? 1 : 0) + (this.hayClasificacion() ? 2 : 0));
 
   /** Tamaños de página que se ofrecen. */
   protected readonly tamanos = [20, 50, 100];
@@ -96,9 +110,9 @@ export class PlanReabastecimiento implements OnInit {
   /** Página que se muestra, ajustada al total. */
   protected readonly paginaActual = computed(() => Math.min(this.pagina(), this.totalPaginas() - 1));
   /** Cuántos de los productos que se pueden pedir (con el filtro y la búsqueda actuales) están elegidos. */
-  protected readonly elegidosEnLista = computed(() => this.pedibles().filter(i => this.elegidos().has(i.productoId!)).length);
-  /** {@code true} si están elegidos todos los que se pueden pedir de la lista. */
-  protected readonly todosElegidos = computed(() => this.pedibles().length > 0 && this.elegidosEnLista() === this.pedibles().length);
+  protected readonly elegidosEnLista = computed(() => this.elegibles().filter(i => this.elegidos().has(i.productoId!)).length);
+  /** {@code true} si están elegidos todos los que "Elegir todos" marcaría (sin los "bajo pedido"). */
+  protected readonly todosElegidos = computed(() => this.elegibles().length > 0 && this.elegidosEnLista() === this.elegibles().length);
   /** Comparación de sedes (solo en la vista de toda la empresa con dos o más sedes). */
   protected readonly comparacion = signal<ResumenSede[]>([]);
   /** Límites del producto abierto en la sede elegida. */
@@ -141,9 +155,9 @@ export class PlanReabastecimiento implements OnInit {
     this.inventario.reabastecimiento(this.sede()).subscribe({
       next: d => {
         this.datos.set(d);
-        // por defecto quedan elegidos los urgentes y los de pedir hoy
+        // por defecto quedan elegidos los urgentes y los de pedir hoy (no los "bajo pedido": esos se marcan a mano)
         this.elegidos.set(new Set((d.items ?? []).filter(i => (i.estado === 'URGENTE' || i.estado === 'PEDIR_YA')
-          && Number(i.cantidadComprar) > 0).map(i => i.productoId!)));
+          && Number(i.cantidadComprar) > 0 && !i.bajoPedido).map(i => i.productoId!)));
         const primera = (d.items ?? []).find(i => i.estado === 'URGENTE' || i.estado === 'PEDIR_YA');
         if (primera?.llegadaSiPidoHoy) {
           this.fechaRequerida.set(primera.llegadaSiPidoHoy);
@@ -154,6 +168,42 @@ export class PlanReabastecimiento implements OnInit {
         this.avisos.error(e);
       },
     });
+  }
+
+  /** @param v pestaña; el cronograma se pide la primera vez que se abre */
+  protected cambiarVista(v: 'plan' | 'cronograma'): void {
+    this.vista.set(v);
+    if (v === 'cronograma' && !this.cronograma()) {
+      this.cargarCronograma();
+    }
+  }
+
+  /** @param n meses a mostrar; vuelve a pedir el cronograma */
+  protected cambiarMeses(n: number): void {
+    this.meses.set(Number(n));
+    this.cargarCronograma();
+  }
+
+  /** Pide el cronograma de compras con los meses elegidos. */
+  protected cargarCronograma(): void {
+    this.cargandoCronograma.set(true);
+    this.inventario.cronograma(this.meses()).subscribe({
+      next: c => {
+        this.cargandoCronograma.set(false);
+        this.cronograma.set(c);
+      },
+      error: e => {
+        this.cargandoCronograma.set(false);
+        this.cronograma.set(null);
+        this.avisos.error(e);
+      },
+    });
+  }
+
+  /** @param mes mes del backend ("2026-12"); @returns "diciembre de 2026" */
+  protected nombreMes(mes: string | undefined): string {
+    const [anio, m] = (mes ?? '').split('-').map(Number);
+    return anio && m ? new Date(anio, m - 1, 1).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }) : '—';
   }
 
   /** @param id sede elegida ({@code null} = toda la empresa); recalcula el plan */
@@ -195,11 +245,11 @@ export class PlanReabastecimiento implements OnInit {
     });
   }
 
-  /** Marca todos los productos que se pueden pedir de la lista (todas las páginas, con el filtro y la búsqueda actuales). */
+  /** Marca todos los productos que se pueden pedir de la lista (todas las páginas, con el filtro y la búsqueda actuales), sin los "bajo pedido". */
   protected elegirTodos(): void {
     this.elegidos.update(s => {
       const n = new Set(s);
-      this.pedibles().forEach(i => n.add(i.productoId!));
+      this.elegibles().forEach(i => n.add(i.productoId!));
       return n;
     });
   }

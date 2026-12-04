@@ -13,12 +13,12 @@ describe('Solicitudes: lista de tarjetas y detalle en ventana (spec 033)', () =>
   afterEach(() => backend.verify());
 
   /** Monta la pantalla con una solicitud en la lista; el detalle no se pide hasta hacer clic. */
-  function montar(roles: string[], estado: string, usuarioId = 10) {
+  function montar(roles: string[], estado: string, usuarioId = 10, permisos: string[] = []) {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
         { provide: SesionService, useValue: {
           tieneRol: (r?: string[]) => !r?.length || r.some(x => roles.includes(x)),
-          tienePermiso: (p: string) => ['SOLICITUD_GESTIONAR', 'SOLICITUD_CANCELAR'].includes(p),
+          tienePermiso: (p: string) => ['SOLICITUD_GESTIONAR', 'SOLICITUD_CANCELAR', ...permisos].includes(p),
           tieneModulo: () => true, soloLectura: () => false,
           empresa: signal({ slaAprobacionHoras: 24 }), usuario: signal({ id: usuarioId, nombre: 'Sara' }),
         } }],
@@ -94,6 +94,77 @@ describe('Solicitudes: lista de tarjetas y detalle en ventana (spec 033)', () =>
     caja.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(aprobar.disabled).toBe(false);
+  });
+
+  /** Abre una solicitud APROBADA y responde las ofertas de contrato (si se pidieron). */
+  function abrirAprobada(fixture: ReturnType<typeof montar>, ofertas: unknown[] | 'falla' | null) {
+    abrirTarjeta(fixture, 'APROBADA');
+    if (ofertas === null) {
+      backend.expectNone(r => r.url === '/api/contratos/ofertas');
+    } else {
+      const p = backend.expectOne(r => r.url === '/api/contratos/ofertas');
+      expect(p.request.params.get('solicitudId')).toBe('3');
+      if (ofertas === 'falla') {
+        p.flush({ mensaje: 'x' }, { status: 500, statusText: 'Error' });
+      } else {
+        p.flush(ofertas);
+      }
+    }
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]') as HTMLElement;
+  }
+
+  const emitible = { contratoId: 5, numero: 'CT-5', proveedorRazonSocial: 'Tech SAS', cubreTodo: true, dentroDelTope: true,
+    dentroDeLoAprobado: true, proveedorHabilitado: true, puedeEmitirse: true };
+
+  it('ruta sugerida: con una oferta emitible muestra la orden por contrato y el enlace a la orden directa', () => {
+    const fixture = montar(['APROBADOR', 'COMPRADOR'], 'APROBADA', 99, ['CONTRATO_OFERTAS']);
+    const dialogo = abrirAprobada(fixture, [emitible]);
+    expect(dialogo.textContent).toContain('Orden por contrato (OC global)');
+    expect(dialogo.textContent).toContain('Tech SAS');
+    const enlace = [...dialogo.querySelectorAll('a')].find(a => a.getAttribute('href')?.includes('/app/ordenes/directa'));
+    expect(enlace?.getAttribute('href')).toContain('solicitud=3');
+  });
+
+  it('ruta sugerida: sin oferta emitible dice Crear RFQ con el motivo (proveedor no habilitado incluido)', () => {
+    const fixture = montar(['APROBADOR', 'COMPRADOR'], 'APROBADA', 99, ['CONTRATO_OFERTAS']);
+    const dialogo = abrirAprobada(fixture, [{ ...emitible, puedeEmitirse: false, proveedorHabilitado: false }]);
+    expect(dialogo.textContent).toContain('Crear RFQ (OC puntual)');
+    expect(dialogo.textContent).toContain('el proveedor no está habilitado');
+    expect(dialogo.textContent).not.toContain('Orden por contrato (OC global)');
+  });
+
+  it('ruta sugerida: sin ofertas dice que ningún contrato cubre la solicitud', () => {
+    const fixture = montar(['APROBADOR', 'COMPRADOR'], 'APROBADA', 99, ['CONTRATO_OFERTAS']);
+    const dialogo = abrirAprobada(fixture, []);
+    expect(dialogo.textContent).toContain('Ningún contrato vigente cubre esta solicitud');
+  });
+
+  it('ruta sugerida: la respuesta tardía de una solicitud anterior no se pinta en la abierta ahora', () => {
+    const fixture = montar(['APROBADOR', 'COMPRADOR'], 'APROBADA', 99, ['CONTRATO_OFERTAS']);
+    abrirTarjeta(fixture, 'APROBADA');
+    const p = backend.expectOne(r => r.url === '/api/contratos/ofertas');
+    // la persona cambió a otra solicitud antes de que llegara la respuesta
+    (fixture.componentInstance as unknown as { seleccionada: { set: (s: unknown) => void } }).seleccionada.set({ id: 4, estado: 'APROBADA' });
+    p.flush([emitible]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Orden por contrato (OC global)');
+  });
+
+  it('ruta sugerida: sin CONTRATO_OFERTAS no llama a las ofertas ni muestra el bloque; si la llamada falla, tampoco', () => {
+    const sin = montar(['APROBADOR', 'COMPRADOR'], 'APROBADA', 99);
+    expect(abrirAprobada(sin, null).textContent).not.toContain('Ruta sugerida');
+    TestBed.resetTestingModule();
+    const falla = montar(['APROBADOR', 'COMPRADOR'], 'APROBADA', 99, ['CONTRATO_OFERTAS']);
+    expect(abrirAprobada(falla, 'falla').textContent).not.toContain('Ruta sugerida');
+  });
+
+  it('ruta sugerida: el solicitante (no Dueño) ve la ruta pero no el enlace a la orden directa', () => {
+    const fixture = montar(['APROBADOR', 'COMPRADOR'], 'APROBADA', 10, ['CONTRATO_OFERTAS']); // la solicitud es del usuario 10
+    const dialogo = abrirAprobada(fixture, [emitible]);
+    expect(dialogo.textContent).toContain('Orden por contrato (OC global)');
+    expect(dialogo.textContent).toContain('La orden la emite otra persona');
+    expect([...dialogo.querySelectorAll('a')].some(a => a.getAttribute('href')?.includes('/app/ordenes/directa'))).toBe(false);
   });
 
   it('quien no es el Dueño no ve acciones de decisión sobre lo suyo ni el aviso', () => {

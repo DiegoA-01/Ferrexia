@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.proyecto.supply_core.compra.solicitud.dto.SolicitudResponse;
+import com.proyecto.supply_core.reorden.dto.CronogramaResponse;
 import com.proyecto.supply_core.reorden.dto.ReabastecimientoBorradorRequest;
 import com.proyecto.supply_core.reorden.dto.ReabastecimientoResponse;
 import com.proyecto.supply_core.reorden.dto.ResumenSede;
@@ -67,6 +68,18 @@ public class ReabastecimientoController {
     @RequierePermiso(Permisos.REABASTECIMIENTO_VER)
     public List<ResumenSede> sedes() {
         return reabastecimientoService.resumenSedes();
+    }
+
+    /**
+     * Cronograma de compras de los próximos meses: lo que se prevé pedir, su valor estimado y los contratos que vencen.
+     *
+     * @param meses cuántos meses mostrar, de 1 a 6 (por defecto 3)
+     * @return un renglón por mes
+     */
+    @GetMapping("/cronograma")
+    @RequierePermiso(Permisos.REABASTECIMIENTO_VER)
+    public CronogramaResponse cronograma(@RequestParam(defaultValue = "3") int meses) {
+        return reabastecimientoService.cronograma(meses);
     }
 
     /**

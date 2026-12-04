@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -28,6 +28,9 @@ export class OrdenDirecta implements OnInit {
   private readonly avisos = inject(Avisos);
   private readonly router = inject(Router);
 
+  /** Solicitud que llega por la dirección (`?solicitud=`) desde la ruta sugerida de la aprobación. */
+  readonly solicitud = input<string>();
+
   protected readonly solicitudes = signal<SolicitudResumen[] | null>(null);
   protected readonly solicitudId = signal<number | null>(null);
   protected readonly ofertas = signal<OfertaContrato[] | null>(null);
@@ -53,6 +56,10 @@ export class OrdenDirecta implements OnInit {
     const entrega = new Date();
     entrega.setDate(entrega.getDate() + 3);
     this.fecha.set(iso(entrega));
+    const id = Number(this.solicitud());
+    if (id) {
+      this.elegirSolicitud(id);
+    }
   }
 
   /** @param id solicitud aprobada elegida; busca los contratos que la cubren */
@@ -92,6 +99,9 @@ export class OrdenDirecta implements OnInit {
     }
     if (o.dentroDeLoAprobado === false) {
       return 'Supera lo aprobado en la solicitud';
+    }
+    if (o.proveedorHabilitado === false) {
+      return 'Proveedor no habilitado';
     }
     return 'No se puede emitir';
   }

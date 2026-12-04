@@ -208,7 +208,7 @@ describe('Orden directa por contrato', () => {
   const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const oferta = (extra: Partial<OfertaContrato>): OfertaContrato => ({
     contratoId: 1, numero: 'CT-001', proveedorRazonSocial: 'Eléctricos del Norte', vigenteHasta: '2027-01-31', cubreTodo: true, productosSinCubrir: [],
-    dentroDelTope: true, dentroDeLoAprobado: true, puedeEmitirse: true, subtotal: 900000, impuestos: 171000, total: 1071000, montoAprobado: 1200000, lineas: [], ...extra,
+    dentroDelTope: true, dentroDeLoAprobado: true, proveedorHabilitado: true, puedeEmitirse: true, subtotal: 900000, impuestos: 171000, total: 1071000, montoAprobado: 1200000, lineas: [], ...extra,
   });
 
   const crear = () => {
@@ -234,6 +234,23 @@ describe('Orden directa por contrato', () => {
     expect(c()['elegido']()).toBe(2);
     expect(texto()).toContain('No cubre: Breaker');
     expect(texto()).toContain('Se puede emitir');
+  });
+
+  it('con ?solicitud= elige esa solicitud al abrir y dice "Proveedor no habilitado" en la oferta no emitible', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
+    backend = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(OrdenDirecta);
+    fixture.componentRef.setInput('solicitud', '7');
+    fixture.detectChanges();
+    backend.expectOne(r => r.url === '/api/solicitudes').flush({ contenido: [{ id: 7, consecutivo: 'SC-000007', fechaRequerida: '2026-11-30' }], pagina: 0, tamano: 50, totalElementos: 1, totalPaginas: 1 });
+    backend.expectOne(r => r.url === '/api/bodegas').flush([]);
+    const p = backend.expectOne(r => r.url === '/api/contratos/ofertas');
+    expect(p.request.params.get('solicitudId')).toBe('7');
+    p.flush([oferta({ puedeEmitirse: false, proveedorHabilitado: false })]);
+    fixture.detectChanges();
+
+    expect(c()['solicitudId']()).toBe(7);
+    expect(texto()).toContain('Proveedor no habilitado');
   });
 
   it('sin contratos que la cubran explica que se cotiza normal', () => {

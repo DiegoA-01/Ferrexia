@@ -109,6 +109,25 @@
           </div>
         }
 
+        @if (mostrarRuta()) {
+          <div class="bloque" id="ruta-sugerida">
+            <h3>Ruta sugerida</h3>
+            @if (ofertaEmitible(); as o) {
+              <p class="sin-margen"><strong>Orden por contrato (OC global)</strong> · contrato {{ o.numero }} con {{ o.proveedorRazonSocial }}</p>
+              @if (puedeEmitirOrden()) {
+                <a class="boton primario margen-arriba" routerLink="/app/ordenes/directa" [queryParams]="{ solicitud: s.id }">
+                  <span class="material-symbols-outlined">receipt_long</span> Emitir la orden por contrato</a>
+              } @else if (laEmiteOtro()) {
+                <p class="texto-chico texto-2">La orden la emite otra persona.</p>
+              }
+            } @else {
+              <p class="sin-margen"><strong>Crear RFQ (OC puntual)</strong>
+                @if (ofertas()![0]; as primera) { · el contrato {{ primera.numero }}: {{ motivoSinContrato(primera) }} }
+                @else { · Ningún contrato vigente cubre esta solicitud }</p>
+            }
+          </div>
+        }
+
         <div class="bloque">
           <h3 id="t-recorrido">Recorrido</h3>
           @if (recorrido(); as pasos) {
