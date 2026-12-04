@@ -960,13 +960,17 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 
 ### Spec 058 entrega A (2026-12-04, rama `feature/clasificacion-productos`, V74)
 - Construida: clasificación Kraljic y ABC-XYZ (motor en Java, tarea mensual, "Recalcular ahora", corrección manual con justificación, umbrales, aviso de fuente única), proveedores en riesgo, exportación (Excel y PDF en el backend; la pantalla ofrece Excel), casilla "sin sustituto" y etiqueta de cuadrante en solicitud y aprobación. Pantalla `/app/compras/clasificacion`.
-- Pruebas: backend 1264 en `verify` (todas verdes salvo `SupplyCoreApplicationTests.contextLoads`, que falla por la base local `supply_core` con la V73 de la 045 aplicada y no resuelta en esta rama; se resuelve al mezclar la 045); frontend 583 en verde; Javadoc sin advertencias.
-- Falta (T10): revisión en Docker y PR. La entrega B (T11 a T15, con D48 y D49 ya tomadas) no se empezó.
+- La rama trae `develop` mezclado (045, V73) en `0efc456`. Pruebas: `./mvnw verify` completo en verde (incluidos
+  `contextLoads`, `ClasificacionIntegracionTest` y `AislamientoEmpresasTest`); frontend 591 en verde; Javadoc sin
+  advertencias. Los 9 criterios de aceptación de la entrega A están marcados (cada uno con su prueba).
+- T10 hecha: en Docker se aplicó la V74 y "Recalcular ahora" del Dueño clasificó 543 productos, todos provisionales
+  (RUTINARIO) porque la demo tiene menos de 3 compras por producto en 12 meses; ABC: 536 C sin XYZ, 3 AZ, 3 CZ, 1 BZ.
+  Falta el PR (lo abre el dueño). La entrega B (T11 a T15, con D48 y D49 ya tomadas) no se empezó.
 - `esquema.ts` y `modelos.ts` se editaron a mano en esta entrega: regenerarlos con `npm run api:tipos` cuando el backend
   esté arriba.
 
 ### Spec 045 parte 2: comprar y recibir por presentación (rama `feature/presentaciones-compra`, V73)
-- Hecha en el commit `07b8ac2` (subido; PR por mezclar), con **D45, D46 y D47** tomadas (las recomendadas): la solicitud
+- Hecha en el commit `07b8ac2`, mezclada en `develop` (PR #92), con **D45, D46 y D47** tomadas (las recomendadas): la solicitud
   elige la presentación con cantidad entera y la guarda en unidades del producto más una foto de la presentación
   (`presentacion_id`, `presentacion_nombre`, `presentacion_unidades`) que pasa a RFQ, orden, nueva versión y orden por
   contrato; el bodeguero recibe en cajas o unidades y el servidor convierte (el stock sube solo por
@@ -978,9 +982,10 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
   marcar los criterios de aceptación de `spec.md`.
 
 ### Repositorio
-- `develop` en `8a9d0d8` (PR #91). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
-- Ramas abiertas, en este orden de mezcla (D50): `feature/presentaciones-compra` (045, V73, PR por mezclar) y
-  `feature/clasificacion-productos` (058-A, V74).
+- `develop` en `2eef2ec` (PR #92, la 045 mezclada). Los PR se mezclan con "Create a merge commit". `main` sigue en el
+  commit inicial.
+- Rama abierta: `feature/clasificacion-productos` (058-A, V74), con `develop` ya mezclado; falta su PR.
+  `feature/presentaciones-compra` (045) ya está mezclada y se puede borrar.
 - Las ramas de las tandas anteriores (`feature/reporte-anulados`, `feature/reunion-3-ajustes`,
   `feature/eliminar-sin-perder-historial`, `feature/reunion-4`, `fix/buscador-traslados`, `style/despacho-ventana`,
   `style/menu-lateral-expandible`, `style/reporte-turnos-compacto`, `style/login-aurora`,
@@ -998,6 +1003,7 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 | 057 (parcial) | Indicadores de compras con metas y semáforo, entregas atrasadas y calendario de pagos (de Martin, Advilmar24). Falta exportar, glosario 052 y demo (T9 y T10); el detalle está en "Pendiente para quien siga" de su `spec.md` (`68be8d7`) | V70 | #91 |
 | CI | Caché del navegador de Playwright y reintentos si la instalación se cuelga | — | #91 |
 | 057, 058, 059 | Specs de compras estratégicas escritas (guía de la reunión 4) | — | #91 |
+| 045 (parte 2) | Comprar y recibir por presentación (D45 a D47) | V73 | #92 |
 
 Decisiones tomadas: **D35, D36** (056), **D45 a D47** (045), **D48, D49, D50** (058 y numeración de migraciones).
 Siguen abiertas **D34** (055) y **D41 a D44** (059).
@@ -1006,7 +1012,7 @@ Siguen abiertas **D34** (055) y **D41 a D44** (059).
 | Spec | Estado |
 |---|---|
 | 043, 044, 047, 048, 049, 050 | Hechas y revisadas en Docker |
-| 045 presentaciones | Venta hecha (V67); comprar y recibir hecho en `feature/presentaciones-compra` (V73), PR por mezclar; falta Docker y marcar criterios |
+| 045 presentaciones | Venta hecha (V67); comprar y recibir mezclado (#92, V73); falta Docker (orden con presentación y recepción en cajas) y marcar criterios |
 | 046 eliminar sin perder historial | Hecha (V68), revisada en Docker |
 | 051 cotizaciones y avisos | Hecha (V66); falta revisión en Docker |
 | 052 léxico | Hecha; falta revisión en Docker |
@@ -1015,13 +1021,13 @@ Siguen abiertas **D34** (055) y **D41 a D44** (059).
 | 055 correo y WhatsApp | Por aprobar (D34). Va **de última**. La V69 no sirve (D50: V69, V71 y V72 quedan inutilizables porque Flyway corre sin `outOfOrder` y no se va a activar); tomará la V75 o posterior al empezar |
 | 056 Dueño aprueba su adjudicación | Mezclada (#90); falta T7 en Docker (emitir la orden y registrar el pago) |
 | 057 indicadores de compras | De Martin. Mezclada en construcción (#91, V70); falta T9 y T10, la termina el compañero |
-| 058 clasificación de productos | Entrega A construida (V74), falta T10; entrega B pendiente |
+| 058 clasificación de productos | Entrega A construida (V74) y revisada en Docker, falta el PR; entrega B pendiente |
 | 059 proveedores por cuadrante | De Martin. Propuesta (D41 a D44 abiertas); migración: la siguiente libre al empezar |
 
 ### Qué falta, en orden
-1. **Mezclar el PR de la 045 (V73)** y probarla en Docker: una orden con presentación y una recepción en cajas; marcar
-   sus criterios de aceptación.
-2. **T10 de la 058-A:** revisión en Docker y PR (después de la 045, D50).
+1. **Revisión en Docker de la 045** (ya mezclada, #92, V73): una orden con presentación y una recepción en cajas;
+   marcar sus criterios de aceptación.
+2. **PR de la 058-A** (T10 ya hecha; lo abre el dueño).
 3. **T7 de la 056 en Docker:** con el Dueño emitir la orden y registrar el pago; marcar criterios e índice.
 4. **Revisión en Docker de la 051 y la 052** y marcarlas en el índice (`agents/specs/README.md`).
 5. **PR de ajustes chicos** (lo está haciendo un compañero):
@@ -1049,9 +1055,9 @@ aprobada → "Abrir y enviar invitaciones". Con la RFQ **ABIERTA** aparece la ta
 Turnstile en el `.env`.
 
 ### Entorno local de DiegoA-01 (2026-12-04)
-- Copia local en la rama `feature/clasificacion-productos` (058-A, sin commit). La base local `supply_core` y la de
-  Docker ya tienen la **V73** aplicada (de la 045), por eso `contextLoads` falla en cualquier rama que no tenga la 045;
-  se arregla al mezclarla.
+- Copia local en la rama `feature/clasificacion-productos` (058-A, con `develop` mezclado). La base local
+  `supply_core` y la de Docker ya tienen la **V74** aplicada: `contextLoads` falla en cualquier rama que no tenga la
+  V74 (por ejemplo `develop` hasta que se mezcle la 058-A).
 - Stack `ferrexia` en el 8088. Se apaga con `docker compose stop` (conserva los datos).
 - Datos de prueba en la demo de Docker: proveedores "Prueba 046" y "Prueba 046 B", solicitud SOL-000006 aprobada.
 - `backend/mvnw.cmd` sigue modificado solo por el fin de línea: no se sube.

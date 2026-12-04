@@ -23,7 +23,7 @@ Detalle de cada paso en `plan.md`. Una task a la vez; se marca `[x]` solo con su
       y botones por permiso, `etiqueta-cuadrante` en solicitud, aprobación y adjudicación, proveedores en riesgo;
       `npm run api:tipos` (hecho a mano en `esquema.ts` y `modelos.ts`); Vitest. Sin etiqueta en la adjudicación: ni la
       bandeja ni el análisis de la RFQ listan productos
-- [ ] T10: `./mvnw verify`, `npm test`, revisión en Docker; índice y PROGRESS actualizados; PR de la entrega A
+- [x] T10: `./mvnw verify` y `ng test` (591) en verde tras mezclar develop (045, V73); revisión en Docker: V74 aplicada y recálculo de 543 productos, todos provisionales (RUTINARIO) porque la demo tiene menos de 3 compras por producto; el PR de la entrega A lo abre el dueño
 
 ## Entrega 058-B: uso de la clasificación (sin migración)
 - [ ] T11: `CalculoContrato.puedeEmitirse()` exige proveedor que puede operar (`CalculoContratoTest`); ruta sugerida

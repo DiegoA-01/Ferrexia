@@ -114,15 +114,15 @@ antes, sin `outOfOrder`. Abajo, las opciones que se consideraron.
 
 ## Criterios de aceptación
 Entrega A:
-- [ ] Un producto en el 80 % del gasto, con un solo proveedor y más de 15 días de entrega queda estratégico.
-- [ ] Uno de gasto bajo con 3 proveedores y entrega en 3 días queda rutinario.
-- [ ] Una orden con nueva versión cuenta una sola vez en el gasto; una cancelada o rechazada no cuenta.
-- [ ] Un agrupador suma el gasto de sus variantes y cada variante tiene su propia clase ABC-XYZ (D39).
-- [ ] Una corrección manual no cambia con el recálculo; la auditoría la registra.
-- [ ] Un proveedor borrado o suspendido no cuenta como fuente.
-- [ ] ABC-XYZ de un caso armado a mano coincide.
-- [ ] Dos recálculos seguidos dejan una sola clasificación vigente por producto.
-- [ ] Una empresa no ve ni cambia la clasificación de otra (prueba de fuga).
+- [x] Un producto en el 80 % del gasto, con un solo proveedor y más de 15 días de entrega queda estratégico.
+- [x] Uno de gasto bajo con 3 proveedores y entrega en 3 días queda rutinario.
+- [x] Una orden con nueva versión cuenta una sola vez en el gasto; una cancelada o rechazada no cuenta.
+- [x] Un agrupador suma el gasto de sus variantes y cada variante tiene su propia clase ABC-XYZ (D39).
+- [x] Una corrección manual no cambia con el recálculo; la auditoría la registra.
+- [x] Un proveedor borrado o suspendido no cuenta como fuente.
+- [x] ABC-XYZ de un caso armado a mano coincide.
+- [x] Dos recálculos seguidos dejan una sola clasificación vigente por producto.
+- [x] Una empresa no ve ni cambia la clasificación de otra (prueba de fuga).
 
 Entrega B:
 - [ ] El reabastecimiento aplica los días de seguridad de su clase (D48) y CZ sale "bajo pedido".
