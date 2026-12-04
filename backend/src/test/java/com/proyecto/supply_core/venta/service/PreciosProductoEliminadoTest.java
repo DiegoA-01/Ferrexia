@@ -22,6 +22,7 @@ import com.proyecto.supply_core.catalogo.service.UnidadMedidaService;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.empresa.service.EmpresaService;
 import com.proyecto.supply_core.inventario.entity.Producto;
+import com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository;
 import com.proyecto.supply_core.security.context.SesionActual;
@@ -36,10 +37,12 @@ import com.proyecto.supply_core.venta.repository.TarifaImpuestoRepository;
 class PreciosProductoEliminadoTest {
 
     private final ProductoRepository productos = mock(ProductoRepository.class);
+    private final ProductoPresentacionRepository presentaciones = mock(ProductoPresentacionRepository.class);
     private final PreciosService servicio = new PreciosService(mock(TarifaImpuestoRepository.class),
             mock(ListaPrecioRepository.class), mock(PrecioProductoRepository.class), productos,
             mock(StockProductoBodegaRepository.class), mock(UsuarioRepository.class), mock(EmpresaService.class),
-            mock(AuditoriaService.class), mock(UnidadMedidaService.class), mock(UnidadMedidaRepository.class));
+            mock(AuditoriaService.class), mock(UnidadMedidaService.class), mock(UnidadMedidaRepository.class),
+            presentaciones);
 
     @BeforeEach
     void setUp() {
@@ -66,5 +69,20 @@ class PreciosProductoEliminadoTest {
                 () -> servicio.configurarProducto(5L, new ProductoVentaRequest(null, true, false, null)));
 
         assertEquals("PRODUCTO_ELIMINADO", ex.getCodigo());
+    }
+
+    @Test
+    void elCodigoDeBarrasDeUnaPresentacionNoSePuedePonerAUnProducto() {
+        Producto p = new Producto();
+        p.setId(5L);
+        p.setCodigo("TOR");
+        when(productos.findById(5L)).thenReturn(Optional.of(p));
+        when(presentaciones.codigoBarrasEnUsoPorPresentacion("880456")).thenReturn(true);
+
+        NegocioException ex = assertThrows(NegocioException.class,
+                () -> servicio.configurarProducto(5L, new ProductoVentaRequest(null, true, false, "880456")));
+
+        assertEquals("CODIGO_BARRAS_DUPLICADO", ex.getCodigo());
+        assertEquals("Una presentación ya usa el código de barras 880456", ex.getMessage());
     }
 }

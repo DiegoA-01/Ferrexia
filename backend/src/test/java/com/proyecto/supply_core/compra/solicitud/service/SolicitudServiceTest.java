@@ -51,6 +51,8 @@ import com.proyecto.supply_core.empresa.enums.TipoPolitica;
 import com.proyecto.supply_core.empresa.repository.CentroCostoRepository;
 import com.proyecto.supply_core.empresa.service.PoliticaAprobacionService;
 import com.proyecto.supply_core.inventario.entity.Producto;
+import com.proyecto.supply_core.inventario.entity.ProductoPresentacion;
+import com.proyecto.supply_core.inventario.repository.ProductoPresentacionRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
@@ -73,6 +75,7 @@ class SolicitudServiceTest {
     private final SolicitudCompraRepository solicitudes = mock(SolicitudCompraRepository.class);
     private final AprobacionSolicitudRepository aprobaciones = mock(AprobacionSolicitudRepository.class);
     private final ProductoRepository productos = mock(ProductoRepository.class);
+    private final ProductoPresentacionRepository presentaciones = mock(ProductoPresentacionRepository.class);
     private final UnidadMedidaRepository unidades = mock(UnidadMedidaRepository.class);
     private final UnidadMedidaService unidadService = mock(UnidadMedidaService.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
@@ -84,7 +87,8 @@ class SolicitudServiceTest {
     private final PresupuestoService presupuestos = mock(PresupuestoService.class);
     private final ProveedorRepository proveedores = mock(ProveedorRepository.class);
     private final PedidoInternoService pedidos = mock(PedidoInternoService.class);
-    private final SolicitudService service = new SolicitudService(solicitudes, aprobaciones, productos, unidades,
+    private final SolicitudService service = new SolicitudService(solicitudes, aprobaciones, productos,
+            presentaciones, unidades,
             unidadService, usuarios, centros, politicas, consecutivos, auditoria, notificaciones, presupuestos,
             proveedores, pedidos);
 
@@ -181,6 +185,94 @@ class SolicitudServiceTest {
 
         assertEquals("UNIDADES_INCOMPATIBLES", assertThrows(NegocioException.class,
                 () -> service.crear(req(linea(100L, kg.getId(), "1")))).getCodigo());
+    }
+
+    /** Presentación "Caja de 100" del lápiz (spec 045). */
+    private ProductoPresentacion cajaDe100(Long id, Long productoId, boolean activa) {
+        ProductoPresentacion p = new ProductoPresentacion();
+        p.setId(id);
+        p.setProductoId(productoId);
+        p.setNombre("Caja de 100");
+        p.setCantidad(new BigDecimal("100"));
+        p.setActivo(activa);
+        when(presentaciones.findById(id)).thenReturn(Optional.of(p));
+        return p;
+    }
+
+    @Test
+    void dosCajasDe100SeGuardanComo200UnidadesConLaFoto() {
+        cajaDe100(7L, 100L, true);
+
+        var r = service.crear(req(new LineaSolicitudRequest(100L, 1L, new BigDecimal("2"), 7L)));
+
+        var l = r.lineas().get(0);
+        assertEquals(0, new BigDecimal("200").compareTo(l.cantidad()));
+        assertEquals(1L, l.unidadMedidaId());
+        assertEquals(7L, l.presentacionId());
+        assertEquals("Caja de 100", l.presentacionNombre());
+        assertEquals(0, new BigDecimal("100").compareTo(l.presentacionUnidades()));
+        assertEquals(0, new BigDecimal("2").compareTo(l.cantidadPresentaciones()));
+    }
+
+    @Test
+    void elMontoEstimadoDeUnaSolicitudPorCajasSumaUnidadesPorCosto() {
+        cajaDe100(7L, 100L, true);
+        ArgumentCaptor<SolicitudCompra> guardada = ArgumentCaptor.forClass(SolicitudCompra.class);
+        service.crear(req(new LineaSolicitudRequest(100L, 1L, new BigDecimal("2"), 7L)));
+        verify(solicitudes).save(guardada.capture());
+        SolicitudCompra s = guardada.getValue();
+        s.setEstado(EstadoSolicitud.BORRADOR);
+        s.setFechaRequerida(LocalDate.now());
+        when(solicitudes.bloquear(1L)).thenReturn(Optional.of(s));
+        when(solicitudes.findWithLineasById(1L)).thenReturn(Optional.of(s));
+        when(aprobaciones.findBySolicitudCompraIdOrderByDecididoEnAscIdAsc(1L)).thenReturn(List.of());
+        when(politicas.aplicable(any(), any())).thenReturn(Optional.empty());
+
+        var r = service.enviar(1L);
+
+        assertEquals(new BigDecimal("100000.00"), r.montoEstimado()); // 200 x 500
+    }
+
+    @Test
+    void presentacionDeOtroProductoOInexistenteDa404() {
+        cajaDe100(7L, 999L, true);
+
+        assertThrows(NoEncontradoException.class,
+                () -> service.crear(req(new LineaSolicitudRequest(100L, 1L, new BigDecimal("2"), 7L))));
+        assertThrows(NoEncontradoException.class,
+                () -> service.crear(req(new LineaSolicitudRequest(100L, 1L, new BigDecimal("2"), 8L))));
+    }
+
+    @Test
+    void presentacionInactivaDa409() {
+        cajaDe100(7L, 100L, false);
+
+        assertEquals("PRESENTACION_INACTIVA", assertThrows(NegocioException.class,
+                () -> service.crear(req(new LineaSolicitudRequest(100L, 1L, new BigDecimal("2"), 7L)))).getCodigo());
+    }
+
+    @Test
+    void conPresentacionLaUnidadDebeSerLaDelProducto() {
+        cajaDe100(7L, 100L, true);
+
+        assertEquals("PRESENTACION_UNIDAD", assertThrows(NegocioException.class,
+                () -> service.crear(req(new LineaSolicitudRequest(100L, 2L, new BigDecimal("2"), 7L)))).getCodigo());
+    }
+
+    @Test
+    void conPresentacionLasCantidadesDebenSerEnteras() {
+        cajaDe100(7L, 100L, true);
+
+        assertEquals("CANTIDAD_PRESENTACION_ENTERA", assertThrows(NegocioException.class,
+                () -> service.crear(req(new LineaSolicitudRequest(100L, 1L, new BigDecimal("1.5"), 7L)))).getCodigo());
+    }
+
+    @Test
+    void sinPresentacionLaLineaQuedaSinFoto() {
+        var l = service.crear(req(linea(100L, 1L, "10"))).lineas().get(0);
+
+        assertNull(l.presentacionId());
+        assertNull(l.cantidadPresentaciones());
     }
 
     @Test

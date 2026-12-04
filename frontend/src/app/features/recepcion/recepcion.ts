@@ -3,9 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
-import { AvanceRecepcion, Bodega, LineaRecepcion, MotivoRechazo, Orden, Recepcion, ResumenRecepcion } from '../../core/api/modelos';
+import { AvanceRecepcion, Bodega, LineaRecepcion, MotivoRechazo, Orden, OrdenLinea, Recepcion, ResumenRecepcion } from '../../core/api/modelos';
 import { Estado, EtiquetaPipe } from '../../core/formato/etiquetas';
-import { FechaPipe, NumeroPipe } from '../../core/formato/formato';
+import { CantidadLineaPipe, FechaPipe, NumeroPipe } from '../../core/formato/formato';
 import { CotizacionesService } from '../../core/servicios/cotizaciones.service';
 import { OrdenesService } from '../../core/servicios/ordenes.service';
 import { Avisos } from '../../core/ui/avisos';
@@ -18,6 +18,8 @@ interface Digitado {
   recibido: number | null;
   rechazado: number | null;
   motivo: MotivoRechazo | '';
+  /** Spec 045: en una línea con presentación, {@code true} = lo digitado son cajas (por defecto), {@code false} = unidades. */
+  enCajas: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ interface Digitado {
  */
 @Component({
   selector: 'sc-recepcion',
-  imports: [Cifra, FormsModule, RouterLink, Estado, EtiquetaPipe, NumeroPipe, FechaPipe],
+  imports: [Cifra, FormsModule, RouterLink, Estado, EtiquetaPipe, NumeroPipe, FechaPipe, CantidadLineaPipe],
   templateUrl: './recepcion.html',
   styleUrl: './recepcion.scss',
 })
@@ -80,7 +82,17 @@ export class RecepcionOrden implements OnInit {
 
   /** @param a línea; lo digitado para ella */
   protected valor(a: AvanceRecepcion): Digitado {
-    return this.digitado()[a.ordenLineaId!] ?? { recibido: null, rechazado: 0, motivo: '' };
+    return this.digitado()[a.ordenLineaId!] ?? { recibido: null, rechazado: 0, motivo: '', enCajas: true };
+  }
+
+  /**
+   * Spec 045: línea de la orden con la presentación con que se pidió (foto), si la tiene.
+   *
+   * @param a línea del avance de recepción
+   * @returns la línea de la orden con su presentación, o {@code undefined} si se pidió en unidades
+   */
+  protected presentacion(a: AvanceRecepcion): OrdenLinea | undefined {
+    return this.orden()?.lineas?.find(l => l.id === a.ordenLineaId && !!l.presentacionNombre);
   }
 
   /** @param a línea; @param campo dato digitado */
@@ -108,6 +120,8 @@ export class RecepcionOrden implements OnInit {
         cantidadRecibida: d.recibido ?? 0,
         cantidadRechazada: d.rechazado ?? 0,
         motivoRechazo: (d.rechazado ?? 0) > 0 && d.motivo ? d.motivo : undefined,
+        // el servidor pasa las cajas a unidades con la presentación de la orden
+        ...(this.presentacion(a) && d.enCajas ? { enPresentaciones: true } : {}),
       }));
     if (!lineas.length) {
       this.avisos.ok('Escribe cuánto llegó de al menos un producto.');

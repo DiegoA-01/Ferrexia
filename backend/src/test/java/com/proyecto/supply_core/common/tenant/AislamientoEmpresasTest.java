@@ -4106,6 +4106,9 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("UPDATE venta_linea SET presentacion_id = NULL WHERE presentacion_id IS NOT NULL");
+            jdbc.update("UPDATE solicitud_compra_linea SET presentacion_id = NULL WHERE presentacion_id IS NOT NULL");
+            jdbc.update("UPDATE rfq_linea SET presentacion_id = NULL WHERE presentacion_id IS NOT NULL");
+            jdbc.update("UPDATE orden_compra_linea SET presentacion_id = NULL WHERE presentacion_id IS NOT NULL");
             jdbc.update("DELETE FROM producto_presentacion WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("UPDATE stock_producto_bodega SET cantidad = ? WHERE producto_id = ? AND bodega_id = ?", stockAntes,
@@ -4871,6 +4874,154 @@ class AislamientoEmpresasTest {
             jdbc.update("UPDATE stock_producto_bodega SET cantidad = ? WHERE producto_id = ? AND bodega_id = ?", stockAntes,
                     productoA, bodegaA);
             jdbc.update("UPDATE producto SET costo_promedio = NULL, costo_referencia = NULL WHERE id = ?", productoA);
+        }
+    }
+
+    /** Presentación "Caja de 100" de un producto, insertada por SQL; devuelve su id. */
+    private Long sembrarCaja(Long empresa, Long producto, String codigoBarras) {
+        jdbc.update("INSERT INTO producto_presentacion (empresa_id, producto_id, nombre, cantidad, codigo_barras) "
+                + "VALUES (?, ?, 'Caja de 100', 100, ?)", empresa, producto, codigoBarras);
+        return jdbc.queryForObject("SELECT id FROM producto_presentacion WHERE empresa_id = ? AND producto_id = ?",
+                Long.class, empresa, producto);
+    }
+
+    /** Spec 045 (segunda parte): comprar por presentación guarda unidades con foto y no cruza empresas. */
+    @Test
+    void laSolicitudPorPresentacionGuardaUnidadesConFotoYNoUsaLaPresentacionDeOtraEmpresa() throws Exception {
+        Long centroA = centroDe(empresaA);
+        Long unidad = jdbc.queryForObject("SELECT unidad_medida_id FROM producto WHERE id = ?", Long.class, productoA);
+        Long centroOriginal = jdbc.queryForObject("SELECT centro_costo_id FROM usuario WHERE id = ?", Long.class,
+                usuarioA);
+        String solicitanteA = token(empresaA, usuarioA, "SOLICITANTE");
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        try {
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroA, usuarioA);
+            Long cajaA = sembrarCaja(empresaA, productoA, "CAJA-045C");
+            Long cajaB = sembrarCaja(empresaB, productoB, "CAJA-045D");
+            String cuerpo = "{\"motivo\":\"Prueba presentaciones\",\"fechaRequerida\":\"2099-01-15\",\"lineas\":[{"
+                    + "\"productoId\":" + productoA + ",\"unidadMedidaId\":" + unidad + ",\"cantidad\":2,"
+                    + "\"presentacionId\":%d}]}";
+
+            // con la presentación de otra empresa: 404 (no se sabe si existe)
+            mvc.perform(post("/api/solicitudes").header(HttpHeaders.AUTHORIZATION, solicitanteA).contentType(json)
+                            .content(cuerpo.formatted(cajaB)))
+                    .andExpect(status().isNotFound());
+            // con la propia: 2 cajas de 100 quedan como 200 unidades con la foto
+            String respuesta = mvc.perform(post("/api/solicitudes").header(HttpHeaders.AUTHORIZATION, solicitanteA)
+                            .contentType(json).content(cuerpo.formatted(cajaA)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.lineas[0].cantidad").value(200.0))
+                    .andExpect(jsonPath("$.lineas[0].presentacionNombre").value("Caja de 100"))
+                    .andExpect(jsonPath("$.lineas[0].cantidadPresentaciones").value(2.0))
+                    .andReturn().getResponse().getContentAsString();
+            Long solicitud = new com.fasterxml.jackson.databind.ObjectMapper().readTree(respuesta).get("id").asLong();
+            assertEquals(0, new java.math.BigDecimal("200").compareTo(jdbc.queryForObject("SELECT cantidad FROM "
+                    + "solicitud_compra_linea WHERE solicitud_compra_id = ?", java.math.BigDecimal.class, solicitud)));
+            assertEquals("Caja de 100", jdbc.queryForObject("SELECT presentacion_nombre FROM solicitud_compra_linea "
+                    + "WHERE solicitud_compra_id = ? AND presentacion_id = ?", String.class, solicitud, cajaA));
+            // la empresa B no ve la solicitud de A
+            mvc.perform(get("/api/solicitudes/" + solicitud).header(HttpHeaders.AUTHORIZATION,
+                            token(empresaB, usuarioB, "SOLICITANTE")))
+                    .andExpect(status().isNotFound());
+        } finally {
+            jdbc.update("UPDATE solicitud_compra_linea SET presentacion_id = NULL WHERE presentacion_id IS NOT NULL");
+            jdbc.update("DELETE FROM producto_presentacion WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("UPDATE solicitud_compra SET estado = 'CANCELADA' WHERE centro_costo_id = ? "
+                    + "AND estado IN ('PENDIENTE_APROBACION', 'APROBADA', 'ADJUDICADA')", centroA);
+            jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroOriginal, usuarioA);
+        }
+    }
+
+    /** Spec 045 (segunda parte): recibir 2 cajas de 100 sube 200 unidades solo en la empresa dueña de la orden. */
+    @Test
+    void laRecepcionEnCajasSubeUnidadesEnLaEmpresaDeLaOrdenYOtraEmpresaNoPuedeRecibirla() throws Exception {
+        String almacen = token(empresaA, usuarioA, "ALMACENISTA");
+        java.math.BigDecimal stockAntes = jdbc.queryForObject("SELECT COALESCE(SUM(cantidad), 0) FROM stock_producto_bodega "
+                + "WHERE producto_id = ? AND bodega_id = ?", java.math.BigDecimal.class, productoA, bodegaA);
+        Long orden = null;
+        try {
+            Long[] o = sembrarOrden(empresaA, proveedorA, bodegaA, productoA, "OC-CAJAS-1");
+            orden = o[0];
+            jdbc.update("UPDATE orden_compra_linea SET cantidad = 200, subtotal = 20000, presentacion_nombre = 'Caja de 100', "
+                    + "presentacion_unidades = 100 WHERE id = ?", o[1]);
+
+            // la empresa B no puede recibir la orden de A, ni contando en cajas
+            mvc.perform(post("/api/ordenes/" + orden + "/recepciones")
+                            .header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "ALMACENISTA"))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"lineas\":[{\"ordenLineaId\":" + o[1]
+                                    + ",\"cantidadRecibida\":2,\"enPresentaciones\":true}]}"))
+                    .andExpect(status().isNotFound());
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM recepcion WHERE orden_compra_id = ?", Integer.class,
+                    orden));
+
+            // A cuenta 2 cajas: entran 200 unidades en movimiento_inventario de A
+            mvc.perform(post("/api/ordenes/" + orden + "/recepciones").header(HttpHeaders.AUTHORIZATION, almacen)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"lineas\":[{\"ordenLineaId\":" + o[1]
+                                    + ",\"cantidadRecibida\":2,\"enPresentaciones\":true}]}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.lineas[0].cantidadAceptada").value(200.0))
+                    .andExpect(jsonPath("$.lineas[0].aceptadaPresentaciones").value(2.0));
+            assertEquals(0, new java.math.BigDecimal("200").compareTo(jdbc.queryForObject("SELECT COALESCE(SUM(cantidad), 0) "
+                    + "FROM movimiento_inventario WHERE empresa_id = ? AND producto_id = ? AND tipo = 'ENTRADA_COMPRA' "
+                    + "AND referencia_tipo = 'RECEPCION' AND referencia_id IN (SELECT id FROM recepcion WHERE "
+                    + "orden_compra_id = ?)", java.math.BigDecimal.class, empresaA, productoA, orden)));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM movimiento_inventario WHERE empresa_id = ? AND "
+                    + "referencia_tipo = 'RECEPCION' AND referencia_id IN (SELECT id FROM recepcion WHERE orden_compra_id = ?)",
+                    Integer.class, empresaB, orden));
+            assertEquals(0, stockAntes.add(new java.math.BigDecimal("200")).compareTo(jdbc.queryForObject(
+                    "SELECT COALESCE(SUM(cantidad), 0) FROM stock_producto_bodega WHERE producto_id = ? AND bodega_id = ?",
+                    java.math.BigDecimal.class, productoA, bodegaA)));
+        } finally {
+            if (orden != null) {
+                jdbc.update("DELETE FROM movimiento_inventario WHERE referencia_tipo = 'RECEPCION' AND referencia_id IN "
+                        + "(SELECT id FROM recepcion WHERE orden_compra_id = ?)", orden);
+                jdbc.update("DELETE l FROM recepcion_linea l JOIN recepcion r ON r.id = l.recepcion_id WHERE r.orden_compra_id = ?", orden);
+                jdbc.update("DELETE FROM recepcion WHERE orden_compra_id = ?", orden);
+                jdbc.update("DELETE FROM evaluacion_proveedor WHERE orden_compra_id = ?", orden);
+                jdbc.update("DELETE FROM orden_compra_estado_historial WHERE orden_compra_id = ?", orden);
+                jdbc.update("DELETE FROM orden_compra_linea WHERE orden_compra_id = ?", orden);
+                jdbc.update("DELETE FROM orden_compra WHERE id = ?", orden);
+            }
+            jdbc.update("UPDATE stock_producto_bodega SET cantidad = ? WHERE producto_id = ? AND bodega_id = ?", stockAntes,
+                    productoA, bodegaA);
+            jdbc.update("UPDATE producto SET costo_promedio = NULL, costo_referencia = NULL WHERE id = ?", productoA);
+        }
+    }
+
+    /** Spec 045 (T7-bis): el código de barras de una presentación solo bloquea dentro de su empresa. */
+    @Test
+    void elCodigoDeBarrasDeUnaPresentacionNoBloqueaAOtraEmpresaPeroSiALaPropia() throws Exception {
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        String duenoA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String duenoB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
+        Long tarifaA = jdbc.queryForObject("SELECT tarifa_impuesto_id FROM producto WHERE id = ?", Long.class, productoA);
+        Long tarifaB = jdbc.queryForObject("SELECT tarifa_impuesto_id FROM producto WHERE id = ?", Long.class, productoB);
+        boolean listaSembrada = jdbc.update("INSERT INTO lista_precio (empresa_id, nombre, es_general) SELECT ?, 'General', 1 "
+                + "FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM lista_precio WHERE empresa_id = ? AND es_general = 1)",
+                empresaB, empresaB) > 0;
+        try {
+            sembrarCaja(empresaA, productoA, "CAJA-045E");
+            // A: ya lo usa su propia presentación
+            mvc.perform(put("/api/ventas/productos/" + productoA).header(HttpHeaders.AUTHORIZATION, duenoA).contentType(json)
+                            .content("{\"vendible\":true,\"precioIncluyeImpuesto\":false,\"codigoBarras\":\"CAJA-045E\"}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.codigo").value("CODIGO_BARRAS_DUPLICADO"));
+            // B: otra empresa, el mismo código es libre
+            mvc.perform(put("/api/ventas/productos/" + productoB).header(HttpHeaders.AUTHORIZATION, duenoB).contentType(json)
+                            .content("{\"vendible\":true,\"precioIncluyeImpuesto\":false,\"codigoBarras\":\"CAJA-045E\"}"))
+                    .andExpect(status().isOk());
+            assertEquals("CAJA-045E", jdbc.queryForObject("SELECT codigo_barras FROM producto WHERE id = ?", String.class,
+                    productoB));
+        } finally {
+            jdbc.update("DELETE FROM producto_presentacion WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            if (listaSembrada) {
+                jdbc.update("DELETE FROM lista_precio WHERE empresa_id = ? AND es_general = 1", empresaB);
+            }
+            jdbc.update("UPDATE producto SET codigo_barras = NULL, vendible = FALSE, tarifa_impuesto_id = ? WHERE id = ?",
+                    tarifaA, productoA);
+            jdbc.update("UPDATE producto SET codigo_barras = NULL, vendible = FALSE, tarifa_impuesto_id = ? WHERE id = ?",
+                    tarifaB, productoB);
         }
     }
 

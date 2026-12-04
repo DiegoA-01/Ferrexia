@@ -74,7 +74,7 @@
             <div class="linea-vidrio">
               <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
               <span class="producto-linea"><strong>{{ l.productoNombre }}</strong>
-                <span class="texto-chico texto-2">Actual: {{ l.cantidad | numero }} {{ l.unidad }}</span></span>
+                <span class="texto-chico texto-2">Actual: {{ l.cantidad | cantidadLinea: l.unidad : l.presentacionNombre : l.cantidadPresentaciones }}</span></span>
               <input scCifra [decimales]="4" min="0" class="entrada num corta" [attr.aria-label]="'Nueva cantidad de ' + l.productoNombre"
                 [ngModel]="versionCantidades()[l.id!]" (ngModelChange)="cambiarCantidad(l.id!, +$event)">
             </div>
@@ -168,7 +168,7 @@
                 @for (l of o.lineas; track l.id) {
                   <tr>
                     <td><strong>{{ l.productoNombre }}</strong><span class="sub">{{ l.productoCodigo }} · IVA {{ l.impuestoPct | numero }} %</span></td>
-                    <td class="num">{{ l.cantidad | numero }} {{ l.unidad }}</td>
+                    <td class="num">{{ l.cantidad | cantidadLinea: l.unidad : l.presentacionNombre : l.cantidadPresentaciones }}</td>
                     <td class="num">
                       @if (avance(l); as a) {
                         {{ a.aceptado | numero }}
@@ -176,7 +176,7 @@
                         @if ((a.excedentePendiente ?? 0) > 0) { <span class="chip">+{{ a.excedentePendiente | numero }} en revisión</span> }
                       } @else { — }
                     </td>
-                    <td class="num">{{ l.precioUnitario | pesos }}</td>
+                    <td class="num">{{ l.precioUnitario | pesos }}@if (l.presentacionNombre) { <span class="sub">{{ l.precioPresentacion | pesos }} por {{ l.presentacionNombre }}</span> }</td>
                     <td class="num">{{ l.subtotal | pesos }}</td>
                   </tr>
                 }

@@ -165,6 +165,67 @@ class OrdenServiceTest {
         verify(notificaciones).notificar(eq(77L), eq(EventoNotificacion.ORDEN_EMITIDA), anyString());
     }
 
+    /** Prepara la oferta de la RFQ por presentación: la RFQ pidió 2 "Caja de 100" (200 UND). */
+    private void ofertaPorPresentacion(String ofertada, String factor, String subtotal) {
+        var cl = adj.getCotizacion().getLineas().get(0);
+        cl.getRfqLinea().setUnidadMedida(unidad(1L, "UND"));
+        cl.getRfqLinea().setPresentacionId(7L);
+        cl.getRfqLinea().setPresentacionNombre("Caja de 100");
+        cl.getRfqLinea().setPresentacionUnidades(new BigDecimal("100"));
+        cl.setCantidadOfertada(new BigDecimal(ofertada));
+        cl.setFactorConversion(new BigDecimal(factor));
+        cl.setSubtotal(new BigDecimal(subtotal));
+        when(unidades.convertir(new BigDecimal("200"), 1L, 1L)).thenReturn(new BigDecimal("200.0000"));
+        when(unidades.convertir(new BigDecimal("250"), 1L, 1L)).thenReturn(new BigDecimal("250.0000"));
+    }
+
+    @Test
+    void emitirDeUnaOfertaPorCajaCalculaIgualQueSinPresentacionYCopiaLaFoto() {
+        ofertaPorPresentacion("2", "100", "20000.00");
+
+        var l = emitir().lineas().get(0);
+
+        assertEquals(new BigDecimal("200.0000"), l.cantidad());
+        assertEquals(new BigDecimal("100.0000"), l.precioUnitario());
+        assertEquals(new BigDecimal("20000.00"), l.subtotal());
+        assertEquals("Caja de 100", l.presentacionNombre());
+        assertEquals(0, new BigDecimal("2").compareTo(l.cantidadPresentaciones()));
+        assertEquals(new BigDecimal("10000.00"), l.precioPresentacion());
+        assertEquals(7L, guardadas.get(0).getLineas().get(0).getPresentacionId());
+    }
+
+    @Test
+    void unaOfertaPorUnidadesDeUnaRfqPorCajasMuestraPresentacionesNoEnteras() {
+        ofertaPorPresentacion("250", "1", "25000.00");
+
+        var l = emitir().lineas().get(0);
+
+        assertEquals(new BigDecimal("250.0000"), l.cantidad());
+        assertEquals(new BigDecimal("2.5000"), l.cantidadPresentaciones());
+    }
+
+    @Test
+    void laNuevaVersionCopiaLaFotoDeLaPresentacion() {
+        ofertaPorPresentacion("2", "100", "20000.00");
+        var v1 = emitir();
+
+        var v2 = service.nuevaVersion(v1.id(), new NuevaVersionRequest("Menos cantidad", null, null, null,
+                List.of(new NuevaVersionRequest.CambioCantidad(v1.lineas().get(0).id(), new BigDecimal("100")))));
+
+        var l = v2.lineas().get(0);
+        assertEquals("Caja de 100", l.presentacionNombre());
+        assertEquals(0, BigDecimal.ONE.compareTo(l.cantidadPresentaciones()));
+    }
+
+    @Test
+    void sinPresentacionLaLineaDeLaOrdenNoTraeFoto() {
+        var l = emitir().lineas().get(0);
+
+        assertEquals(null, l.presentacionNombre());
+        assertEquals(null, l.cantidadPresentaciones());
+        assertEquals(null, l.precioPresentacion());
+    }
+
     @Test
     void noEmiteOrdenAUnProveedorQueNoPuedeOperar() {
         adj.getCotizacion().getProveedor().setEliminadoEn(java.time.LocalDateTime.now());

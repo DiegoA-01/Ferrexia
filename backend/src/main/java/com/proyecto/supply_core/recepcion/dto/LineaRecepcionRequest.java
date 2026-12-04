@@ -19,6 +19,8 @@ import jakarta.validation.constraints.Size;
  * @param cantidadRechazada  parte de lo recibido que no sirve (opcional, por defecto 0)
  * @param motivoRechazo      obligatorio si se rechaza algo
  * @param observacionCalidad detalle de la calidad o del rechazo (opcional)
+ * @param enPresentaciones   {@code true} si lo recibido y lo rechazado se contaron en presentaciones (cajas) de la
+ *                           línea; el servidor los pasa a unidades con la foto de la orden (opcional, {@code null} = no)
  */
 public record LineaRecepcionRequest(
         @NotNull(message = "es obligatoria")
@@ -37,7 +39,32 @@ public record LineaRecepcionRequest(
         MotivoRechazo motivoRechazo,
 
         @Size(max = 500, message = "máximo 500 caracteres")
-        String observacionCalidad) {
+        String observacionCalidad,
+
+        Boolean enPresentaciones) {
+
+    /**
+     * Línea contada en la unidad del producto (sin presentaciones).
+     *
+     * @param ordenLineaId       línea de la orden
+     * @param cantidadRecibida   lo que llegó
+     * @param cantidadRechazada  lo rechazado (opcional)
+     * @param motivoRechazo      motivo si se rechaza algo
+     * @param observacionCalidad detalle de calidad (opcional)
+     */
+    public LineaRecepcionRequest(Long ordenLineaId, BigDecimal cantidadRecibida, BigDecimal cantidadRechazada,
+            MotivoRechazo motivoRechazo, String observacionCalidad) {
+        this(ordenLineaId, cantidadRecibida, cantidadRechazada, motivoRechazo, observacionCalidad, null);
+    }
+
+    /**
+     * Indica si las cantidades de la línea vienen en presentaciones.
+     *
+     * @return {@code true} solo si el campo vino en verdadero
+     */
+    public boolean contadaEnPresentaciones() {
+        return Boolean.TRUE.equals(enPresentaciones);
+    }
 
     /**
      * Lo rechazado, tratando el valor ausente como cero.

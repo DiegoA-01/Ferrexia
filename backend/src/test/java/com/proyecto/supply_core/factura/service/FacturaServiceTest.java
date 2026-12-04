@@ -156,6 +156,21 @@ class FacturaServiceTest {
     }
 
     @Test
+    void laFacturaDeUnaOrdenPorCajasCuadraConLoAceptadoEnUnidadesPorElPrecioUnitario() {
+        // spec 045: 2 "Caja de 100" = 200 UND a $ 100 con IVA 19 %: 20.000 + 3.800
+        var l = orden.getLineas().get(0);
+        l.setCantidad(new BigDecimal("200"));
+        l.setPresentacionNombre("Caja de 100");
+        l.setPresentacionUnidades(new BigDecimal("100"));
+        aceptado("200");
+
+        FacturaResponse r = service.registrar(11L, factura("20000.00", "3800.00", "23800.00"));
+
+        assertEquals(EstadoFactura.CUADRADA, r.estado());
+        assertEquals(0, new BigDecimal("23800.00").compareTo(r.esperadoTotal()));
+    }
+
+    @Test
     void dentroDeLaToleranciaCuadraYFueraQuedaEnRevisionYAvisaACompras() {
         // 1 % de 1190 = 11,90
         assertEquals(EstadoFactura.CUADRADA, service.registrar(11L, factura("1011.00", "190.00", "1201.00")).estado());

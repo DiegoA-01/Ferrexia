@@ -3,6 +3,7 @@ package com.proyecto.supply_core.contrato.dto;
 import java.math.BigDecimal;
 import java.util.List;
 
+import com.proyecto.supply_core.compra.solicitud.entity.SolicitudCompraLinea;
 import com.proyecto.supply_core.contrato.entity.Contrato;
 import com.proyecto.supply_core.contrato.entity.ContratoPrecio;
 import com.proyecto.supply_core.inventario.entity.Producto;
@@ -34,9 +35,11 @@ public record CalculoContrato(Contrato contrato, List<Linea> lineas, List<String
      * @param subtotal       cantidad por precio, 2 decimales
      * @param disponible     lo que queda del tope antes de esta compra ({@code null} si no hay tope)
      * @param excedeTope     {@code true} si la cantidad pasa de lo disponible del tope
+     * @param origen         línea de la solicitud de la que viene (de ahí la orden toma la foto de la presentación)
      */
     public record Linea(ContratoPrecio precio, Producto producto, BigDecimal cantidad, BigDecimal precioUnitario,
-            BigDecimal impuestoPct, BigDecimal subtotal, BigDecimal disponible, boolean excedeTope) {
+            BigDecimal impuestoPct, BigDecimal subtotal, BigDecimal disponible, boolean excedeTope,
+            SolicitudCompraLinea origen) {
     }
 
     /**

@@ -155,6 +155,89 @@ class RecepcionServiceTest {
         verify(notificaciones).notificar(eq(30L), eq(EventoNotificacion.RECEPCION_REGISTRADA), anyString());
     }
 
+    /** El cable se pidió como 2 "Caja de 100" (200 UND) y el bodeguero cuenta en cajas (spec 045). */
+    private void cableEnCajas() {
+        lineaCable.setCantidad(new BigDecimal("200"));
+        lineaCable.setPresentacionId(7L);
+        lineaCable.setPresentacionNombre("Caja de 100");
+        lineaCable.setPresentacionUnidades(new BigDecimal("100"));
+    }
+
+    private static LineaRecepcionRequest enCajas(Long ordenLineaId, String recibida, String rechazada) {
+        return new LineaRecepcionRequest(ordenLineaId, new BigDecimal(recibida), new BigDecimal(rechazada),
+                new BigDecimal(rechazada).signum() > 0 ? MotivoRechazo.DANADO : null, null, true);
+    }
+
+    @Test
+    void recibirDosCajasSubeDosCientasUnidades() {
+        cableEnCajas();
+
+        RecepcionResponse r = service.registrar(50L, pedido(enCajas(501L, "2", "0")));
+
+        verify(movimientos).registrarEntradaCompra(eq(11L), eq(3L), eq(new BigDecimal("200.0000")), any(),
+                eq("RECEPCION"), eq(900L));
+        var l = r.lineas().get(0);
+        assertEquals(0, new BigDecimal("200").compareTo(l.cantidadRecibida()));
+        assertEquals("Caja de 100", l.presentacionNombre());
+        assertEquals(0, new BigDecimal("2").compareTo(l.aceptadaPresentaciones()));
+    }
+
+    @Test
+    void rechazarUnaDeDosCajasAceptaCienUnidades() {
+        cableEnCajas();
+
+        RecepcionResponse r = service.registrar(50L, pedido(enCajas(501L, "2", "1")));
+
+        verify(movimientos).registrarEntradaCompra(eq(11L), eq(3L), eq(new BigDecimal("100.0000")), any(),
+                eq("RECEPCION"), eq(900L));
+        var l = r.lineas().get(0);
+        assertEquals(0, new BigDecimal("200").compareTo(l.cantidadRecibida()));
+        assertEquals(0, new BigDecimal("100").compareTo(l.cantidadRechazada()));
+        assertEquals(0, new BigDecimal("100").compareTo(l.cantidadAceptada()));
+    }
+
+    @Test
+    void contarCajasConDecimalesVale() {
+        cableEnCajas();
+        lineaCable.setCantidad(new BigDecimal("250"));
+
+        service.registrar(50L, pedido(enCajas(501L, "2.5", "0")));
+
+        verify(movimientos).registrarEntradaCompra(eq(11L), eq(3L), eq(new BigDecimal("250.0000")), any(),
+                eq("RECEPCION"), eq(900L));
+    }
+
+    @Test
+    void tresCajasDeUnaOrdenDeDosDejanCienUnidadesEnRevision() {
+        cableEnCajas();
+
+        RecepcionResponse r = service.registrar(50L, pedido(enCajas(501L, "3", "0")));
+
+        var l = r.lineas().get(0);
+        assertEquals(0, new BigDecimal("100").compareTo(l.cantidadExcedente()));
+        assertEquals(EstadoRecepcionLinea.EN_REVISION, l.estado());
+        verify(movimientos).registrarEntradaCompra(eq(11L), eq(3L), eq(new BigDecimal("200")), any(),
+                eq("RECEPCION"), eq(900L));
+    }
+
+    @Test
+    void contarEnCajasUnaLineaSinPresentacionDa409YNoMueveStock() {
+        var ex = assertThrows(NegocioException.class, () -> service.registrar(50L, pedido(enCajas(502L, "1", "0"))));
+
+        assertEquals("LINEA_SIN_PRESENTACION", ex.getCodigo());
+        verify(movimientos, never()).registrarEntradaCompra(anyLong(), anyLong(), any(), any(), anyString(), anyLong());
+    }
+
+    @Test
+    void sinElCampoUnaLineaConPresentacionSeCuentaEnUnidades() {
+        cableEnCajas();
+
+        service.registrar(50L, pedido(linea(501L, "200", "0", null)));
+
+        verify(movimientos).registrarEntradaCompra(eq(11L), eq(3L), eq(new BigDecimal("200")), any(),
+                eq("RECEPCION"), eq(900L));
+    }
+
     @Test
     void laRecepcionTotalDeUnaOrdenDirectaCierraLosPedidosDeSuSolicitud() {
         orden.setSolicitudId(77L);

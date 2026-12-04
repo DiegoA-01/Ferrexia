@@ -45,6 +45,14 @@ describe('Orden: cancelar y nueva versión', () => {
     expect(texto()).toContain('Cancelar orden');
   });
 
+  it('spec 045: la línea pedida por presentación muestra la cantidad y el precio que calculó el servidor', () => {
+    crear(['COMPRADOR'], orden({ lineas: [{ id: 41, productoNombre: 'Cable', unidad: 'UND', cantidad: 200, precioUnitario: 100, subtotal: 20000,
+      presentacionNombre: 'Caja de 100', presentacionUnidades: 100, cantidadPresentaciones: 2, precioPresentacion: 10000 }] }));
+
+    expect(texto()).toContain('2 Caja de 100 (200 UND)');
+    expect(texto()).toContain('$ 10.000 por Caja de 100');
+  });
+
   it('no los ve si la orden ya se despachó ni si es otro rol', () => {
     crear(['COMPRADOR'], orden({ estado: 'DESPACHADA' }));
     expect(texto()).not.toContain('Nueva versión');

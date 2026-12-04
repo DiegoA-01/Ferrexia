@@ -2,6 +2,7 @@ package com.proyecto.supply_core.contrato.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -211,6 +212,7 @@ class ContratoServiceTest {
         assertEquals(null, calculo.lineas().get(1).disponible()); // sin tope
         assertTrue(calculo.dentroDeLoAprobado());
         assertFalse(calculo.puedeEmitirse());
+        assertSame(s.getLineas().get(0), calculo.lineas().get(0).origen()); // de ahí la orden toma la foto
     }
 
     @Test

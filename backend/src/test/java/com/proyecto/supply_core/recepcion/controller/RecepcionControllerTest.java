@@ -45,7 +45,7 @@ class RecepcionControllerTest extends WebTestBase {
 
     private final LineaRecepcionResponse linea = new LineaRecepcionResponse(1L, 5L, 11L, "CAB-1", "Cable",
             BigDecimal.TEN, BigDecimal.valueOf(2), BigDecimal.valueOf(8), BigDecimal.ZERO, BigDecimal.valueOf(2),
-            EstadoRecepcionLinea.ACEPTADA, null, null, null, null, null);
+            EstadoRecepcionLinea.ACEPTADA, null, null, null, null, null, null, null);
     private final RecepcionResponse recepcion = new RecepcionResponse(9L, 50L, "OC-000050", 3L, "Central", 7L,
             LocalDateTime.of(2026, 10, 23, 10, 0), null, List.of(linea));
     private final ResumenRecepcionResponse resumen = new ResumenRecepcionResponse(50L, "OC-000050",

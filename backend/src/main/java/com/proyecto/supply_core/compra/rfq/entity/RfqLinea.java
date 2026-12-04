@@ -48,4 +48,16 @@ public class RfqLinea {
     /** Detalle técnico para el proveedor (marca, medidas, calidad...). */
     @Column(length = 1000)
     private String especificaciones;
+
+    /** Presentación elegida (foto, spec 045); {@code null} si la línea va en unidades. */
+    @Column(name = "presentacion_id", updatable = false)
+    private Long presentacionId;
+
+    /** Nombre de la presentación al momento de elegirla (foto). */
+    @Column(name = "presentacion_nombre", length = 60, updatable = false)
+    private String presentacionNombre;
+
+    /** Unidades del producto que traía la presentación al momento de elegirla (foto). */
+    @Column(name = "presentacion_unidades", precision = 18, scale = 4, updatable = false)
+    private BigDecimal presentacionUnidades;
 }

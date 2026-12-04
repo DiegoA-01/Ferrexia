@@ -171,6 +171,9 @@ public class OrdenCompraService {
             l.setSubtotal(cl.getSubtotal());
             l.setPrecioUnitario(cl.getSubtotal().divide(cantidad, 4, RoundingMode.HALF_UP));
             l.setImpuestoPct(cl.getImpuestoPct());
+            l.setPresentacionId(cl.getRfqLinea().getPresentacionId());
+            l.setPresentacionNombre(cl.getRfqLinea().getPresentacionNombre());
+            l.setPresentacionUnidades(cl.getRfqLinea().getPresentacionUnidades());
             o.agregarLinea(l);
         }
         if (o.getLineas().isEmpty()) {
@@ -243,6 +246,9 @@ public class OrdenCompraService {
             copia.setCantidad(cantidad);
             copia.setPrecioUnitario(l.getPrecioUnitario());
             copia.setImpuestoPct(l.getImpuestoPct());
+            copia.setPresentacionId(l.getPresentacionId());
+            copia.setPresentacionNombre(l.getPresentacionNombre());
+            copia.setPresentacionUnidades(l.getPresentacionUnidades());
             copia.setSubtotal(cantidad.compareTo(l.getCantidad()) == 0 ? l.getSubtotal()
                     : cantidad.multiply(l.getPrecioUnitario()).setScale(2, RoundingMode.HALF_UP));
             nueva.agregarLinea(copia);

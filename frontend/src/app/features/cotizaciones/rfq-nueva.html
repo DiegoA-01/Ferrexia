@@ -39,7 +39,7 @@
                 @for (l of s.lineas; track l.id) {
                   <tr>
                     <td><strong>{{ l.productoNombre }}</strong><span class="sub">{{ l.productoCodigo }}</span></td>
-                    <td class="num">{{ l.cantidad | numero }} {{ l.unidadCodigo }}</td>
+                    <td class="num">{{ l.cantidad | cantidadLinea: l.unidadCodigo : l.presentacionNombre : l.cantidadPresentaciones }}</td>
                     <td><input class="entrada" [disabled]="!!creada()" placeholder="Ej. cobre, 600 V, marca reconocida" [attr.aria-label]="'Especificación de ' + l.productoNombre"
                                [ngModel]="especificaciones()[l.productoId!] ?? ''" (ngModelChange)="especificar(l.productoId, $event)"></td>
                   </tr>
