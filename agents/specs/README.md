@@ -85,6 +85,9 @@ decisiones y se aprueban antes de escribir el plan.
 | [054-antibot-en-docker](054-antibot-en-docker/spec.md) | 5 | Anti-bot del enlace del proveedor configurado en Docker y la demo | `feature/reunion-4` | 031, 051 | por asignar | Hecha (sin migración), probada en Docker 2026-12-02; falta decidir T6 |
 | [055-correo-y-whatsapp](055-correo-y-whatsapp/spec.md) | 5 | Correo y WhatsApp reales para los avisos (reunión 4, punto 1) | `feature/reunion-4` | 051 | por asignar | Por aprobar (D34; V69 reservada) |
 | [056-dueno-aprueba-adjudicacion](056-dueno-aprueba-adjudicacion/spec.md) | 5 | El Dueño aprueba su propia adjudicación como autoaprobación y termina la compra (pago, orden por contrato, factura) | `feature/dueno-aprueba-adjudicacion` | 050, 051 | DiegoA-01 | Aprobada (D35 y D36 tomadas; sin migración) |
+| [057-indicadores-de-compras](057-indicadores-de-compras/spec.md) | 5 | Indicadores de compras con metas y semáforo, entregas atrasadas y calendario de pagos (guía de compras estratégicas) | `spec/compras-estrategicas` | 040, 051 | por asignar | Propuesta (D37, D38; V70) |
+| [058-clasificacion-de-productos](058-clasificacion-de-productos/spec.md) | 5 | Kraljic, ABC-XYZ, fuente única, riesgo de proveedor y ruta de compra sugerida (guía de compras estratégicas) | `spec/compras-estrategicas` | 026, 028, 033, 046 | por asignar | Propuesta (D39, D40; V71) |
+| [059-proveedores-por-cuadrante](059-proveedores-por-cuadrante/spec.md) | 5 | Pesos por cuadrante, evaluación ponderada, plan de mejora, proveedores en observación y preparación de la negociación (guía de compras estratégicas) | `spec/compras-estrategicas` | 058, 051, 054 | por asignar | Propuesta (D41 a D44; V72) |
 
 Al terminar la 006 el negocio ya puede **vender y cuadrar caja**. De la 007 en adelante se suman crédito, márgenes y
 control fino.
@@ -132,6 +135,14 @@ referencias cruzadas; catálogos de proveedor en PDF leídos con IA; correo real
 | D34 | ¿Con qué servicio salen el correo y WhatsApp? (055) | Correo por SMTP estándar (sirve con Gmail, Brevo, SendGrid, SES); WhatsApp por la Cloud API de Meta con plantillas; sin credenciales sigue simulado. | Abierta | 055 |
 | D35 | ¿Cómo aprueba el Dueño su propia adjudicación? (revisa D25) (056) | Recomendada: (b) queda pendiente y el Dueño la aprueba con un clic y observación desde la bandeja o desde el análisis de la RFQ, como autoaprobación auditada (igual que D30). Alternativa (a): nace APROBADA al adjudicar. | **Tomada (2026-12-03): (b), un clic con observación** | 056 |
 | D36 | ¿La excepción del Dueño a la segregación se extiende a pago, orden por contrato y aprobación de factura? (revisa D25) (056) | Recomendada: sí, a los tres, auditado (`porDueno` / `autoaprobacion`); los demás siguen sin hacer lo suyo. | **Tomada (2026-12-03): sí, a los tres** | 056 |
+| D37 | ¿Contra qué se mide el ahorro en compras? (057) | Recomendada: contra la mediana de las ofertas válidas de cada línea de la RFQ y, como segundo dato, contra el último precio pagado; no contra la "primera oferta" (hay una sola por proveedor). | Abierta | 057 |
+| D38 | ¿Qué fecha esperada cuenta para las entregas a tiempo y completas? (057) | Recomendada: la de la última versión aceptada de la orden; sin órdenes rechazadas por el proveedor ni anuladas. | Abierta | 057 |
+| D39 | ¿Qué se clasifica en Kraljic y ABC-XYZ? (058) | Recomendada: Kraljic por agrupador de variantes (suma su gasto); ABC-XYZ por producto vendible. | Abierta | 058 |
+| D40 | ¿Umbrales iniciales de la clasificación? (058) | Recomendada: impacto 80 % del gasto, riesgo 50, X < 0,5, Z > 1; mínimo de proveedores: estratégicos 2, apalancados 3, cuello de botella 2, rutinarios 1; editables por empresa. | Abierta | 058 |
+| D41 | ¿Qué cuadrante tiene una RFQ con varios productos? (059) | Recomendada: el de la línea de mayor valor estimado, desempate por la más crítica, editable en borrador. | Abierta | 059 |
+| D42 | ¿El puntaje ponderado de proveedores recalcula el pasado? (059) | Recomendada: no, solo hacia adelante; los análisis publicados guardan su versión. | Abierta | 059 |
+| D43 | ¿"En observación" es un estado o una marca del proveedor? (059) | Recomendada: marca; la invitación automática lo salta y incluirlo exige permiso y justificación auditada (cierra 054 T6). | Abierta | 059 |
+| D44 | ¿Segunda ronda de negociación en la RFQ? (059) | Recomendada: no por ahora; sería una spec aparte. | Abierta | 059 |
 
 Una decisión **Recomendada** pasa a **Tomada** cuando la aprueba el equipo; se anota aquí antes de aprobar la spec.
 
@@ -181,7 +192,10 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | V67 | `feature/presentaciones` | Presentaciones por producto y `presentacion_id` en las líneas de venta y pedido (spec 045) |
 | V68 | `feature/eliminar-sin-perder-historial` | Borrado lógico de producto y proveedor: `eliminado_en`, `eliminado_por` (046, D28) |
 | V69 | `feature/reunion-4` | Medio y canal `WHATSAPP` en avisos y notificaciones, error del envío (spec 055) |
-| V70 en adelante | libre | Se reserva al empezar cada spec |
+| V70 | `spec/compras-estrategicas` (propuesta) | Metas de compras y aviso de entrega atrasada (spec 057) |
+| V71 | `spec/compras-estrategicas` (propuesta) | Clasificación de productos: Kraljic y ABC-XYZ, umbrales y `producto.sin_sustituto` (spec 058) |
+| V72 | `spec/compras-estrategicas` (propuesta) | Pesos por cuadrante, evaluación ponderada, plan de mejora, observación y negociación (spec 059) |
+| V73 en adelante | libre | Se reserva al empezar cada spec |
 
 **Numeración propuesta en los planes 018 a 035 (no es reserva):** V41 (020), V42 (021), V43 y V44 (022), V45 (023),
 V46 (025), V47 (026), V48 (028), V49 (029), V50 (030), V51 (031), V52 (032), V53 (033), V54 (035). Las specs 018, 019,
