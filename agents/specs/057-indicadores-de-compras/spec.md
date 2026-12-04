@@ -76,5 +76,36 @@ Gasto por categoría y proveedor y la rotación ya existen en el tablero; no se 
 - [ ] El calendario de pagos suma lo mismo que el estado de cuenta de cada proveedor.
 - [ ] Revisado en Docker con el Dueño y el jefe de compras; la demo trae órdenes a tiempo, tarde e incompletas.
 
+## Pendiente para quien siga (traspaso, 2026-12-03)
+Lo construido está en la rama `spec/compras-estrategicas`. Pasan las pruebas del backend (`./mvnw verify`, salvo
+`contextLoads` en una base local con la V59 vieja; con base limpia pasa) y las del frontend (`ng test`, `ng build`).
+
+**Dónde quedó cada pieza**
+- Cálculo: `reporte/service/CalculadoraIndicadoresCompras` (Java puro, probado a mano) y `IndicadoresComprasService`
+  (SQL con `empresa_id`). Metas: `MetaComprasService`. Endpoints: `IndicadoresComprasController`
+  (`/api/reportes/indicadores-compras`, `/{indicador}/detalle`, `/metas`, `PUT /metas/{indicador}`).
+- Atrasos: `recepcion/service/EntregasAtrasadasService` y `EntregasAtrasadasJob`; `GET /api/recepciones/atrasadas`.
+- Aviso mensual: `reporte/service/IndicadoresEnRojoService` y `IndicadoresEnRojoJob`.
+- Calendario: `pago/service/CalculadoraCalendarioPagos` y `CalendarioPagosService`; `GET /api/pagos/calendario`.
+- Front: `features/reportes/indicadores-compras`, `features/pagos/calendario-pagos`, tarjeta en `recepcion-lista`.
+
+**Falta (T9 y T10)**
+1. **Exportar a Excel y PDF** los indicadores y su detalle con el módulo `exportacion` (como los reportes de 049):
+   endpoint en `ExportacionController` con el mismo filtro (mes, sede, proveedor) y botones en la pantalla.
+2. **Glosario 052:** agregar "Entregas a tiempo y completas (OTIF)", "Días de la solicitud a la orden (lead time)",
+   "Ahorro en compras (contra la mediana de ofertas)", "Compras con contrato", "Días para pagar" y "Calendario de pagos".
+3. **Demo** (`scripts/sembrar_demo.py`): órdenes de un mes cerrado a tiempo, tarde e incompletas; una RFQ con 3 ofertas
+   adjudicada; una orden por contrato; facturas con pago final y una vencida sin pagar; una orden atrasada abierta.
+4. **Revisión en Docker** (stack `ferrexia`, puerto 8088) con el Dueño y el jefe de compras; marcar el último criterio.
+5. **Criterio sin comprobar:** "el calendario suma lo mismo que el estado de cuenta de cada proveedor". El calendario
+   reparte los pagos registrados de la orden sobre sus facturas de la más vieja a la más nueva; falta una prueba que lo
+   compare con `GET /api/reportes/proveedores/{proveedorId}/estado-cuenta`.
+
+**Quedó fuera a propósito (no es deuda de la 057)**
+- Filtro por categoría: va con la 058 (una orden mezcla categorías).
+- Ahorro de las órdenes por contrato (no tienen ofertas): si se quiere, medir contra el último precio sin contrato.
+- Plazo de pago estructurado: hoy se lee del texto de las condiciones; un campo propio sería una spec aparte (ver
+  la idea de digitar plazo, garantía y vigencia en la cotización manual).
+
 ## Fuera de alcance
 - Kraljic y el filtro por cuadrante (058). Segunda ronda de negociación (D44, 059). Correo real (055).

@@ -12,3 +12,5 @@
 - [ ] T9: Exportar a Excel y PDF; glosario 052 con los términos nuevos
 - [ ] T10: Demo con órdenes a tiempo, tarde e incompletas; `./mvnw verify`, `ng test`, revisión en Docker
       (Dueño y jefe de compras) e índice actualizado. Hecho: `verify` y `ng test`; falta la demo y la revisión en Docker
+
+> Detalle de lo que falta y dónde quedó cada pieza: sección "Pendiente para quien siga" de `spec.md`.
