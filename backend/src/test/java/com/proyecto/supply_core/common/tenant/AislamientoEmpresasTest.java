@@ -19,6 +19,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -7694,6 +7695,7 @@ class AislamientoEmpresasTest {
         // Octubre de 2026 en la empresa A: una orden recibida completa un día antes de lo esperado, facturada el 5 y
         // pagada el 20 (15 días). La empresa B no tiene nada ese mes.
         Long[] o = sembrarOrden(empresaA, proveedorA, bodegaA, productoA, "OC-IND-A");
+        Long[] o2 = sembrarOrden(empresaA, proveedorA, bodegaA, productoA, "OC-IND-A2");
         String compraA = token(empresaA, usuarioA, "ADMIN_COMPRAS");
         try {
             jdbc.update("UPDATE orden_compra SET estado = 'RECIBIDA_TOTAL', fecha_entrega_esperada = '2026-10-10', "
@@ -7732,7 +7734,56 @@ class AislamientoEmpresasTest {
             mvc.perform(get("/api/pagos/calendario").header(HttpHeaders.AUTHORIZATION,
                     token(empresaA, usuarioA, "ADMIN_COMPRAS")))
                     .andExpect(status().isOk());
+
+            // exportación (spec 057, T9): resumen en Excel y PDF, detalle de un indicador, y sin permiso no hay archivo
+            for (String formato : List.of("xlsx", "pdf")) {
+                mvc.perform(get("/api/exportaciones/reportes/indicadores-compras?formato=" + formato + "&mes=2026-10")
+                        .header(HttpHeaders.AUTHORIZATION, compraA))
+                        .andExpect(status().isOk())
+                        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                                .string(HttpHeaders.CONTENT_DISPOSITION,
+                                        org.hamcrest.Matchers.containsString("indicadores-compras-2026-10")));
+            }
+            mvc.perform(get("/api/exportaciones/reportes/indicadores-compras?formato=xlsx&mes=2026-10&indicador=OTIF")
+                    .header(HttpHeaders.AUTHORIZATION, compraA))
+                    .andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("indicador-otif")));
+            mvc.perform(get("/api/exportaciones/reportes/indicadores-compras?formato=xlsx&mes=2026-10")
+                    .header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ALMACENISTA")))
+                    .andExpect(status().isForbidden());
+            assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? "
+                    + "AND accion = 'EXPORTAR_ARCHIVO' AND detalle LIKE 'INDICADORES_COMPRAS%'", Integer.class, empresaA) >= 3);
+
+            // calendario de pagos = saldos positivos de las órdenes facturadas del estado de cuenta (spec 057, T10)
+            jdbc.update("INSERT INTO factura_proveedor (empresa_id, orden_compra_id, proveedor_id, usuario_id, numero, "
+                    + "fecha_factura, subtotal, impuestos, total, esperado_subtotal, esperado_impuestos, esperado_total, "
+                    + "diferencia, estado) VALUES (?, ?, ?, ?, 'FE-IND-2', '2026-11-02', 500, 0, 500, 500, 0, 500, 0, "
+                    + "'CUADRADA')", empresaA, o2[0], proveedorA, usuarioA);
+            jdbc.update("INSERT INTO pago (empresa_id, orden_compra_id, tipo, usuario_id, metodo, valor, fecha_pago, "
+                    + "estado) VALUES (?, ?, 'ANTICIPO', ?, 'TRANSFERENCIA', 200, '2026-11-03', 'REGISTRADO')",
+                    empresaA, o2[0], usuarioA);
+            String cuenta = mvc.perform(get("/api/reportes/proveedores/" + proveedorA + "/estado-cuenta")
+                    .header(HttpHeaders.AUTHORIZATION, compraA)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Map<String, Object>> ordenesCuenta = com.jayway.jsonpath.JsonPath.read(cuenta, "$.ordenes");
+            java.math.BigDecimal esperado = ordenesCuenta.stream()
+                    .filter(x -> new java.math.BigDecimal(x.get("facturado").toString()).signum() > 0)
+                    .map(x -> new java.math.BigDecimal(x.get("saldo").toString()))
+                    .filter(v -> v.signum() > 0).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+            String cal = mvc.perform(get("/api/pagos/calendario?proveedorId=" + proveedorA)
+                    .header(HttpHeaders.AUTHORIZATION, compraA)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            java.math.BigDecimal calendario = new java.math.BigDecimal(
+                    com.jayway.jsonpath.JsonPath.read(cal, "$.totalPendiente").toString());
+            assertTrue(esperado.signum() > 0, "la orden pagada a medias debe tener saldo");
+            assertEquals(0, esperado.compareTo(calendario), "estado de cuenta " + esperado + " vs calendario " + calendario);
         } finally {
+            jdbc.update("DELETE FROM auditoria WHERE empresa_id = ? AND detalle LIKE 'INDICADORES_COMPRAS%'", empresaA);
+            jdbc.update("DELETE FROM pago WHERE orden_compra_id = ?", o2[0]);
+            jdbc.update("DELETE FROM factura_proveedor WHERE orden_compra_id = ?", o2[0]);
+            jdbc.update("DELETE FROM orden_compra_linea WHERE orden_compra_id = ?", o2[0]);
+            jdbc.update("DELETE FROM orden_compra WHERE id = ?", o2[0]);
             jdbc.update("DELETE FROM pago WHERE orden_compra_id = ?", o[0]);
             jdbc.update("DELETE FROM factura_proveedor WHERE orden_compra_id = ?", o[0]);
             jdbc.update("DELETE FROM recepcion_linea WHERE orden_compra_linea_id = ?", o[1]);

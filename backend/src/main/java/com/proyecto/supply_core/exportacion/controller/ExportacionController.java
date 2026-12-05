@@ -167,6 +167,30 @@ public class ExportacionController {
     }
 
     /**
+     * Descarga los indicadores de compras del mes (spec 057): sin indicador, el resumen (en PDF con el detalle de cada
+     * uno); con indicador, solo su detalle.
+     *
+     * @param formato     {@code xlsx} o {@code pdf}
+     * @param mes         aaaa-mm (vacío = mes en curso)
+     * @param indicador   código del indicador, opcional
+     * @param sedeId      sede, opcional
+     * @param proveedorId proveedor, opcional
+     * @return archivo adjunto
+     */
+    @GetMapping("/reportes/indicadores-compras")
+    @RequiereModulo(Modulos.REPORTES)
+    @RequierePermiso(Permisos.INDICADOR_COMPRAS_VER)
+    public ResponseEntity<byte[]> indicadoresCompras(@RequestParam(required = false) String formato,
+            @RequestParam(required = false) String mes, @RequestParam(required = false) String indicador,
+            @RequestParam(required = false) Long sedeId, @RequestParam(required = false) Long proveedorId) {
+        return descarga(exportacionService.indicadoresCompras(formato,
+                com.proyecto.supply_core.reporte.controller.IndicadoresComprasController.mes(mes),
+                indicador == null || indicador.isBlank() ? null
+                        : com.proyecto.supply_core.reporte.controller.IndicadoresComprasController.indicador(indicador),
+                sedeId, proveedorId, DestinoExportacion.DESCARGA));
+    }
+
+    /**
      * Descarga la clasificación de productos (Kraljic y ABC-XYZ, spec 058) con los mismos filtros de la pantalla.
      *
      * @param formato     {@code xlsx} o {@code pdf}

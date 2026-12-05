@@ -10,7 +10,9 @@ una orden a la vez); y al final unos UPDATE a la base de Docker solo mueven fech
 aprobaciones, órdenes, recepciones, evaluaciones y movimientos de la empresa de la demo) para repartirlas en las 52
 semanas anteriores con un patrón fijo por producto: parejo (una salida por semana, da X) o con picos (cuatro
 semanas, da Z). No inserta filas ni toca cantidades ni dinero. Sirve para ver la clasificación ABC-XYZ y la matriz
-de Kraljic con "Recalcular ahora". SOLO para la base de Docker de la demostración: mueve fechas reales de la empresa.
+de Kraljic con "Recalcular ahora". Para la spec 057 también registra la factura de cada orden y paga cuatro de cada
+cinco (fechas de pago entre 20 y 45 días), deja una de cada cuatro recepciones tarde y una orden aceptada sin llegar,
+atrasada 4 días: así los indicadores de compras, el calendario de pagos y las entregas atrasadas tienen datos. SOLO para la base de Docker de la demostración: mueve fechas reales de la empresa.
 
 Crea, con contraseñas aleatorias fuertes: la empresa, su administrador, un jefe de compras, un jefe de bodega,
 un bodeguero, un solicitante, un aprobador, un comprador, tesorería, un auditor y un proveedor sin cuenta, más
@@ -328,6 +330,7 @@ def sembrar_compras(sesion, categorias, productos, ids_producto, unidad, bodega_
 
     jefe, bodeguero, comprador = ('jefe.compras@ferreteriademo.local', 'bodeguero@ferreteriademo.local',
                                   'comprador@ferreteriademo.local')
+    tesoreria = 'tesoreria@ferreteriademo.local'
 
     # Proveedores: cada uno nuevo con Construcción, Herramientas y Pintura (Electro Sur ya tiene Eléctrico y Herramientas)
     categorias_nuevos = [categorias['Construcción'], categorias['Herramientas'], categorias['Pintura']]
@@ -376,6 +379,32 @@ def sembrar_compras(sesion, categorias, productos, ids_producto, unidad, bodega_
         exigir(f'{etiqueta}: cierre', llamar('POST', f"/api/ordenes/{orden['id']}/recepciones/cerrar",
                                              {'motivo': 'Faltante de la demostración'} if faltante else {},
                                              token(bodeguero)))
+        # Spec 057: tesorería registra la factura y paga casi todas; cada quinta queda sin pagar (calendario de pagos).
+        # La orden con faltante no se factura (la factura no cuadraría con lo pedido).
+        if not faltante:
+            exigir(f'{etiqueta}: factura', llamar('POST', f"/api/ordenes/{orden['id']}/facturas", {
+                'numero': f'FE-DEMO-{n:03d}', 'fechaFactura': hoy.isoformat(), 'subtotal': orden['subtotal'],
+                'impuestos': orden['impuestos'], 'total': orden['total']}, token(tesoreria)))
+            if n % 5:
+                exigir(f'{etiqueta}: pago', llamar('POST', f"/api/ordenes/{orden['id']}/pagos", {
+                    'metodo': 'TRANSFERENCIA', 'valor': orden['total'], 'fechaPago': hoy.isoformat(),
+                    'referencia': f'TR-DEMO-{n:03d}', 'tipo': 'PAGO_FINAL'}, token(tesoreria)))
+
+    # Spec 057: una orden más que el proveedor aceptó y nunca llegó (la historia la deja atrasada unos días)
+    sol = exigir('orden atrasada: solicitud', llamar('POST', '/api/solicitudes', {
+        'motivo': 'Reposición de la demostración (entrega atrasada)',
+        'fechaRequerida': (hoy + timedelta(days=7)).isoformat(),
+        'lineas': [{'productoId': ids_producto['GUA-01'], 'unidadMedidaId': unidad, 'cantidad': 10}]},
+        token(bodeguero)))
+    exigir('orden atrasada: enviar', llamar('POST', f"/api/solicitudes/{sol['id']}/enviar", None, token(bodeguero)))
+    exigir('orden atrasada: aprobar', llamar('POST', f"/api/solicitudes/{sol['id']}/decision",
+                                             {'decision': 'APROBADA'}, token(jefe)))
+    orden = exigir('orden atrasada: orden directa', llamar('POST', '/api/ordenes/directa', {
+        'solicitudId': sol['id'], 'contratoId': ids_contrato['CT-DEMO-1'], 'bodegaDestinoId': bodega_id,
+        'lugarEntrega': 'Bodega principal', 'fechaEntregaEsperada': (hoy + timedelta(days=5)).isoformat()},
+        token(comprador)))
+    exigir('orden atrasada: aceptar', llamar('POST', f"/api/ordenes/{orden['id']}/proveedor/aceptar", None,
+                                             token(comprador)))
 
 
 def sql_historia():
@@ -420,9 +449,10 @@ SET h.creado_en = LEAST(NOW(), o.creado_en + INTERVAL (CASE h.estado
         WHEN 'CERRADA' THEN 7 ELSE 0 END) DAY)
 WHERE o.empresa_id = @e;
 
--- Recepciones y evaluaciones: unos días después de su orden (sin pasar de ahora).
+-- Recepciones y evaluaciones: unos días después de su orden (sin pasar de ahora). Spec 057: una de cada cuatro
+-- llega a los 8 días (tarde frente a los 5 de plazo) para que "Entregas a tiempo y completas" no salga en 100 %.
 UPDATE recepcion r JOIN orden_compra o ON o.id = r.orden_compra_id
-SET r.recibido_en = LEAST(NOW(), o.creado_en + INTERVAL 5 DAY)
+SET r.recibido_en = LEAST(NOW(), o.creado_en + INTERVAL (CASE WHEN o.id % 4 = 0 THEN 8 ELSE 5 END) DAY)
 WHERE r.empresa_id = @e AND o.empresa_id = @e;
 UPDATE evaluacion_proveedor e JOIN orden_compra o ON o.id = e.orden_compra_id
 SET e.creado_en = LEAST(NOW(), o.creado_en + INTERVAL 7 DAY)
@@ -451,7 +481,39 @@ SET m.creado_en = TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL (360 - 7 * (CASE
         ELSE 5 + (m.id % 40) END)) DAY), '10:00:00')
 WHERE m.empresa_id = @e AND p.empresa_id = @e AND m.tipo IN ('SALIDA_CONSUMO', 'SALIDA_VENTA');
 
+-- Spec 057: la factura llega un día después de la recepción; el pago final, entre 20 y 45 días después de la
+-- factura (sin pasar de hoy). Las que no se pagaron quedan en el calendario de pagos, varias ya vencidas.
+UPDATE factura_proveedor f
+JOIN (SELECT orden_compra_id, MAX(recibido_en) AS ultima FROM recepcion WHERE empresa_id = @e
+      GROUP BY orden_compra_id) r ON r.orden_compra_id = f.orden_compra_id
+SET f.fecha_factura = LEAST(CURDATE(), DATE(r.ultima) + INTERVAL 1 DAY),
+    f.creado_en = LEAST(NOW(), r.ultima + INTERVAL 1 DAY)
+WHERE f.empresa_id = @e;
+UPDATE pago p JOIN factura_proveedor f ON f.orden_compra_id = p.orden_compra_id AND f.empresa_id = p.empresa_id
+SET p.fecha_pago = LEAST(CURDATE(), f.fecha_factura + INTERVAL (CASE WHEN p.orden_compra_id % 3 = 0 THEN 45
+        ELSE 20 END) DAY),
+    p.creado_en = LEAST(NOW(), TIMESTAMP(f.fecha_factura + INTERVAL (CASE WHEN p.orden_compra_id % 3 = 0 THEN 45
+        ELSE 20 END) DAY, '11:00:00'))
+WHERE p.empresa_id = @e AND f.estado <> 'ANULADA';
+
+-- Spec 057: la orden que el proveedor aceptó y no ha llegado se emitió hace 12 días y debía llegar hace 4.
+UPDATE orden_compra o
+SET o.creado_en = NOW() - INTERVAL 12 DAY, o.fecha_entrega_esperada = CURDATE() - INTERVAL 4 DAY
+WHERE o.empresa_id = @e AND o.estado = 'ACEPTADA_PROVEEDOR';
+UPDATE solicitud_compra s JOIN orden_compra o ON o.solicitud_id = s.id
+SET s.creado_en = o.creado_en - INTERVAL 3 DAY, s.enviado_en = o.creado_en - INTERVAL 2 DAY,
+    s.fecha_requerida = DATE(o.creado_en) + INTERVAL 7 DAY
+WHERE s.empresa_id = @e AND o.empresa_id = @e AND o.estado = 'ACEPTADA_PROVEEDOR';
+UPDATE aprobacion_solicitud a JOIN orden_compra o ON o.solicitud_id = a.solicitud_compra_id
+SET a.decidido_en = o.creado_en - INTERVAL 1 DAY
+WHERE o.empresa_id = @e AND o.estado = 'ACEPTADA_PROVEEDOR';
+UPDATE orden_compra_estado_historial h JOIN orden_compra o ON o.id = h.orden_compra_id
+SET h.creado_en = o.creado_en + INTERVAL (CASE h.estado WHEN 'ACEPTADA_PROVEEDOR' THEN 1 ELSE 0 END) DAY
+WHERE o.empresa_id = @e AND o.estado = 'ACEPTADA_PROVEEDOR';
+
 SELECT CONCAT('Órdenes de la demo: ', COUNT(DISTINCT consecutivo)) AS resultado FROM orden_compra WHERE empresa_id = @e;
+SELECT CONCAT('Facturas: ', COUNT(*), ', pagadas: ', SUM(EXISTS (SELECT 1 FROM pago p WHERE p.orden_compra_id = f.orden_compra_id
+       AND p.tipo = 'PAGO_FINAL'))) AS resultado FROM factura_proveedor f WHERE f.empresa_id = @e;
 """
 
 
@@ -463,7 +525,8 @@ def repartir_historia():
                        input=sql_historia(), text=True, encoding='utf-8', cwd=RAIZ)
     if r.returncode != 0:
         sys.exit('FALLA al repartir la historia (¿el servicio de base de datos se llama "db" y está arriba?).')
-    print('Listo. Ahora entra como administrador y usa "Recalcular ahora" en Compras > Clasificación de productos.')
+    print('Listo. Ahora entra como administrador y usa "Recalcular ahora" en Compras > Clasificación de productos;'
+          ' los indicadores de compras de los meses pasados ya tienen datos (Reportes > Indicadores de compras).')
 
 
 if __name__ == '__main__':

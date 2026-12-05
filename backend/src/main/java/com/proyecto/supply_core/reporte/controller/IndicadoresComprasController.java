@@ -113,7 +113,12 @@ public class IndicadoresComprasController {
         return metaService.cambiar(i, request.valorMeta());
     }
 
-    private static IndicadorCompras indicador(String codigo) {
+    /**
+     * @param codigo código del indicador
+     * @return indicador
+     * @throws NegocioException si no existe
+     */
+    public static IndicadorCompras indicador(String codigo) {
         try {
             return IndicadorCompras.valueOf(codigo.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
@@ -121,7 +126,12 @@ public class IndicadoresComprasController {
         }
     }
 
-    private static YearMonth mes(String mes) {
+    /**
+     * @param mes aaaa-mm; vacío = mes en curso
+     * @return mes
+     * @throws NegocioException si no tiene el formato
+     */
+    public static YearMonth mes(String mes) {
         if (mes == null || mes.isBlank()) {
             return YearMonth.now();
         }

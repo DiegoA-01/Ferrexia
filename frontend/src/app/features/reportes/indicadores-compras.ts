@@ -6,7 +6,7 @@ import { NumeroPipe } from '../../core/formato/formato';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { FiltroIndicadores, IndicadoresComprasService } from '../../core/servicios/indicadores-compras.service';
 import { ReportesService } from '../../core/servicios/reportes.service';
-import { Avisos } from '../../core/ui/avisos';
+import { Avisos, descargar } from '../../core/ui/avisos';
 import { SelectorSede } from '../../core/ui/selector-sede';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 
@@ -58,7 +58,8 @@ export const TEXTO_SEMAFORO: Record<string, string> = { VERDE: 'Cumple la meta',
     .mejor { color: #15803d; } .peor { color: #b91c1c; }
     .acciones { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
     .nota { font-size: 12.5px; color: var(--sc-texto-2); margin: 12px 0 0; }
-    @media (max-width: 640px) { .filtros .campo { flex: 1 1 100%; } }
+    .exportar { margin-left: auto; display: flex; gap: 8px; }
+    @media (max-width: 640px) { .filtros .campo { flex: 1 1 100%; } .exportar { margin-left: 0; } }
   `],
 })
 export class IndicadoresComprasPantalla implements OnInit {
@@ -132,6 +133,18 @@ export class IndicadoresComprasPantalla implements OnInit {
         this.consultar();
       },
       error: e => { this.guardando.set(false); this.avisos.error(e); },
+    });
+  }
+
+  /**
+   * @param formato   archivo que se descarga, con el mismo filtro de la pantalla
+   * @param indicador solo el detalle de este indicador (null = el resumen)
+   */
+  protected exportar(formato: 'xlsx' | 'pdf', indicador: string | null = null): void {
+    const nombre = indicador ? `indicador-${indicador.toLowerCase().replace(/_/g, '-')}-${this.mes()}` : `indicadores-compras-${this.mes()}`;
+    this.servicio.exportar(formato, this.filtro(), indicador).subscribe({
+      next: b => descargar(b, `${nombre}.${formato}`),
+      error: e => this.avisos.error(e),
     });
   }
 

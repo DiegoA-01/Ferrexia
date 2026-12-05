@@ -1,6 +1,6 @@
 # 057 - Indicadores de compras, metas y alertas de entrega
 
-**Estado:** En construcción (2026-12-03; falta T9 y la demo de T10) · **Rama:** `spec/compras-estrategicas` (la construcción, en una rama `feature/` propia) · **Depende de:** 040
+**Estado:** En construcción (2026-12-04: solo falta la revisión en Docker con el Dueño y el jefe de compras) · **Rama:** `spec/compras-estrategicas` (la construcción, en una rama `feature/` propia) · **Depende de:** 040
 (tablero), 051 (avisos); 055 para que las alertas salgan por correo · **Responsable:** por asignar · **Origen:** guía
 "Ferrexia: modelo de compras estratégicas" (reunión 4), partes 1A, 1C, 3 y prioridades 3, 6 y 10 · **Migración:** V70
 (reservada) · **Decisiones:** D37 y D38 tomadas (2026-12-03)
@@ -73,7 +73,8 @@ Gasto por categoría y proveedor y la rotación ya existen en el tablero; no se 
 - [x] Las órdenes rechazadas o anuladas no cuentan; la fecha esperada es la de la última versión aceptada.
 - [x] El semáforo cambia con la meta de la empresa; una empresa no ve los indicadores ni las metas de otra.
 - [x] La tarea diaria avisa una sola vez por orden atrasada y no avisa las ya recibidas completas.
-- [ ] El calendario de pagos suma lo mismo que el estado de cuenta de cada proveedor.
+- [x] El calendario de pagos suma lo mismo que el estado de cuenta de cada proveedor (saldos positivos de las órdenes
+      facturadas; prueba en `AislamientoEmpresasTest`).
 - [ ] Revisado en Docker con el Dueño y el jefe de compras; la demo trae órdenes a tiempo, tarde e incompletas.
 
 ## Pendiente para quien siga (traspaso, 2026-12-03)
@@ -89,17 +90,22 @@ Lo construido está en la rama `spec/compras-estrategicas`. Pasan las pruebas de
 - Calendario: `pago/service/CalculadoraCalendarioPagos` y `CalendarioPagosService`; `GET /api/pagos/calendario`.
 - Front: `features/reportes/indicadores-compras`, `features/pagos/calendario-pagos`, tarjeta en `recepcion-lista`.
 
-**Falta (T9 y T10)**
-1. **Exportar a Excel y PDF** los indicadores y su detalle con el módulo `exportacion` (como los reportes de 049):
-   endpoint en `ExportacionController` con el mismo filtro (mes, sede, proveedor) y botones en la pantalla.
-2. **Glosario 052:** agregar "Entregas a tiempo y completas (OTIF)", "Días de la solicitud a la orden (lead time)",
-   "Ahorro en compras (contra la mediana de ofertas)", "Compras con contrato", "Días para pagar" y "Calendario de pagos".
-3. **Demo** (`scripts/sembrar_demo.py`): órdenes de un mes cerrado a tiempo, tarde e incompletas; una RFQ con 3 ofertas
-   adjudicada; una orden por contrato; facturas con pago final y una vencida sin pagar; una orden atrasada abierta.
-4. **Revisión en Docker** (stack `ferrexia`, puerto 8088) con el Dueño y el jefe de compras; marcar el último criterio.
-5. **Criterio sin comprobar:** "el calendario suma lo mismo que el estado de cuenta de cada proveedor". El calendario
-   reparte los pagos registrados de la orden sobre sus facturas de la más vieja a la más nueva; falta una prueba que lo
-   compare con `GET /api/reportes/proveedores/{proveedorId}/estado-cuenta`.
+**Hecho el 2026-12-04** (rama `feature/indicadores-compras-cierre`)
+- Exportar a Excel y PDF: `GET /api/exportaciones/reportes/indicadores-compras?formato=&mes=&sedeId=&proveedorId=`
+  (resumen; en PDF también el detalle de cada indicador) y `&indicador=OTIF` (solo ese detalle). Botones en la pantalla
+  y en la ventana del detalle; queda en la auditoría como cualquier exportación.
+- Glosario (`agents/glosario.md`): los cinco indicadores, meta y semáforo, entregas atrasadas y calendario de pagos.
+- Calendario contra estado de cuenta: el total del calendario es la suma de los saldos positivos de las órdenes con
+  factura del estado de cuenta (las órdenes sin factura no están en el calendario). Probado contra MySQL.
+- Demo: `sembrar_demo.py --historia` registra la factura de cada orden, paga cuatro de cada cinco (entre 20 y 45 días
+  después de la factura), deja una de cada cuatro recepciones tarde y una orden aceptada sin llegar, atrasada 4 días.
+  El ahorro sale "sin datos" en la demo: sus órdenes son por contrato y el ahorro solo mide órdenes de RFQ.
+
+**Falta**
+1. Correr `py scripts/sembrar_demo.py --historia` en una base de Docker limpia (el script crea la empresa de la demo;
+   sobre una base que ya la tiene falla) y revisar en pantalla con el Dueño y el jefe de compras: indicadores de los
+   meses pasados, exportar, cambiar una meta, entregas atrasadas en Recepción y el calendario en Pagos. Marcar el
+   último criterio de aceptación.
 
 **Quedó fuera a propósito (no es deuda de la 057)**
 - Filtro por categoría: va con la 058 (una orden mezcla categorías).

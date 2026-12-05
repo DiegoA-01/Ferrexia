@@ -1020,7 +1020,7 @@ Siguen abiertas **D34** (055) y **D41 a D44** (059).
 | 054 anti-bot en Docker | Hecha y probada; falta decidir T6 (la cierra D43 de la 059) |
 | 055 correo y WhatsApp | Por aprobar (D34). Va **de última**. La V69 no sirve (D50: V69, V71 y V72 quedan inutilizables porque Flyway corre sin `outOfOrder` y no se va a activar); tomará la V75 o posterior al empezar |
 | 056 Dueño aprueba su adjudicación | Mezclada (#90); falta T7 en Docker (emitir la orden y registrar el pago) |
-| 057 indicadores de compras | De Martin. Mezclada en construcción (#91, V70); falta T9 y T10, la termina el compañero |
+| 057 indicadores de compras | De Martin. Mezclada (#91, V70); T9 y demo hechas en `feature/indicadores-compras-cierre` (2026-12-04); falta la revisión en Docker con una base limpia |
 | 058 clasificación de productos | Entrega A construida (V74) y revisada en Docker, falta el PR; entrega B pendiente |
 | 059 proveedores por cuadrante | De Martin. Propuesta (D41 a D44 abiertas); migración: la siguiente libre al empezar |
 

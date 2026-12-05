@@ -23,6 +23,16 @@ export class IndicadoresComprasService {
     return this.http.get<IndicadorDetalleFila[]>(api(`/api/reportes/indicadores-compras/${indicador}/detalle`), { params: parametros({ ...f }) });
   }
 
+  /**
+   * @param formato   xlsx o pdf
+   * @param f         mes y filtros de la pantalla
+   * @param indicador solo el detalle de este indicador (null = resumen; en PDF con el detalle de todos)
+   */
+  exportar(formato: 'xlsx' | 'pdf', f: FiltroIndicadores, indicador: string | null = null): Observable<Blob> {
+    return this.http.get(api('/api/exportaciones/reportes/indicadores-compras'),
+      { params: parametros({ formato, ...f, indicador }), responseType: 'blob' });
+  }
+
   /** @returns la meta vigente de cada indicador */
   metas(): Observable<MetaCompras[]> {
     return this.http.get<MetaCompras[]>(api('/api/reportes/indicadores-compras/metas'));

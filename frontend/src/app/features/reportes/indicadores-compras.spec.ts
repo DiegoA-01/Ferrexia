@@ -91,4 +91,26 @@ describe('Indicadores de compras', () => {
     put.flush({ indicador: 'OTIF', nombre: 'x', unidad: '%', mayorEsMejor: true, valorMeta: 85, propia: true });
     backend.expectOne(r => r.url === '/api/reportes/indicadores-compras').flush(datos);
   });
+
+  it('exporta el resumen y el detalle con el filtro de la pantalla', () => {
+    crear([]);
+    backend.expectOne(r => r.url === '/api/reportes/indicadores-compras').flush(datos);
+    fixture.detectChanges();
+    botones('Exportar PDF')[0].click();
+    const pdf = backend.expectOne(r => r.url === '/api/exportaciones/reportes/indicadores-compras');
+    expect(pdf.request.params.get('formato')).toBe('pdf');
+    expect(pdf.request.params.get('mes')).toBe(mesDe());
+    expect(pdf.request.params.has('indicador')).toBe(false);
+    pdf.flush(new Blob(['x']));
+
+    botones('Ver detalle')[0].click();
+    backend.expectOne(r => r.url === '/api/reportes/indicadores-compras/OTIF/detalle').flush([]);
+    fixture.detectChanges();
+    const enVentana = botones('Exportar Excel');
+    enVentana[enVentana.length - 1].click();
+    const xlsx = backend.expectOne(r => r.url === '/api/exportaciones/reportes/indicadores-compras');
+    expect(xlsx.request.params.get('indicador')).toBe('OTIF');
+    expect(xlsx.request.params.get('formato')).toBe('xlsx');
+    xlsx.flush(new Blob(['x']));
+  });
 });

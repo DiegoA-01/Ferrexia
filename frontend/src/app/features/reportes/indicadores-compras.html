@@ -1,6 +1,10 @@
 <div class="pagina">
   <div class="encabezado"><div><h1>Indicadores de compras</h1>
-    <p>Cómo van las compras del mes frente a la meta de la empresa. Verde cumple, amarillo está cerca y rojo no cumple.</p></div></div>
+    <p>Cómo van las compras del mes frente a la meta de la empresa. Verde cumple, amarillo está cerca y rojo no cumple.</p></div>
+    <div class="exportar">
+      <button type="button" class="boton" (click)="exportar('xlsx')">Exportar Excel</button>
+      <button type="button" class="boton" (click)="exportar('pdf')">Exportar PDF</button>
+    </div></div>
 
   <section class="tarjeta sin-relleno">
     <div class="filtros">
@@ -58,6 +62,7 @@
 
   @if (enDetalle(); as i) {
     <sc-ventana-vidrio [abierta]="true" [titulo]="i.nombre + ' · ' + mes()" idTitulo="t-detalle-indicador" (cerrar)="enDetalle.set(null)">
+      <button acciones type="button" class="boton chico" (click)="exportar('xlsx', i.indicador)">Exportar Excel</button>
       <div class="tabla-contenedor">
         <table class="tabla">
           <thead><tr><th>Referencia</th><th>Proveedor</th><th>Qué pasó</th><th class="num">Cifra</th><th></th></tr></thead>

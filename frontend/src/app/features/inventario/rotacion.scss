@@ -25,7 +25,7 @@ h3 { margin: 18px 0 6px; }
 .punto { display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: none; }
 
 // Barras horizontales
-.barra-fila { display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(80px, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #f0f0f0; &:first-of-type { border-top: 0; } }
+.barra-fila { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #f0f0f0; &:first-of-type { border-top: 0; } }
 .barra-texto { display: flex; flex-direction: column; min-width: 0; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .barra-grafica { height: 10px; border-radius: 999px; background: #ececec; overflow: hidden; }
 .barra-relleno { display: block; height: 100%; border-radius: inherit; background: var(--sc-primario); &.suave { background: #a8a8a8; } }

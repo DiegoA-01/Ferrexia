@@ -33,7 +33,7 @@ h3 { margin: 12px 0 6px; font-size: 14px; }
   &.interna { gap: 16px; margin-top: 8px; } }
 .ancha, .nota-sede { grid-column: 1 / -1; }
 
-.vidrio { min-width: 0; padding: 22px; border-radius: 24px; border: 1px solid var(--sc-borde-tinta); color: var(--sc-texto);
+.vidrio { min-width: 0; container-type: inline-size; padding: 22px; border-radius: 24px; border: 1px solid var(--sc-borde-tinta); color: var(--sc-texto);
   background: rgb(255 255 255 / 80%); box-shadow: 0 1px 2px rgba(28, 25, 23, .04), 0 12px 30px rgba(120, 60, 30, .07); }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .vidrio { -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
@@ -101,16 +101,21 @@ h3 { margin: 12px 0 6px; font-size: 14px; }
 .vacio-oscuro { margin: 0; padding: 8px 0 2px; font-size: 14px; color: #b9b0a7; }
 
 // ---- barras horizontales
-.barra-fila, .pedido { display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(80px, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #f0e8e0;
+.barra-fila, .pedido { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #f0e8e0;
   &:first-of-type { border-top: 0; } }
-.pedido { grid-template-columns: auto 1fr auto; }
+.pedido { grid-template-columns: auto minmax(0, 1fr) auto; }
 .barra-texto { display: flex; flex-direction: column; min-width: 0; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .barra-grafica { height: 10px; border-radius: 999px; background: #ebe5df; overflow: hidden; }
 .barra-relleno { display: block; height: 100%; border-radius: inherit; background: var(--sc-primario);
   transform-origin: left; transition: width .5s cubic-bezier(.4, 0, .2, 1); animation: barra-ancha .6s cubic-bezier(.2, .7, .2, 1) backwards .2s;
   &.suave { background: #8a8a8a; } &.rojo { background: #d6402a; } }
 .barra-valor { font-weight: 700; white-space: nowrap; text-align: right; }
-.fila-barra { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #f0e8e0; font-size: 13px; }
+// En una tarjeta angosta la barra baja a su propia línea: nombre y cifra completos, nada se sale de la tarjeta
+@container (max-width: 440px) {
+  .barra-fila { grid-template-columns: minmax(0, 1fr) auto; .barra-grafica { grid-column: 1 / -1; order: 3; } }
+  .pedido { grid-template-columns: auto minmax(0, 1fr); .barra-valor { grid-column: 2; text-align: left; } }
+}
+.fila-barra { display: flex; justify-content: space-between; gap: 8px; min-width: 0; span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } strong { flex: none; } padding: 4px 0; border-bottom: 1px solid #f0e8e0; font-size: 13px; }
 
 // ---- distribución por rotación
 .distribucion { display: flex; height: 18px; border-radius: 999px; overflow: hidden; background: #ebe5df; margin: 6px 0 14px; }

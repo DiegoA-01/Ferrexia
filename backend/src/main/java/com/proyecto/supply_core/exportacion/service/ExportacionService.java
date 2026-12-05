@@ -123,6 +123,17 @@ public class ExportacionService {
         this.clasificacionService = clasificacionService;
     }
 
+    /** Indicadores de compras (spec 057). */
+    private com.proyecto.supply_core.reporte.service.IndicadoresComprasService indicadoresCompras;
+
+    /**
+     * @param indicadoresCompras indicadores de compras (spec 057)
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void setIndicadoresCompras(com.proyecto.supply_core.reporte.service.IndicadoresComprasService indicadoresCompras) {
+        this.indicadoresCompras = indicadoresCompras;
+    }
+
     /** Ventas anuladas (spec 049). */
     private AnulacionesReporteService anulaciones;
 
@@ -483,6 +494,85 @@ public class ExportacionService {
         ArchivoExportado archivo = new ArchivoExportado(nombre("clasificacion-productos", f), f, bytes, filas.size());
         return entregar(archivo, destino, null, "CLASIFICACION_PRODUCTOS; cuadrante=" + filtro.cuadrante()
                 + "; abc=" + filtro.abc() + "; xyz=" + filtro.xyz() + "; fuenteUnica=" + filtro.fuenteUnica());
+    }
+
+    /**
+     * Indicadores de compras de un mes (spec 057). Sin indicador: el resumen de los cinco (en PDF, además, el detalle de
+     * cada uno). Con indicador: solo su detalle.
+     *
+     * @param formato     {@code xlsx} o {@code pdf}
+     * @param mes         mes calculado
+     * @param indicador   indicador del detalle ({@code null} = resumen)
+     * @param sedeId      sede, opcional
+     * @param proveedorId proveedor, opcional
+     * @param destino     descarga o correo
+     * @return archivo generado
+     * @throws FormatoNoSoportadoException si el formato no es xlsx ni pdf
+     */
+    public ArchivoExportado indicadoresCompras(String formato, java.time.YearMonth mes,
+            com.proyecto.supply_core.reporte.enums.IndicadorCompras indicador, Long sedeId, Long proveedorId,
+            DestinoExportacion destino) {
+        FormatoExportacion f = exigir(formato, EXCEL_Y_PDF, "Los indicadores de compras");
+        String filtros = "Mes " + mes + (sedeId == null ? "" : ", sede " + sedeId)
+                + (proveedorId == null ? "" : ", proveedor " + proveedorId);
+        List<String> colDetalle = List.of("Referencia", "Proveedor", "Qué pasó", "Cifra", "Ayuda a la meta");
+        byte[] bytes;
+        int total;
+        String base;
+        if (indicador != null) {
+            List<List<Object>> filas = filasDetalle(indicadoresCompras.detalle(indicador, mes, sedeId, proveedorId));
+            exigirTope(filas.size());
+            total = filas.size();
+            base = "indicador-" + indicador.name().toLowerCase().replace('_', '-') + "-" + mes;
+            String titulo = indicador.nombre() + " · " + mes;
+            bytes = f == FormatoExportacion.PDF
+                    ? tablaPdf.generar(titulo, filtros, empresa(), usuario().nombre(),
+                            List.of(new TablaPdfGenerador.Seccion("Detalle", colDetalle, filas)))
+                    : excel.generar(titulo, empresa(), usuario().nombre(), colDetalle, filas);
+        } else {
+            var r = indicadoresCompras.indicadores(mes, sedeId, proveedorId);
+            List<String> columnas = List.of("Indicador", "Valor", "Unidad", "Meta", "Semáforo", "Mes anterior",
+                    "Casos", "Ahorro frente al último precio");
+            List<List<Object>> filas = r.indicadores().stream().<List<Object>>map(i -> Arrays.asList(i.nombre(),
+                    i.valor(), i.unidad(), i.meta(), textoSemaforo(i.semaforo()), i.valorAnterior(), i.casos(),
+                    i.secundario())).toList();
+            total = filas.size();
+            base = "indicadores-compras-" + mes;
+            if (f == FormatoExportacion.PDF) {
+                List<TablaPdfGenerador.Seccion> secciones = new ArrayList<>();
+                secciones.add(new TablaPdfGenerador.Seccion("Resumen", columnas, filas));
+                for (var i : r.indicadores()) {
+                    var ind = com.proyecto.supply_core.reporte.enums.IndicadorCompras.valueOf(i.indicador());
+                    List<List<Object>> det = filasDetalle(indicadoresCompras.detalle(ind, mes, sedeId, proveedorId));
+                    exigirTope(det.size());
+                    if (!det.isEmpty()) {
+                        secciones.add(new TablaPdfGenerador.Seccion(i.nombre(), colDetalle, det));
+                    }
+                }
+                bytes = tablaPdf.generar("Indicadores de compras", filtros, empresa(), usuario().nombre(), secciones);
+            } else {
+                bytes = excel.generar("Indicadores de compras " + mes, empresa(), usuario().nombre(), columnas, filas);
+            }
+        }
+        ArchivoExportado archivo = new ArchivoExportado(nombre(base, f), f, bytes, total);
+        return entregar(archivo, destino, null, "INDICADORES_COMPRAS; mes=" + mes + "; indicador=" + indicador
+                + "; sedeId=" + sedeId + "; proveedorId=" + proveedorId);
+    }
+
+    private static List<List<Object>> filasDetalle(List<com.proyecto.supply_core.reporte.dto.IndicadorDetalleFila> d) {
+        return d.stream().<List<Object>>map(x -> Arrays.asList(x.referencia(), x.proveedor(), x.descripcion(),
+                x.valor(), x.cumple() == null ? null : x.cumple() ? "Sí" : "No")).toList();
+    }
+
+    private static String textoSemaforo(String semaforo) {
+        if (semaforo == null) {
+            return "Sin datos";
+        }
+        return switch (semaforo) {
+            case "VERDE" -> "Cumple";
+            case "AMARILLO" -> "Cerca";
+            default -> "No cumple";
+        };
     }
 
     /**

@@ -32,6 +32,14 @@ un indicador nuevo, se anota aquí con su nombre y qué mide.
 | Principales proveedores | Proveedores con más compras en el periodo | Tablero |
 | Saldo a pagar | Lo facturado menos lo pagado a un proveedor; nota: "saldo pendiente a la fecha" | Reportes de compras |
 | Productos solicitados / Cotizaciones recibidas / Adjudicación | Secciones del informe de una compra | Informes |
+| Entregas a tiempo y completas | Órdenes recibidas a más tardar en la fecha esperada y con todo lo pedido aceptado ÷ órdenes recibidas del mes (en inglés, OTIF) | Reportes › Indicadores de compras |
+| Días de la solicitud a la orden | Promedio de días hábiles entre que se crea la solicitud y se emite su orden (en inglés, lead time de compra) | Reportes › Indicadores de compras |
+| Ahorro en compras | Lo que se pagó por debajo de la mediana de las ofertas de cada línea, sobre esa mediana; debajo, el mismo cálculo contra el último precio pagado | Reportes › Indicadores de compras |
+| Compras con contrato | Gasto de las órdenes por contrato ÷ gasto total del mes | Reportes › Indicadores de compras |
+| Días para pagar | Promedio de días entre la fecha de la factura y su pago final | Reportes › Indicadores de compras |
+| Meta y semáforo | Meta de la empresa por indicador; verde la cumple, amarillo está a 10 % o menos, rojo no la cumple | Reportes › Indicadores de compras |
+| Entregas atrasadas | Órdenes que pasaron su fecha de entrega sin recibirse completas, con los días de atraso | Recepción |
+| Calendario de pagos | Facturas con saldo por la semana en que vencen (fecha de la factura + plazo de la cotización; 30 días si no lo dice) | Pagos |
 
 ## Inventario
 | Nombre | Qué mide | Dónde |
