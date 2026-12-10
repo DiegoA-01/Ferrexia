@@ -67,7 +67,7 @@ export const CATALOGOS: ConfigCatalogo[] = [
     ],
   },
   {
-    clave: 'bodegas', titulo: 'Bodegas', singular: 'bodega', icono: 'warehouse', ruta: '/api/bodegas', roles: ['ADMIN_SISTEMA'],
+    clave: 'bodegas', titulo: 'Bodegas', singular: 'bodega', icono: 'warehouse', ruta: '/api/bodegas', roles: conPermiso(['ADMIN_SISTEMA'], 'BODEGA_GESTIONAR'),
     descripcion: 'Donde se guarda el stock. Las recepciones, los despachos y los traslados se hacen entre bodegas.',
     campos: [
       { clave: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, max: 150 },

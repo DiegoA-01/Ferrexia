@@ -1,7 +1,7 @@
 # Tasks 059
 
-- [ ] T1: Tomar D41 a D44 y aprobar las tablas de pesos y el mínimo; aprobar la spec y reservar la V72
-- [ ] T2: V72: columnas y tablas nuevas, permisos (con ADMIN_SISTEMA) y eventos
+- [ ] T1: Tomar D41 a D44 y aprobar las tablas de pesos y el mínimo; aprobar la spec y reservar la V78 o la siguiente libre (D50)
+- [ ] T2: migración (V78 o la siguiente libre): columnas y tablas nuevas, permisos (con ADMIN_SISTEMA) y eventos
 - [ ] T3 (Parte A): pesos de cotizaciones por cuadrante con caída a la general; cuadrante de la RFQ; pruebas
 - [ ] T4 (Parte B): score ponderado hacia adelante, cuadrante de la evaluación, puntaje mínimo; pruebas
 - [ ] T5 (Parte C): plan de mejora, job de período, "en observación" y aviso al proveedor por la 051; pruebas

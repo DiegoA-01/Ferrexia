@@ -49,6 +49,8 @@ public enum AccionAuditoria {
     PROVEEDOR_RESTAURAR,
     /** Edición de los datos de la empresa. */
     EMPRESA_EDITAR,
+    /** Subida o retiro del logo de la empresa (spec 062; el detalle dice cuál, sin el contenido). */
+    EMPRESA_LOGO,
     /** Alta de sede. */
     SEDE_CREAR,
     /** Edición de sede. */
@@ -121,6 +123,8 @@ public enum AccionAuditoria {
     BODEGA_CAMBIAR_ESTADO,
     /** Ajuste manual de inventario (positivo o negativo), con su motivo. */
     INVENTARIO_AJUSTE,
+    /** Movimiento en lote (traslado o existencia inicial de varios productos a una bodega). */
+    INVENTARIO_LOTE,
     /** Subida de un documento (archivo) a un registro. */
     DOCUMENTO_SUBIR,
     /** Activación o desactivación de un canal de notificación para un evento. */

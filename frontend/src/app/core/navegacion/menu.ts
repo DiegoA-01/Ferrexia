@@ -146,6 +146,7 @@ export const MENU: SeccionMenu[] = [
     opciones: [
       { texto: 'Productos y stock', icono: 'inventory_2', ruta: '/app/inventario', modulo: 'INVENTARIO', contador: 'bajoMinimo', exacta: true },
       { texto: 'Movimientos de stock', icono: 'swap_horiz', ruta: '/app/inventario/movimientos', modulo: 'INVENTARIO' },
+      { texto: 'Bodegas', icono: 'warehouse', ruta: '/app/inventario/bodegas', modulo: 'INVENTARIO' },
       { texto: 'Categorías', icono: 'category', ruta: '/app/inventario/categorias', modulo: 'INVENTARIO' },
       { texto: 'Traslados entre empresas', icono: 'local_shipping', ruta: '/app/inventario/traslados-grupo', roles: ROLES_TRASLADOS_GRUPO, modulo: 'INVENTARIO' },
       { texto: 'Despachos', icono: 'outbox', ruta: '/app/despachos', roles: ROLES_DESPACHOS, modulo: 'DESPACHOS' },

@@ -22,6 +22,8 @@ const PERMISOS: Record<string, { roles?: string[]; modulo?: string }> = {
   '/app/inventario/traslados-grupo': { roles: ['ADMIN_SISTEMA', 'ADMINISTRADOR', 'ALMACENISTA'], modulo: 'INVENTARIO' },
   '/app/despachos': { roles: ['ALMACENISTA', 'ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR'], modulo: 'DESPACHOS' },
   '/app/inventario/movimientos': { roles: undefined, modulo: 'INVENTARIO' },
+  // spec 062: bodegas con sus productos (todo interno la ve; anexar pide INVENTARIO_MOVER)
+  '/app/inventario/bodegas': { roles: undefined, modulo: 'INVENTARIO' },
   // spec 044: categorías de producto (todo interno la ve; escribir pide CATALOGO_BASE_GESTIONAR)
   '/app/inventario/categorias': { roles: undefined, modulo: 'INVENTARIO' },
   '/app/proveedores': { roles: ['ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR'], modulo: 'PROVEEDORES' },
@@ -60,10 +62,10 @@ describe('Menú lateral por categorías (spec 011)', () => {
     expect(MENU[0].opciones.map(o => o.ruta)).toEqual(['/app/inicio']);
   });
 
-  it('conserva las 38 opciones sin repetir rutas (34 + Categorías de la spec 044 + Anulaciones de la spec 049 + Indicadores de compras de la spec 057 + Clasificación de productos de la spec 058)', () => {
+  it('conserva las 39 opciones sin repetir rutas (34 + Bodegas de la spec 062 + Categorías de la spec 044 + Anulaciones de la spec 049 + Indicadores de compras de la spec 057 + Clasificación de productos de la spec 058)', () => {
     const rutas = opciones().map(o => o.ruta);
-    expect(rutas.length).toBe(38);
-    expect(new Set(rutas).size).toBe(38);
+    expect(rutas.length).toBe(39);
+    expect(new Set(rutas).size).toBe(39);
     expect([...rutas].sort()).toEqual(Object.keys(PERMISOS).sort());
   });
 

@@ -126,6 +126,7 @@ public class VentaService {
     private final AuditoriaService auditoriaService;
     private final JdbcTemplate jdbc;
     private final EmpresaRepository empresaRepository;
+    private final com.proyecto.supply_core.empresa.service.LogoEmpresaService logoService;
     private final DevolucionVentaRepository devolucionRepository;
     private final NotificacionService notificacionService;
     private final CarteraService carteraService;
@@ -212,6 +213,7 @@ public class VentaService {
      * @param notificacionService         aviso de venta por debajo del costo (spec 008)
      * @param carteraService              crédito, cupo, mora y saldo a favor (spec 007)
      * @param alertaCajero                alerta de descuentos autorizados por cajero (spec 010)
+     * @param logoService                 logo de la empresa para el tiquete (spec 062)
      */
     public VentaService(VentaRepository ventaRepository, PedidoVentaRepository pedidoRepository,
             TurnoCajaRepository turnoRepository, CajaRepository cajaRepository,
@@ -225,7 +227,9 @@ public class VentaService {
             EmpresaRepository empresaRepository, DevolucionVentaRepository devolucionRepository,
             NotificacionService notificacionService, CarteraService carteraService, AlertaCajeroService alertaCajero,
             com.proyecto.supply_core.venta.repository.VentaPagoCambioRepository cambioPagoRepository,
-            com.proyecto.supply_core.domicilio.service.DomicilioRegistro domicilioRegistro) {
+            com.proyecto.supply_core.domicilio.service.DomicilioRegistro domicilioRegistro,
+            com.proyecto.supply_core.empresa.service.LogoEmpresaService logoService) {
+        this.logoService = logoService;
         this.cambioPagoRepository = cambioPagoRepository;
         this.domicilioRegistro = domicilioRegistro;
         this.ventaRepository = ventaRepository;
@@ -676,7 +680,21 @@ public class VentaService {
                 .map(e -> new ImpuestoTiquete(e.getKey(), e.getValue()[0], e.getValue()[1])).toList();
         return new TiqueteResponse(copia, impresion, LocalDateTime.now(), empresa == null ? null : empresa.getRazonSocial(),
                 empresa == null ? null : empresa.getNit(), empresa == null ? null : empresa.getDireccionPrincipal(), sede,
-                respuesta(v), impuestos);
+                respuesta(v), impuestos, empresa == null ? null : empresa.getNombreComercial(),
+                empresa == null ? null : telefonos(empresa), empresa == null ? null : empresa.getHorarioAtencion(),
+                empresa == null ? null : empresa.getPieFactura(), logoService.logoDataUrl());
+    }
+
+    /**
+     * Teléfonos de la empresa para el tiquete.
+     *
+     * @param e empresa
+     * @return los dos teléfonos unidos con " · ", el que haya, o {@code null} si no tiene
+     */
+    private static String telefonos(Empresa e) {
+        List<String> tels = java.util.stream.Stream.of(e.getTelefonoPrincipal(), e.getTelefonoSecundario())
+                .filter(t -> t != null && !t.isBlank()).toList();
+        return tels.isEmpty() ? null : String.join(" · ", tels);
     }
 
     // ------------------------------------------------------------------ cálculo

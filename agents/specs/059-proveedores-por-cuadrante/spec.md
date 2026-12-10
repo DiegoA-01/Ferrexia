@@ -2,8 +2,8 @@
 
 **Estado:** Propuesta (2026-12-03) · **Rama:** `spec/compras-estrategicas` (la construcción, en una rama `feature/` propia) · **Depende de:** 058
 (cuadrantes), 051 (avisos), 054 T6; 055 para que el plan de mejora salga por correo · **Responsable:** por asignar ·
-**Origen:** guía de compras estratégicas, partes 1B, 1C y 4; prioridades 2, 4, 8 y 11 · **Migración:** V72 (a
-reservar) · **Decisiones:** D41 a D44
+**Origen:** guía de compras estratégicas, partes 1B, 1C y 4; prioridades 2, 4, 8 y 11 · **Migración:** V78 o la siguiente
+libre al empezar (D50) · **Decisiones:** D41 a D44
 
 ## Objetivo
 Que la forma de elegir y calificar proveedores dependa de **qué tan crítico es lo que se compra**: en estratégicos

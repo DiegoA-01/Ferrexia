@@ -20,6 +20,8 @@ import com.proyecto.supply_core.security.context.Modulos;
 import com.proyecto.supply_core.security.context.Permisos;
 import com.proyecto.supply_core.common.dto.PageResponse;
 import com.proyecto.supply_core.inventario.dto.MovimientoFiltro;
+import com.proyecto.supply_core.inventario.dto.MovimientoLoteRequest;
+import com.proyecto.supply_core.inventario.dto.MovimientoLoteResponse;
 import com.proyecto.supply_core.inventario.dto.MovimientoRequest;
 import com.proyecto.supply_core.inventario.dto.MovimientoResponse;
 import com.proyecto.supply_core.inventario.dto.RegistroMovimientoResponse;
@@ -88,5 +90,21 @@ public class InventarioController {
     @RequierePermiso(Permisos.INVENTARIO_MOVER)
     public RegistroMovimientoResponse registrar(@Valid @RequestBody MovimientoRequest request) {
         return movimientoService.registrar(request);
+    }
+
+    /**
+     * Anexa varios productos a una bodega en una sola operación (spec 062): traslado desde otra bodega o existencia
+     * inicial. Es todo o nada. Errores: 400 {@code TIPO_NO_PERMITIDO_EN_LOTE}, {@code ORIGEN_IGUAL_DESTINO},
+     * {@code MOTIVO_OBLIGATORIO}, {@code PRODUCTO_REPETIDO}; 404 si un producto o bodega no existe; 409
+     * {@code STOCK_INSUFICIENTE} (con el producto en el mensaje).
+     *
+     * @param request lote validado
+     * @return un movimiento por línea (HTTP 201)
+     */
+    @PostMapping("/movimientos/lote")
+    @ResponseStatus(HttpStatus.CREATED)
+    @RequierePermiso(Permisos.INVENTARIO_MOVER)
+    public MovimientoLoteResponse registrarLote(@Valid @RequestBody MovimientoLoteRequest request) {
+        return movimientoService.registrarLote(request);
     }
 }

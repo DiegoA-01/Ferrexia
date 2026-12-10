@@ -1,0 +1,12 @@
+.pastillas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.pastilla {
+  padding: 8px 16px; border: 1px solid #e0e0e0; border-radius: 999px; background: #fff; font: inherit; font-weight: 600; cursor: pointer;
+  &.activa { background: var(--sc-primario); border-color: var(--sc-primario); color: #fff; }
+  &:focus-visible { outline: 3px solid #f6b9a3; outline-offset: 2px; }
+}
+.buscador { display: flex; align-items: center; gap: 8px; padding: 16px 20px 8px; .entrada { flex: 1 1 auto; max-width: 480px; } .material-symbols-outlined { color: var(--sc-texto-2); } }
+.anexo { min-width: min(720px, 100%); display: grid; gap: 12px; }
+.fila-lote { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; gap: 8px; align-items: start; margin-bottom: 8px;
+  ::ng-deep .lista { position: static; margin-top: 4px; max-height: 220px; } }
+@media (max-width: 720px) { .fila-lote { grid-template-columns: 1fr; } }
+.aviso.rojo { margin: 0; }

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
@@ -25,11 +25,33 @@ import { Cifra } from '../../core/ui/cifra';
       <section class="tarjeta">
       <h3>Datos de la empresa</h3>
       <div class="formulario dos">
-        <div class="campo"><label for="rs">Razón social</label><input id="rs" class="entrada" [ngModel]="datos().razonSocial" (ngModelChange)="cambiar('razonSocial', $event)"></div>
-        <div class="campo"><label for="nit">NIT</label><input id="nit" class="entrada" [ngModel]="datos().nit" (ngModelChange)="cambiar('nit', $event)"></div>
+        <div class="campo"><label for="rs">Razón social</label><input id="rs" class="entrada" disabled [ngModel]="razonSocial()">
+          <span class="ayuda">Para cambiarla, comunícate con Ferrexia.</span></div>
+        <div class="campo"><label for="nit">NIT</label><input id="nit" class="entrada" disabled [ngModel]="nit()">
+          <span class="ayuda">Para cambiarlo, comunícate con Ferrexia.</span></div>
         <div class="campo"><label for="dir">Dirección principal</label><input id="dir" class="entrada" [ngModel]="datos().direccionPrincipal" (ngModelChange)="cambiar('direccionPrincipal', $event)"></div>
         <div class="campo"><label for="mon">Moneda</label><input id="mon" class="entrada" disabled [ngModel]="datos().monedaBase">
           <span class="ayuda">Por ahora todo se maneja en pesos colombianos (COP).</span></div>
+      </div>
+      <h3 class="separa">Perfil comercial</h3>
+      <p class="texto-chico texto-2">Se imprime en el tiquete de venta y en los PDF de órdenes y reportes.</p>
+      <div class="formulario dos">
+        <div class="campo"><label for="nc">Nombre comercial</label><input id="nc" class="entrada" maxlength="150" [ngModel]="datos().nombreComercial" (ngModelChange)="cambiar('nombreComercial', $event)"></div>
+        <div class="campo"><label for="tp">Teléfono principal</label><input id="tp" class="entrada" maxlength="20" [ngModel]="datos().telefonoPrincipal" (ngModelChange)="cambiar('telefonoPrincipal', $event)"></div>
+        <div class="campo"><label for="ts">Teléfono secundario</label><input id="ts" class="entrada" maxlength="20" [ngModel]="datos().telefonoSecundario" (ngModelChange)="cambiar('telefonoSecundario', $event)"></div>
+        <div class="campo"><label for="ha">Horario de atención</label><input id="ha" class="entrada" maxlength="250" [ngModel]="datos().horarioAtencion" (ngModelChange)="cambiar('horarioAtencion', $event)"></div>
+        <div class="campo"><label for="pf">Pie del tiquete</label>
+          <textarea id="pf" class="entrada" rows="4" [ngModel]="datos().pieFactura" (ngModelChange)="cambiar('pieFactura', $event)"></textarea>
+          <span class="ayuda" [class.alerta]="pieExcedido()">{{ lineasPie() }} de 6 líneas · {{ (datos().pieFactura ?? '').length }} de 500 caracteres</span></div>
+        <div class="campo"><label>Logo</label>
+          @if (vistaLogo(); as url) { <img class="vista-logo" [src]="url" alt="Logo de la empresa"> }
+          @else { <span class="ayuda">Sin logo.</span> }
+          <div class="acciones-logo">
+            <label class="boton secundario" [class.deshabilitado]="sesion.soloLectura()">Cambiar logo
+              <input type="file" class="oculto" accept="image/png,image/jpeg" [disabled]="sesion.soloLectura() || trabajando()" (change)="elegirLogo($event)"></label>
+            @if (vistaLogo()) { <button type="button" class="boton secundario" [disabled]="trabajando() || sesion.soloLectura()" (click)="quitarLogo()">Quitar logo</button> }
+          </div>
+          <span class="ayuda">PNG o JPG de hasta 256 KB.</span></div>
       </div>
       <h3 class="separa">Reglas de compra</h3>
       <div class="formulario dos">
@@ -72,27 +94,124 @@ import { Cifra } from '../../core/ui/cifra';
     </div>
   `,
   styles: `h3 { margin: 0 0 12px; } .separa { margin-top: 18px; }
+    .vista-logo { max-width: 200px; max-height: 80px; object-fit: contain; display: block; margin-bottom: 8px; }
+    .acciones-logo { display: flex; gap: 8px; align-items: center; } .oculto { display: none; } .deshabilitado { opacity: .5; pointer-events: none; }
+    .alerta { color: var(--sc-error, #b00020); }
     .opcion-delegar { display: flex; align-items: center; gap: 8px; input { accent-color: var(--sc-primario); } }`,
 })
-export class ConfigEmpresa implements OnInit {
+export class ConfigEmpresa implements OnInit, OnDestroy {
   private readonly servicio = inject(ConfiguracionService);
   private readonly avisos = inject(Avisos);
   protected readonly sesion = inject(SesionService);
 
-  protected readonly datos = signal<EmpresaCambios>({ razonSocial: '', nit: '', monedaBase: 'COP' });
+  protected readonly datos = signal<EmpresaCambios>({ nombreComercial: '', monedaBase: 'COP' });
+  /** Razón social y NIT: solo lectura, los cambia la plataforma (D58). */
+  protected readonly razonSocial = signal('');
+  protected readonly nit = signal('');
+  /** Dirección temporal (blob) de la vista previa del logo; se libera al salir o al cambiarlo. */
+  protected readonly vistaLogo = signal<string | null>(null);
   protected readonly trabajando = signal(false);
 
   ngOnInit(): void {
     const e = this.sesion.empresa();
     if (e) {
       this.datos.set({
-        razonSocial: e.razonSocial ?? '', nit: e.nit ?? '', direccionPrincipal: e.direccionPrincipal, monedaBase: e.monedaBase ?? 'COP',
+        nombreComercial: e.nombreComercial ?? e.razonSocial ?? '', telefonoPrincipal: e.telefonoPrincipal ?? '',
+        telefonoSecundario: e.telefonoSecundario ?? '', horarioAtencion: e.horarioAtencion ?? '', pieFactura: e.pieFactura ?? '',
+        direccionPrincipal: e.direccionPrincipal, monedaBase: e.monedaBase ?? 'COP',
         topeAnticipoPct: e.topeAnticipoPct, toleranciaFacturaPct: e.toleranciaFacturaPct, toleranciaFacturaMonto: e.toleranciaFacturaMonto,
         slaAprobacionHoras: e.slaAprobacionHoras, plazoEntregaDiasDefecto: e.plazoEntregaDiasDefecto,
         diasSeguridadDefecto: e.diasSeguridadDefecto, diasCoberturaDefecto: e.diasCoberturaDefecto,
         preciosDelegadosCompras: e.preciosDelegadosCompras, metaVentasDia: e.metaVentasDia,
       });
+      this.razonSocial.set(e.razonSocial ?? '');
+      this.nit.set(e.nit ?? '');
+      if (e.tieneLogo) {
+        this.cargarLogo();
+      }
     }
+  }
+
+  ngOnDestroy(): void {
+    this.soltarLogo();
+  }
+
+  /** Cuántas líneas tiene el pie. */
+  protected lineasPie(): number {
+    const p = this.datos().pieFactura ?? '';
+    return p.trim() ? p.split(/\r?\n/).length : 0;
+  }
+
+  /** El pie pasa de 6 líneas o de 500 caracteres (el servidor decide; esto solo avisa). */
+  protected pieExcedido(): boolean {
+    return this.lineasPie() > 6 || (this.datos().pieFactura ?? '').length > 500;
+  }
+
+  /** Baja el logo y lo muestra en la vista previa. */
+  private cargarLogo(): void {
+    this.servicio.logo().subscribe({
+      next: blob => {
+        this.soltarLogo();
+        this.vistaLogo.set(URL.createObjectURL(blob));
+      },
+      error: () => this.soltarLogo(),
+    });
+  }
+
+  /** Libera la dirección temporal de la vista previa. */
+  private soltarLogo(): void {
+    const url = this.vistaLogo();
+    if (url) {
+      URL.revokeObjectURL(url);
+    }
+    this.vistaLogo.set(null);
+  }
+
+  /**
+   * Sube el archivo elegido como logo.
+   *
+   * @param evento cambio del selector de archivo
+   */
+  protected elegirLogo(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    if (!archivo) {
+      return;
+    }
+    this.trabajando.set(true);
+    this.servicio.subirLogo(archivo).subscribe({
+      next: () => {
+        this.trabajando.set(false);
+        this.sesion.empresa.update(e => (e ? { ...e, tieneLogo: true } : e));
+        this.cargarLogo();
+        this.avisos.ok('Logo actualizado.');
+      },
+      error: err => {
+        this.trabajando.set(false);
+        this.avisos.error(err);
+      },
+    });
+  }
+
+  /** Quita el logo, previa confirmación. */
+  protected quitarLogo(): void {
+    if (!window.confirm('¿Quitar el logo? Dejará de salir en el tiquete y en los PDF.')) {
+      return;
+    }
+    this.trabajando.set(true);
+    this.servicio.quitarLogo().subscribe({
+      next: () => {
+        this.trabajando.set(false);
+        this.soltarLogo();
+        this.sesion.empresa.update(e => (e ? { ...e, tieneLogo: false } : e));
+        this.avisos.ok('Logo quitado.');
+      },
+      error: err => {
+        this.trabajando.set(false);
+        this.avisos.error(err);
+      },
+    });
   }
 
   /** @param campo dato de la empresa; @param valor valor escrito */
@@ -102,13 +221,13 @@ export class ConfigEmpresa implements OnInit {
 
   protected guardar(): void {
     const d = this.datos();
-    if (!d.razonSocial.trim() || !d.nit.trim()) {
-      this.avisos.ok('La razón social y el NIT son obligatorios.');
+    if (!d.nombreComercial.trim()) {
+      this.avisos.ok('El nombre comercial es obligatorio.');
       return;
     }
     this.trabajando.set(true);
     // el backend quita la meta cuando llega 0 (campo vacío); sin el campo no cambia nada
-    this.servicio.actualizarEmpresa({ ...d, razonSocial: d.razonSocial.trim(), nit: d.nit.trim(), metaVentasDia: d.metaVentasDia || 0 }).subscribe({
+    this.servicio.actualizarEmpresa({ ...d, nombreComercial: d.nombreComercial.trim(), metaVentasDia: d.metaVentasDia || 0 }).subscribe({
       next: e => {
         this.trabajando.set(false);
         this.sesion.empresa.set(e);

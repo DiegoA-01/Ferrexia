@@ -101,6 +101,7 @@ public class ExportacionService {
     private final VentaReporteService ventaReporte;
     private final CajaReporteService cajaReporte;
     private final TablaPdfGenerador tablaPdf;
+    private final com.proyecto.supply_core.empresa.service.LogoEmpresaService logoService;
     /** Spec 051: avisos al correo del proveedor y su registro ({@code null} en pruebas sin Spring). */
     private com.proyecto.supply_core.proveedor.service.AvisoProveedorService avisoProveedor;
 
@@ -150,13 +151,16 @@ public class ExportacionService {
      * @param ventaReporte       reporte de ventas netas (spec 009)
      * @param cajaReporte        reporte de caja (spec 009)
      * @param tablaPdf           generador del PDF de los reportes
+     * @param logoService        logo de la empresa para los PDF (spec 062)
      */
     public ExportacionService(MovimientoInventarioService movimientoService, SolicitudService solicitudService,
             OrdenCompraService ordenService, EmpresaService empresaService, UsuarioService usuarioService,
             CentroCostoService centroCostoService, ProveedorService proveedorService, ExcelGenerador excel,
             OrdenPdfGenerador ordenPdf, AuditoriaService auditoriaService, EmailClient emailClient,
             ClienteService clienteService, VentaReporteService ventaReporte, CajaReporteService cajaReporte,
-            TablaPdfGenerador tablaPdf) {
+            TablaPdfGenerador tablaPdf,
+            com.proyecto.supply_core.empresa.service.LogoEmpresaService logoService) {
+        this.logoService = logoService;
         this.clienteService = clienteService;
         this.ventaReporte = ventaReporte;
         this.cajaReporte = cajaReporte;
@@ -250,7 +254,7 @@ public class ExportacionService {
                 + ". Ticket promedio: " + (tt.ticketPromedio() == null ? "sin ventas" : tt.ticketPromedio().toPlainString());
         byte[] bytes = f == FormatoExportacion.PDF
                 ? tablaPdf.generar("Reporte de ventas", periodo, empresa(), usuario().nombre(),
-                        List.of(new TablaPdfGenerador.Seccion("Por " + titulo(r.agrupar()).toLowerCase(), columnas, filas)))
+                        List.of(new TablaPdfGenerador.Seccion("Por " + titulo(r.agrupar()).toLowerCase(), columnas, filas)), logo())
                 : excel.generar("Reporte de ventas " + r.desde() + " a " + r.hasta(), empresa(), usuario().nombre(),
                         columnas, filas);
         ArchivoExportado archivo = new ArchivoExportado(nombre("reporte-ventas", f), f, bytes, filas.size());
@@ -293,7 +297,7 @@ public class ExportacionService {
                     new TablaPdfGenerador.Seccion("Anulaciones", columnas, filas),
                     new TablaPdfGenerador.Seccion("Por persona", List.of("Persona", "Anulaciones", "Valor"),
                             r.porPersona().stream().<List<Object>>map(x -> Arrays.asList(x.nombre(), x.anulaciones(),
-                                    x.total())).toList())));
+                                    x.total())).toList())), logo());
         } else {
             bytes = excel.generar("Ventas anuladas " + r.desde() + " a " + r.hasta(), empresa(), usuario().nombre(),
                     columnas, filas);
@@ -348,7 +352,7 @@ public class ExportacionService {
                     + " (faltantes " + tt.faltantes().toPlainString() + ", sobrantes " + tt.sobrantes().toPlainString()
                     + "); retiros " + tt.retiros().toPlainString() + "; gastos " + tt.gastos().toPlainString()
                     + "; anulado " + tt.anulaciones().toPlainString() + "; descuentos " + tt.descuentos().toPlainString() + ".";
-            bytes = tablaPdf.generar("Reporte de caja", periodo, empresa(), usuario().nombre(), secciones);
+            bytes = tablaPdf.generar("Reporte de caja", periodo, empresa(), usuario().nombre(), secciones, logo());
         } else {
             bytes = excel.generar("Cierres de caja " + r.desde() + " a " + r.hasta(), empresa(), usuario().nombre(),
                     colTurnos, turnos);
@@ -478,7 +482,7 @@ public class ExportacionService {
         byte[] bytes = f == FormatoExportacion.PDF
                 ? tablaPdf.generar("Clasificación de productos", "Kraljic y ABC-XYZ de los últimos 12 meses",
                         empresa(), usuario().nombre(),
-                        List.of(new TablaPdfGenerador.Seccion("Productos clasificados", columnas, filas)))
+                        List.of(new TablaPdfGenerador.Seccion("Productos clasificados", columnas, filas)), logo())
                 : excel.generar("Clasificación de productos", empresa(), usuario().nombre(), columnas, filas);
         ArchivoExportado archivo = new ArchivoExportado(nombre("clasificacion-productos", f), f, bytes, filas.size());
         return entregar(archivo, destino, null, "CLASIFICACION_PRODUCTOS; cuadrante=" + filtro.cuadrante()
@@ -570,7 +574,7 @@ public class ExportacionService {
         FormatoExportacion f = exigir(formato, SOLO_PDF, "La orden de compra");
         OrdenResponse orden = ordenService.obtener(id);
         ProveedorResponse proveedor = proveedorService.obtener(orden.proveedorId());
-        byte[] bytes = ordenPdf.generar(empresa(), orden, proveedor, usuario().nombre());
+        byte[] bytes = ordenPdf.generar(empresa(), orden, proveedor, usuario().nombre(), logo());
         ArchivoExportado archivo = new ArchivoExportado(orden.consecutivo() + "-v" + orden.version() + "." + f.extension(),
                 f, bytes, orden.lineas().size());
         return entregar(archivo, destino, id, "ORDEN_COMPRA; " + orden.consecutivo() + " v" + orden.version());
@@ -594,7 +598,7 @@ public class ExportacionService {
                     "El proveedor no tiene correo; agréguelo en su ficha o descargue el PDF y envíelo por otro medio");
         }
         EmpresaResponse empresa = empresa();
-        byte[] bytes = ordenPdf.generar(empresa, orden, proveedor, usuario().nombre());
+        byte[] bytes = ordenPdf.generar(empresa, orden, proveedor, usuario().nombre(), logo());
         String nombre = orden.consecutivo() + "-v" + orden.version() + ".pdf";
         String detalle = orden.consecutivo() + " v" + orden.version() + "; para=" + para;
         try {
@@ -746,6 +750,16 @@ public class ExportacionService {
      */
     private EmpresaResponse empresa() {
         return empresaService.obtener();
+    }
+
+    /**
+     * Bytes del logo de la empresa para los PDF, leídos una vez por exportación.
+     *
+     * @return logo PNG o JPEG, o {@code null} si no tiene o no se puede leer
+     */
+    private byte[] logo() {
+        return logoService.logo().map(com.proyecto.supply_core.empresa.service.LogoEmpresaService.Logo::bytes)
+                .orElse(null);
     }
 
     /**

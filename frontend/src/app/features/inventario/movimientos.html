@@ -136,7 +136,7 @@
             @for (m of pagina()?.contenido ?? []; track m.id) {
               <tr>
                 <td class="nowrap">{{ m.creadoEn | fecha: 'hora' }}</td>
-                <td><sc-estado [valor]="m.tipo" />@if (m.referenciaTipo) { <div class="texto-chico texto-2">{{ m.referenciaTipo | etiqueta }} #{{ m.referenciaId }}</div> }</td>
+                <td><sc-estado [valor]="m.tipo" />@if (m.referenciaTipo) { <div class="texto-chico texto-2">{{ m.referenciaTipo | etiqueta }}@if (m.referenciaId) { #{{ m.referenciaId }} }</div> }</td>
                 <td><strong>{{ m.productoCodigo }}</strong> <span class="texto-2">{{ m.productoNombre }}</span></td>
                 <td>{{ m.bodegaOrigenNombre ?? '—' }} → {{ m.bodegaDestinoNombre ?? '—' }}</td>
                 <td class="num">{{ m.cantidad | numero }}</td>

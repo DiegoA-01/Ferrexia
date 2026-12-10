@@ -1,7 +1,7 @@
 # 055 - Correo y WhatsApp reales
 
 **Estado:** Por aprobar (falta D34) · **Rama:** `feature/reunion-4` · **Depende de:** 051 (avisos al proveedor),
-notificaciones por evento · **Responsable:** por asignar · **Punto de la reunión 4:** 1 · **Migración:** V69 (reservada)
+notificaciones por evento · **Responsable:** por asignar · **Punto de la reunión 4:** 1 · **Migración:** V78 o la siguiente libre al empezar (D50; la V69 no sirve)
 · **Decisión:** D34 (abierta)
 
 ## Objetivo

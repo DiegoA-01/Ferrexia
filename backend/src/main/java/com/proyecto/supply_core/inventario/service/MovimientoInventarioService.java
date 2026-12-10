@@ -20,6 +20,8 @@ import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.common.util.Ordenamiento;
 import com.proyecto.supply_core.inventario.dto.MovimientoFiltro;
+import com.proyecto.supply_core.inventario.dto.MovimientoLoteRequest;
+import com.proyecto.supply_core.inventario.dto.MovimientoLoteResponse;
 import com.proyecto.supply_core.inventario.dto.MovimientoRequest;
 import com.proyecto.supply_core.inventario.dto.MovimientoResponse;
 import com.proyecto.supply_core.inventario.dto.RegistroMovimientoResponse;
@@ -129,6 +131,64 @@ public class MovimientoInventarioService {
         }
         return aplicar(req.tipo(), req.productoId(), req.bodegaOrigenId(), req.bodegaDestinoId(), req.cantidad(),
                 req.motivo(), null, null);
+    }
+
+    /**
+     * Anexa varios productos a una bodega (spec 062): un traslado o una existencia inicial por línea, todo en una sola
+     * transacción (si una línea falla no cambia nada). Las líneas se aplican en orden de producto para que dos lotes
+     * cruzados no se bloqueen entre sí; cada línea pasa por el mismo núcleo que un movimiento individual.
+     *
+     * @param req lote validado
+     * @return un movimiento por línea
+     * @throws ParametroInvalidoException (400) {@code TIPO_NO_PERMITIDO_EN_LOTE}, {@code ORIGEN_IGUAL_DESTINO},
+     *                               {@code ORIGEN_OBLIGATORIO}, {@code MOTIVO_OBLIGATORIO}, {@code PRODUCTO_REPETIDO}
+     * @throws NegocioException      (409) {@code CANTIDAD_INVALIDA},
+     *                               producto o bodega inactivos o {@code STOCK_INSUFICIENTE}
+     * @throws NoEncontradoException si un producto o una bodega no existen (o son de otra empresa)
+     */
+    @Transactional
+    public MovimientoLoteResponse registrarLote(MovimientoLoteRequest req) {
+        TipoMovimiento tipo = req.tipo();
+        if (tipo != TipoMovimiento.TRASLADO && tipo != TipoMovimiento.AJUSTE_POSITIVO) {
+            throw new ParametroInvalidoException("TIPO_NO_PERMITIDO_EN_LOTE", "Un lote solo admite TRASLADO o AJUSTE_POSITIVO");
+        }
+        Long origenId = null;
+        if (tipo == TipoMovimiento.TRASLADO) {
+            origenId = req.bodegaOrigenId();
+            if (origenId == null) {
+                throw new ParametroInvalidoException("ORIGEN_OBLIGATORIO", "El traslado exige la bodega de origen");
+            }
+            if (origenId.equals(req.bodegaDestinoId())) {
+                throw new ParametroInvalidoException("ORIGEN_IGUAL_DESTINO", "El origen y el destino deben ser distintos");
+            }
+        } else if (req.motivo() == null || req.motivo().isBlank()) {
+            throw new ParametroInvalidoException("MOTIVO_OBLIGATORIO", "La existencia inicial exige motivo");
+        }
+        if (req.lineas() == null || req.lineas().isEmpty()) {
+            throw new ParametroInvalidoException("LOTE_VACIO", "El lote no tiene productos");
+        }
+        Set<Long> vistos = new java.util.HashSet<>();
+        Set<Long> repetidos = new java.util.TreeSet<>();
+        for (MovimientoLoteRequest.Linea l : req.lineas()) {
+            if (!vistos.add(l.productoId())) {
+                repetidos.add(l.productoId());
+            }
+        }
+        if (!repetidos.isEmpty()) {
+            throw new ParametroInvalidoException("PRODUCTO_REPETIDO", "Productos repetidos en el lote (ids): " + repetidos);
+        }
+        List<MovimientoLoteRequest.Linea> ordenadas = req.lineas().stream()
+                .sorted(java.util.Comparator.comparing(MovimientoLoteRequest.Linea::productoId)).toList();
+        List<RegistroMovimientoResponse> resultado = new java.util.ArrayList<>();
+        for (MovimientoLoteRequest.Linea l : ordenadas) {
+            resultado.add(aplicar(tipo, l.productoId(), origenId, req.bodegaDestinoId(), l.cantidad(), req.motivo(),
+                    "LOTE", null));
+        }
+        auditoriaService.exito(AccionAuditoria.INVENTARIO_LOTE, EntidadAuditada.MOVIMIENTO_INVENTARIO,
+                resultado.get(0).movimiento().id(), "tipo=" + tipo + "; origen=" + origenId + "; destino="
+                        + req.bodegaDestinoId() + "; lineas=" + resultado.size() + "; motivo="
+                        + (req.motivo() == null || req.motivo().isBlank() ? "" : req.motivo().trim()));
+        return new MovimientoLoteResponse(resultado.size(), resultado);
     }
 
     /**

@@ -2,6 +2,7 @@ package com.proyecto.supply_core.inventario.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,12 +13,14 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -36,6 +39,8 @@ import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.catalogo.entity.UnidadMedida;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
+import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
+import com.proyecto.supply_core.inventario.dto.MovimientoLoteRequest;
 import com.proyecto.supply_core.inventario.dto.MovimientoRequest;
 import com.proyecto.supply_core.inventario.entity.Bodega;
 import com.proyecto.supply_core.inventario.entity.MovimientoInventario;
@@ -235,6 +240,80 @@ class MovimientoInventarioServiceTest {
                 () -> service.registrarDevolucionProveedor(10L, 2L, BigDecimal.ONE, " ", "RECEPCION", 55L)).getCodigo());
         service.registrarDevolucionProveedor(10L, 2L, new BigDecimal("3"), "Producto defectuoso", "RECEPCION", 55L);
         assertEquals(new BigDecimal("5.0000"), stock.get(2L).getCantidad());
+    }
+
+    // ----------------------------------------------------------------- lote (spec 062)
+
+    @Test
+    void loteTrasladaVariosProductosEnOrdenDeProductoYAuditaUnaVez() {
+        Producto p3 = productoExtra(3L, "AAA-003");
+        Producto p20 = productoExtra(20L, "ZZZ-020");
+        var r = service.registrarLote(lote(TipoMovimiento.TRASLADO, 1L, 2L, null,
+                new MovimientoLoteRequest.Linea(20L, BigDecimal.ONE), new MovimientoLoteRequest.Linea(10L, BigDecimal.ONE),
+                new MovimientoLoteRequest.Linea(3L, BigDecimal.ONE)));
+
+        assertEquals(3, r.lineas());
+        assertEquals(List.of(3L, 10L, 20L),
+                r.movimientos().stream().map(m -> m.movimiento().productoId()).toList());
+        InOrder orden = inOrder(stockRepo);
+        orden.verify(stockRepo).bloquear(3L, 1L);
+        orden.verify(stockRepo).bloquear(10L, 1L);
+        orden.verify(stockRepo).bloquear(20L, 1L);
+        verify(auditoria, times(1)).exito(eq(AccionAuditoria.INVENTARIO_LOTE),
+                eq(EntidadAuditada.MOVIMIENTO_INVENTARIO), eq(100L), anyString());
+        assertEquals("LOTE", r.movimientos().get(0).movimiento().referenciaTipo());
+        assertNotNull(p3);
+        assertNotNull(p20);
+    }
+
+    @Test
+    void loteValidaTipoOrigenMotivoYRepetidos() {
+        var una = new MovimientoLoteRequest.Linea(10L, BigDecimal.ONE);
+        assertEquals("TIPO_NO_PERMITIDO_EN_LOTE", assertThrows(ParametroInvalidoException.class,
+                () -> service.registrarLote(lote(TipoMovimiento.SALIDA_CONSUMO, 1L, 2L, null, una))).getCodigo());
+        assertEquals("ORIGEN_OBLIGATORIO", assertThrows(ParametroInvalidoException.class,
+                () -> service.registrarLote(lote(TipoMovimiento.TRASLADO, null, 2L, null, una))).getCodigo());
+        assertEquals("ORIGEN_IGUAL_DESTINO", assertThrows(ParametroInvalidoException.class,
+                () -> service.registrarLote(lote(TipoMovimiento.TRASLADO, 2L, 2L, null, una))).getCodigo());
+        assertEquals("MOTIVO_OBLIGATORIO", assertThrows(ParametroInvalidoException.class,
+                () -> service.registrarLote(lote(TipoMovimiento.AJUSTE_POSITIVO, null, 2L, " ", una))).getCodigo());
+        assertEquals("PRODUCTO_REPETIDO", assertThrows(ParametroInvalidoException.class,
+                () -> service.registrarLote(lote(TipoMovimiento.TRASLADO, 1L, 2L, null, una, una))).getCodigo());
+        verify(movRepo, never()).save(any());
+        verifyNoInteractions(auditoria);
+    }
+
+    @Test
+    void loteDeExistenciaInicialSumaALaBodegaDestino() {
+        var r = service.registrarLote(lote(TipoMovimiento.AJUSTE_POSITIVO, null, 2L, "Existencia inicial",
+                new MovimientoLoteRequest.Linea(10L, new BigDecimal("4"))));
+
+        assertEquals(1, r.lineas());
+        assertEquals(new BigDecimal("4.0000"), stock.get(2L).getCantidad());
+    }
+
+    @Test
+    void loteRechazaCantidadNoPositiva() {
+        var ex = assertThrows(NegocioException.class, () -> service.registrarLote(lote(TipoMovimiento.TRASLADO, 1L, 2L,
+                null, new MovimientoLoteRequest.Linea(10L, BigDecimal.ZERO))));
+        assertEquals("CANTIDAD_INVALIDA", ex.getCodigo());
+    }
+
+    private MovimientoLoteRequest lote(TipoMovimiento tipo, Long origen, Long destino, String motivo,
+            MovimientoLoteRequest.Linea... lineas) {
+        return new MovimientoLoteRequest(tipo, origen, destino, motivo, List.of(lineas));
+    }
+
+    private Producto productoExtra(Long id, String codigo) {
+        Producto p = new Producto();
+        p.setId(id);
+        p.setCodigo(codigo);
+        p.setUnidadMedida(producto.getUnidadMedida());
+        p.setStockMinimo(BigDecimal.ZERO);
+        when(productoRepo.findWithRelacionesById(id)).thenReturn(Optional.of(p));
+        when(stockRepo.bloquear(eq(id), anyLong())).thenAnswer(inv -> Optional.of(stock.get(inv.getArgument(1, Long.class))));
+        when(stockRepo.totalDeProducto(id)).thenReturn(BigDecimal.TEN);
+        return p;
     }
 
     private MovimientoRequest req(TipoMovimiento tipo, Long origen, Long destino, String cantidad, String motivo) {

@@ -18,6 +18,7 @@ import lombok.Setter;
  * Cada empresa edita solo la suya; el alta y la baja las hará la consola de la plataforma (fase 2).
  */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "empresa")
 @Getter
 @Setter
@@ -153,6 +154,30 @@ public class Empresa {
     /** Proveedores mínimos para un producto rutinario (spec 058, V74). */
     @Column(name = "min_prov_rutinario", nullable = false)
     private int minProvRutinario = 1;
+
+    /** Clave del logo en el almacenamiento (spec 062, V77); {@code null} = sin logo. Nunca sale por la API. */
+    @Column(name = "logo_clave", length = 500)
+    private String logoClave;
+
+    /** Tipo MIME del logo ({@code image/png} o {@code image/jpeg}), decidido por la firma del archivo (spec 062). */
+    @Column(name = "logo_mime", length = 40)
+    private String logoMime;
+
+    /** Teléfono principal que se imprime en tiquetes y PDF (spec 062). */
+    @Column(name = "telefono_principal", length = 20)
+    private String telefonoPrincipal;
+
+    /** Teléfono secundario opcional (spec 062). */
+    @Column(name = "telefono_secundario", length = 20)
+    private String telefonoSecundario;
+
+    /** Horario de atención en texto libre (spec 062). */
+    @Column(name = "horario_atencion", length = 250)
+    private String horarioAtencion;
+
+    /** Pie del tiquete: texto de hasta 6 líneas (spec 062). */
+    @Column(name = "pie_factura", length = 500)
+    private String pieFactura;
 
     @Column(name = "creado_en", nullable = false, updatable = false, insertable = false)
     private LocalDateTime creadoEn;

@@ -14,8 +14,14 @@ import jakarta.validation.constraints.Size;
 /**
  * Edición de los datos de la empresa.
  *
- * @param razonSocial        nombre legal
- * @param nit                NIT sin puntos, con dígito de verificación opcional
+ * <p>La razón social y el NIT no se editan aquí: los cambia la consola de la plataforma (spec 062, D58). Si un
+ * cliente viejo los manda, Jackson los ignora.
+ *
+ * @param nombreComercial    nombre comercial o marca
+ * @param telefonoPrincipal  teléfono principal (opcional; vacío lo borra)
+ * @param telefonoSecundario teléfono secundario (opcional; vacío lo borra)
+ * @param horarioAtencion    horario de atención (opcional)
+ * @param pieFactura         pie del tiquete, hasta 6 líneas (opcional)
  * @param direccionPrincipal dirección principal
  * @param monedaBase         código ISO 4217 de 3 letras (p. ej. COP)
  * @param topeAnticipoPct    tope de los anticipos como % del total de la orden (opcional; si no viene no cambia)
@@ -29,14 +35,18 @@ import jakarta.validation.constraints.Size;
  * @param metaVentasDia meta de ventas netas por día (opcional; si no viene no cambia, 0 la quita)
  */
 public record EmpresaRequest(
-        @NotBlank(message = "es obligatoria")
-        @Size(max = 200, message = "máximo 200 caracteres")
-        String razonSocial,
-
         @NotBlank(message = "es obligatorio")
-        @Pattern(regexp = "^\\d{6,15}(-\\d)?$",
-                message = "solo números, con dígito de verificación opcional (ej. 900123456-7)")
-        String nit,
+        @Size(max = 150, message = "máximo 150 caracteres")
+        String nombreComercial,
+
+        @Pattern(regexp = "^$|^[0-9+()\\- ]{7,20}$", message = "solo números, +, paréntesis, guion y espacios (7 a 20)")
+        String telefonoPrincipal,
+        @Pattern(regexp = "^$|^[0-9+()\\- ]{7,20}$", message = "solo números, +, paréntesis, guion y espacios (7 a 20)")
+        String telefonoSecundario,
+        @Size(max = 250, message = "máximo 250 caracteres")
+        String horarioAtencion,
+        @Size(max = 500, message = "máximo 500 caracteres")
+        String pieFactura,
 
         @Size(max = 250, message = "máximo 250 caracteres")
         String direccionPrincipal,

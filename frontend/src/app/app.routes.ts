@@ -285,6 +285,20 @@ export const routes: Routes = [
         loadComponent: () => import('./features/inventario/categorias').then(m => m.Categorias),
       },
       {
+        path: 'inventario/bodegas/:id',
+        title: 'Bodega · Supply-Core',
+        canActivate: [permisoGuard],
+        data: { roles: INTERNOS, modulo: 'INVENTARIO' },
+        loadComponent: () => import('./features/inventario/bodega-detalle').then(m => m.BodegaDetalle),
+      },
+      {
+        path: 'inventario/bodegas',
+        title: 'Bodegas · Supply-Core',
+        canActivate: [permisoGuard],
+        data: { roles: INTERNOS, modulo: 'INVENTARIO' },
+        loadComponent: () => import('./features/inventario/bodegas').then(m => m.Bodegas),
+      },
+      {
         path: 'inventario/movimientos',
         title: 'Movimientos de stock · Supply-Core',
         canActivate: [permisoGuard],

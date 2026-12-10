@@ -18,6 +18,23 @@ export class ConfiguracionService {
     return this.http.put<Empresa>(api('/api/empresa'), datos);
   }
 
+  /** Sube o reemplaza el logo de la empresa (PNG o JPEG de hasta 256 KB; el servidor lo valida por su contenido). @param archivo imagen */
+  subirLogo(archivo: File): Observable<void> {
+    const datos = new FormData();
+    datos.append('archivo', archivo);
+    return this.http.post<void>(api('/api/empresa/logo'), datos);
+  }
+
+  /** Quita el logo de la empresa. */
+  quitarLogo(): Observable<void> {
+    return this.http.delete<void>(api('/api/empresa/logo'));
+  }
+
+  /** Imagen del logo para la vista previa (404 si la empresa no tiene). */
+  logo(): Observable<Blob> {
+    return this.http.get(api('/api/empresa/logo'), { responseType: 'blob' });
+  }
+
   // ---- Políticas de aprobación ----
 
   /** Todas las políticas (activas e inactivas) de solicitudes y de adjudicaciones. */

@@ -136,6 +136,33 @@ class ProductoYBodegaServiceTest {
         assertTrue(bodegaService.cambiarEstado(1L, true).activo()); // activar siempre se puede
     }
 
+    @Test
+    void laListaDeBodegasTraeElConteoDeProductosConExistencia() {
+        Bodega a = new Bodega();
+        a.setId(1L);
+        a.setNombre("Principal");
+        Bodega b = new Bodega();
+        b.setId(2L);
+        b.setNombre("Norte");
+        when(bodegas.findByEmpresaIdOrderByNombreAsc(7L)).thenReturn(List.of(a, b));
+        when(stock.productosConExistenciaPorBodega()).thenReturn(java.util.Collections.singletonList(new Object[] { 1L, 3L }));
+
+        var lista = com.proyecto.supply_core.common.tenant.EmpresaContexto.como(7L, () -> bodegaService.listar(null));
+
+        assertEquals(3L, lista.get(0).productosConExistencia());
+        assertEquals(0L, lista.get(1).productosConExistencia()); // sin existencia no aparece en la consulta
+    }
+
+    @Test
+    void elDetalleDeBodegaCuentaSusProductosConExistencia() {
+        Bodega a = new Bodega();
+        a.setId(1L);
+        a.setNombre("Principal");
+        when(bodegas.findWithSedeById(1L)).thenReturn(Optional.of(a));
+        when(stock.productosConExistencia(1L)).thenReturn(5L);
+        assertEquals(5L, bodegaService.obtener(1L).productosConExistencia());
+    }
+
     private static UnidadMedida unidad(Long id, String codigo) {
         UnidadMedida u = new UnidadMedida();
         u.setId(id);

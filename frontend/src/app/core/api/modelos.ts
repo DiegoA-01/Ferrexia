@@ -106,6 +106,8 @@ export type Movimiento = S['MovimientoResponse'];
 export type MovimientoNuevo = S['MovimientoRequest'];
 export type RegistroMovimiento = S['RegistroMovimientoResponse'];
 export type TipoMovimiento = MovimientoNuevo['tipo'];
+export type MovimientoLoteNuevo = S['MovimientoLoteRequest'];
+export type RespuestaLote = S['MovimientoLoteResponse'];
 
 // Órdenes, facturas, pagos y recepción
 export type OrdenResumen = S['OrdenResumenResponse'];

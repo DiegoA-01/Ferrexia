@@ -1,0 +1,89 @@
+<div class="pagina">
+  <div>
+    <p class="migas"><a routerLink="/app/inicio">Inicio</a> / <a routerLink="/app/inventario">Inventario</a> / <a routerLink="/app/inventario/bodegas">Bodegas</a> / {{ bodega()?.nombre ?? 'Bodega' }}</p>
+    <div class="encabezado">
+      <div>
+        <h1>{{ bodega()?.nombre ?? 'Bodega' }}</h1>
+        <p>
+          {{ bodega()?.sedeNombre ?? 'Sin sede' }} ·
+          {{ bodega()?.productosConExistencia ?? 0 }} {{ bodega()?.productosConExistencia === 1 ? 'producto' : 'productos' }} con existencia
+          @if (bodega() && !bodega()!.activo) { · <strong>bodega inactiva</strong> }
+        </p>
+      </div>
+      <div class="acciones">
+        <button type="button" class="boton" (click)="exportar()"><span class="material-symbols-outlined">download</span> Exportar</button>
+        @if (puedeAnexar()) {
+          <button type="button" class="boton primario" (click)="abrirAnexo()"><span class="material-symbols-outlined">add</span> Anexar productos</button>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (anexando()) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-anexar-productos" titulo="Anexar productos"
+      [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarAnexo()">
+      <div class="anexo">
+        <div class="pastillas" role="tablist">
+          <button type="button" role="tab" class="pastilla" [class.activa]="modo() === 'traer'" [attr.aria-selected]="modo() === 'traer'" (click)="cambiarModo('traer')">Traer de otra bodega</button>
+          <button type="button" role="tab" class="pastilla" [class.activa]="modo() === 'inicial'" [attr.aria-selected]="modo() === 'inicial'" (click)="cambiarModo('inicial')">Existencia inicial</button>
+        </div>
+        @if (modo() === 'traer') {
+          <div class="campo"><label for="origen-lote">Bodega de origen</label>
+            <select id="origen-lote" class="entrada" [ngModel]="origen()" (ngModelChange)="origen.set($event)">
+              <option [ngValue]="null" disabled>Elige</option>
+              @for (b of otras(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }}</option> }
+            </select>
+            <span class="ayuda">Los productos salen de esa bodega y entran a {{ bodega()?.nombre }}.</span></div>
+        } @else {
+          <div class="campo"><label for="motivo-lote">Motivo (obligatorio)</label>
+            <input id="motivo-lote" class="entrada" maxlength="250" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"
+                   placeholder="Ej. Existencia inicial según conteo del 10 de diciembre">
+            <span class="ayuda">Suma estas cantidades a la bodega como ajuste y queda en la auditoría.</span></div>
+        }
+        <div>
+          @for (f of lineas(); track f.clave) {
+            <div class="fila-lote">
+              <sc-buscador-producto [idCampo]="'prod-lote-' + f.clave" [producto]="f.producto" (elegido)="elegirProducto(f.clave, $event)" />
+              <input scCifra [decimales]="4" class="entrada num" min="0" [attr.aria-label]="'Cantidad de la fila ' + $index"
+                     placeholder="Cantidad" [ngModel]="f.cantidad" (ngModelChange)="cambiarCantidad(f.clave, $event)">
+              <button type="button" class="boton chico" aria-label="Quitar la fila" [disabled]="lineas().length === 1" (click)="quitarFila(f.clave)">
+                <span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+            </div>
+          }
+          <button type="button" class="boton chico" [disabled]="lineas().length >= maximo" (click)="agregarFila()">
+            <span class="material-symbols-outlined">add</span> Agregar producto</button>
+          <span class="ayuda"> {{ lineas().length }} de {{ maximo }} filas.</span>
+        </div>
+        @if (errorVentana()) { <p class="aviso rojo" role="alert">{{ errorVentana() }}</p> }
+        <div class="aviso"><span class="material-symbols-outlined">shield</span>
+          Es todo o nada: si un producto no se puede mover, no se mueve ninguno. Cada línea queda en el kardex.</div>
+      </div>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarAnexo()">Cancelar</button>
+      <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="guardar()">{{ trabajando() ? 'Guardando…' : 'Anexar' }}</button>
+    </sc-ventana-vidrio>
+  }
+
+  <section class="tarjeta">
+    <div class="buscador">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input class="entrada" type="search" aria-label="Buscar producto" placeholder="Código o nombre"
+        [ngModel]="texto()" (ngModelChange)="texto.set($event)">
+    </div>
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Producto</th><th class="num">Existencia</th><th>Unidad</th></tr></thead>
+        <tbody>
+          @for (s of filas(); track s.productoId) {
+            <tr>
+              <td><strong>{{ s.productoCodigo }}</strong> <span class="texto-2">{{ s.productoNombre }}</span></td>
+              <td class="num">{{ s.cantidad | numero }}</td>
+              <td>{{ s.unidad }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="3" class="vacio">{{ existencias() ? 'Esta bodega no tiene productos con ese filtro.' : 'Cargando…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

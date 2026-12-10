@@ -18,6 +18,7 @@ import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
+import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
@@ -58,10 +59,11 @@ public class TablaPdfGenerador {
      * @param empresa     empresa
      * @param generadoPor usuario que lo pidió
      * @param secciones   tablas en orden
+     * @param logo        bytes del logo PNG o JPEG, o {@code null} si no tiene (si no se puede leer, sale sin logo)
      * @return bytes del PDF (horizontal, para que quepan las columnas)
      */
     public byte[] generar(String titulo, String periodo, EmpresaResponse empresa, String generadoPor,
-            List<Seccion> secciones) {
+            List<Seccion> secciones, byte[] logo) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.A4.rotate(), 28, 28, 28, 28);
         try {
@@ -69,7 +71,13 @@ public class TablaPdfGenerador {
             doc.addTitle(titulo);
             doc.addCreator("Supply-Core");
             doc.open();
-            doc.add(new Paragraph(empresa.razonSocial() + " — " + titulo, TITULO));
+            Image img = LogoPdf.imagen(logo, 90, 40);
+            if (img != null) {
+                doc.add(img);
+            }
+            String nombre = empresa.nombreComercial() == null || empresa.nombreComercial().isBlank()
+                    ? empresa.razonSocial() : empresa.nombreComercial();
+            doc.add(new Paragraph(nombre + " — " + titulo, TITULO));
             doc.add(new Paragraph(periodo, NORMAL));
             for (Seccion s : secciones) {
                 Paragraph p = new Paragraph(s.titulo(), SUBTITULO);

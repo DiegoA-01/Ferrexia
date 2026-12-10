@@ -16,6 +16,7 @@ import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
+import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
@@ -52,11 +53,12 @@ public class OrdenPdfGenerador {
      * @param orden       orden con sus líneas
      * @param proveedor   proveedor de la orden (NIT y contacto)
      * @param generadoPor nombre de quien exporta
+     * @param logo        bytes del logo PNG o JPEG, o {@code null} si no tiene (si no se puede leer, sale sin logo)
      * @return bytes del PDF
      * @throws IllegalStateException si OpenPDF no puede armar el documento
      */
     public byte[] generar(EmpresaResponse empresa, OrdenResponse orden, ProveedorResponse proveedor,
-            String generadoPor) {
+            String generadoPor, byte[] logo) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.A4, 36, 36, 36, 36);
         try {
@@ -65,10 +67,18 @@ public class OrdenPdfGenerador {
             doc.addCreator("Supply-Core");
             doc.open();
 
+            Image img = LogoPdf.imagen(logo, 140, 60);
+            if (img != null) {
+                doc.add(img);
+            }
             doc.add(new Paragraph(empresa.razonSocial(), TITULO));
             doc.add(new Paragraph("NIT " + empresa.nit(), NORMAL));
             if (empresa.direccionPrincipal() != null) {
                 doc.add(new Paragraph(empresa.direccionPrincipal(), NORMAL));
+            }
+            String telefonos = unir(empresa.telefonoPrincipal(), empresa.telefonoSecundario());
+            if (!telefonos.isEmpty()) {
+                doc.add(new Paragraph("Tel. " + telefonos, NORMAL));
             }
             Paragraph titulo = new Paragraph("Orden de compra " + orden.consecutivo() + " — versión " + orden.version(),
                     SUBTITULO);
