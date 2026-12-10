@@ -89,6 +89,32 @@ decisiones y se aprueban antes de escribir el plan.
 | [058-clasificacion-de-productos](058-clasificacion-de-productos/spec.md) | 5 | Kraljic, ABC-XYZ, fuente única, riesgo de proveedor y ruta de compra sugerida (guía de compras estratégicas); en dos entregas: 058-A clasificación y riesgo, 058-B ruta, reabastecimiento y cronograma | `feature/clasificacion-productos` (A), `feature/clasificacion-productos-b` (B) | 026, 028, 033, 046, 057 | por asignar | Aprobada (2026-12-04; D39, D40, D48 a D53 tomadas); entrega A construida (V74), criterios marcados y revisada en Docker; falta su PR; B construida, T14 en construcción (D53) |
 | [059-proveedores-por-cuadrante](059-proveedores-por-cuadrante/spec.md) | 5 | Pesos por cuadrante, evaluación ponderada, plan de mejora, proveedores en observación y preparación de la negociación (guía de compras estratégicas) | `spec/compras-estrategicas` | 058 (entrega A), 051, 054 | por asignar | Propuesta (D41 a D44; migración: la siguiente libre, ya no V72, D50) |
 
+### Reunión N.° 5 (2026-12-10)
+Specs que salen de la reunión 5 (PDF "creación y gestión de empresas, suscripción y pagos" y lo dicho de viva voz).
+Las tres están **Aprobadas (2026-12-10)**, con sus decisiones (D54 a D59) tomadas el mismo día y la regla del NIT
+repetido solo dentro de un grupo confirmada. Orden de construcción: 060 → 061 → 062 (la 062-A, bodegas, puede ir antes: no lleva
+migración). Con D54 = (c), **una sede es una empresa del grupo del cliente** (035): la consola la abre con "Agregar
+sede" y el dueño entra a todas con el super administrador del grupo. Requisito previo de las pruebas manuales de la
+060: revisar la 035 en Docker.
+
+| Spec | Qué entrega | Rama | Depende de | Responsable | Estado |
+|---|---|---|---|---|---|
+| [060-empresas-y-sedes-desde-la-plataforma](060-empresas-y-sedes-desde-la-plataforma/spec.md) | Alta con nombre comercial, correos, teléfono, subdominio, dirección, confirmación de correo y clave, inicio del periodo y días de prueba; editar empresa; restablecer la clave (y el MFA) del administrador; "Agregar sede" = empresa nueva en el grupo del cliente (crea el grupo y su super administrador si falta), NIT repetido solo dentro del grupo; el administrador ya no crea sedes físicas | `feature/plataforma-empresas` | SaaS 2, 020, 024, 035, 037 | por asignar | **Aprobada (2026-12-10)** (D54 = c y D55 = a; V75 reservada) |
+| [061-suscripcion-pagos-y-vencimiento](061-suscripcion-pagos-y-vencimiento/spec.md) | Pagos de la suscripción (solo registro), vencimiento que calcula Java, aviso 3 días antes y gracia de 4 días solo al Dueño, suspensión automática, sección Pagos en la consola; módulo apagado desaparece del menú | `feature/suscripcion-pagos` | 060 | por asignar | **Aprobada (2026-12-10)** (D56 = a y D57 = a; V76 reservada) |
+| [062-bodegas-y-perfil-comercial](062-bodegas-y-perfil-comercial/spec.md) | Bodegas con sus productos y anexar varios a la vez (traslado o existencia inicial, todo o nada); perfil comercial (logo, teléfonos, horarios, pie) en el tiquete y los PDF | `feature/bodegas-perfil-comercial` | 060 (parte B), 005, 028, 053 | por asignar | **Aprobada (2026-12-10)** (D58 = a y D59 = a; V77 reservada) |
+
+**Reunión 5, fase siguiente (sin spec todavía):**
+- Punto 11, almacenamiento por empresa (cuota y carpeta por empresa; hoy `StorageClient` guarda todo junto con claves
+  al azar). Va con el paso 19 del backend.
+- Punto 12, paginación de la auditoría global: **ya está hecha** (`PlataformaAuditoriaController` con
+  `PageResponse` de 20 y filtro por empresa; la pantalla tiene Anterior/Siguiente). Falta solo, si se pide, filtrar por
+  acción y por fechas.
+- Punto 13, alertas de errores del servidor al dueño del software (errores 5xx y procesos que fallan, por correo cuando
+  llegue la 055).
+- Punto 15, integraciones: WhatsApp (spec 055), DIAN (**fase futura**, después del cierre del backend, según
+  `CLAUDE.md`), OCR, impresión directa de tirillas y página web de la empresa.
+- Punto 16, canal de comunicaciones y novedades del dueño del software a las empresas.
+
 Al terminar la 006 el negocio ya puede **vender y cuadrar caja**. De la 007 en adelante se suman crédito, márgenes y
 control fino.
 
@@ -152,6 +178,12 @@ referencias cruzadas; catálogos de proveedor en PDF leídos con IA; correo real
 | D51 | ¿Cómo queda el estado de un CZ "bajo pedido" en el reabastecimiento? (058-B) | Recomendada: (a) no se proyecta por consumo: `PEDIR_YA` solo bajo el mínimo (pide hasta el mínimo), si no `OK` con "comprar bajo pedido"; así no entra en el aviso diario ni sale urgente en el tablero. Alternativas: (b) conservar el estado por consumo y cambiar solo la cantidad (urgente con cantidad 0); (c) estado nuevo `BAJO_PEDIDO` (toca resumen, tablero, catálogo y front). | Tomada (2026-12-04): la recomendada: (a) | 058 |
 | D52 | ¿Cómo se siembran 12 meses de historia en la demo? (058-B) | Recomendada: (a) crear por la API y, con `--historia`, mover solo las fechas hacia atrás por `UPDATE` en la base de Docker de la demo (sin insertar filas ni tocar cantidades). Alternativas: (b) insertar órdenes y movimientos por SQL (el stock puede no cuadrar); (c) sin historia, ABC-XYZ solo en pruebas de integración. | Tomada (2026-12-04): la recomendada: (a) | 058 |
 | D53 | ¿Cómo tiene la demo al menos 3 órdenes por producto en 12 meses, para que Kraljic no salga todo provisional? (058-B) | Recomendada: (a) `sembrar_demo.py --historia` crea por la API 2 o 3 proveedores más (uno solo en Eléctrico, tres en Construcción y Herramientas), un contrato por proveedor con precios pactados y, por cada producto de la demo, 3 a 5 órdenes directas desde solicitudes aprobadas, con recepción total (sube el stock por `movimiento_inventario`) y evaluación; después los `UPDATE` de D52 (a) reparten esas órdenes, recepciones, evaluaciones y sus entradas en las 52 semanas. Con cantidades y `sin_sustituto`/plazo elegidos para que salgan los cuatro cuadrantes. Alternativas: (b) el ciclo completo por RFQ (solicitud, RFQ, cotización del proveedor en el portal, análisis, adjudicación, orden, recepción): más fiel pero mucho más largo y frágil (cuenta y MFA del proveedor, IA apagada); (c) dejar Kraljic provisional en la demo (solo ABC-XYZ se ve con datos) y revisar los cuatro cuadrantes solo con `ClasificacionIntegracionTest`; se cambia el último criterio de la entrega B. | **Tomada (2026-12-04): la recomendada** | 058 |
+| D54 | ¿Qué puede hacer el administrador de la empresa con las sedes? (060) | Opciones: (a) la consola crea sedes físicas dentro de un cupo de "sedes contratadas"; (b) la consola fija el cupo y el administrador crea dentro de él; (c) sede = una empresa más del grupo del cliente (035). | **Tomada (2026-12-10): (c).** Cada sede es negocio y precio aparte y la abre el dueño del software ("Agregar sede" = empresa nueva vinculada al grupo del cliente; si no tiene grupo, se crea con su super administrador en el mismo paso). El dueño de la ferretería entra a todas con un solo login (super administrador del grupo, `/grupo/ingreso`) y en cada una actúa como Dueño; tablero y traslados del grupo (035). Cada empleado solo ve su sede. Cada sede con su suscripción (061). Sin cupo de sedes; el administrador ya no crea sedes físicas; el NIT solo se repite dentro de un grupo. | 060 |
+| D55 | ¿Cómo se confirma el correo del administrador al crear la empresa? (060) | Recomendada: (a) escribirlo dos veces (como la clave) y validarlo también en el servidor; la verificación por enlace llega con el correo real (055). Alternativa: (b) enlace de verificación ya (hoy el correo es simulado y nadie lo recibe). | **Tomada (2026-12-10): (a)** | 060 |
+| D56 | ¿Qué estado tiene la empresa durante los 4 días de gracia? (061) | Recomendada: (a) sigue ACTIVA (o en PRUEBA) y trabaja normal, con aviso diario y franja solo para el Dueño; MOROSA queda como acción manual. Alternativa: (b) pasa a MOROSA (solo lectura) el día del vencimiento. | **Tomada (2026-12-10): (a)** | 061 |
+| D57 | ¿Desde qué día cuenta un pago recibido? (061) | Recomendada: (a) continuo desde el vencimiento actual (al día, en prueba o en gracia); desde el día del pago si estaba suspendida por falta de pago; desde el inicio del periodo si no tenía vencimiento. Alternativas: (b) siempre desde el vencimiento (cobra los días suspendidos); (c) siempre desde el día del pago. | **Tomada (2026-12-10): (a)** | 061 |
+| D58 | ¿Quién cambia la razón social y el NIT? (062, choca con la 060) | Recomendada: (a) solo la consola de la plataforma; el administrador los ve y edita el resto del perfil (nombre comercial, logo, dirección, teléfonos, horarios, pie). Alternativas: (b) los dos, con auditoría; (c) solo el administrador. | **Tomada (2026-12-10): (a)** | 062 |
+| D59 | ¿Qué es "anexar productos a una bodega"? (062) | Recomendada: (a) sin tabla nueva: los productos de la bodega son los que tienen existencia en ella y se anexan con movimientos en lote (traslado desde otra bodega o existencia inicial), todo o nada. Alternativa: (b) además una tabla `bodega_producto` para asignar productos sin existencia (con ubicación). | **Tomada (2026-12-10): (a)** | 062 |
 
 Una decisión **Recomendada** pasa a **Tomada** cuando la aprueba el equipo; se anota aquí antes de aprobar la spec.
 
@@ -206,7 +238,10 @@ Antes de crear una migración, la rama la anota aquí (en su primer commit) para
 | ~~V72~~ | — | Era la propuesta de la 059; toma el siguiente número libre al empezar (D50). No usar |
 | V73 | `feature/presentaciones-compra` | Foto de la presentación (`presentacion_id`, `presentacion_nombre`, `presentacion_unidades`) en `solicitud_compra_linea`, `rfq_linea` y `orden_compra_linea` (spec 045, segunda parte, D45) |
 | V74 | `feature/clasificacion-productos` | Clasificación de productos: `clasificacion_producto`, umbrales en `empresa`, `producto.sin_sustituto`, permisos `KRALJIC_*` y evento `FUENTE_UNICA` (spec 058, entrega A) |
-| V75 en adelante | libre | Se reserva al empezar cada spec (la 059 y la 055 toman de aquí) |
+| V75 | `feature/plataforma-empresas` (propuesta) | Datos de contacto de la empresa (nombre comercial, correos, teléfono, subdominio único), `empresa.nit` deja de ser único en la base (se repite solo dentro de un grupo, regla en Java, D54 = c), sede principal donde falte, fechas de la suscripción (`inicio_periodo`, `dias_prueba`, `vence_en`) y nombre del permiso `SEDE_GESTIONAR`. Sin cupo de sedes (spec 060) |
+| V76 | `feature/suscripcion-pagos` (propuesta) | `pago_suscripcion`, `aviso_suscripcion` y `suscripcion.suspension_automatica` (spec 061) |
+| V77 | `feature/bodegas-perfil-comercial` (propuesta) | Perfil comercial en `empresa` (logo, teléfonos, horario, pie de factura) (spec 062, entrega B; D59 = a: sin tabla nueva) |
+| V78 en adelante | libre | Se reserva al empezar cada spec. **La 055 y la 059 toman la siguiente libre después de la V77** (D50): si empiezan antes de que se mezclen la 060 a la 062, igual usan V78 o mayor y se mezclan después de ellas |
 
 **Migraciones fuera de orden (D50, tomada 2026-12-04).** Flyway corre sin `outOfOrder`: si una base ya aplicó la
 V*n*, una migración con número menor que llegue después hace fallar el arranque ("Detected resolved migration not
