@@ -88,10 +88,10 @@ public class EmpresaController {
     }
 
     /**
-     * Sube o reemplaza el logo (PNG o JPEG de hasta 256 KB, validado por su contenido).
+     * Sube o reemplaza el logo (PNG o JPEG de hasta 256 KB, validado por su contenido). Responde 204 sin
+     * cuerpo; 400 {@code LOGO_VACIO}, {@code LOGO_MUY_GRANDE} o {@code LOGO_FORMATO}.
      *
      * @param archivo imagen (parte {@code archivo})
-     * @return 204 sin cuerpo; 400 {@code LOGO_VACIO}, {@code LOGO_MUY_GRANDE} o {@code LOGO_FORMATO}
      */
     @PostMapping(value = "/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)

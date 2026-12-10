@@ -24,6 +24,12 @@ import com.proyecto.supply_core.empresa.entity.Empresa;
  * @param diasCoberturaDefecto    días de calendario que debe cubrir un pedido al llegar
  * @param preciosDelegadosCompras el jefe de compras también puede fijar precios de venta
  * @param metaVentasDia meta de ventas netas por día ({@code null} = sin meta)
+ * @param nombreComercial    nombre comercial que se muestra al público
+ * @param telefonoPrincipal  teléfono principal de contacto
+ * @param telefonoSecundario teléfono secundario de contacto
+ * @param horarioAtencion    horario de atención al público
+ * @param pieFactura         texto al pie de la factura o tirilla
+ * @param tieneLogo          si la empresa ya subió su logo
  */
 public record EmpresaResponse(Long id, String razonSocial, String nit, String direccionPrincipal,
         String monedaBase, BigDecimal topeAnticipoPct, BigDecimal toleranciaFacturaPct,
