@@ -33,5 +33,13 @@ public enum AccionPlataforma {
     /** Código de MFA de un super administrador de grupo verificado: sesión de grupo emitida (EXITO o FALLO). */
     GRUPO_MFA,
     /** La plataforma borró el segundo factor de un super administrador de grupo y cortó sus sesiones. */
-    GRUPO_SUPER_ADMIN_REINICIAR_MFA
+    GRUPO_SUPER_ADMIN_REINICIAR_MFA,
+    /** La plataforma editó los datos de una empresa (spec 060); el detalle guarda el antes y el después. */
+    EMPRESA_EDITAR,
+    /** La plataforma ajustó los días o el inicio de la prueba de una empresa (spec 060). */
+    EMPRESA_PRUEBA,
+    /** La plataforma restableció la contraseña del administrador de una empresa (spec 060); nunca guarda la clave. */
+    EMPRESA_ADMIN_CLAVE,
+    /** La plataforma agregó una sede (empresa del grupo) a un cliente (spec 060). */
+    EMPRESA_SEDE_AGREGAR
 }

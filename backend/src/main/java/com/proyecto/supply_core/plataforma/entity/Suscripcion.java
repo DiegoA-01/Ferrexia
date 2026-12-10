@@ -1,5 +1,6 @@
 package com.proyecto.supply_core.plataforma.entity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.proyecto.supply_core.plataforma.enums.EstadoSuscripcion;
@@ -54,6 +55,18 @@ public class Suscripcion {
 
     @Column(name = "actualizada_en")
     private LocalDateTime actualizadaEn;
+
+    /** Inicio del periodo vigente (spec 060); {@code null} en las suscripciones anteriores a la V75. */
+    @Column(name = "inicio_periodo")
+    private LocalDate inicioPeriodo;
+
+    /** Días de prueba (1 a 90); solo si el alta fue en PRUEBA. */
+    @Column(name = "dias_prueba")
+    private Integer diasPrueba;
+
+    /** Primer día sin servicio pagado; en prueba es inicio + días (lo calcula Java). */
+    @Column(name = "vence_en")
+    private LocalDate venceEn;
 
     /** Fija la fecha de inicio al insertar. */
     @PrePersist

@@ -236,6 +236,79 @@ class UsuarioServiceTest {
         verify(sesiones, org.mockito.Mockito.never()).revocarSesiones(otro);
     }
 
+    // ------------------------------------------------------------- spec 060: restablecer desde la plataforma
+
+    /** Un correo sin ADMIN_SISTEMA (o que no existe en la empresa) da 404 y no cambia nada. */
+    @Test
+    void laPlataformaSoloRestableceAdministradores() {
+        Usuario cajero = usuario(5L, "caja@x.com", rol("CAJERO"));
+        when(usuarios.findByCorreoIgnoreCase("caja@x.com")).thenReturn(Optional.of(cajero));
+        String hash = cajero.getHashPassword();
+
+        assertThrows(com.proyecto.supply_core.common.exception.NoEncontradoException.class,
+                () -> service.restablecerPorPlataforma("caja@x.com", "Clave#Nueva1234", false));
+        assertThrows(com.proyecto.supply_core.common.exception.NoEncontradoException.class,
+                () -> service.restablecerPorPlataforma("nadie@x.com", "Clave#Nueva1234", false));
+        assertEquals(hash, cajero.getHashPassword());
+        verifyNoInteractions(sesiones);
+    }
+
+    /** El usuario interno del super administrador da 409 {@code USUARIO_DE_GRUPO}. */
+    @Test
+    void laPlataformaNoRestableceAlUsuarioInternoDelGrupo() {
+        Usuario interno = usuario(6L, "dueno@x.com", rol("ADMIN_SISTEMA"));
+        when(usuarios.findByCorreoIgnoreCase("dueno@x.com")).thenReturn(Optional.of(interno));
+        when(usuarios.contarVinculosDeGrupo(6L)).thenReturn(1L);
+
+        assertEquals("USUARIO_DE_GRUPO", assertThrows(NegocioException.class,
+                () -> service.restablecerPorPlataforma("dueno@x.com", "Clave#Nueva1234", false)).getCodigo());
+        verify(sesiones, never()).revocarSesiones(interno);
+    }
+
+    /** La clave débil da 400 aunque llegue desde la plataforma (D10). */
+    @Test
+    void laPlataformaExigeClaveFuerte() {
+        Usuario otro = usuario(7L, "adm@x.com", rol("ADMIN_SISTEMA"));
+        when(usuarios.findByCorreoIgnoreCase("adm@x.com")).thenReturn(Optional.of(otro));
+        String hash = otro.getHashPassword();
+
+        assertThrows(com.proyecto.supply_core.common.exception.ParametroInvalidoException.class,
+                () -> service.restablecerPorPlataforma("adm@x.com", "ClaveNueva12", false));
+        assertEquals(hash, otro.getHashPassword());
+    }
+
+    /** Cambia la clave, limpia intentos y bloqueo, corta sesiones y audita sin la clave; sin MFA no lo reinicia. */
+    @Test
+    void laPlataformaRestableceLaClaveYCortaLasSesiones() {
+        Usuario otro = usuario(7L, "adm@x.com", rol("ADMIN_SISTEMA"));
+        otro.setIntentosFallidos(4);
+        otro.setBloqueadoHasta(java.time.LocalDateTime.now().plusHours(1));
+        when(usuarios.findByCorreoIgnoreCase("adm@x.com")).thenReturn(Optional.of(otro));
+
+        service.restablecerPorPlataforma(" adm@x.com ", "Clave#Nueva1234", false);
+
+        assertTrue(encoder.matches("Clave#Nueva1234", otro.getHashPassword()));
+        assertEquals(0, otro.getIntentosFallidos());
+        assertEquals(null, otro.getBloqueadoHasta());
+        verify(sesiones).revocarSesiones(otro);
+        verify(mfa, never()).vaciar(any());
+        verify(auditoria).exito(eq(AccionAuditoria.USUARIO_RESTABLECER_PASSWORD), eq(EntidadAuditada.USUARIO), eq(7L),
+                argThat(d -> d.contains("por la plataforma") && !d.contains("Clave#Nueva1234")));
+    }
+
+    /** Con la marca, también reinicia el segundo factor y lo audita. */
+    @Test
+    void laPlataformaPuedeReiniciarElMfa() {
+        Usuario otro = usuario(7L, "adm@x.com", rol("ADMIN_SISTEMA"));
+        when(usuarios.findByCorreoIgnoreCase("adm@x.com")).thenReturn(Optional.of(otro));
+
+        service.restablecerPorPlataforma("adm@x.com", "Clave#Nueva1234", true);
+
+        verify(mfa).vaciar(otro);
+        verify(auditoria).exito(eq(AccionAuditoria.MFA_DESACTIVAR), eq(EntidadAuditada.USUARIO), eq(7L),
+                argThat(d -> d.contains("por la plataforma")));
+    }
+
     private static Rol rol(String codigo) {
         Rol r = new Rol();
         r.setCodigo(codigo);

@@ -146,8 +146,8 @@ class AislamientoEmpresasTest {
     @BeforeAll
     void crearDosEmpresasConLosMismosDatos() {
         empresaA = jdbc.queryForObject("SELECT MIN(id) FROM empresa", Long.class);
-        jdbc.update("INSERT INTO empresa (razon_social, nit, moneda_base, codigo_publico) VALUES (?, ?, 'COP', ?)",
-                "Empresa B S.A.S.", "900000999-9", "empresa-b");
+        jdbc.update("INSERT INTO empresa (razon_social, nombre_comercial, nit, moneda_base, codigo_publico) VALUES (?, ?, ?, 'COP', ?)",
+                "Empresa B S.A.S.", "Empresa B S.A.S.", "900000999-9", "empresa-b");
         empresaB = jdbc.queryForObject("SELECT id FROM empresa WHERE codigo_publico = 'empresa-b'", Long.class);
         jdbc.update("INSERT INTO suscripcion (empresa_id, plan_id, estado) SELECT ?, id, 'ACTIVA' FROM plan WHERE codigo = 'EMPRESARIAL'", empresaB);
 
@@ -175,6 +175,29 @@ class AislamientoEmpresasTest {
             u.getRoles().add(roles.findByCodigo("ADMIN_COMPRAS").orElseThrow());
             return usuarios.save(u).getId();
         });
+    }
+
+    /**
+     * Completa el JSON de un alta de la consola con los datos que exige la spec 060 y no están escritos: nombre
+     * comercial, correo de la empresa, dirección, teléfono y las confirmaciones del correo y la clave.
+     *
+     * @param json cuerpo con al menos razonSocial, adminCorreo y adminPassword
+     * @return el mismo cuerpo con los campos que faltaban
+     */
+    private static String alta(String json) {
+        try {
+            var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            var nodo = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(json);
+            nodo.putIfAbsent("nombreComercial", nodo.get("razonSocial"));
+            nodo.putIfAbsent("correoEmpresa", nodo.get("adminCorreo"));
+            nodo.putIfAbsent("direccionPrincipal", mapper.getNodeFactory().textNode("Calle 1 # 2-3"));
+            nodo.putIfAbsent("adminTelefono", mapper.getNodeFactory().textNode("3001234567"));
+            nodo.putIfAbsent("adminCorreoConfirmacion", nodo.get("adminCorreo"));
+            nodo.putIfAbsent("adminPasswordConfirmacion", nodo.get("adminPassword"));
+            return mapper.writeValueAsString(nodo);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalArgumentException(e);
+        }
     }
 
     /** Crea en la empresa los mismos códigos, NIT y nombres: lo único que cambia es la empresa y el nombre. */
@@ -870,8 +893,8 @@ class AislamientoEmpresasTest {
         try {
             String plataforma = entrarALaPlataforma(correoDueno);
             mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"razonSocial\":\"Repetida\",\"nit\":\"901999000-1\",\"adminNombre\":\"X\","
-                                    + "\"adminCorreo\":\"ADMIN@mismo.com\",\"adminPassword\":\"ClaveDeC2026\"}"))
+                            .content(alta("{\"razonSocial\":\"Repetida\",\"nit\":\"901999000-1\",\"adminNombre\":\"X\","
+                                    + "\"adminCorreo\":\"ADMIN@mismo.com\",\"adminPassword\":\"ClaveDeC2026\"}")))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_DUPLICADO"));
             assertEquals(empresasAntes, jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class));
         } finally {
@@ -1260,18 +1283,24 @@ class AislamientoEmpresasTest {
 
     @Test
     void laSedeConEnlaceDeMapaEsDeSuEmpresa() throws Exception {
-        // Spec 020: la ubicación de la sede es un enlace de Google Maps (columna enlace_mapa de la V41)
+        // Spec 020: la ubicación de la sede es un enlace de Google Maps (columna enlace_mapa de la V41).
+        // Spec 060: la empresa ya no crea sedes (POST /api/sedes se quitó); se edita la "Sede principal" que trae.
         String adminA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
         String adminB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/sedes")
+        String listaA = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/sedes")
+                        .header(HttpHeaders.AUTHORIZATION, adminA))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Long id = new com.fasterxml.jackson.databind.ObjectMapper().readTree(listaA).get(0).get("id").asLong();
+        assertEquals(empresaA, jdbc.queryForObject("SELECT empresa_id FROM sede WHERE id = ?", Long.class, id));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/sedes/" + id)
                         .header(HttpHeaders.AUTHORIZATION, adminA).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"Sede con mapa\",\"enlaceMapa\":\"https://maps.app.goo.gl/AbC123\"}"))
-                .andExpect(status().isCreated())
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enlaceMapa").value("https://maps.app.goo.gl/AbC123"));
-        Long id = jdbc.queryForObject("SELECT id FROM sede WHERE nombre = 'Sede con mapa'", Long.class);
         assertEquals(empresaA, jdbc.queryForObject("SELECT empresa_id FROM sede WHERE id = ?", Long.class, id));
         assertEquals("https://maps.app.goo.gl/AbC123",
                 jdbc.queryForObject("SELECT enlace_mapa FROM sede WHERE id = ?", String.class, id));
+
 
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/sedes")
                         .header(HttpHeaders.AUTHORIZATION, adminB))
@@ -6011,6 +6040,9 @@ class AislamientoEmpresasTest {
                 + "(SELECT id FROM config_pesos_evaluacion WHERE empresa_id = ?)", id);
         jdbc.update("DELETE FROM config_pesos_evaluacion WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM empresa_modulo WHERE empresa_id = ?", id);
+        jdbc.update("DELETE FROM producto WHERE empresa_id = ?", id);
+        jdbc.update("DELETE FROM categoria_producto WHERE empresa_id = ?", id);
+        jdbc.update("DELETE FROM sede WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM categoria_movimiento_caja WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM suscripcion WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM empresa WHERE id = ?", id);
@@ -6053,11 +6085,11 @@ class AislamientoEmpresasTest {
 
             // alta: activa, con su administrador; spec 024: los módulos se eligen en el alta (todos menos Reportes)
             String alta = mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
-                            .contentType(contentType).content("{\"razonSocial\":\"Empresa C S.A.S.\",\"nit\":\"901777888-1\","
+                            .contentType(contentType).content(alta("{\"razonSocial\":\"Empresa C S.A.S.\",\"nit\":\"901777888-1\","
                                     + "\"codigoPublico\":\"empresa-c-fuga\",\"planCodigo\":\"BASICO\",\"estadoInicial\":\"ACTIVA\","
                                     + "\"adminNombre\":\"Admin de C\",\"adminCorreo\":\"Admin@C.com\",\"adminPassword\":\"ClaveDeC2026\","
                                     + "\"modulos\":[\"INVENTARIO\",\"PROVEEDORES\",\"COMPRAS\",\"RFQ_COTIZACIONES\",\"IA\","
-                                    + "\"ORDENES_PAGOS\",\"RECEPCION\",\"DESPACHOS\",\"AUDITORIA\",\"VENTAS\",\"CAJA\",\"CARTERA\"]}"))
+                                    + "\"ORDENES_PAGOS\",\"RECEPCION\",\"DESPACHOS\",\"AUDITORIA\",\"VENTAS\",\"CAJA\",\"CARTERA\"]}")))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.empresa.plan").value("BASICO"))
                     .andExpect(jsonPath("$.empresa.estado").value("ACTIVA"))
@@ -6069,9 +6101,9 @@ class AislamientoEmpresasTest {
             String base = "/api/plataforma/empresas/" + empresaC;
             // NIT y código no se pueden repetir
             mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
-                            .contentType(contentType).content("{\"razonSocial\":\"Otra\",\"nit\":\"901777888-1\","
+                            .contentType(contentType).content(alta("{\"razonSocial\":\"Otra\",\"nit\":\"901777888-1\","
                                     + "\"codigoPublico\":\"otra-c\",\"planCodigo\":\"BASICO\",\"adminNombre\":\"X\","
-                                    + "\"adminCorreo\":\"x@x.com\",\"adminPassword\":\"ClaveDeC2026\"}"))
+                                    + "\"adminCorreo\":\"x@x.com\",\"adminPassword\":\"ClaveDeC2026\"}")))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_DUPLICADO"));
 
             // el administrador entra con el código de su empresa y solo ve lo suyo
@@ -6433,10 +6465,10 @@ class AislamientoEmpresasTest {
 
             // el código se guarda como se escribió (mayúsculas, tildes), solo sin espacios de más
             String alta = mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
-                            .contentType(ct).content("{\"razonSocial\":\"Ferretería Don Martín S.A.S.\",\"nit\":\"901888999-2\","
+                            .contentType(ct).content(alta("{\"razonSocial\":\"Ferretería Don Martín S.A.S.\",\"nit\":\"901888999-2\","
                                     + "\"codigoPublico\":\"  Ferretería   Don Martín \",\"planCodigo\":\"BASICO\","
                                     + "\"estadoInicial\":\"ACTIVA\",\"adminNombre\":\"Martín Pérez\","
-                                    + "\"adminCorreo\":\"Admin@D.com\",\"adminPassword\":\"ClaveDeD2026\"}"))
+                                    + "\"adminCorreo\":\"Admin@D.com\",\"adminPassword\":\"ClaveDeD2026\"}")))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.empresa.codigoPublico").doesNotExist())
                     .andExpect(jsonPath("$.administrador.nombre").value("Martín Pérez"))
@@ -6449,14 +6481,14 @@ class AislamientoEmpresasTest {
 
             // la misma empresa con otras mayúsculas ya existe; un código con barra no se acepta
             mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
-                            .contentType(ct).content("{\"razonSocial\":\"Otra\",\"nit\":\"901888111-3\","
+                            .contentType(ct).content(alta("{\"razonSocial\":\"Otra\",\"nit\":\"901888111-3\","
                                     + "\"codigoPublico\":\"FERRETERÍA DON MARTÍN\",\"planCodigo\":\"BASICO\","
-                                    + "\"adminNombre\":\"X\",\"adminCorreo\":\"x@x.com\",\"adminPassword\":\"ClaveDeD2026\"}"))
+                                    + "\"adminNombre\":\"X\",\"adminCorreo\":\"x@x.com\",\"adminPassword\":\"ClaveDeD2026\"}")))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CODIGO_DUPLICADO"));
             mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
-                            .contentType(ct).content("{\"razonSocial\":\"Otra\",\"nit\":\"901888222-4\","
+                            .contentType(ct).content(alta("{\"razonSocial\":\"Otra\",\"nit\":\"901888222-4\","
                                     + "\"codigoPublico\":\"con/barra\",\"planCodigo\":\"BASICO\","
-                                    + "\"adminNombre\":\"X\",\"adminCorreo\":\"y@x.com\",\"adminPassword\":\"ClaveDeD2026\"}"))
+                                    + "\"adminNombre\":\"X\",\"adminCorreo\":\"y@x.com\",\"adminPassword\":\"ClaveDeD2026\"}")))
                     .andExpect(status().isBadRequest());
 
             // el administrador entra solo con su correo y su clave, aunque escriba el correo con otras mayúsculas
@@ -6712,6 +6744,357 @@ class AislamientoEmpresasTest {
         borrarDuenoDePrueba(dueno);
     }
 
+    // ------------------------------------------------------------------ empresas y sedes desde la plataforma (spec 060)
+
+    private static final String CLAVE_ADMIN_SEDE = "ClaveDeSede2026";
+
+    /** Crea una categoría y un producto con el código dado dentro de la empresa y devuelve el id del producto. */
+    private Long productoEn(Long empresa, String codigo, String nombre) {
+        return EmpresaContexto.como(empresa, () -> {
+            CategoriaProducto cat = new CategoriaProducto();
+            cat.setNombre("Cat " + codigo);
+            cat = categorias.save(cat);
+            Producto p = new Producto();
+            p.setCodigo(codigo);
+            p.setNombre(nombre);
+            p.setCategoria(cat);
+            p.setUnidadMedida(unidades.findAll().get(0));
+            return productos.save(p).getId();
+        });
+    }
+
+    /** Cuerpo del alta de una empresa de prueba de la spec 060 (ACTIVA salvo que el estado se cambie después). */
+    private static String cuerpoAlta(String razon, String nombreComercial, String nit, String correoAdmin, String estado) {
+        return alta("{\"razonSocial\":\"" + razon + "\",\"nombreComercial\":\"" + nombreComercial + "\",\"nit\":\"" + nit
+                + "\",\"estadoInicial\":\"" + estado + "\",\"adminNombre\":\"Admin " + nombreComercial
+                + "\",\"adminCorreo\":\"" + correoAdmin + "\",\"adminPassword\":\"" + CLAVE_ADMIN_SEDE + "\"}");
+    }
+
+    /** Cuerpo de "Agregar sede": la sede (con su administrador) y el super administrador del grupo cuando se pide. */
+    private static String cuerpoSede(String razon, String nombreComercial, String nit, String correoAdmin,
+            String correoSuper) {
+        String sede = cuerpoAlta(razon, nombreComercial, nit, correoAdmin, "PRUEBA");
+        String superAdmin = correoSuper == null ? "null" : "{\"nombre\":\"Dueño del grupo\",\"correo\":\"" + correoSuper
+                + "\",\"correoConfirmacion\":\"" + correoSuper + "\",\"password\":\"" + CLAVE_GRUPO
+                + "\",\"passwordConfirmacion\":\"" + CLAVE_GRUPO + "\"}";
+        return "{\"sede\":" + sede + ",\"superAdmin\":" + superAdmin + "}";
+    }
+
+    /** Borra todo lo que crean las pruebas de esta spec: super administradores, grupos, empresas y sus productos. */
+    private void limpiarEmpresasDeSedes(String dueno, List<String> correosSuper, String... nits) {
+        List<Long> empresasDePrueba = new java.util.ArrayList<>();
+        List<Long> gruposDePrueba = new java.util.ArrayList<>();
+        for (String nit : nits) {
+            empresasDePrueba.addAll(jdbc.queryForList("SELECT id FROM empresa WHERE nit = ?", Long.class, nit));
+            gruposDePrueba.addAll(jdbc.queryForList("SELECT DISTINCT grupo_id FROM empresa WHERE nit = ? AND grupo_id IS NOT NULL",
+                    Long.class, nit));
+        }
+        limpiarGrupos(dueno, correosSuper, empresasDePrueba, gruposDePrueba, null);
+        for (Long e : empresasDePrueba) {
+            borrarEmpresaDePrueba(e);
+        }
+    }
+
+    @Test
+    void agregarSedeCreaUnaEmpresaAisladaEnElGrupoYLaClaveDelAdminSeRestableceSinLeerLaClave() throws Exception {
+        String dueno = "dueno-sede@plataforma.test";
+        String correoSuper = "super-sede@grupo.test";
+        String correoAdminO = "admin@origen-sede.test";
+        String correoAdminS = "admin@norte-sede.test";
+        String nit = "902100100-1";
+        String ct = MediaType.APPLICATION_JSON_VALUE;
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        try {
+            String plataforma = entrarALaPlataforma(dueno);
+            // alta con los datos nuevos: marca, subdominio, correos, dirección; crea la sede principal
+            String origenJson = mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
+                            .contentType(ct).content(alta("{\"razonSocial\":\"Ferretería Sede S.A.S.\","
+                                    + "\"nombreComercial\":\"Ferretería Sede\",\"nit\":\"" + nit + "\","
+                                    + "\"correoEmpresa\":\"info@sede.test\",\"direccionPrincipal\":\"Carrera 7 # 1-2\","
+                                    + "\"subdominio\":\"Ferre-Sede\",\"correoEmergencia\":\"urgencia@sede.test\","
+                                    + "\"estadoInicial\":\"PRUEBA\",\"diasPrueba\":7,\"adminNombre\":\"Admin Origen\","
+                                    + "\"adminTelefono\":\"3105550000\",\"adminCorreo\":\"" + correoAdminO + "\","
+                                    + "\"adminPassword\":\"" + CLAVE_ADMIN_SEDE + "\"}")))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.empresa.nombreComercial").value("Ferretería Sede"))
+                    .andExpect(jsonPath("$.empresa.subdominio").value("ferre-sede"))
+                    .andExpect(jsonPath("$.empresa.diasPrueba").value(7))
+                    .andExpect(jsonPath("$.empresa.venceEn").value(java.time.LocalDate.now().plusDays(7).toString()))
+                    .andReturn().getResponse().getContentAsString();
+            Long origen = json.readTree(origenJson).get("empresa").get("id").asLong();
+            assertEquals("Sede principal", jdbc.queryForObject("SELECT nombre FROM sede WHERE empresa_id = ?", String.class, origen));
+            assertEquals("Carrera 7 # 1-2", jdbc.queryForObject("SELECT direccion FROM sede WHERE empresa_id = ?", String.class, origen));
+            // subdominio repetido (sin distinguir mayúsculas) o reservado: se rechaza y no crea nada
+            Integer empresasAntes = jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class);
+            mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(alta("{\"razonSocial\":\"Otra\",\"nit\":\"902100999-1\",\"subdominio\":\"FERRE-SEDE\","
+                                    + "\"adminNombre\":\"X\",\"adminCorreo\":\"x@otra-sede.test\",\"adminPassword\":\"ClaveDeSede2026\"}")))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("SUBDOMINIO_DUPLICADO"));
+            mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(alta("{\"razonSocial\":\"Otra\",\"nit\":\"902100999-1\",\"subdominio\":\"www\","
+                                    + "\"adminNombre\":\"X\",\"adminCorreo\":\"x@otra-sede.test\",\"adminPassword\":\"ClaveDeSede2026\"}")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("SUBDOMINIO_RESERVADO"));
+            // confirmación distinta: 400 y no se crea nada
+            mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(alta("{\"razonSocial\":\"Otra\",\"nit\":\"902100999-1\",\"adminNombre\":\"X\","
+                                    + "\"adminCorreo\":\"x@otra-sede.test\",\"adminPassword\":\"ClaveDeSede2026\","
+                                    + "\"adminPasswordConfirmacion\":\"ClaveDeSede2027\"}")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("CONFIRMACION_NO_COINCIDE"));
+            assertEquals(empresasAntes, jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class));
+
+            // agregar sede a una empresa sin grupo: sin super administrador se rechaza y no crea nada
+            String rutaSedes = "/api/plataforma/empresas/" + origen + "/sedes";
+            mvc.perform(post(rutaSedes).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoSede("Ferretería Sede S.A.S.", "Ferretería Sede Norte", nit, correoAdminS, null)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("FALTA_SUPER_ADMIN"));
+            // el administrador de la sede no puede usar el correo del super administrador
+            mvc.perform(post(rutaSedes).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoSede("Ferretería Sede S.A.S.", "Ferretería Sede Norte", nit, correoSuper, correoSuper)))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_EN_USO_EMPRESA"));
+            assertEquals(empresasAntes, jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class));
+
+            String sedeJson = mvc.perform(post(rutaSedes).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoSede("Ferretería Sede S.A.S.", "Ferretería Sede Norte", nit, correoAdminS, correoSuper)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.grupoCreado").value(true))
+                    .andExpect(jsonPath("$.sede.empresa.nit").value(nit))
+                    .andExpect(jsonPath("$.sede.grupo.sedes.length()").value(2))
+                    .andExpect(jsonPath("$.sede.grupo.superAdmins[0]").value(correoSuper))
+                    .andReturn().getResponse().getContentAsString();
+            Long sede = json.readTree(sedeJson).get("sede").get("empresa").get("id").asLong();
+            Long grupo = json.readTree(sedeJson).get("grupoId").asLong();
+            assertEquals(grupo, jdbc.queryForObject("SELECT grupo_id FROM empresa WHERE id = ?", Long.class, origen));
+            assertEquals(grupo, jdbc.queryForObject("SELECT grupo_id FROM empresa WHERE id = ?", Long.class, sede));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM sede WHERE empresa_id = ?", Integer.class, sede));
+
+            // la consola ve a los administradores de verdad, no al usuario interno del super administrador
+            mvc.perform(get("/api/plataforma/empresas/" + origen).header(HttpHeaders.AUTHORIZATION, plataforma))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.administradores.length()").value(1))
+                    .andExpect(jsonPath("$.administradores[0].correo").value(correoAdminO))
+                    .andExpect(jsonPath("$.administrador.correo").value(correoAdminO))
+                    .andExpect(jsonPath("$.grupo.sedes.length()").value(2));
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM usuario u JOIN usuario_rol ur ON ur.usuario_id = u.id "
+                    + "JOIN rol r ON r.id = ur.rol_id WHERE u.empresa_id = ? AND r.codigo = 'ADMIN_SISTEMA'", Integer.class, origen));
+
+            // cada empresa solo ve lo suyo: producto con el mismo código en cada una, sedes físicas propias
+            Long adminO = jdbc.queryForObject("SELECT id FROM usuario WHERE empresa_id = ? AND correo = ?", Long.class, origen, correoAdminO);
+            Long adminS = jdbc.queryForObject("SELECT id FROM usuario WHERE empresa_id = ? AND correo = ?", Long.class, sede, correoAdminS);
+            String tokenO = token(origen, adminO, "ADMIN_SISTEMA");
+            String tokenS = token(sede, adminS, "ADMIN_SISTEMA");
+            Long productoO = productoEn(origen, "P-SEDE", "Cable de la matriz");
+            Long productoS = productoEn(sede, "P-SEDE", "Cable de la sede norte");
+            mvc.perform(get("/api/productos/" + productoO).header(HttpHeaders.AUTHORIZATION, tokenS)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/productos/" + productoS).header(HttpHeaders.AUTHORIZATION, tokenO)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/productos/" + productoO).header(HttpHeaders.AUTHORIZATION, tokenO)).andExpect(status().isOk());
+            Long sedeFisicaO = jdbc.queryForObject("SELECT id FROM sede WHERE empresa_id = ?", Long.class, origen);
+            Long sedeFisicaS = jdbc.queryForObject("SELECT id FROM sede WHERE empresa_id = ?", Long.class, sede);
+            mvc.perform(get("/api/sedes").header(HttpHeaders.AUTHORIZATION, tokenO)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(sedeFisicaO));
+            mvc.perform(get("/api/sedes").header(HttpHeaders.AUTHORIZATION, tokenS)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(sedeFisicaS));
+            // la sede creada con "Agregar sede" guarda sus datos y su administrador puede editarla aunque comparta el
+            // NIT con la matriz (T11-bis); un NIT de otra empresa fuera del grupo sigue dando 409
+            assertEquals("Ferretería Sede Norte",
+                    jdbc.queryForObject("SELECT nombre_comercial FROM empresa WHERE id = ?", String.class, sede));
+            mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, tokenS).contentType(ct)
+                            .content("{\"razonSocial\":\"Ferretería Sede Norte S.A.S.\",\"nit\":\"" + nit
+                                    + "\",\"monedaBase\":\"COP\"}"))
+                    .andExpect(status().isOk());
+            assertEquals("Ferretería Sede Norte S.A.S.",
+                    jdbc.queryForObject("SELECT razon_social FROM empresa WHERE id = ?", String.class, sede));
+            String nitAjeno = jdbc.queryForObject("SELECT nit FROM empresa WHERE id = ?", String.class, empresaA);
+            mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, tokenS).contentType(ct)
+                            .content("{\"razonSocial\":\"Ferretería Sede Norte S.A.S.\",\"nit\":\"" + nitAjeno
+                                    + "\",\"monedaBase\":\"COP\"}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_DUPLICADO"));
+            mvc.perform(put("/api/sedes/" + sedeFisicaO).header(HttpHeaders.AUTHORIZATION, tokenS).contentType(ct)
+                            .content("{\"nombre\":\"Robada\"}"))
+                    .andExpect(status().isNotFound());
+            // el administrador de la empresa no crea sedes
+            mvc.perform(post("/api/sedes").header(HttpHeaders.AUTHORIZATION, tokenO).contentType(ct)
+                            .content("{\"nombre\":\"Nueva\"}"))
+                    .andExpect(status().isMethodNotAllowed());
+
+            // el super administrador entra a las dos y en cada una actúa como Dueño
+            String grupoToken = entrarAlGrupo(correoSuper);
+            mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, grupoToken))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+            for (Long e : new Long[] { origen, sede }) {
+                String sesion = mvc.perform(post("/api/grupo/entrar/" + e).header(HttpHeaders.AUTHORIZATION, grupoToken))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.usuario.roles[0]").value("ADMIN_SISTEMA"))
+                        .andReturn().getResponse().getContentAsString();
+                assertEquals(e, jwtUtil.validar(json.readTree(sesion).get("token").asText()).empresaId());
+            }
+
+            // ---- restablecer la clave del administrador (spec 060)
+            String rutaClave = "/api/plataforma/empresas/" + origen + "/administrador/clave";
+            String nueva = "Clave#Nueva2026!";
+            String cuerpoClave = "{\"correo\":\"%s\",\"passwordNueva\":\"%s\",\"passwordConfirmacion\":\"%s\",\"reiniciarMfa\":false}";
+            mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoClave.formatted(correoAdminO, nueva, "Clave#Otra2026!")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("CONFIRMACION_NO_COINCIDE"));
+            mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoClave.formatted(correoAdminO, "debil1234", "debil1234")))
+                    .andExpect(status().isBadRequest());
+            // el usuario interno del super administrador no se restablece por aquí
+            mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoClave.formatted(correoSuper, nueva, nueva)))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("USUARIO_DE_GRUPO"));
+            // el administrador de la OTRA sede no es de esta empresa: 404
+            mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoClave.formatted(correoAdminS, nueva, nueva)))
+                    .andExpect(status().isNotFound());
+            String hashS = jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, adminS);
+            mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoClave.formatted(correoAdminO, nueva, nueva)))
+                    .andExpect(status().isNoContent());
+            assertEquals(hashS, jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, adminS));
+            mvc.perform(post("/api/auth/login").contentType(ct)
+                            .content("{\"correo\":\"" + correoAdminO + "\",\"password\":\"" + nueva + "\"}"))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/auth/login").contentType(ct)
+                            .content("{\"correo\":\"" + correoAdminO + "\",\"password\":\"" + CLAVE_ADMIN_SEDE + "\"}"))
+                    .andExpect(status().isUnauthorized());
+            // la clave no queda en ninguna auditoría
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria_plataforma WHERE detalle LIKE ?", Integer.class,
+                    "%" + nueva + "%"));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE detalle LIKE ?", Integer.class,
+                    "%" + nueva + "%"));
+            assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? AND accion = 'USUARIO_RESTABLECER_PASSWORD' "
+                    + "AND detalle LIKE '%por la plataforma%'", Integer.class, origen) >= 1);
+        } finally {
+            limpiarEmpresasDeSedes(dueno, List.of(correoSuper), nit);
+        }
+    }
+
+    @Test
+    void laSedePuedeRepetirElNitSoloDentroDelGrupoYLaPruebaSeAjustaSoloEnPrueba() throws Exception {
+        String dueno = "dueno-nit@plataforma.test";
+        String correoSuper = "super-nit@grupo.test";
+        String nitO = "902200200-1";
+        String nitX = "902200300-1";
+        String ct = MediaType.APPLICATION_JSON_VALUE;
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        try {
+            String plataforma = entrarALaPlataforma(dueno);
+            Long origen = json.readTree(mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
+                            .contentType(ct).content(cuerpoAlta("Cliente Nit S.A.S.", "Cliente Nit", nitO, "admin@nit-o.test", "ACTIVA")))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("empresa").get("id").asLong();
+            Long otra = json.readTree(mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
+                            .contentType(ct).content(cuerpoAlta("Otro Cliente S.A.S.", "Otro Cliente", nitX, "admin@nit-x.test", "PRUEBA")))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("empresa").get("id").asLong();
+
+            // la sede repite el NIT de su cliente
+            String sedeJson = mvc.perform(post("/api/plataforma/empresas/" + origen + "/sedes")
+                            .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoSede("Cliente Nit S.A.S.", "Cliente Nit Sur", nitO, "admin@nit-s.test", correoSuper)))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            Long sede = json.readTree(sedeJson).get("sede").get("empresa").get("id").asLong();
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM empresa WHERE nit = ?", Integer.class, nitO));
+
+            // un alta normal con ese NIT sigue dando 409
+            Integer empresasAntes = jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class);
+            mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoAlta("Intruso S.A.S.", "Intruso", nitO, "admin@nit-i.test", "ACTIVA")))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_DUPLICADO"));
+            // agregar sede a otro cliente con el NIT de ese cliente: 409 y no se crea la empresa
+            mvc.perform(post("/api/plataforma/empresas/" + otra + "/sedes").header(HttpHeaders.AUTHORIZATION, plataforma)
+                            .contentType(ct)
+                            .content(cuerpoSede("Cliente Nit S.A.S.", "Cliente Nit Robada", nitO, "admin@nit-r.test", "super-otro@grupo.test")))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_DUPLICADO"));
+            assertEquals(empresasAntes, jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM usuario_grupo WHERE correo = 'super-otro@grupo.test'", Integer.class));
+
+            // editar: con el NIT de otro grupo se rechaza; dentro del grupo se conserva; la auditoría guarda el cambio
+            String edicion = "{\"nombreComercial\":\"%s\",\"razonSocial\":\"Otro Cliente S.A.S.\",\"nit\":\"%s\","
+                    + "\"correoEmpresa\":\"info@x.test\",\"telefonoAdmin\":\"3001112222\",\"direccionPrincipal\":\"Calle 5\"}";
+            mvc.perform(put("/api/plataforma/empresas/" + otra).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(edicion.formatted("Otro Cliente", nitO)))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_DUPLICADO"));
+            mvc.perform(put("/api/plataforma/empresas/" + sede).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(edicion.formatted("Cliente Nit Sur Editada", nitO)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.empresa.nombreComercial").value("Cliente Nit Sur Editada"));
+            assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM auditoria_plataforma WHERE accion = 'EMPRESA_EDITAR' AND empresa_id = ? "
+                    + "AND detalle LIKE '%nombreComercial: Cliente Nit Sur -> Cliente Nit Sur Editada%'", Integer.class, sede) == 1);
+
+            // ajustar la prueba: la empresa en PRUEBA recalcula el fin; la ACTIVA responde 409
+            String hoy = java.time.LocalDate.now().toString();
+            mvc.perform(put("/api/plataforma/empresas/" + otra + "/prueba").header(HttpHeaders.AUTHORIZATION, plataforma)
+                            .contentType(ct).content("{\"inicioPeriodo\":\"" + hoy + "\",\"diasPrueba\":30}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.empresa.diasPrueba").value(30))
+                    .andExpect(jsonPath("$.empresa.venceEn").value(java.time.LocalDate.now().plusDays(30).toString()));
+            mvc.perform(put("/api/plataforma/empresas/" + origen + "/prueba").header(HttpHeaders.AUTHORIZATION, plataforma)
+                            .contentType(ct).content("{\"inicioPeriodo\":\"" + hoy + "\",\"diasPrueba\":30}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NO_ESTA_EN_PRUEBA"));
+            // ya no se piden fechas fuera de rango
+            mvc.perform(put("/api/plataforma/empresas/" + otra + "/prueba").header(HttpHeaders.AUTHORIZATION, plataforma)
+                            .contentType(ct).content("{\"inicioPeriodo\":\"2020-01-01\",\"diasPrueba\":30}"))
+                    .andExpect(status().isBadRequest());
+        } finally {
+            limpiarEmpresasDeSedes(dueno, List.of(correoSuper, "super-otro@grupo.test"), "902200200-1", "902200300-1");
+        }
+    }
+
+    @Test
+    void unTokenDeEmpresaNoEntraALasRutasNuevasDeLaConsola() throws Exception {
+        String adminA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String ct = MediaType.APPLICATION_JSON_VALUE;
+        String base = "/api/plataforma/empresas/" + empresaA;
+        mvc.perform(put(base).header(HttpHeaders.AUTHORIZATION, adminA).contentType(ct).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(base + "/prueba").header(HttpHeaders.AUTHORIZATION, adminA).contentType(ct).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(base + "/administrador/clave").header(HttpHeaders.AUTHORIZATION, adminA).contentType(ct).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(base + "/sedes").header(HttpHeaders.AUTHORIZATION, adminA).contentType(ct).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(base + "/sedes").contentType(ct).content("{}")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void restablecerLaClaveDelAdminSoloTocaSuEmpresa() throws Exception {
+        String dueno = "dueno-clave@plataforma.test";
+        String hashB = jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, usuarioB);
+        try {
+            String plataforma = entrarALaPlataforma(dueno);
+            // el correo del administrador de B en la ruta de A: 404 y el hash de B no cambia
+            mvc.perform(post("/api/plataforma/empresas/" + empresaA + "/administrador/clave")
+                            .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"correo\":\"admin@mismob.com\",\"passwordNueva\":\"Clave#Nueva2026!\","
+                                    + "\"passwordConfirmacion\":\"Clave#Nueva2026!\",\"reiniciarMfa\":true}"))
+                    .andExpect(status().isNotFound());
+            assertEquals(hashB, jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, usuarioB));
+            // un correo que no es de administrador de A tampoco
+            mvc.perform(post("/api/plataforma/empresas/" + empresaA + "/administrador/clave")
+                            .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"correo\":\"nadie@x.com\",\"passwordNueva\":\"Clave#Nueva2026!\","
+                                    + "\"passwordConfirmacion\":\"Clave#Nueva2026!\",\"reiniciarMfa\":false}"))
+                    .andExpect(status().isNotFound());
+        } finally {
+            borrarDuenoDePrueba(dueno);
+        }
+    }
+
+    @Test
+    void laBaseYaNoExigeNitUnicoYTodaEmpresaTieneNombreComercialYSede() {
+        String nitA = jdbc.queryForObject("SELECT nit FROM empresa WHERE id = ?", String.class, empresaA);
+        // V75: el índice del NIT ya no es único (lo exige Java, salvo dentro de un grupo)
+        jdbc.update("INSERT INTO empresa (razon_social, nombre_comercial, nit, moneda_base, codigo_publico) VALUES (?, ?, ?, 'COP', ?)",
+                "Misma razón", "Misma marca", nitA, "mismo-nit-v75");
+        try {
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM empresa WHERE nit = ?", Integer.class, nitA));
+        } finally {
+            jdbc.update("DELETE FROM empresa WHERE codigo_publico = 'mismo-nit-v75'");
+        }
+        // las empresas que ya existían quedaron con marca (= razón social) y con sede
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM empresa WHERE nombre_comercial IS NULL OR nombre_comercial = ''",
+                Integer.class));
+        assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM sede WHERE empresa_id = ?", Integer.class, empresaA) >= 1);
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM permiso WHERE codigo = 'SEDE_GESTIONAR' "
+                + "AND nombre <> 'Editar sede (nombre, dirección y mapa)'", Integer.class));
+    }
+
     @Test
     void elSuperAdministradorEntraASusEmpresasSinVolverAIngresarYNadieVeLoDeOtroGrupo() throws Exception {
         String dueno = "dueno-grupo@plataforma.test";
@@ -6738,8 +7121,8 @@ class AislamientoEmpresasTest {
         try {
             jdbc.update("UPDATE producto SET costo_referencia = 50 WHERE id IN (?, ?)", productoA, productoB);
             String plataforma = entrarALaPlataforma(dueno);
-            jdbc.update("INSERT INTO empresa (razon_social, nit, moneda_base, codigo_publico) VALUES (?, ?, 'COP', ?)",
-                    "Empresa C Grupo S.A.S.", "900000777-7", "empresa-c-grupo");
+            jdbc.update("INSERT INTO empresa (razon_social, nombre_comercial, nit, moneda_base, codigo_publico) VALUES (?, ?, ?, 'COP', ?)",
+                    "Empresa C Grupo S.A.S.", "Empresa C Grupo S.A.S.", "900000777-7", "empresa-c-grupo");
             empresaC = jdbc.queryForObject("SELECT id FROM empresa WHERE codigo_publico = 'empresa-c-grupo'", Long.class);
             jdbc.update("INSERT INTO suscripcion (empresa_id, plan_id, estado) SELECT ?, id, 'ACTIVA' FROM plan "
                     + "WHERE codigo = 'EMPRESARIAL'", empresaC);
@@ -7105,8 +7488,8 @@ class AislamientoEmpresasTest {
             jdbc.update("UPDATE producto SET costo_promedio = 100, costo_referencia = 100 WHERE id = ?", productoB);
 
             String plataforma = entrarALaPlataforma(dueno);
-            jdbc.update("INSERT INTO empresa (razon_social, nit, moneda_base, codigo_publico) VALUES (?, ?, 'COP', ?)",
-                    "Empresa C Traslados S.A.S.", "900000888-8", "empresa-c-traslados");
+            jdbc.update("INSERT INTO empresa (razon_social, nombre_comercial, nit, moneda_base, codigo_publico) VALUES (?, ?, ?, 'COP', ?)",
+                    "Empresa C Traslados S.A.S.", "Empresa C Traslados S.A.S.", "900000888-8", "empresa-c-traslados");
             empresaC = jdbc.queryForObject("SELECT id FROM empresa WHERE codigo_publico = 'empresa-c-traslados'", Long.class);
             jdbc.update("INSERT INTO suscripcion (empresa_id, plan_id, estado) SELECT ?, id, 'ACTIVA' FROM plan "
                     + "WHERE codigo = 'EMPRESARIAL'", empresaC);

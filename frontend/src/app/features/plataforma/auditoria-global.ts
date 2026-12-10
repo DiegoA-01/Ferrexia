@@ -11,6 +11,8 @@ const ACCIONES: Record<string, string> = {
   LOGIN: 'Ingreso', MFA: 'Código de verificación', MFA_CONFIGURAR: 'Configuró la app autenticadora',
   EMPRESA_CREAR: 'Creó empresa', EMPRESA_CAMBIAR_PLAN: 'Cambió el plan', EMPRESA_MODULO: 'Cambió un módulo',
   EMPRESA_ESTADO: 'Cambió el estado', PLAN_CREAR: 'Creó plan', PLAN_EDITAR: 'Editó plan',
+  EMPRESA_EDITAR: 'Editó los datos de la empresa', EMPRESA_PRUEBA: 'Ajustó la prueba',
+  EMPRESA_ADMIN_CLAVE: 'Restableció la clave del administrador', EMPRESA_SEDE_AGREGAR: 'Agregó una sede',
 };
 
 /**

@@ -92,21 +92,22 @@ describe('Catálogo simple', () => {
   });
 
   describe('sede con enlace de Google Maps (spec 020)', () => {
-    it('el formulario pide el enlace, no latitud ni longitud, y lo envía', () => {
-      crear('sedes', ['ADMIN_SISTEMA'], []);
-      c()['nuevo']();
+    it('el formulario de editar pide el enlace, no latitud ni longitud, y lo envía con PUT', () => {
+      crear('sedes', ['ADMIN_SISTEMA'], [{ id: 9, nombre: 'Sede principal', activo: true }]);
+      c()['editar'](c()['filas']()[0]);
       fixture.detectChanges();
       const html = fixture.nativeElement as HTMLElement;
       expect(html.querySelector('#campo-enlaceMapa')?.getAttribute('type')).toBe('url');
       expect(html.querySelector('#campo-latitud')).toBeNull();
       expect(html.querySelector('#campo-longitud')).toBeNull();
       const campos = c()['config']().campos;
-      c()['escribir'](campos[0], 'Sede Sur');
+      c()['escribir'](campos[0], 'Sede principal');
       c()['escribir'](campos.find((k: { clave: string }) => k.clave === 'enlaceMapa'), 'https://maps.app.goo.gl/AbC123');
       c()['guardar']();
-      const p = backend.expectOne('/api/sedes');
-      expect(p.request.body).toEqual({ nombre: 'Sede Sur', enlaceMapa: 'https://maps.app.goo.gl/AbC123' });
-      p.flush({ id: 9, nombre: 'Sede Sur', activo: true });
+      const p = backend.expectOne('/api/sedes/9');
+      expect(p.request.method).toBe('PUT');
+      expect(p.request.body).toEqual({ nombre: 'Sede principal', enlaceMapa: 'https://maps.app.goo.gl/AbC123' });
+      p.flush({ id: 9, nombre: 'Sede principal', activo: true });
       backend.expectOne(r => r.url === '/api/sedes').flush([]);
     });
 
@@ -129,13 +130,13 @@ describe('Catálogo simple', () => {
   });
 
   it('crear y editar se abren en la ventana flotante con su título y se cierran con la X', () => {
-    crear('sedes', ['ADMIN_SISTEMA'], [{ id: 1, nombre: 'Norte', activo: true }]);
+    crear('categorias', ['ADMIN_COMPRAS'], [{ id: 1, nombre: 'Tornillería', activo: true }]);
     const html = fixture.nativeElement as HTMLElement;
     expect(html.querySelector('[role=dialog]')).toBeNull();
 
     c()['nuevo']();
     fixture.detectChanges();
-    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Nueva sede');
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Nueva categoría');
     expect(html.querySelector('button[type=submit][form=form-catalogo]')).not.toBeNull();
     html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
     fixture.detectChanges();
@@ -143,7 +144,7 @@ describe('Catálogo simple', () => {
 
     c()['editar'](c()['filas']()[0]);
     fixture.detectChanges();
-    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Editar sede');
+    expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('Editar categoría');
   });
 
   it('mientras guarda, la ventana no se cierra', () => {
@@ -159,13 +160,47 @@ describe('Catálogo simple', () => {
 
   it('desactivar pide confirmación y activa con PATCH', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    crear('sedes', ['ADMIN_SISTEMA'], [{ id: 1, nombre: 'Norte', activo: true }]);
+    crear('centros-costo', ['ADMIN_SISTEMA'], [{ id: 1, codigo: 'ADM', nombre: 'Administración', activo: true }]);
     c()['alternar'](c()['filas']()[0]);
 
-    const p = backend.expectOne('/api/sedes/1/desactivar');
+    const p = backend.expectOne('/api/centros-costo/1/desactivar');
     expect(p.request.method).toBe('PATCH');
     p.flush({ id: 1, activo: false });
-    backend.expectOne(r => r.url === '/api/sedes').flush([]);
+    backend.expectOne(r => r.url === '/api/centros-costo').flush([]);
+  });
+
+  describe('sede de la empresa (spec 060)', () => {
+    it('no ofrece "Nueva sede" ni activar o desactivar, y muestra la nota de que cada sede se contrata aparte', () => {
+      crear('sedes', ['ADMIN_SISTEMA'], [{ id: 1, nombre: 'Sede principal', activo: true }]);
+      const html = fixture.nativeElement as HTMLElement;
+      expect(texto()).toContain('Cada sede se contrata aparte. Para abrir otra, comunícate con Ferrexia.');
+      expect(texto()).not.toContain('Nueva sede');
+      expect(html.querySelector('button.primario')).toBeNull();
+      expect(texto()).not.toContain('Desactivar');
+      expect(texto()).not.toContain('Activar');
+    });
+
+    it('Editar sigue disponible para quien administra y la pantalla se llama "Sede"', () => {
+      crear('sedes', ['ADMIN_SISTEMA'], [{ id: 1, nombre: 'Sede principal', activo: true }]);
+      expect(c()['config']().titulo).toBe('Sede');
+      const botones = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].map(b => b.textContent?.trim());
+      expect(botones).toContain('Editar');
+    });
+
+    it('con el permiso SEDE_GESTIONAR de la sesión puede editar aunque no tenga el rol de siempre', () => {
+      TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
+      backend = TestBed.inject(HttpTestingController);
+      const sesion = TestBed.inject(SesionService);
+      sesion.usuario.set({ id: 4, nombre: 'Gerente', correo: 'g@x.co', roles: ['GERENTE_PROPIO'] });
+      sesion.permisos.set(new Set(['SEDE_GESTIONAR']));
+      fixture = TestBed.createComponent(Catalogo);
+      fixture.componentRef.setInput('catalogo', 'sedes');
+      fixture.detectChanges();
+      backend.expectOne(r => r.url === '/api/sedes').flush([{ id: 1, nombre: 'Sede principal', activo: true }]);
+      fixture.detectChanges();
+      expect(texto()).toContain('Editar');
+      expect(texto()).not.toContain('Solo consulta');
+    });
   });
 
   it('quien no administra el catálogo lo ve en modo consulta, sin botones', () => {

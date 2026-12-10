@@ -276,6 +276,43 @@ public class UsuarioService {
     }
 
     /**
+     * El dueño del software restablece la clave de un administrador de la empresa (spec 060). Se llama dentro del
+     * contexto de la empresa ({@code EmpresaContexto.como}), así que solo ve a los usuarios de esa empresa: el correo
+     * de un administrador de otra empresa da 404, igual que uno que no existe o que no es administrador. La clave debe
+     * ser fuerte (D10), se cortan las sesiones del usuario, se limpia el bloqueo por intentos y, si se pide, se
+     * reinicia su segundo factor. La clave nunca se loguea ni se audita; la auditoría de la empresa queda sin usuario
+     * y con el texto "por la plataforma".
+     *
+     * @param correo       correo del administrador
+     * @param clave        clave nueva ya confirmada
+     * @param reiniciarMfa si también se borra su segundo factor
+     * @throws NoEncontradoException      si no hay un ADMIN_SISTEMA con ese correo en la empresa
+     * @throws NegocioException           {@code USUARIO_DE_GRUPO} si es el usuario interno de un super administrador
+     * @throws ParametroInvalidoException si la clave no cumple la regla fuerte
+     */
+    @Transactional
+    public void restablecerPorPlataforma(String correo, String clave, boolean reiniciarMfa) {
+        Usuario u = usuarioRepository.findByCorreoIgnoreCase(correo.trim())
+                .filter(x -> x.codigosRoles().contains(Roles.ADMIN_SISTEMA))
+                .orElseThrow(() -> new NoEncontradoException("Administrador", correo.trim()));
+        exigirNoEsDeGrupo(u.getId());
+        u.setTipoCredencial(ReglasCredencial.validar(u.codigosRoles(), u.getId(), u.getEmpresaId(), clave));
+        u.setHashPassword(passwordEncoder.encode(clave));
+        u.setIntentosFallidos(0);
+        u.setBloqueadoHasta(null);
+        sesiones.revocarSesiones(u);
+        log.info("Credencial del administrador {} restablecida por la plataforma (mfaReiniciado={})", u.getId(),
+                reiniciarMfa);
+        auditoriaService.exito(AccionAuditoria.USUARIO_RESTABLECER_PASSWORD, EntidadAuditada.USUARIO, u.getId(),
+                "correo=" + u.getCorreo() + "; tipo=" + u.getTipoCredencial() + "; por la plataforma");
+        if (reiniciarMfa) {
+            mfa.vaciar(u);
+            auditoriaService.exito(AccionAuditoria.MFA_DESACTIVAR, EntidadAuditada.USUARIO, u.getId(),
+                    "correo=" + u.getCorreo() + "; por la plataforma");
+        }
+    }
+
+    /**
      * El usuario logueado cambia su propia contraseña. Se cierran todas sus sesiones (también la actual): debe
      * iniciar sesión de nuevo con la clave nueva.
      *

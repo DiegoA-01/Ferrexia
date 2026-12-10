@@ -2,7 +2,7 @@
   <div class="encabezado">
     <div><h1>Empresas clientes</h1><p>Tú activas la empresa y eliges sus módulos. Sus datos de compra no los ves.</p></div>
     <div class="acciones">
-      <input type="search" class="entrada buscar" placeholder="Buscar por nombre o NIT" aria-label="Buscar empresa"
+      <input type="search" class="entrada buscar" placeholder="Buscar por nombre, NIT o subdominio" aria-label="Buscar empresa"
              [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)">
       <button type="button" class="boton primario" (click)="creando.set(!creando())"><span class="material-symbols-outlined">add</span> Nueva empresa</button>
     </div>
@@ -11,54 +11,8 @@
   @if (creando()) {
     <section class="tarjeta">
       <h2>Nueva empresa</h2>
-      <form [formGroup]="nueva" (ngSubmit)="crear()" class="formulario dos">
-        <div class="campo"><label for="rs">Razón social</label><input id="rs" class="entrada" formControlName="razonSocial">
-          @if (problema('razonSocial'); as p) { <span class="error">{{ p }}</span> }</div>
-        <div class="campo"><label for="nit">NIT</label><input id="nit" class="entrada" formControlName="nit">
-          @if (problema('nit'); as p) { <span class="error">{{ p }}</span> }</div>
-        <div class="campo"><label for="est">Estado inicial</label>
-          <select id="est" class="entrada" formControlName="estadoInicial"><option value="PRUEBA">En prueba</option><option value="ACTIVA">Activa</option></select></div>
-        <div class="campo"><label for="an">Nombre del administrador</label><input id="an" class="entrada" formControlName="adminNombre">
-          @if (problema('adminNombre'); as p) { <span class="error">{{ p }}</span> }</div>
-        <div class="campo"><label for="ac">Correo del administrador</label><input id="ac" type="email" class="entrada" formControlName="adminCorreo">
-          @if (problema('adminCorreo'); as p) { <span class="error">{{ p }}</span> }</div>
-        <div class="campo"><label for="ap">Contraseña inicial</label>
-          <div class="con-ojo">
-            <input id="ap" [type]="verClave() ? 'text' : 'password'" class="entrada" formControlName="adminPassword" autocomplete="new-password">
-            <button type="button" class="ojo" (click)="verClave.set(!verClave())"
-                    [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
-              <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span>
-            </button>
-          </div>
-          @if (problema('adminPassword'); as p) { <span class="error">{{ p }}</span> }
-          @else { <span class="ayuda">Mínimo 8 caracteres, con al menos una letra y un número.</span> }</div>
-        <fieldset class="panel-modulos ancho">
-          <legend>Módulos que va a usar</legend>
-          <p class="ayuda">Marca lo que esta empresa necesita. Lo que no marques queda apagado; lo puedes prender después
-            desde su detalle.</p>
-          <div class="fila">
-            <button type="button" class="boton chico" (click)="marcarTodos(true)">Marcar todos</button>
-            <button type="button" class="boton chico" (click)="marcarTodos(false)">Quitar todos</button>
-            <span class="texto-chico texto-2">{{ modulosAlta().length }} de {{ catalogo().length }} marcados</span>
-          </div>
-          <div class="lista-modulos">
-            @for (m of catalogo(); track m.codigo) {
-              <label class="opcion-modulo">
-                <input type="checkbox" [checked]="modulosAlta().includes(m.codigo!)" (change)="marcarModulo(m.codigo!)">
-                <span><strong>{{ m.nombre }}</strong>@if (m.descripcion) { <span class="texto-chico texto-2">{{ m.descripcion }}</span> }</span>
-              </label>
-            }
-          </div>
-        </fieldset>
-        @if (intentoCrear() && pendientes().length) {
-          <div class="aviso rojo faltantes" role="alert">
-            <div><strong>No se puede crear la empresa todavía. Corrige:</strong>
-            <ul>@for (p of pendientes(); track p) { <li>{{ p }}</li> }</ul></div>
-          </div>
-        }
-        <div class="fila"><button type="submit" class="boton primario" [disabled]="trabajando()">Crear empresa</button>
-          <button type="button" class="boton" (click)="creando.set(false)">Cancelar</button></div>
-      </form>
+      <sc-empresa-formulario modo="alta" [catalogo]="catalogo()" [trabajando]="trabajando()"
+                             (enviar)="crear($event)" (cancelar)="creando.set(false)" />
     </section>
   }
 
@@ -77,7 +31,8 @@
           <tbody>
             @for (e of filtradas(); track e.id) {
               <tr class="seleccionable" [class.seleccionada]="detalle()?.empresa?.id === e.id" (click)="abrir(e)">
-                <td><strong>{{ e.razonSocial }}</strong></td>
+                <td><strong>{{ e.nombreComercial || e.razonSocial }}</strong>
+                  @if (e.nombreComercial && e.nombreComercial !== e.razonSocial) { <div class="texto-chico texto-2">{{ e.razonSocial }}</div> }</td>
                 <td><sc-estado [valor]="e.estado" /></td>
                 <td class="oculto-movil">{{ e.creadoEn | fecha }}</td>
               </tr>
@@ -91,17 +46,82 @@
 
     @if (detalle(); as d) {
       <section class="tarjeta">
-        <div class="fila titulo"><h2>{{ d.empresa?.razonSocial }}</h2><sc-estado [valor]="d.empresa?.estado" /></div>
-        <div class="pares">
-          <div class="par"><span>Razón social</span><span>{{ d.empresa?.razonSocial }}</span></div>
-          <div class="par"><span>NIT</span><span>{{ d.empresa?.nit }}</span></div>
-          <div class="par"><span>Cliente desde</span><span>{{ d.empresa?.creadoEn | fecha }}</span></div>
-          @if (d.administrador; as a) {
-            <div class="par"><span>Administrador</span><span>{{ a.nombre }}</span></div>
-            <div class="par"><span>Correo del administrador</span><span>{{ a.correo }}</span></div>
-          }
-          @if (d.empresa?.motivoEstado) { <div class="par"><span>Motivo del estado</span><span>{{ d.empresa?.motivoEstado }}</span></div> }
+        <div class="fila titulo"><h2>{{ d.empresa?.nombreComercial || d.empresa?.razonSocial }}</h2><sc-estado [valor]="d.empresa?.estado" /></div>
+        @if (editando()) {
+          <sc-empresa-formulario modo="editar" [inicial]="datosDeLaEmpresa()" [trabajando]="trabajando()"
+                                 (enviar)="editar($event)" (cancelar)="editando.set(false)" />
+        } @else {
+          <div class="pares">
+            <div class="par"><span>Nombre comercial</span><span>{{ d.empresa?.nombreComercial }}</span></div>
+            <div class="par"><span>Razón social</span><span>{{ d.empresa?.razonSocial }}</span></div>
+            <div class="par"><span>NIT</span><span>{{ d.empresa?.nit }}</span></div>
+            <div class="par"><span>Correo de la empresa</span><span>{{ d.empresa?.correoEmpresa || '—' }}</span></div>
+            <div class="par"><span>Teléfono del administrador</span><span>{{ d.empresa?.telefonoAdmin || '—' }}</span></div>
+            <div class="par"><span>Correo de emergencia</span><span>{{ d.empresa?.correoEmergencia || '—' }}</span></div>
+            <div class="par"><span>Dirección</span><span>{{ d.empresa?.direccionPrincipal || '—' }}</span></div>
+            <div class="par"><span>Subdominio</span><span>{{ d.empresa?.subdominio ? 'https://' + d.empresa?.subdominio + '.ferrexia.com' : '—' }}</span></div>
+            <div class="par"><span>Creada el</span><span>{{ d.empresa?.creadoEn | fecha }}</span></div>
+            <div class="par"><span>Inicio del periodo</span><span>{{ d.empresa?.inicioPeriodo | fecha }}</span></div>
+            @if (d.empresa?.estado === 'PRUEBA') {
+              <div class="par"><span>Días de prueba</span><span>{{ d.empresa?.diasPrueba ?? '—' }}</span></div>
+              <div class="par"><span>Prueba hasta</span><span>{{ d.empresa?.venceEn | fecha }}</span></div>
+            }
+            @for (a of administradores(); track a.correo) {
+              <div class="par"><span>Administrador</span><span>{{ a.nombre }} · {{ a.correo }}</span></div>
+            }
+            @if (d.empresa?.motivoEstado) { <div class="par"><span>Motivo del estado</span><span>{{ d.empresa?.motivoEstado }}</span></div> }
+          </div>
+          <div class="fila margen-arriba">
+            <button type="button" class="boton" (click)="editando.set(true)">Editar datos</button>
+            @if (d.empresa?.estado === 'PRUEBA') { <button type="button" class="boton" (click)="abrirAjuste()">Ajustar prueba</button> }
+            <button type="button" class="boton" (click)="abrirRestablecer()">Restablecer contraseña del administrador</button>
+          </div>
+        }
+
+        @if (ajustando()) {
+          <form class="formulario dos margen-arriba" [formGroup]="pruebaForm" (ngSubmit)="ajustarPrueba()">
+            <h3 class="ancho">Ajustar prueba</h3>
+            <div class="campo"><label for="pr-ini">Inicio del periodo</label><input id="pr-ini" type="date" class="entrada" formControlName="inicioPeriodo"></div>
+            <div class="campo"><label for="pr-dias">Días de prueba (1 a 90)</label><input id="pr-dias" type="number" min="1" max="90" class="entrada" formControlName="diasPrueba">
+              <span class="ayuda">El fin de la prueba lo calcula el sistema.</span></div>
+            <div class="fila"><button type="submit" class="boton primario" [disabled]="trabajando()">Guardar prueba</button>
+              <button type="button" class="boton" (click)="ajustando.set(false)">Cancelar</button></div>
+          </form>
+        }
+
+        <h3>Grupo y sedes</h3>
+        @if (d.grupo; as g) {
+          <div class="pares">
+            <div class="par"><span>Grupo</span><span>{{ g.nombre }}</span></div>
+            <div class="par"><span>Super administradores</span><span>{{ g.superAdmins?.length ? g.superAdmins!.join(', ') : 'ninguno activo' }}</span></div>
+          </div>
+          <ul class="sedes-grupo">
+            @for (x of g.sedes ?? []; track x.id) {
+              <li><button type="button" class="enlace" (click)="abrirPorId(x.id!)">{{ x.nombreComercial }}</button>
+                <span class="texto-chico texto-2"> · NIT {{ x.nit }}</span> <sc-estado [valor]="x.estado" /></li>
+            }
+          </ul>
+        } @else {
+          <p class="texto-2">Esta empresa tiene una sola sede.</p>
+        }
+        <div class="fila">
+          <button type="button" class="boton" [disabled]="agregandoSede()" (click)="agregandoSede.set(true); errorSede.set(null)">
+            <span class="material-symbols-outlined">add_business</span> Agregar sede</button>
         </div>
+        @if (agregandoSede()) {
+          <div class="margen-arriba">
+            <h4>Nueva sede de {{ d.empresa?.nombreComercial || d.empresa?.razonSocial }}</h4>
+            <sc-empresa-formulario modo="sede" [inicial]="datosParaSede()" [catalogo]="catalogo()" [modulosIniciales]="modulosActivos()"
+                                   [grupo]="d.grupo ?? null" [trabajando]="trabajando()"
+                                   (enviar)="agregarSede($event)" (cancelar)="agregandoSede.set(false)" />
+            @if (errorSede(); as m) {
+              <div class="aviso rojo" role="alert">
+                <div>{{ m }}<br>Si el mensaje no habla de un dato del formulario, la sede pudo quedar creada a medias:
+                  revisa <a routerLink="/plataforma/grupos">Grupos</a>.</div>
+              </div>
+            }
+          </div>
+        }
 
         <h3>Módulos</h3>
         @for (m of d.modulos ?? []; track m.codigo) {
@@ -129,4 +149,35 @@
       </section>
     }
   </div>
+
+  @if (restableciendo()) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-restablecer" titulo="Restablecer contraseña del administrador"
+                       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="restableciendo.set(false)">
+      <form id="form-restablecer" class="formulario" [formGroup]="claveForm" (ngSubmit)="restablecer()">
+        <div class="campo"><label for="rc-adm">Administrador</label>
+          <select id="rc-adm" class="entrada" formControlName="correo">
+            @for (a of administradores(); track a.correo) { <option [value]="a.correo">{{ a.nombre }} · {{ a.correo }}</option> }
+          </select>
+          @if (problemaClave('correo'); as p) { <span class="error">{{ p }}</span> }</div>
+        <div class="campo"><label for="rc-p">Clave nueva</label>
+          <div class="con-ojo">
+            <input id="rc-p" [type]="verClaveNueva() ? 'text' : 'password'" class="entrada" formControlName="passwordNueva" autocomplete="new-password">
+            <button type="button" class="ojo" (click)="verClaveNueva.set(!verClaveNueva())"
+                    [attr.aria-label]="verClaveNueva() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClaveNueva()">
+              <span class="material-symbols-outlined">{{ verClaveNueva() ? 'visibility_off' : 'visibility' }}</span>
+            </button>
+          </div>
+          @if (problemaClave('passwordNueva'); as p) { <span class="error">{{ p }}</span> }
+          @else { <span class="ayuda">De 12 a 72 caracteres, con mayúscula, minúscula, número y símbolo.</span> }</div>
+        <div class="campo"><label for="rc-pc">Confirmar clave</label>
+          <input id="rc-pc" [type]="verClaveNueva() ? 'text' : 'password'" class="entrada" formControlName="passwordConfirmacion" autocomplete="new-password">
+          @if (problemaClave('passwordConfirmacion'); as p) { <span class="error">{{ p }}</span> }</div>
+        <label class="opcion-codigo"><input type="checkbox" formControlName="reiniciarMfa"> Reiniciar también su segundo factor</label>
+        <div class="aviso"><span class="material-symbols-outlined">info</span>
+          Dile la clave por un medio seguro; no la verás de nuevo.</div>
+      </form>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="restableciendo.set(false)">Cancelar</button>
+      <button pie type="submit" form="form-restablecer" class="boton primario" [disabled]="trabajando()">Restablecer</button>
+    </sc-ventana-vidrio>
+  }
 </div>

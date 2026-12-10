@@ -102,8 +102,8 @@ class ClasificacionIntegracionTest {
 
     @BeforeAll
     void sembrar() {
-        jdbc.update("INSERT INTO empresa (razon_social, nit, moneda_base, codigo_publico) VALUES (?, ?, 'COP', ?)",
-                "Clasificacion S.A.S.", "900000777-7", "clasif-x");
+        jdbc.update("INSERT INTO empresa (razon_social, nombre_comercial, nit, moneda_base, codigo_publico) VALUES (?, ?, ?, 'COP', ?)",
+                "Clasificacion S.A.S.", "Clasificacion S.A.S.", "900000777-7", "clasif-x");
         empresa = jdbc.queryForObject("SELECT id FROM empresa WHERE codigo_publico = 'clasif-x'", Long.class);
         EmpresaContexto.como(empresa, () -> {
             CategoriaProducto cat = new CategoriaProducto();

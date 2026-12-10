@@ -24,7 +24,6 @@ import com.proyecto.supply_core.catalogo.repository.CategoriaProductoRepository;
 import com.proyecto.supply_core.catalogo.repository.UnidadMedidaRepository;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.empresa.repository.SedeRepository;
-import com.proyecto.supply_core.empresa.service.SedeService;
 import com.proyecto.supply_core.inventario.dto.ProductoRequest;
 import com.proyecto.supply_core.inventario.dto.ProductoUpdateRequest;
 import com.proyecto.supply_core.inventario.entity.Bodega;
@@ -33,7 +32,6 @@ import com.proyecto.supply_core.inventario.repository.BodegaRepository;
 import com.proyecto.supply_core.inventario.repository.MovimientoInventarioRepository;
 import com.proyecto.supply_core.inventario.repository.ProductoRepository;
 import com.proyecto.supply_core.inventario.repository.StockProductoBodegaRepository;
-import com.proyecto.supply_core.empresa.entity.Sede;
 
 class ProductoYBodegaServiceTest {
 
@@ -136,18 +134,6 @@ class ProductoYBodegaServiceTest {
         assertEquals("BODEGA_CON_STOCK", assertThrows(NegocioException.class,
                 () -> bodegaService.cambiarEstado(1L, false)).getCodigo());
         assertTrue(bodegaService.cambiarEstado(1L, true).activo()); // activar siempre se puede
-    }
-
-    @Test
-    void sedeConBodegasActivasNoSeDesactiva() {
-        SedeService sedeService = new SedeService(sedes, bodegas, auditoria);
-        Sede s = new Sede();
-        s.setId(3L);
-        when(sedes.findById(3L)).thenReturn(Optional.of(s));
-        when(bodegas.existsBySedeIdAndActivoTrue(3L)).thenReturn(true);
-
-        assertEquals("SEDE_CON_BODEGAS", assertThrows(NegocioException.class,
-                () -> sedeService.cambiarEstado(3L, false)).getCodigo());
     }
 
     private static UnidadMedida unidad(Long id, String codigo) {

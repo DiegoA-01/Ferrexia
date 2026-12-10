@@ -1,60 +1,63 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
-import { EmpresaDetalle, EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma } from '../../core/api/modelos';
+import {
+  AdminEmpresa, EmpresaCrear, EmpresaDetalle, EmpresaEditar, EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma,
+} from '../../core/api/modelos';
+import { mensajeError } from '../../core/http/api';
 import { Estado } from '../../core/formato/etiquetas';
 import { FechaPipe } from '../../core/formato/formato';
 import { PlataformaService } from '../../core/servicios/plataforma.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
+import { coincideCon, EmpresaFormulario, EmpresaFormularioSalida } from './empresa-formulario';
 
-/** Nombre de cada campo del alta para el aviso (spec 036). */
-const ETIQUETAS: Record<string, string> = {
-  razonSocial: 'Razón social', nit: 'NIT', estadoInicial: 'Estado inicial',
-  adminNombre: 'Nombre del administrador', adminCorreo: 'Correo del administrador', adminPassword: 'Contraseña inicial',
-};
-
-/** Qué decir según el error de cada campo (spec 036). */
-const PROBLEMAS: Record<string, (e: Record<string, unknown>) => string> = {
-  razonSocial: () => 'es obligatoria',
-  nit: () => 'es obligatorio',
-  estadoInicial: () => 'elige uno',
-  adminNombre: () => 'es obligatorio',
-  adminCorreo: e => e['required'] ? 'es obligatorio' : 'no es un correo válido',
-  adminPassword: e => e['required'] ? 'es obligatoria' : 'mínimo 8 caracteres, con al menos una letra y un número',
-};
+/** Clave fuerte de quien administra la empresa (la misma regla del backend: 12 a 72, mayúscula, minúscula, número y símbolo). */
+const CLAVE_FUERTE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,72}$/;
 
 /**
  * Vista 9 · Consola del dueño: empresas clientes, sus módulos y el estado de la suscripción. Desde la spec 024 no hay
- * planes: al crear la empresa se marcan sus módulos y luego se prenden o apagan uno por uno.
- * No muestra datos de compra de ninguna empresa.
+ * planes: al crear la empresa se marcan sus módulos y luego se prenden o apagan uno por uno. Desde la spec 060 el alta
+ * y la edición usan el formulario reutilizable, el detalle muestra todos los datos (con "Creada el" y la prueba), se
+ * puede restablecer la clave del administrador y agregar una sede (otra empresa del mismo grupo).
+ * No muestra datos de compra de ninguna empresa. Las fechas las calcula el servidor; aquí solo se muestran.
  */
 @Component({
   selector: 'sc-empresas',
-  imports: [FormsModule, ReactiveFormsModule, Estado, FechaPipe],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, VentanaVidrio, EmpresaFormulario],
   templateUrl: './empresas.html',
   styleUrl: './empresas.scss',
 })
 export class Empresas implements OnInit {
   private readonly servicio = inject(PlataformaService);
   private readonly avisos = inject(Avisos);
+  private readonly fb = inject(FormBuilder).nonNullable;
 
   protected readonly empresas = signal<EmpresaPlataforma[] | null>(null);
   protected readonly detalle = signal<EmpresaDetalle | null>(null);
   protected readonly cambios = signal<Record<string, boolean>>({});
-  /** Spec 024: catálogo de módulos para el panel del alta y los que se marcaron. */
+  /** Spec 024: catálogo de módulos para el panel del alta y de la sede. */
   protected readonly catalogo = signal<ModuloPlataforma[]>([]);
-  protected readonly modulosAlta = signal<string[]>([]);
-  /** Spec 036: ya se oprimió "Crear empresa" (desde ahí se muestra la lista de lo que falta). */
-  protected readonly intentoCrear = signal(false);
+  /** Formulario de alta abierto. */
   protected readonly creando = signal(false);
+  /** Spec 060: la tarjeta de detalle muestra el formulario de edición. */
+  protected readonly editando = signal(false);
+  /** Spec 060: formulario de "Agregar sede" abierto. */
+  protected readonly agregandoSede = signal(false);
+  /** Spec 060: el servidor falló al agregar la sede; se muestra el mensaje con el enlace a Grupos. */
+  protected readonly errorSede = signal<string | null>(null);
+  /** Spec 060: formulario de ajuste de la prueba abierto. */
+  protected readonly ajustando = signal(false);
+  /** Spec 060: ventana de restablecer la clave del administrador abierta. */
+  protected readonly restableciendo = signal(false);
+  protected readonly verClaveNueva = signal(false);
   protected readonly trabajando = signal(false);
   protected readonly busqueda = signal('');
-  /** Muestra la contraseña inicial del administrador para revisarla antes de crear la empresa. */
-  protected readonly verClave = signal(false);
 
   protected readonly filtradas = computed(() => {
     const t = this.busqueda().trim().toLowerCase();
-    return (this.empresas() ?? []).filter(e => !t || [e.razonSocial, e.nit].some(x => x?.toLowerCase().includes(t)));
+    return (this.empresas() ?? []).filter(e => !t || [e.razonSocial, e.nombreComercial, e.nit, e.subdominio].some(x => x?.toLowerCase().includes(t)));
   });
   protected readonly conteo = computed(() => {
     const l = this.empresas() ?? [];
@@ -63,15 +66,17 @@ export class Empresas implements OnInit {
   });
   protected readonly hayCambios = computed(() => Object.keys(this.cambios()).length > 0);
 
-  protected readonly nueva = inject(FormBuilder).nonNullable.group({
-    razonSocial: ['', Validators.required],
-    nit: ['', Validators.required],
-    estadoInicial: ['PRUEBA' as EstadoSuscripcion],
-    adminNombre: ['', Validators.required],
-    adminCorreo: ['', [Validators.required, Validators.email]],
-    // la misma regla del backend (ReglasPassword): 8 a 72 caracteres, con al menos una letra y un número
-    adminPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72),
-      Validators.pattern(/^(?=.*[A-Za-z])(?=.*\d).+$/)]],
+  /** Spec 060: inicio y días de la prueba (el fin lo calcula el servidor). */
+  protected readonly pruebaForm = this.fb.group({
+    inicioPeriodo: ['', Validators.required],
+    diasPrueba: [15, [Validators.required, Validators.min(1), Validators.max(90)]],
+  });
+  /** Spec 060: clave nueva del administrador; la confirmación se compara aquí solo como ayuda. */
+  protected readonly claveForm = this.fb.group({
+    correo: ['', [Validators.required, Validators.email]],
+    passwordNueva: ['', [Validators.required, Validators.pattern(CLAVE_FUERTE)]],
+    passwordConfirmacion: ['', [Validators.required, coincideCon('passwordNueva', false)]],
+    reiniciarMfa: [false],
   });
 
   ngOnInit(): void {
@@ -79,20 +84,14 @@ export class Empresas implements OnInit {
     this.servicio.modulos().subscribe({ next: l => this.catalogo.set(l), error: () => undefined });
   }
 
-  /** @param codigo módulo del panel del alta que se marca o desmarca */
-  protected marcarModulo(codigo: string): void {
-    this.modulosAlta.update(l => (l.includes(codigo) ? l.filter(x => x !== codigo) : [...l, codigo]));
-  }
-
-  /** @param todos {@code true} marca todo el catálogo; {@code false} lo desmarca */
-  protected marcarTodos(todos: boolean): void {
-    this.modulosAlta.set(todos ? this.catalogo().map(m => m.codigo!) : []);
-  }
-
   /** @param e empresa de la tabla */
   protected abrir(e: EmpresaPlataforma): void {
-    this.cambios.set({});
-    this.servicio.empresa(e.id!).subscribe({ next: d => this.detalle.set(d), error: err => this.avisos.error(err) });
+    this.abrirPorId(e.id!);
+  }
+
+  /** @param id empresa que pasa a verse en el detalle (también la usan los enlaces de "Grupo y sedes") */
+  protected abrirPorId(id: number): void {
+    this.servicio.empresa(id).subscribe({ next: d => this.mostrar(d), error: err => this.avisos.error(err) });
   }
 
   /** @param codigo módulo; estado que se verá (con el cambio pendiente, si hay) */
@@ -168,47 +167,39 @@ export class Empresas implements OnInit {
     });
   }
 
-  /**
-   * @param campo control del formulario de alta
-   * @returns qué tiene mal ({@code null} si está bien o aún no se ha tocado)
-   */
-  protected problema(campo: keyof typeof this.nueva.controls): string | null {
-    const c = this.nueva.controls[campo];
-    return c.invalid && (c.touched || c.dirty) ? PROBLEMAS[campo](c.errors ?? {}) : null;
+  /** @returns códigos de los módulos activos de la empresa abierta (se precargan en una sede nueva) */
+  protected modulosActivos(): string[] {
+    return (this.detalle()?.modulos ?? []).filter(m => m.activo).map(m => m.codigo!);
   }
 
-  /** @returns lo que impide crear la empresa, en el orden del formulario (spec 036) */
-  protected pendientes(): string[] {
-    const lista = (Object.keys(this.nueva.controls) as (keyof typeof this.nueva.controls)[])
-      .filter(k => this.nueva.controls[k].invalid)
-      .map(k => `${ETIQUETAS[k]}: ${PROBLEMAS[k](this.nueva.controls[k].errors ?? {})}`);
-    if (!this.modulosAlta().length) {
-      lista.push('Módulos: marca al menos uno');
-    }
-    return lista;
+  /** @returns valores de la empresa abierta para precargar el formulario de edición */
+  protected datosDeLaEmpresa(): Record<string, string | number | null | undefined> {
+    return { ...(this.detalle()?.empresa ?? {}) } as Record<string, string | number | null | undefined>;
   }
 
-  protected crear(): void {
-    // spec 036: si algo falta o está mal, se dice qué es en vez de no hacer nada
-    this.intentoCrear.set(true);
-    const pendientes = this.pendientes();
-    if (pendientes.length) {
-      this.nueva.markAllAsTouched();
-      this.avisos.ok(`No se puede crear la empresa. Corrige: ${pendientes.join(' · ')}`);
-      return;
-    }
+  /** @returns valores para una sede nueva: razón social, NIT y correo de la origen; nombre comercial y dirección vacíos;
+   * el nombre del grupo que se sugiere es el nombre comercial de la origen */
+  protected datosParaSede(): Record<string, string | number | null | undefined> {
+    const e = this.detalle()?.empresa;
+    return { razonSocial: e?.razonSocial, nit: e?.nit, correoEmpresa: e?.correoEmpresa, nombreComercial: '', grupoNombre: e?.nombreComercial };
+  }
+
+  /** @returns administradores que se pueden elegir al restablecer (todos los que lleguen en el detalle) */
+  protected administradores(): AdminEmpresa[] {
+    const d = this.detalle();
+    return d?.administradores?.length ? d.administradores : d?.administrador ? [d.administrador] : [];
+  }
+
+  /** @param s lo que entrega el formulario de alta */
+  protected crear(s: EmpresaFormularioSalida): void {
     this.trabajando.set(true);
-    const datos = this.nueva.getRawValue();
-    // spec 024: sin plan; los módulos marcados en el panel son los que la empresa puede usar
-    this.servicio.crear({ ...datos, modulos: [...this.modulosAlta()] }).subscribe({
+    // spec 024: sin plan; los módulos marcados son los que la empresa puede usar
+    this.servicio.crear(s.datos as EmpresaCrear).subscribe({
       next: d => {
         this.trabajando.set(false);
         this.creando.set(false);
-        this.nueva.reset();
-        this.modulosAlta.set([]);
-        this.intentoCrear.set(false);
-        this.detalle.set(d);
-        this.avisos.ok(`Empresa ${d.empresa?.razonSocial} creada con su administrador.`);
+        this.mostrar(d);
+        this.avisos.ok(`Empresa ${d.empresa?.nombreComercial ?? d.empresa?.razonSocial} creada con su administrador.`);
         this.cargar();
       },
       error: e => {
@@ -216,6 +207,148 @@ export class Empresas implements OnInit {
         this.avisos.error(e);
       },
     });
+  }
+
+  /** @param s lo que entrega el formulario de edición */
+  protected editar(s: EmpresaFormularioSalida): void {
+    const id = this.detalle()?.empresa?.id;
+    if (!id) {
+      return;
+    }
+    this.trabajando.set(true);
+    this.servicio.editar(id, s.datos as EmpresaEditar).subscribe({
+      next: d => {
+        this.trabajando.set(false);
+        this.editando.set(false);
+        this.detalle.set(d);
+        this.avisos.ok('Datos de la empresa actualizados.');
+        this.cargar();
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.avisos.error(e);
+      },
+    });
+  }
+
+  /** Abre el ajuste de la prueba con lo que hoy tiene la empresa. */
+  protected abrirAjuste(): void {
+    const e = this.detalle()?.empresa;
+    this.pruebaForm.reset({ inicioPeriodo: e?.inicioPeriodo ?? '', diasPrueba: e?.diasPrueba ?? 15 });
+    this.ajustando.set(true);
+  }
+
+  /** Guarda el inicio y los días; el servidor calcula el fin de la prueba. */
+  protected ajustarPrueba(): void {
+    const id = this.detalle()?.empresa?.id;
+    if (!id) {
+      return;
+    }
+    if (this.pruebaForm.invalid) {
+      this.pruebaForm.markAllAsTouched();
+      return;
+    }
+    this.trabajando.set(true);
+    this.servicio.ajustarPrueba(id, this.pruebaForm.getRawValue()).subscribe({
+      next: d => {
+        this.trabajando.set(false);
+        this.ajustando.set(false);
+        this.detalle.set(d);
+        this.avisos.ok('Prueba ajustada.');
+        this.cargar();
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.avisos.error(e);
+      },
+    });
+  }
+
+  /** Abre la ventana para restablecer la clave de un administrador de la empresa. */
+  protected abrirRestablecer(): void {
+    this.claveForm.reset({
+      correo: this.administradores()[0]?.correo ?? '', passwordNueva: '', passwordConfirmacion: '', reiniciarMfa: false,
+    });
+    this.verClaveNueva.set(false);
+    this.restableciendo.set(true);
+  }
+
+  /** Restablece la clave; la clave no se vuelve a mostrar. */
+  protected restablecer(): void {
+    const id = this.detalle()?.empresa?.id;
+    if (!id) {
+      return;
+    }
+    if (this.claveForm.invalid) {
+      this.claveForm.markAllAsTouched();
+      return;
+    }
+    this.trabajando.set(true);
+    this.servicio.restablecerAdmin(id, this.claveForm.getRawValue()).subscribe({
+      next: () => {
+        this.trabajando.set(false);
+        this.restableciendo.set(false);
+        this.claveForm.reset();
+        this.avisos.ok('Clave restablecida. Díselo al administrador por un medio seguro.');
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.avisos.error(e);
+      },
+    });
+  }
+
+  /** @param s lo que entrega el formulario de la sede nueva (la sede, y el grupo y su super administrador si hacen falta) */
+  protected agregarSede(s: EmpresaFormularioSalida): void {
+    const id = this.detalle()?.empresa?.id;
+    if (!id) {
+      return;
+    }
+    this.trabajando.set(true);
+    this.errorSede.set(null);
+    this.servicio.agregarSede(id, { sede: s.datos as EmpresaCrear, grupoNombre: s.grupoNombre, superAdmin: s.superAdmin }).subscribe({
+      next: r => {
+        this.trabajando.set(false);
+        this.agregandoSede.set(false);
+        if (r.sede) {
+          this.mostrar(r.sede);
+        }
+        this.avisos.ok('Sede agregada.');
+        this.cargar();
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.errorSede.set(mensajeError(e));
+      },
+    });
+  }
+
+  /**
+   * @param campo control de la clave nueva
+   * @returns qué tiene mal ({@code null} si está bien o aún no se ha tocado)
+   */
+  protected problemaClave(campo: 'correo' | 'passwordNueva' | 'passwordConfirmacion'): string | null {
+    const c = this.claveForm.controls[campo];
+    if (!c.invalid || !(c.touched || c.dirty)) {
+      return null;
+    }
+    if (c.errors?.['noCoincide']) {
+      return 'no coincide';
+    }
+    if (c.errors?.['required']) {
+      return campo === 'correo' ? 'elige un administrador' : 'es obligatoria';
+    }
+    return 'debe tener entre 12 y 72 caracteres, con mayúscula, minúscula, número y símbolo';
+  }
+
+  /** @param d detalle que pasa a verse (cierra los formularios abiertos de la empresa anterior) */
+  private mostrar(d: EmpresaDetalle): void {
+    this.editando.set(false);
+    this.ajustando.set(false);
+    this.agregandoSede.set(false);
+    this.errorSede.set(null);
+    this.cambios.set({});
+    this.detalle.set(d);
   }
 
   private cargar(): void {

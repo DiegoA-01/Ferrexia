@@ -34,3 +34,11 @@ h3 { margin-top: 18px; }
 }
 // spec 036: lo que falta para crear la empresa, a todo el ancho del formulario
 .faltantes { grid-column: 1 / -1; ul { margin: 6px 0 0; padding-left: 18px; } }
+
+// spec 060: formulario por grupos, subdominio con sufijo, enlaces de las sedes del grupo
+.grupo-titulo { grid-column: 1 / -1; margin: 10px 0 0; font-size: 16px; }
+.ancho { grid-column: 1 / -1; }
+.con-sufijo { display: flex; align-items: center; gap: 6px; .entrada { flex: 1; min-width: 0; } .sufijo { color: var(--sc-texto-2); font-size: 14px; white-space: nowrap; } }
+.entrada.dias { width: 90px; }
+.sedes-grupo { margin: 8px 0; padding-left: 18px; li { margin: 4px 0; } }
+.enlace { background: none; border: 0; padding: 0; color: var(--sc-primario); cursor: pointer; font: inherit; text-decoration: underline; }

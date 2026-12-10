@@ -11,7 +11,7 @@ interface Entrada {
   icono: string;
   ruta: string;
   /** Roles que pueden cambiarlo; los demás lo ven en modo consulta. */
-  edita: string[];
+  edita: readonly string[];
   /** Módulo que debe tener activo la empresa. */
   modulo?: string;
   /** Si existe, solo estos roles ven la tarjeta (la pantalla no tiene modo consulta). */

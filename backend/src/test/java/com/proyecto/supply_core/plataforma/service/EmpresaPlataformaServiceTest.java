@@ -14,6 +14,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,6 +34,9 @@ import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
+import com.proyecto.supply_core.grupo.repository.GrupoEmpresaRepository;
+import com.proyecto.supply_core.grupo.repository.UsuarioGrupoRepository;
+import com.proyecto.supply_core.plataforma.dto.EmpresaCambiosRequests;
 import com.proyecto.supply_core.plataforma.dto.EmpresaCrearRequest;
 import com.proyecto.supply_core.plataforma.entity.EmpresaModulo;
 import com.proyecto.supply_core.plataforma.entity.Modulo;
@@ -47,6 +54,7 @@ import com.proyecto.supply_core.security.repository.RefreshTokenRepository;
 import com.proyecto.supply_core.usuario.repository.AdministradorVista;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 import com.proyecto.supply_core.usuario.service.CorreoGlobal;
+import com.proyecto.supply_core.usuario.service.UsuarioService;
 
 class EmpresaPlataformaServiceTest {
 
@@ -61,8 +69,12 @@ class EmpresaPlataformaServiceTest {
     private final RefreshTokenRepository refresh = mock(RefreshTokenRepository.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final CorreoGlobal correoGlobal = mock(CorreoGlobal.class);
+    private final GrupoEmpresaRepository grupos = mock(GrupoEmpresaRepository.class);
+    private final UsuarioGrupoRepository usuariosGrupo = mock(UsuarioGrupoRepository.class);
+    private final UsuarioService usuariosService = mock(UsuarioService.class);
     private final EmpresaPlataformaService service = new EmpresaPlataformaService(empresas, suscripciones, planes,
-            modulos, excepciones, alta, acceso, auditoria, refresh, usuarios, correoGlobal);
+            modulos, excepciones, alta, acceso, auditoria, refresh, usuarios, correoGlobal, grupos, usuariosGrupo, usuariosService,
+            Clock.fixed(Instant.parse("2026-12-10T15:00:00Z"), ZoneId.of("America/Bogota")));
 
     private Plan basico;
     private Plan pro;
@@ -164,7 +176,7 @@ class EmpresaPlataformaServiceTest {
         when(planes.findByCodigoIgnoreCase("EMPRESARIAL")).thenReturn(Optional.of(empresarial));
         Empresa nueva = nuevaEmpresa();
         when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
-        when(alta.crearEmpresa(any(), any(), eq(empresarial), any())).thenReturn(nueva);
+        when(alta.crearEmpresa(any(), any(), eq(empresarial), any(), any(), any(), any())).thenReturn(nueva);
 
         service.crear(conModulos(null, List.of("compras", " INVENTARIO ")));
 
@@ -180,7 +192,7 @@ class EmpresaPlataformaServiceTest {
     void elAltaSinListaHabilitaTodoYConListaVaciaOInventadaSeRechaza() {
         Empresa nueva = nuevaEmpresa();
         when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
-        when(alta.crearEmpresa(any(), any(), eq(basico), any())).thenReturn(nueva);
+        when(alta.crearEmpresa(any(), any(), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
 
         service.crear(solicitud("901223114-5", null, "BASICO", null));
         verify(excepciones, never()).save(any());
@@ -200,7 +212,7 @@ class EmpresaPlataformaServiceTest {
         s.setEmpresaId(9L);
         s.setPlan(pro);
         s.setEstado(EstadoSuscripcion.PRUEBA);
-        when(alta.crearEmpresa(any(), eq("ferrecentro"), eq(pro), eq(EstadoSuscripcion.PRUEBA))).thenReturn(nueva);
+        when(alta.crearEmpresa(any(), eq("ferrecentro"), eq(pro), eq(EstadoSuscripcion.PRUEBA), any(), any(), any())).thenReturn(nueva);
         when(empresas.findById(9L)).thenReturn(Optional.of(nueva));
         when(suscripciones.findByEmpresaId(9L)).thenReturn(Optional.of(s));
         when(excepciones.findByEmpresaId(9L)).thenReturn(List.of());
@@ -209,7 +221,7 @@ class EmpresaPlataformaServiceTest {
 
         assertEquals(9L, r.empresa().id());
         assertEquals("PROFESIONAL", r.empresa().plan());
-        verify(alta).sembrarAdministrador("Laura Gómez", "Laura@Ferrecentro.co", "Clave12345"); // la normalización del correo la hace el alta
+        verify(alta).sembrarAdministrador("Laura Gómez", "Laura@Ferrecentro.co", "Clave12345", "Sin dirección"); // la normalización del correo la hace el alta
         verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_CREAR), eq(9L), eq(true), anyString());
     }
 
@@ -221,12 +233,12 @@ class EmpresaPlataformaServiceTest {
         basico.setActivo(true);
         assertEquals("ESTADO_INICIAL_INVALIDO", codigo(() -> service.crear(
                 solicitud("901000111", "nueva", "BASICO", EstadoSuscripcion.SUSPENDIDA))));
-        when(empresas.existsByNitIgnoreCase("901000111")).thenReturn(true);
+        when(empresas.findByNitIgnoreCase("901000111")).thenReturn(List.of(empresa));
         assertEquals("NIT_DUPLICADO", codigo(() -> service.crear(solicitud("901000111", "nueva", "BASICO", null))));
-        when(empresas.existsByNitIgnoreCase("901000111")).thenReturn(false);
+        when(empresas.findByNitIgnoreCase("901000111")).thenReturn(List.of());
         when(empresas.idPorCodigoPublico("nueva")).thenReturn(Optional.of(5L));
         assertEquals("CODIGO_DUPLICADO", codigo(() -> service.crear(solicitud("901000111", "nueva", "BASICO", null))));
-        verify(alta, never()).crearEmpresa(any(), any(), any(), any());
+        verify(alta, never()).crearEmpresa(any(), any(), any(), any(), any(), any(), any());
     }
 
     /** @return empresa recién creada con su suscripción en BASICO, lista para el detalle */
@@ -249,22 +261,22 @@ class EmpresaPlataformaServiceTest {
     void sinCodigoSeGeneraDesdeLaRazonSocial() {
         Empresa nueva = nuevaEmpresa();
         when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
-        when(alta.crearEmpresa(any(), eq("ferrecentro"), eq(basico), any())).thenReturn(nueva);
+        when(alta.crearEmpresa(any(), eq("ferrecentro"), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
 
         service.crear(solicitud("901223114-5", null, "BASICO", null));
 
-        verify(alta).crearEmpresa(any(), eq("ferrecentro"), eq(basico), any());
+        verify(alta).crearEmpresa(any(), eq("ferrecentro"), eq(basico), any(), any(), any(), any());
     }
 
     @Test
     void unCodigoEnBlancoTambienSeGenera() {
         Empresa nueva = nuevaEmpresa();
         when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
-        when(alta.crearEmpresa(any(), eq("ferrecentro"), eq(basico), any())).thenReturn(nueva);
+        when(alta.crearEmpresa(any(), eq("ferrecentro"), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
 
         service.crear(solicitud("901223114-5", "   ", "BASICO", null));
 
-        verify(alta).crearEmpresa(any(), eq("ferrecentro"), eq(basico), any());
+        verify(alta).crearEmpresa(any(), eq("ferrecentro"), eq(basico), any(), any(), any(), any());
     }
 
     @Test
@@ -273,11 +285,11 @@ class EmpresaPlataformaServiceTest {
         when(empresas.idPorCodigoPublico("ferrecentro")).thenReturn(Optional.of(1L));
         when(empresas.idPorCodigoPublico("ferrecentro-2")).thenReturn(Optional.of(2L));
         when(empresas.idPorCodigoPublico("ferrecentro-3")).thenReturn(Optional.empty());
-        when(alta.crearEmpresa(any(), eq("ferrecentro-3"), eq(basico), any())).thenReturn(nueva);
+        when(alta.crearEmpresa(any(), eq("ferrecentro-3"), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
 
         service.crear(solicitud("901223114-5", null, "BASICO", null));
 
-        verify(alta).crearEmpresa(any(), eq("ferrecentro-3"), eq(basico), any());
+        verify(alta).crearEmpresa(any(), eq("ferrecentro-3"), eq(basico), any(), any(), any(), any());
     }
 
     @Test
@@ -286,32 +298,32 @@ class EmpresaPlataformaServiceTest {
         // la primera consulta lo ve libre; al guardar, otra alta lo tomó; la segunda ya lo ve ocupado
         when(empresas.idPorCodigoPublico("ferrecentro")).thenReturn(Optional.empty(), Optional.of(7L));
         when(empresas.idPorCodigoPublico("ferrecentro-2")).thenReturn(Optional.empty());
-        when(alta.crearEmpresa(any(), eq("ferrecentro"), eq(basico), any()))
+        when(alta.crearEmpresa(any(), eq("ferrecentro"), eq(basico), any(), any(), any(), any()))
                 .thenThrow(new org.springframework.dao.DataIntegrityViolationException("Duplicate entry"));
-        when(alta.crearEmpresa(any(), eq("ferrecentro-2"), eq(basico), any())).thenReturn(nueva);
+        when(alta.crearEmpresa(any(), eq("ferrecentro-2"), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
 
         service.crear(solicitud("901223114-5", null, "BASICO", null));
 
-        verify(alta).crearEmpresa(any(), eq("ferrecentro-2"), eq(basico), any());
+        verify(alta).crearEmpresa(any(), eq("ferrecentro-2"), eq(basico), any(), any(), any(), any());
     }
 
     @Test
     void unCodigoEscritoSeRespetaTalCual() {
         Empresa nueva = nuevaEmpresa();
         when(empresas.idPorCodigoPublico("Ferrecentro Norte")).thenReturn(Optional.empty());
-        when(alta.crearEmpresa(any(), eq("Ferrecentro Norte"), eq(basico), any())).thenReturn(nueva);
+        when(alta.crearEmpresa(any(), eq("Ferrecentro Norte"), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
 
         service.crear(solicitud("901223114-5", "  Ferrecentro   Norte ", "BASICO", null));
 
-        verify(alta).crearEmpresa(any(), eq("Ferrecentro Norte"), eq(basico), any());
+        verify(alta).crearEmpresa(any(), eq("Ferrecentro Norte"), eq(basico), any(), any(), any(), any());
     }
 
     @Test
     void siFallaElAdministradorSeDeshaceLaEmpresaYQuedaElFalloAuditado() {
         Empresa nueva = new Empresa();
         nueva.setId(9L);
-        when(alta.crearEmpresa(any(), any(), eq(basico), any())).thenReturn(nueva);
-        doThrow(new IllegalStateException("falta el rol")).when(alta).sembrarAdministrador(anyString(), anyString(), anyString());
+        when(alta.crearEmpresa(any(), any(), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
+        doThrow(new IllegalStateException("falta el rol")).when(alta).sembrarAdministrador(anyString(), anyString(), anyString(), anyString());
 
         assertThrows(IllegalStateException.class, () -> service.crear(solicitud("901000111", "nueva", "BASICO", null)));
 
@@ -386,6 +398,211 @@ class EmpresaPlataformaServiceTest {
 
     private String codigo(Runnable accion) {
         return assertThrows(NegocioException.class, accion::run).getCodigo();
+    }
+
+    // ------------------------------------------------------------- spec 060: editar y ajustar prueba
+
+    private static EmpresaCambiosRequests.EditarEmpresa edicion(String nit, String subdominio) {
+        return new EmpresaCambiosRequests.EditarEmpresa("El Tornillo Norte", "Ferretería El Tornillo", nit,
+                "info@tornillo.co", "3001234567", null, subdominio, "Calle 9 # 8-7");
+    }
+
+    /** Editar con el NIT de una empresa de otro grupo da 409; con el de una del mismo grupo pasa. */
+    @Test
+    void editarSoloRepiteElNitDentroDelGrupo() {
+        empresa.setGrupoId(5L);
+        Empresa fuera = new Empresa();
+        fuera.setId(30L);
+        fuera.setGrupoId(6L);
+        Empresa hermana = new Empresa();
+        hermana.setId(31L);
+        hermana.setGrupoId(5L);
+        when(empresas.findByNitIgnoreCase("900111222-3")).thenReturn(List.of(fuera));
+        assertEquals("NIT_DUPLICADO", codigo(() -> service.editar(8L, edicion("900111222-3", null))));
+
+        when(empresas.findByNitIgnoreCase("900111222-3")).thenReturn(List.of(hermana, empresa));
+        assertEquals("900111222-3", service.editar(8L, edicion("900111222-3", null)).empresa().nit());
+    }
+
+    /** Una empresa que salió de su grupo conserva el NIT de sus antiguas sedes y se le puede editar otro campo. */
+    @Test
+    void editarEmpresaQueSalioDeSuGrupoConNitCompartidoNoValidaElNit() {
+        empresa.setGrupoId(null);
+        empresa.setNit("900111222-3");
+        Empresa antigua = new Empresa();
+        antigua.setId(30L);
+        antigua.setGrupoId(5L);
+        when(empresas.findByNitIgnoreCase("900111222-3")).thenReturn(List.of(antigua, empresa));
+        assertEquals("900111222-3", service.editar(8L, edicion("900111222-3", null)).empresa().nit());
+        // si cambia el NIT por uno que ya usa otra empresa fuera de su grupo, sí da 409
+        when(empresas.findByNitIgnoreCase("900999888-1")).thenReturn(List.of(antigua));
+        assertEquals("NIT_DUPLICADO", codigo(() -> service.editar(8L, edicion("900999888-1", null))));
+    }
+
+    /** El subdominio de otra empresa da 409; un reservado, 400. */
+    @Test
+    void editarRechazaSubdominioOcupadoOReservado() {
+        when(empresas.existsBySubdominioAndIdNot("xyz", 8L)).thenReturn(true);
+        assertEquals("SUBDOMINIO_DUPLICADO", codigo(() -> service.editar(8L, edicion("900456789-1", " XYZ "))));
+        assertThrows(ParametroInvalidoException.class, () -> service.editar(8L, edicion("900456789-1", "api")));
+    }
+
+    /** La auditoría guarda solo los campos que cambiaron, con antes y después. */
+    @Test
+    void editarAuditaSoloLoQueCambio() {
+        empresa.setNombreComercial("Ferretería El Tornillo");
+        empresa.setCorreoEmpresa("info@tornillo.co");
+        empresa.setTelefonoAdmin("3001234567");
+        empresa.setDireccionPrincipal("Calle 9 # 8-7");
+        service.editar(8L, edicion("900456789-1", "tornillo"));
+
+        var detalle = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_EDITAR), eq(8L), eq(true), detalle.capture());
+        assertEquals("nombreComercial: Ferretería El Tornillo -> El Tornillo Norte; subdominio: null -> tornillo",
+                detalle.getValue());
+        assertEquals("tornillo", empresa.getSubdominio());
+        verify(empresas).saveAndFlush(empresa);
+    }
+
+    /** Fuera de PRUEBA no se ajusta; en PRUEBA Java recalcula el fin. */
+    @Test
+    void ajustarPruebaSoloEnPruebaYRecalculaElFin() {
+        var req = new EmpresaCambiosRequests.AjustarPrueba(LocalDate.of(2026, 12, 10), 7);
+        assertEquals("NO_ESTA_EN_PRUEBA", codigo(() -> service.ajustarPrueba(8L, req)));
+
+        suscripcion.setEstado(EstadoSuscripcion.PRUEBA);
+        var r = service.ajustarPrueba(8L, req);
+
+        assertEquals(LocalDate.of(2026, 12, 17), r.empresa().venceEn());
+        assertEquals(7, r.empresa().diasPrueba());
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_PRUEBA), eq(8L), eq(true), anyString());
+        assertThrows(ParametroInvalidoException.class, () -> service.ajustarPrueba(8L,
+                new EmpresaCambiosRequests.AjustarPrueba(LocalDate.of(2027, 6, 1), 7)));
+    }
+
+    // ------------------------------------------------------------- spec 060: restablecer al administrador
+
+    /** Con confirmación distinta responde 400 sin entrar a la empresa; con datos buenos delega y audita sin la clave. */
+    @Test
+    void restablecerAdminConfirmaDelegaYAuditaSinLaClave() {
+        var mala = new EmpresaCambiosRequests.RestablecerAdmin("adm@x.com", "Clave#Nueva1234", "Clave#Nueva12345", true);
+        assertEquals("CONFIRMACION_NO_COINCIDE", assertThrows(ParametroInvalidoException.class,
+                () -> service.restablecerAdmin(8L, mala)).getCodigo());
+        verify(usuariosService, never()).restablecerPorPlataforma(anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean());
+
+        service.restablecerAdmin(8L, new EmpresaCambiosRequests.RestablecerAdmin(" ADM@x.com", "Clave#Nueva1234",
+                "Clave#Nueva1234", true));
+
+        verify(usuariosService).restablecerPorPlataforma("adm@x.com", "Clave#Nueva1234", true);
+        var detalle = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_ADMIN_CLAVE), eq(8L), eq(true), detalle.capture());
+        assertEquals("admin=adm@x.com; mfaReiniciado=true", detalle.getValue());
+        assertFalse(detalle.getValue().contains("Clave#"));
+    }
+
+    /** Si el servicio de usuarios falla (404, 409, clave débil) se audita el fallo y se relanza. */
+    @Test
+    void restablecerAdminAuditaElFalloYRelanza() {
+        org.mockito.Mockito.doThrow(new NoEncontradoException("Administrador", "otro@x.com")).when(usuariosService)
+                .restablecerPorPlataforma(anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean());
+
+        assertThrows(NoEncontradoException.class, () -> service.restablecerAdmin(8L,
+                new EmpresaCambiosRequests.RestablecerAdmin("otro@x.com", "Clave#Nueva1234", "Clave#Nueva1234", false)));
+
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_ADMIN_CLAVE), eq(8L), eq(false), anyString());
+        assertThrows(NoEncontradoException.class, () -> service.restablecerAdmin(99L,
+                new EmpresaCambiosRequests.RestablecerAdmin("otro@x.com", "Clave#Nueva1234", "Clave#Nueva1234", false)));
+    }
+
+    // ------------------------------------------------------------- spec 060: alta con datos nuevos
+
+    /** Alta con todos los datos de la spec 060; los parámetros son lo que cada prueba necesita variar. */
+    private static EmpresaCrearRequest completa(String nit, String subdominio, EstadoSuscripcion estado,
+            LocalDate inicio, Integer dias, String correoConfirmacion, String claveConfirmacion) {
+        return new EmpresaCrearRequest("Ferrecentro S.A.S.", "Ferrecentro", nit, "info@ferrecentro.co", "Calle 1 # 2-3",
+                subdominio, null, null, "BASICO", estado, "Laura Gómez", "3001234567", "laura@ferrecentro.co",
+                correoConfirmacion, "Clave12345", claveConfirmacion, inicio, dias, null);
+    }
+
+    /** Alta en PRUEBA sin inicio ni días: hoy (reloj fijo) y 15 días; el subdominio se guarda en minúsculas. */
+    @Test
+    void altaEnPruebaSinFechasUsaHoyY15DiasYNormalizaElSubdominio() {
+        Empresa nueva = nuevaEmpresa();
+        when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
+        when(alta.crearEmpresa(any(), any(), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
+
+        service.crear(completa("901223114-5", " FerreXYZ ", EstadoSuscripcion.PRUEBA, null, null,
+                "LAURA@ferrecentro.co", "Clave12345"));
+
+        verify(alta).crearEmpresa(any(), any(), eq(basico), eq(EstadoSuscripcion.PRUEBA), eq("ferrexyz"),
+                eq(LocalDate.of(2026, 12, 10)), eq(15));
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_CREAR), eq(9L), eq(true),
+                org.mockito.ArgumentMatchers.contains("diasPrueba=15"));
+    }
+
+    /** Alta ACTIVA: sin días de prueba (y por tanto sin vencimiento); respeta un inicio escrito. */
+    @Test
+    void altaActivaNoLlevaDiasDePrueba() {
+        Empresa nueva = nuevaEmpresa();
+        when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
+        when(alta.crearEmpresa(any(), any(), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
+
+        service.crear(completa("901223114-5", null, EstadoSuscripcion.ACTIVA, LocalDate.of(2026, 12, 1), 30,
+                "laura@ferrecentro.co", "Clave12345"));
+
+        verify(alta).crearEmpresa(any(), any(), eq(basico), eq(EstadoSuscripcion.ACTIVA), isNull(),
+                eq(LocalDate.of(2026, 12, 1)), isNull());
+    }
+
+    /** Correo o clave de confirmación distintos: 400 y no se crea nada. */
+    @Test
+    void conConfirmacionDistintaSeRechazaSinCrearNada() {
+        var correo = assertThrows(ParametroInvalidoException.class, () -> service.crear(completa("901223114-5", null,
+                null, null, null, "otro@ferrecentro.co", "Clave12345")));
+        assertEquals("CONFIRMACION_NO_COINCIDE", correo.getCodigo());
+        var clave = assertThrows(ParametroInvalidoException.class, () -> service.crear(completa("901223114-5", null,
+                null, null, null, "laura@ferrecentro.co", "Clave12346")));
+        assertEquals("CONFIRMACION_NO_COINCIDE", clave.getCodigo());
+        verify(alta, never()).crearEmpresa(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    /** Subdominio ocupado: 409; reservado o con inicio fuera de rango: 400; nada se crea. */
+    @Test
+    void subdominioOcupadoReservadoOInicioFueraDeRangoSeRechazan() {
+        when(empresas.existsBySubdominio("ferrexyz")).thenReturn(true);
+        assertEquals("SUBDOMINIO_DUPLICADO", codigo(() -> service.crear(completa("901223114-5", "FerreXYZ", null, null,
+                null, "laura@ferrecentro.co", "Clave12345"))));
+        assertEquals("SUBDOMINIO_RESERVADO", assertThrows(ParametroInvalidoException.class,
+                () -> service.crear(completa("901223114-5", "www", null, null, null, "laura@ferrecentro.co",
+                        "Clave12345"))).getCodigo());
+        assertEquals("INICIO_FUERA_DE_RANGO", assertThrows(ParametroInvalidoException.class,
+                () -> service.crear(completa("901223114-5", null, null, LocalDate.of(2027, 3, 11), null,
+                        "laura@ferrecentro.co", "Clave12345"))).getCodigo());
+        verify(alta, never()).crearEmpresa(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    /** El NIT repetido pasa solo con {@code NitCompartido} que cubra a quien lo usa; el alta normal da 409. */
+    @Test
+    void elNitRepetidoSoloPasaDentroDelGrupoOConLaEmpresaDeOrigen() {
+        Empresa origen = new Empresa();
+        origen.setId(8L);
+        origen.setGrupoId(null);
+        Empresa hermana = new Empresa();
+        hermana.setId(20L);
+        hermana.setGrupoId(5L);
+        when(empresas.findByNitIgnoreCase("901223114-5")).thenReturn(List.of(origen));
+        when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
+        Empresa nueva = nuevaEmpresa();
+        when(alta.crearEmpresa(any(), any(), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
+        var req = completa("901223114-5", null, null, null, null, "laura@ferrecentro.co", "Clave12345");
+
+        assertEquals("NIT_DUPLICADO", codigo(() -> service.crear(req)));
+        assertEquals("NIT_DUPLICADO", codigo(() -> service.crear(req,
+                new EmpresaPlataformaService.NitCompartido(5L, 99L))));
+        service.crear(req, new EmpresaPlataformaService.NitCompartido(null, 8L));
+        when(empresas.findByNitIgnoreCase("901223114-5")).thenReturn(List.of(origen, hermana));
+        service.crear(req, new EmpresaPlataformaService.NitCompartido(5L, 8L));
+        verify(alta, org.mockito.Mockito.times(2)).crearEmpresa(any(), any(), any(), any(), any(), any(), any());
     }
 
     private static EmpresaCrearRequest conModulos(String plan, List<String> habilitados) {

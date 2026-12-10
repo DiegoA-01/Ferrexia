@@ -18,6 +18,7 @@ import com.proyecto.supply_core.plataforma.dto.EmpresaCrearRequest;
 import com.proyecto.supply_core.plataforma.dto.EmpresaDetalleResponse;
 import com.proyecto.supply_core.plataforma.dto.EmpresaPlataformaResponse;
 import com.proyecto.supply_core.plataforma.service.EmpresaPlataformaService;
+import com.proyecto.supply_core.plataforma.service.SedeClientePlataformaService;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -33,12 +34,16 @@ import jakarta.validation.constraints.Size;
 public class PlataformaEmpresaController {
 
     private final EmpresaPlataformaService empresaService;
+    private final SedeClientePlataformaService sedeClienteService;
 
     /**
-     * @param empresaService lógica de empresas de la plataforma
+     * @param empresaService     lógica de empresas de la plataforma
+     * @param sedeClienteService agregar sedes a un cliente (spec 060)
      */
-    public PlataformaEmpresaController(EmpresaPlataformaService empresaService) {
+    public PlataformaEmpresaController(EmpresaPlataformaService empresaService,
+            SedeClientePlataformaService sedeClienteService) {
         this.empresaService = empresaService;
+        this.sedeClienteService = sedeClienteService;
     }
 
     /**
@@ -72,6 +77,70 @@ public class PlataformaEmpresaController {
     @ResponseStatus(HttpStatus.CREATED)
     public EmpresaDetalleResponse crear(@Valid @RequestBody EmpresaCrearRequest request) {
         return empresaService.crear(request);
+    }
+
+
+    /**
+     * Edita los datos de una empresa (spec 060). Errores: 409 {@code NIT_DUPLICADO} (el NIT solo se repite dentro de un
+     * grupo) y {@code SUBDOMINIO_DUPLICADO}; 400 {@code SUBDOMINIO_RESERVADO}; 404 si no existe.
+     *
+     * @param id      id positivo
+     * @param request datos nuevos
+     * @return empresa con sus módulos
+     */
+    @PutMapping("/{id}")
+    public EmpresaDetalleResponse editar(@PathVariable @Positive(message = "debe ser un id válido") Long id,
+            @Valid @RequestBody EmpresaCambiosRequests.EditarEmpresa request) {
+        return empresaService.editar(id, request);
+    }
+
+    /**
+     * Ajusta los días o el inicio de la prueba (spec 060). Errores: 409 {@code NO_ESTA_EN_PRUEBA} fuera de prueba;
+     * 400 {@code INICIO_FUERA_DE_RANGO}; 404 si no existe.
+     *
+     * @param id      id positivo
+     * @param request inicio y días de prueba
+     * @return empresa con sus módulos
+     */
+    @PutMapping("/{id}/prueba")
+    public EmpresaDetalleResponse ajustarPrueba(@PathVariable @Positive(message = "debe ser un id válido") Long id,
+            @Valid @RequestBody EmpresaCambiosRequests.AjustarPrueba request) {
+        return empresaService.ajustarPrueba(id, request);
+    }
+
+    /**
+     * Restablece la contraseña de un administrador de la empresa y, si se pide, reinicia su segundo factor (spec 060).
+     * Errores: 400 {@code CONFIRMACION_NO_COINCIDE} o clave no fuerte; 404 si la empresa no existe o el correo no es de
+     * un administrador de ella; 409 {@code USUARIO_DE_GRUPO} para el usuario interno del super administrador.
+     *
+     * @param id      id positivo
+     * @param request correo del administrador, clave nueva dos veces y si se reinicia el MFA
+     */
+    @PostMapping("/{id}/administrador/clave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void restablecerAdmin(@PathVariable @Positive(message = "debe ser un id válido") Long id,
+            @Valid @RequestBody EmpresaCambiosRequests.RestablecerAdmin request) {
+        empresaService.restablecerAdmin(id, request);
+    }
+
+    /**
+     * Agrega una sede a un cliente (spec 060, D54 = c): crea una empresa nueva dentro del grupo del cliente (creándolo
+     * si hace falta, con su super administrador). Todo se valida antes de crear nada. Errores: 400
+     * {@code FALTA_SUPER_ADMIN} o {@code CONFIRMACION_NO_COINCIDE}; 404 si la empresa de origen no existe; 409
+     * {@code NIT_DUPLICADO} (un NIT de una empresa fuera del grupo), {@code GRUPO_DUPLICADO},
+     * {@code GRUPO_CON_SUPER_ADMIN}, {@code GRUPO_INACTIVO}, {@code CORREO_DUPLICADO}, {@code CORREO_EN_USO_EMPRESA} y
+     * {@code SUBDOMINIO_DUPLICADO}. Si algo falla después del alta, la sede queda creada y se repara en Grupos.
+     *
+     * @param id      empresa del cliente a la que se le agrega la sede (id positivo)
+     * @param request datos de la sede, grupo y super administrador
+     * @return la sede creada y lo que se creó con ella (HTTP 201)
+     */
+    @PostMapping("/{id}/sedes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public EmpresaCambiosRequests.SedeAgregadaResponse agregarSede(
+            @PathVariable @Positive(message = "debe ser un id válido") Long id,
+            @Valid @RequestBody EmpresaCambiosRequests.AgregarSede request) {
+        return sedeClienteService.agregar(id, request);
     }
 
     /**

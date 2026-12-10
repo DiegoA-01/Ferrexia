@@ -1,3 +1,5 @@
+import { Acceso, conPermiso } from '../../core/sesion/acceso';
+
 /** Tipo de entrada de cada campo del formulario de un catálogo. */
 export type TipoCampo = 'texto' | 'numero' | 'seleccion' | 'sede' | 'enlace';
 
@@ -29,8 +31,14 @@ export interface ConfigCatalogo {
   ruta: string;
   icono: string;
   campos: CampoCatalogo[];
-  /** Roles que pueden crear, editar, activar y desactivar. */
-  roles: string[];
+  /** Roles que pueden crear, editar, activar y desactivar (con su permiso equivalente si lo hay). */
+  roles: Acceso;
+  /** Spec 060: no se crean filas desde la empresa (no se muestra "Nueva …"). */
+  sinCrear?: boolean;
+  /** Spec 060: no se activan ni desactivan filas desde la empresa. */
+  sinEstado?: boolean;
+  /** Spec 060: nota fija bajo el encabezado. */
+  nota?: string;
   /** Texto que explica qué pasa al desactivar. */
   aviso?: string;
 }
@@ -38,8 +46,10 @@ export interface ConfigCatalogo {
 /** Los cinco catálogos simples de la empresa, con los mismos roles que exige el backend. */
 export const CATALOGOS: ConfigCatalogo[] = [
   {
-    clave: 'sedes', titulo: 'Sedes', singular: 'sede', icono: 'storefront', ruta: '/api/sedes', roles: ['ADMIN_SISTEMA'],
-    descripcion: 'Los locales o puntos de la empresa. Cada bodega pertenece a una sede.',
+    clave: 'sedes', titulo: 'Sede', singular: 'sede', icono: 'storefront', ruta: '/api/sedes', roles: conPermiso(['ADMIN_SISTEMA'], 'SEDE_GESTIONAR'),
+    descripcion: 'El local de la empresa. Cada bodega pertenece a una sede. Aquí se editan su nombre, dirección y mapa.',
+    sinCrear: true, sinEstado: true,
+    nota: 'Cada sede se contrata aparte. Para abrir otra, comunícate con Ferrexia.',
     campos: [
       { clave: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, max: 150 },
       { clave: 'direccion', etiqueta: 'Dirección', tipo: 'texto', max: 250 },

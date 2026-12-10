@@ -1,5 +1,7 @@
 package com.proyecto.supply_core.plataforma.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +11,7 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +22,11 @@ import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.common.tenant.EmpresaContexto;
 import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
+import com.proyecto.supply_core.grupo.entity.GrupoEmpresa;
+import com.proyecto.supply_core.grupo.entity.UsuarioGrupo;
+import com.proyecto.supply_core.grupo.repository.GrupoEmpresaRepository;
+import com.proyecto.supply_core.grupo.repository.UsuarioGrupoRepository;
+import com.proyecto.supply_core.plataforma.dto.EmpresaCambiosRequests;
 import com.proyecto.supply_core.plataforma.dto.EmpresaCrearRequest;
 import com.proyecto.supply_core.plataforma.dto.EmpresaDetalleResponse;
 import com.proyecto.supply_core.plataforma.dto.EmpresaPlataformaResponse;
@@ -36,6 +44,7 @@ import com.proyecto.supply_core.security.context.PlataformaActual;
 import com.proyecto.supply_core.security.repository.RefreshTokenRepository;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 import com.proyecto.supply_core.usuario.service.CorreoGlobal;
+import com.proyecto.supply_core.usuario.service.UsuarioService;
 
 /**
  * Lo que el dueño de la plataforma hace con las empresas clientes: darlas de alta con su administrador, cambiarles el
@@ -65,6 +74,10 @@ public class EmpresaPlataformaService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final UsuarioRepository usuarioRepository;
     private final CorreoGlobal correoGlobal;
+    private final GrupoEmpresaRepository grupoRepository;
+    private final UsuarioGrupoRepository usuarioGrupoRepository;
+    private final UsuarioService usuarioService;
+    private final Clock reloj;
 
     /**
      * @param empresaRepository       empresas
@@ -78,13 +91,53 @@ public class EmpresaPlataformaService {
      * @param refreshTokenRepository  sesiones renovables que se revocan al suspender
      * @param usuarioRepository       solo para mostrar quién administra cada empresa (nombre y correo)
      * @param correoGlobal            revisa que el correo del administrador no lo use otra empresa (spec 037)
+     * @param grupoRepository         grupos (el detalle muestra el grupo y sus sedes, spec 060)
+     * @param usuarioGrupoRepository  super administradores del grupo
+     * @param usuarioService         restablece la clave del administrador dentro de su empresa (spec 060)
      */
+    @Autowired
     public EmpresaPlataformaService(EmpresaRepository empresaRepository, SuscripcionRepository suscripcionRepository,
             PlanRepository planRepository, ModuloRepository moduloRepository,
             EmpresaModuloRepository empresaModuloRepository, EmpresaAltaService altaService,
             AccesoEmpresaService accesoEmpresa, PlataformaAuditoriaService auditoria,
             RefreshTokenRepository refreshTokenRepository, UsuarioRepository usuarioRepository,
-            CorreoGlobal correoGlobal) {
+            CorreoGlobal correoGlobal, GrupoEmpresaRepository grupoRepository,
+            UsuarioGrupoRepository usuarioGrupoRepository, UsuarioService usuarioService) {
+        this(empresaRepository, suscripcionRepository, planRepository, moduloRepository, empresaModuloRepository,
+                altaService, accesoEmpresa, auditoria, refreshTokenRepository, usuarioRepository, correoGlobal,
+                grupoRepository, usuarioGrupoRepository, usuarioService, Clock.systemDefaultZone());
+    }
+
+    /**
+     * Igual que el constructor público, con el reloj a la vista para las pruebas.
+     *
+     * @param empresaRepository       empresas
+     * @param suscripcionRepository   suscripciones
+     * @param planRepository          planes
+     * @param moduloRepository        catálogo de módulos
+     * @param empresaModuloRepository excepciones de módulo
+     * @param altaService             pasos transaccionales del alta
+     * @param accesoEmpresa           memoria de acceso que se limpia al cambiar algo
+     * @param auditoria               auditoría global
+     * @param refreshTokenRepository  sesiones renovables que se revocan al suspender
+     * @param usuarioRepository       quién administra cada empresa
+     * @param correoGlobal            correo único en todo el sistema
+     * @param grupoRepository         grupos
+     * @param usuarioGrupoRepository  super administradores del grupo
+     * @param usuarioService         restablecer la clave de un administrador
+     * @param reloj                   reloj para "hoy" (inicio del periodo)
+     */
+    EmpresaPlataformaService(EmpresaRepository empresaRepository, SuscripcionRepository suscripcionRepository,
+            PlanRepository planRepository, ModuloRepository moduloRepository,
+            EmpresaModuloRepository empresaModuloRepository, EmpresaAltaService altaService,
+            AccesoEmpresaService accesoEmpresa, PlataformaAuditoriaService auditoria,
+            RefreshTokenRepository refreshTokenRepository, UsuarioRepository usuarioRepository,
+            CorreoGlobal correoGlobal, GrupoEmpresaRepository grupoRepository,
+            UsuarioGrupoRepository usuarioGrupoRepository, UsuarioService usuarioService, Clock reloj) {
+        this.usuarioService = usuarioService;
+        this.grupoRepository = grupoRepository;
+        this.usuarioGrupoRepository = usuarioGrupoRepository;
+        this.reloj = reloj;
         this.correoGlobal = correoGlobal;
         this.usuarioRepository = usuarioRepository;
         this.empresaRepository = empresaRepository;
@@ -125,45 +178,100 @@ public class EmpresaPlataformaService {
     }
 
     /**
-     * Da de alta una empresa con su suscripción y su administrador inicial.
+     * Con qué empresas puede repetirse el NIT de un alta (spec 060, D54): la empresa de origen y las de su grupo.
+     *
+     * @param grupoId  grupo del cliente ({@code null} si todavía no tiene)
+     * @param origenId empresa de origen de la sede nueva
+     */
+    public record NitCompartido(Long grupoId, Long origenId) {
+    }
+
+    /**
+     * Da de alta una empresa con su suscripción, su administrador inicial y su sede principal. El NIT debe ser nuevo.
      *
      * @param req datos del alta
      * @return empresa creada con su situación de módulos
-     * @throws NegocioException si el NIT o el código ya existen, el plan no existe o no está activo, o el estado
-     *                          inicial no es PRUEBA ni ACTIVA
+     * @throws ParametroInvalidoException 400 si el correo o la clave de confirmación no coinciden, el subdominio es
+     *                                    reservado o el inicio del periodo queda fuera de rango
+     * @throws NegocioException           si el NIT, el subdominio o el código ya existen, el plan no existe o no está
+     *                                    activo, o el estado inicial no es PRUEBA ni ACTIVA
      */
     public EmpresaDetalleResponse crear(EmpresaCrearRequest req) {
+        return crear(req, null);
+    }
+
+    /**
+     * Alta de una empresa que puede repetir el NIT de otras (la sede de un cliente, spec 060). Todo se valida antes de
+     * escribir nada.
+     *
+     * @param req datos del alta
+     * @param nit con qué empresas puede repetirse el NIT; {@code null} = con ninguna (alta normal)
+     * @return empresa creada con su situación de módulos
+     * @throws ParametroInvalidoException 400 si las confirmaciones no coinciden, el subdominio es reservado o el inicio
+     *                                    queda fuera de rango
+     * @throws NegocioException           409 {@code NIT_DUPLICADO}, {@code SUBDOMINIO_DUPLICADO},
+     *                                    {@code CORREO_DUPLICADO}, {@code CODIGO_DUPLICADO}, plan o estado inválidos
+     */
+    public EmpresaDetalleResponse crear(EmpresaCrearRequest req, NitCompartido nit) {
+        DatosEmpresa.exigirConfirmacion(req.adminCorreo(), req.adminCorreoConfirmacion(), "adminCorreo", true);
+        DatosEmpresa.exigirConfirmacion(req.adminPassword(), req.adminPasswordConfirmacion(), "adminPassword", false);
         Plan plan = planDelAlta(req.planCodigo());
         Set<String> apagados = apagados(req.modulos());
         EstadoSuscripcion estado = req.estadoInicial() == null ? EstadoSuscripcion.PRUEBA : req.estadoInicial();
         if (estado != EstadoSuscripcion.PRUEBA && estado != EstadoSuscripcion.ACTIVA) {
             throw new NegocioException("ESTADO_INICIAL_INVALIDO", "Una empresa nueva empieza en PRUEBA o ACTIVA");
         }
-        String nit = req.nit().trim();
-        if (empresaRepository.existsByNitIgnoreCase(nit)) {
-            throw new NegocioException("NIT_DUPLICADO", "Ya existe una empresa con el NIT " + nit);
+        String subdominio = DatosEmpresa.normalizarSubdominio(req.subdominio());
+        DatosEmpresa.exigirSubdominioPermitido(subdominio);
+        if (subdominio != null && empresaRepository.existsBySubdominio(subdominio)) {
+            throw new NegocioException("SUBDOMINIO_DUPLICADO", "El subdominio " + subdominio + " ya está en uso");
+        }
+        LocalDate hoy = LocalDate.now(reloj);
+        LocalDate inicio = req.inicioPeriodo() == null ? hoy : req.inicioPeriodo();
+        DatosEmpresa.exigirInicioRazonable(inicio, hoy);
+        Integer dias = estado == EstadoSuscripcion.PRUEBA
+                ? (req.diasPrueba() == null ? DIAS_PRUEBA_POR_DEFECTO : req.diasPrueba()) : null;
+        String nitLimpio = req.nit().trim();
+        List<Empresa> conEseNit = EmpresaContexto.sinEmpresa(() -> empresaRepository.findByNitIgnoreCase(nitLimpio));
+        boolean permitido = nit == null ? DatosEmpresa.nitPermitido(conEseNit, null, null)
+                : DatosEmpresa.nitPermitido(conEseNit, nit.grupoId(), nit.origenId());
+        if (!permitido) {
+            throw new NegocioException("NIT_DUPLICADO", nit == null ? "Ya existe una empresa con el NIT " + nitLimpio
+                    : "Otra empresa fuera del grupo ya usa el NIT " + nitLimpio);
         }
         if (correoGlobal.enUso(req.adminCorreo(), null)) {
             throw new NegocioException("CORREO_DUPLICADO", "Ese correo ya está registrado");
         }
-        Empresa empresa = crearConCodigo(req, plan, estado);
+        Empresa empresa;
+        try {
+            empresa = crearConCodigo(req, plan, estado, subdominio, inicio, dias);
+        } catch (DataIntegrityViolationException e) {
+            if (subdominio != null && empresaRepository.existsBySubdominio(subdominio)) {
+                throw new NegocioException("SUBDOMINIO_DUPLICADO", "El subdominio " + subdominio + " ya está en uso");
+            }
+            throw e;
+        }
         try {
             apagar(empresa.getId(), apagados);
-            EmpresaContexto.como(empresa.getId(),
-                    () -> altaService.sembrarAdministrador(req.adminNombre(), req.adminCorreo(), req.adminPassword()));
+            EmpresaContexto.como(empresa.getId(), () -> altaService.sembrarAdministrador(req.adminNombre(),
+                    req.adminCorreo(), req.adminPassword(), req.direccionPrincipal()));
         } catch (RuntimeException e) {
             log.error("Falló el alta de la empresa {}: {}; se deshace", empresa.getId(), e.getMessage(), e);
             empresaModuloRepository.findByEmpresaId(empresa.getId()).forEach(empresaModuloRepository::delete);
             altaService.deshacer(empresa.getId());
             auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.EMPRESA_CREAR, null, false,
-                    "nit=" + nit + "; motivo=" + e.getMessage());
+                    "nit=" + nitLimpio + "; motivo=" + e.getMessage());
             throw e;
         }
         auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.EMPRESA_CREAR, empresa.getId(), true,
-                "nit=" + nit + "; codigo=" + empresa.getCodigoPublico() + "; estado=" + estado + "; apagados="
-                        + new java.util.TreeSet<>(apagados) + "; admin=" + req.adminCorreo().trim().toLowerCase());
+                "nit=" + nitLimpio + "; codigo=" + empresa.getCodigoPublico() + "; estado=" + estado + "; apagados="
+                        + new java.util.TreeSet<>(apagados) + "; admin=" + req.adminCorreo().trim().toLowerCase()
+                        + "; subdominio=" + subdominio + "; inicio=" + inicio + "; diasPrueba=" + dias);
         return obtener(empresa.getId());
     }
+
+    /** Días de prueba cuando el alta no dice cuántos. */
+    static final int DIAS_PRUEBA_POR_DEFECTO = 15;
 
     /** Plan que se guarda cuando el alta no dice ninguno (spec 024: el plan ya no decide los módulos). */
     static final String PLAN_POR_DEFECTO = "EMPRESARIAL";
@@ -235,23 +343,29 @@ public class EmpresaPlataformaService {
      * @param req    datos del alta
      * @param plan   plan asignado
      * @param estado estado inicial
+     * @param subdominio subdominio normalizado
+     * @param inicio inicio del periodo
+     * @param dias días de prueba (solo PRUEBA)
      * @return empresa creada
      * @throws NegocioException si el código escrito ya existe o no se encuentra uno libre
      */
-    private Empresa crearConCodigo(EmpresaCrearRequest req, Plan plan, EstadoSuscripcion estado) {
+    private Empresa crearConCodigo(EmpresaCrearRequest req, Plan plan, EstadoSuscripcion estado, String subdominio,
+            LocalDate inicio, Integer dias) {
         boolean escrito = req.codigoPublico() != null && !req.codigoPublico().isBlank();
         if (escrito) {
             String codigo = EmpresaAltaService.normalizarCodigo(req.codigoPublico());
             if (codigoOcupado(codigo)) {
                 throw new NegocioException("CODIGO_DUPLICADO", "Ya existe una empresa con el código " + codigo);
             }
-            return altaService.crearEmpresa(req, codigo, plan, estado);
+            return altaService.crearEmpresa(req, codigo, plan, estado, subdominio, inicio, dias);
         }
         try {
-            return altaService.crearEmpresa(req, codigoLibre(req.razonSocial()), plan, estado);
+            return altaService.crearEmpresa(req, codigoLibre(req.razonSocial()), plan, estado, subdominio, inicio,
+                    dias);
         } catch (DataIntegrityViolationException e) {
             log.warn("El código generado para {} se ocupó al mismo tiempo; se intenta con el siguiente", req.razonSocial());
-            return altaService.crearEmpresa(req, codigoLibre(req.razonSocial()), plan, estado);
+            return altaService.crearEmpresa(req, codigoLibre(req.razonSocial()), plan, estado, subdominio, inicio,
+                    dias);
         }
     }
 
@@ -379,6 +493,137 @@ public class EmpresaPlataformaService {
         return detalle(empresa(id), s);
     }
 
+    /**
+     * Edita los datos de una empresa (spec 060). El NIT solo puede repetirse con empresas del mismo grupo; el
+     * subdominio es único y no puede ser reservado. La auditoría global guarda solo lo que cambió, con el antes y el
+     * después. No cambia el acceso ni corta sesiones.
+     *
+     * @param id  empresa
+     * @param req datos nuevos
+     * @return empresa con su situación de módulos
+     * @throws NoEncontradoException      si la empresa no existe
+     * @throws ParametroInvalidoException 400 {@code SUBDOMINIO_RESERVADO}
+     * @throws NegocioException           409 {@code NIT_DUPLICADO} o {@code SUBDOMINIO_DUPLICADO}
+     */
+    @Transactional
+    public EmpresaDetalleResponse editar(Long id, EmpresaCambiosRequests.EditarEmpresa req) {
+        Suscripcion s = suscripcion(id);
+        Empresa e = empresa(id);
+        String nit = req.nit().trim();
+        if (!nit.equalsIgnoreCase(e.getNit())) {
+            List<Empresa> conEseNit = EmpresaContexto.sinEmpresa(() -> empresaRepository.findByNitIgnoreCase(nit));
+            if (!DatosEmpresa.nitPermitido(conEseNit, e.getGrupoId(), id)) {
+                throw new NegocioException("NIT_DUPLICADO", "Otra empresa fuera del grupo ya usa el NIT " + nit);
+            }
+        }
+        String subdominio = DatosEmpresa.normalizarSubdominio(req.subdominio());
+        DatosEmpresa.exigirSubdominioPermitido(subdominio);
+        if (subdominio != null && empresaRepository.existsBySubdominioAndIdNot(subdominio, id)) {
+            throw new NegocioException("SUBDOMINIO_DUPLICADO", "El subdominio " + subdominio + " ya está en uso");
+        }
+        String emergencia = req.correoEmergencia() == null || req.correoEmergencia().isBlank() ? null
+                : req.correoEmergencia().trim();
+        List<String> cambios = new java.util.ArrayList<>();
+        cambio(cambios, "nombreComercial", e.getNombreComercial(), req.nombreComercial().trim());
+        cambio(cambios, "razonSocial", e.getRazonSocial(), req.razonSocial().trim());
+        cambio(cambios, "nit", e.getNit(), nit);
+        cambio(cambios, "correoEmpresa", e.getCorreoEmpresa(), req.correoEmpresa().trim());
+        cambio(cambios, "telefonoAdmin", e.getTelefonoAdmin(), req.telefonoAdmin().trim());
+        cambio(cambios, "correoEmergencia", e.getCorreoEmergencia(), emergencia);
+        cambio(cambios, "subdominio", e.getSubdominio(), subdominio);
+        cambio(cambios, "direccionPrincipal", e.getDireccionPrincipal(), req.direccionPrincipal().trim());
+        e.setNombreComercial(req.nombreComercial().trim());
+        e.setRazonSocial(req.razonSocial().trim());
+        e.setNit(nit);
+        e.setCorreoEmpresa(req.correoEmpresa().trim());
+        e.setTelefonoAdmin(req.telefonoAdmin().trim());
+        e.setCorreoEmergencia(emergencia);
+        e.setSubdominio(subdominio);
+        e.setDireccionPrincipal(req.direccionPrincipal().trim());
+        try {
+            empresaRepository.saveAndFlush(e);
+        } catch (DataIntegrityViolationException ex) {
+            if (subdominio != null && empresaRepository.existsBySubdominioAndIdNot(subdominio, id)) {
+                throw new NegocioException("SUBDOMINIO_DUPLICADO", "El subdominio " + subdominio + " ya está en uso");
+            }
+            throw ex;
+        }
+        auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.EMPRESA_EDITAR, id, true,
+                cambios.isEmpty() ? "sin cambios" : String.join("; ", cambios));
+        return detalle(e, s);
+    }
+
+    /**
+     * Agrega a la lista un cambio "campo: antes -> después" si el valor es distinto.
+     *
+     * @param cambios lista que se va armando
+     * @param campo   nombre del campo
+     * @param antes   valor actual
+     * @param despues valor nuevo
+     */
+    private static void cambio(List<String> cambios, String campo, String antes, String despues) {
+        if (!java.util.Objects.equals(antes, despues)) {
+            cambios.add(campo + ": " + antes + " -> " + despues);
+        }
+    }
+
+    /**
+     * Ajusta los días o el inicio de la prueba mientras la empresa está en PRUEBA (spec 060). Java recalcula el día en
+     * que termina (inicio + días).
+     *
+     * @param id  empresa
+     * @param req inicio y días nuevos
+     * @return empresa con su situación de módulos
+     * @throws NoEncontradoException      si la empresa no existe
+     * @throws NegocioException           409 {@code NO_ESTA_EN_PRUEBA} si la suscripción no está en PRUEBA
+     * @throws ParametroInvalidoException 400 {@code INICIO_FUERA_DE_RANGO}
+     */
+    @Transactional
+    public EmpresaDetalleResponse ajustarPrueba(Long id, EmpresaCambiosRequests.AjustarPrueba req) {
+        Suscripcion s = suscripcion(id);
+        if (s.getEstado() != EstadoSuscripcion.PRUEBA) {
+            throw new NegocioException("NO_ESTA_EN_PRUEBA", "Solo se ajusta la prueba de una empresa en PRUEBA");
+        }
+        DatosEmpresa.exigirInicioRazonable(req.inicioPeriodo(), LocalDate.now(reloj));
+        String antes = "inicio=" + s.getInicioPeriodo() + ", dias=" + s.getDiasPrueba() + ", vence=" + s.getVenceEn();
+        s.setInicioPeriodo(req.inicioPeriodo());
+        s.setDiasPrueba(req.diasPrueba());
+        s.setVenceEn(DatosEmpresa.finPrueba(req.inicioPeriodo(), req.diasPrueba()));
+        s.setActualizadaEn(LocalDateTime.now());
+        auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.EMPRESA_PRUEBA, id, true,
+                antes + " -> inicio=" + s.getInicioPeriodo() + ", dias=" + s.getDiasPrueba() + ", vence="
+                        + s.getVenceEn());
+        return detalle(empresa(id), s);
+    }
+
+    /**
+     * Restablece la contraseña de un administrador de la empresa (spec 060). La clave nueva se escribe dos veces y
+     * debe ser fuerte; se cortan las sesiones del administrador y, si se pide, se reinicia su segundo factor. Nada de
+     * esto muestra la clave: la auditoría global solo guarda el correo y si se reinició el MFA.
+     *
+     * @param id  empresa
+     * @param req correo del administrador, clave nueva y su confirmación
+     * @throws NoEncontradoException      404 si la empresa no existe o el correo no es de un administrador de ella
+     * @throws ParametroInvalidoException 400 {@code CONFIRMACION_NO_COINCIDE} o clave no fuerte
+     * @throws NegocioException           409 {@code USUARIO_DE_GRUPO} si es el usuario interno de un super
+     *                                    administrador
+     */
+    public void restablecerAdmin(Long id, EmpresaCambiosRequests.RestablecerAdmin req) {
+        empresa(id);
+        DatosEmpresa.exigirConfirmacion(req.passwordNueva(), req.passwordConfirmacion(), "passwordNueva", false);
+        String correo = req.correo().trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            EmpresaContexto.como(id,
+                    () -> usuarioService.restablecerPorPlataforma(correo, req.passwordNueva(), req.reiniciarMfa()));
+        } catch (RuntimeException e) {
+            auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.EMPRESA_ADMIN_CLAVE, id, false,
+                    "admin=" + correo + "; motivo=" + e.getClass().getSimpleName());
+            throw e;
+        }
+        auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.EMPRESA_ADMIN_CLAVE, id, true,
+                "admin=" + correo + "; mfaReiniciado=" + req.reiniciarMfa());
+    }
+
     // ----------------------------------------------------------------- apoyo
 
     /**
@@ -422,9 +667,33 @@ public class EmpresaPlataformaService {
                     return new EmpresaDetalleResponse.ModuloEmpresa(m.getCodigo(), m.getNombre(), true,
                             apagado ? Boolean.FALSE : null, !apagado);
                 }).toList();
-        EmpresaDetalleResponse.Administrador administrador = usuarioRepository.administradorDe(e.getId()).stream()
-                .findFirst().map(a -> new EmpresaDetalleResponse.Administrador(a.getNombre(), a.getCorreo()))
-                .orElse(null);
-        return new EmpresaDetalleResponse(EmpresaPlataformaResponse.of(e, s), modulos, administrador);
+        List<EmpresaDetalleResponse.Administrador> administradores = usuarioRepository.administradorDe(e.getId()).stream()
+                .map(a -> new EmpresaDetalleResponse.Administrador(a.getNombre(), a.getCorreo())).toList();
+        return new EmpresaDetalleResponse(EmpresaPlataformaResponse.of(e, s), modulos,
+                administradores.isEmpty() ? null : administradores.get(0), administradores, grupoDe(e));
+    }
+
+    /**
+     * Grupo de la empresa con sus sedes (las empresas del grupo) y los correos de sus super administradores activos.
+     * Son tablas de la plataforma (spec 035): no se leen datos de negocio.
+     *
+     * @param e empresa
+     * @return grupo con sus sedes, o {@code null} si la empresa no tiene grupo
+     */
+    private EmpresaDetalleResponse.GrupoDeEmpresa grupoDe(Empresa e) {
+        if (e.getGrupoId() == null) {
+            return null;
+        }
+        GrupoEmpresa grupo = grupoRepository.findById(e.getGrupoId()).orElse(null);
+        if (grupo == null) {
+            return null;
+        }
+        List<EmpresaDetalleResponse.SedeDelGrupo> sedes = empresaRepository.findByGrupoIdOrderByIdAsc(grupo.getId()).stream()
+                .map(x -> new EmpresaDetalleResponse.SedeDelGrupo(x.getId(), x.getNombreComercial(), x.getNit(),
+                        suscripcionRepository.findByEmpresaId(x.getId()).map(Suscripcion::getEstado).orElse(null)))
+                .toList();
+        List<String> superAdmins = usuarioGrupoRepository.findByGrupoIdOrderByIdAsc(grupo.getId()).stream()
+                .filter(UsuarioGrupo::isActivo).map(UsuarioGrupo::getCorreo).toList();
+        return new EmpresaDetalleResponse.GrupoDeEmpresa(grupo.getId(), grupo.getNombre(), superAdmins, sedes);
     }
 }

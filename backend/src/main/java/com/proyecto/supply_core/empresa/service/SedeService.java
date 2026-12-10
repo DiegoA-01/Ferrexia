@@ -15,25 +15,24 @@ import com.proyecto.supply_core.empresa.dto.SedeRequest;
 import com.proyecto.supply_core.empresa.dto.SedeResponse;
 import com.proyecto.supply_core.empresa.entity.Sede;
 import com.proyecto.supply_core.empresa.repository.SedeRepository;
-import com.proyecto.supply_core.inventario.repository.BodegaRepository;
 
-/** Administración de sedes. Nombre único por empresa; nunca se borran (se desactivan). */
+/**
+ * Administración de la sede física de la empresa. Nombre único por empresa. Desde la spec 060 (D54 = c) el administrador
+ * no crea, activa ni desactiva sedes: cada sede se contrata aparte y la abre la plataforma (alta de la empresa, que crea
+ * la "Sede principal"); aquí solo se consultan y se editan nombre, dirección y enlace de mapa.
+ */
 @Service
 public class SedeService {
 
     private final SedeRepository sedeRepository;
-    private final BodegaRepository bodegaRepository;
     private final AuditoriaService auditoriaService;
 
     /**
      * @param sedeRepository   acceso a sedes
-     * @param bodegaRepository para no desactivar sedes con bodegas activas
      * @param auditoriaService registro de cambios
      */
-    public SedeService(SedeRepository sedeRepository, BodegaRepository bodegaRepository,
-            AuditoriaService auditoriaService) {
+    public SedeService(SedeRepository sedeRepository, AuditoriaService auditoriaService) {
         this.sedeRepository = sedeRepository;
-        this.bodegaRepository = bodegaRepository;
         this.auditoriaService = auditoriaService;
     }
 
@@ -64,26 +63,6 @@ public class SedeService {
     }
 
     /**
-     * Crea una sede.
-     *
-     * @param req datos validados
-     * @return sede creada
-     * @throws NegocioException si ya existe una sede con ese nombre
-     */
-    @Transactional
-    public SedeResponse crear(SedeRequest req) {
-        String nombre = req.nombre().trim();
-        if (sedeRepository.existsByEmpresaIdAndNombreIgnoreCase(EmpresaContexto.requerida(), nombre)) {
-            throw new NegocioException("NOMBRE_DUPLICADO", "Ya existe una sede llamada " + nombre);
-        }
-        Sede s = new Sede();
-        aplicar(s, req);
-        Sede guardada = sedeRepository.save(s);
-        auditoriaService.exito(AccionAuditoria.SEDE_CREAR, EntidadAuditada.SEDE, guardada.getId(), "nombre=" + nombre);
-        return SedeResponse.of(guardada);
-    }
-
-    /**
      * Edita una sede.
      *
      * @param id  sede a editar
@@ -103,27 +82,6 @@ public class SedeService {
         aplicar(s, req);
         auditoriaService.exito(AccionAuditoria.SEDE_EDITAR, EntidadAuditada.SEDE, id,
                 "nombre: " + antes + " -> " + s.getNombre());
-        return SedeResponse.of(s);
-    }
-
-    /**
-     * Activa o desactiva una sede.
-     *
-     * @param id     sede
-     * @param activo nuevo estado
-     * @return sede actualizada
-     * @throws NoEncontradoException si no existe
-     * @throws NegocioException      si se intenta desactivar una sede con bodegas activas
-     */
-    @Transactional
-    public SedeResponse cambiarEstado(Long id, boolean activo) {
-        Sede s = buscar(id);
-        if (!activo && bodegaRepository.existsBySedeIdAndActivoTrue(id)) {
-            throw new NegocioException("SEDE_CON_BODEGAS", "La sede tiene bodegas activas; desactívelas primero");
-        }
-        s.setActivo(activo);
-        auditoriaService.exito(AccionAuditoria.SEDE_CAMBIAR_ESTADO, EntidadAuditada.SEDE, id,
-                "nombre=" + s.getNombre() + ", activo=" + activo);
         return SedeResponse.of(s);
     }
 
