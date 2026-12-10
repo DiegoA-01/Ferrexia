@@ -61,6 +61,9 @@ services:
       # Primer dueño de la plataforma: solo se crea si todavía no existe uno.
       PLATAFORMA_ADMIN_CORREO: ${PLATAFORMA_ADMIN_CORREO:?Falta PLATAFORMA_ADMIN_CORREO en .env}
       PLATAFORMA_ADMIN_PASSWORD: ${PLATAFORMA_ADMIN_PASSWORD:?Falta PLATAFORMA_ADMIN_PASSWORD en .env (12 a 72 caracteres)}
+      # Segundo factor obligatorio para el administrador de cada empresa (ADMIN_SISTEMA). Solo en pruebas locales
+      # se pone en false; la consola de plataforma siempre lo exige.
+      MFA_ADMIN_OBLIGATORIO: ${MFA_ADMIN_OBLIGATORIO:-true}
       # Lectura de cotizaciones con IA: ninguno | gemini | claude | ollama
       IA_PROVEEDOR: ${IA_PROVEEDOR:-ninguno}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
