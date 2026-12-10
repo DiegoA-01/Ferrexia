@@ -3,6 +3,7 @@ package com.proyecto.supply_core.common.tenant;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1319,10 +1320,9 @@ class AislamientoEmpresasTest {
     @Test
     void laConfiguracionDeAnticipoYToleranciaEsDeCadaEmpresa() throws Exception {
         String adminA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
-        String nitA = jdbc.queryForObject("SELECT nit FROM empresa WHERE id = ?", String.class, empresaA);
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/empresa")
                         .header(HttpHeaders.AUTHORIZATION, adminA).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"razonSocial\":\"Empresa Demo S.A.S.\",\"nit\":\"" + nitA + "\",\"monedaBase\":\"COP\","
+                        .content("{\"nombreComercial\":\"Empresa Demo\",\"monedaBase\":\"COP\","
                                 + "\"topeAnticipoPct\":30,\"toleranciaFacturaPct\":2.5,\"toleranciaFacturaMonto\":1500}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.topeAnticipoPct").value(30.0))
@@ -1338,7 +1338,7 @@ class AislamientoEmpresasTest {
         // devolver la configuración de A para no afectar otras pruebas
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/empresa")
                         .header(HttpHeaders.AUTHORIZATION, adminA).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"razonSocial\":\"Empresa Demo S.A.S.\",\"nit\":\"" + nitA + "\",\"monedaBase\":\"COP\","
+                        .content("{\"nombreComercial\":\"Empresa Demo\",\"monedaBase\":\"COP\","
                                 + "\"topeAnticipoPct\":50,\"toleranciaFacturaPct\":1,\"toleranciaFacturaMonto\":0}"))
                 .andExpect(status().isOk());
     }
@@ -3887,6 +3887,31 @@ class AislamientoEmpresasTest {
                     .andExpect(jsonPath("$.impresion").value(2));
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? AND accion = 'VENTA_REIMPRIMIR' "
                     + "AND entidad_id = ?", Integer.class, empresaA, venta1));
+            // spec 062: el tiquete trae el perfil comercial y el logo de su empresa como data URL
+            String adminVentaA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+            jdbc.update("UPDATE empresa SET telefono_principal = ?, telefono_secundario = ?, horario_atencion = ?, "
+                    + "pie_factura = ? WHERE id = ?", "601 555 0101", "300 555 0102", "Lun a Sáb 8 a 6",
+                    "Gracias por su compra\nSin factura no hay garantía", empresaA);
+            try {
+                mvc.perform(multipart("/api/empresa/logo").file(new org.springframework.mock.web.MockMultipartFile("archivo", "logo.png", "image/png",
+                                PNG_PEQUENO)).header(HttpHeaders.AUTHORIZATION, adminVentaA))
+                        .andExpect(status().isNoContent());
+                mvc.perform(get("/api/ventas/" + venta1 + "/tiquete").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.logo").value("data:image/png;base64,"
+                                + java.util.Base64.getEncoder().encodeToString(PNG_PEQUENO)))
+                        .andExpect(jsonPath("$.telefonos").value("601 555 0101 · 300 555 0102"))
+                        .andExpect(jsonPath("$.horario").value("Lun a Sáb 8 a 6"))
+                        .andExpect(jsonPath("$.pieFactura").value("Gracias por su compra\nSin factura no hay garantía"))
+                        .andExpect(jsonPath("$.nombreComercial").exists());
+                mvc.perform(delete("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, adminVentaA))
+                        .andExpect(status().isNoContent());
+                mvc.perform(get("/api/ventas/" + venta1 + "/tiquete").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.logo").doesNotExist());
+            } finally {
+                jdbc.update("UPDATE empresa SET logo_clave = NULL, logo_mime = NULL, telefono_principal = NULL, "
+                        + "telefono_secundario = NULL, horario_atencion = NULL, pie_factura = NULL WHERE id = ?", empresaA);
+            }
             mvc.perform(get("/api/ventas/" + venta1 + "/tiquete").header(HttpHeaders.AUTHORIZATION,
                             token(empresaB, usuarioB, "ADMIN_SISTEMA")))
                     .andExpect(status().isNotFound());
@@ -6893,21 +6918,19 @@ class AislamientoEmpresasTest {
                     .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(sedeFisicaO));
             mvc.perform(get("/api/sedes").header(HttpHeaders.AUTHORIZATION, tokenS)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(sedeFisicaS));
-            // la sede creada con "Agregar sede" guarda sus datos y su administrador puede editarla aunque comparta el
-            // NIT con la matriz (T11-bis); un NIT de otra empresa fuera del grupo sigue dando 409
+            // la sede creada con "Agregar sede" guarda sus datos y su administrador edita su perfil; la razón social y
+            // el NIT solo los cambia la consola (D58, spec 062): aunque los mande, no cambian
             assertEquals("Ferretería Sede Norte",
                     jdbc.queryForObject("SELECT nombre_comercial FROM empresa WHERE id = ?", String.class, sede));
-            mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, tokenS).contentType(ct)
-                            .content("{\"razonSocial\":\"Ferretería Sede Norte S.A.S.\",\"nit\":\"" + nit
-                                    + "\",\"monedaBase\":\"COP\"}"))
-                    .andExpect(status().isOk());
-            assertEquals("Ferretería Sede Norte S.A.S.",
-                    jdbc.queryForObject("SELECT razon_social FROM empresa WHERE id = ?", String.class, sede));
+            String razonAntes = jdbc.queryForObject("SELECT razon_social FROM empresa WHERE id = ?", String.class, sede);
             String nitAjeno = jdbc.queryForObject("SELECT nit FROM empresa WHERE id = ?", String.class, empresaA);
             mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, tokenS).contentType(ct)
                             .content("{\"razonSocial\":\"Ferretería Sede Norte S.A.S.\",\"nit\":\"" + nitAjeno
-                                    + "\",\"monedaBase\":\"COP\"}"))
-                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_DUPLICADO"));
+                                    + "\",\"nombreComercial\":\"Ferretería Sede Norte\",\"monedaBase\":\"COP\"}"))
+                    .andExpect(status().isOk());
+            assertEquals(razonAntes,
+                    jdbc.queryForObject("SELECT razon_social FROM empresa WHERE id = ?", String.class, sede));
+            assertEquals(nit, jdbc.queryForObject("SELECT nit FROM empresa WHERE id = ?", String.class, sede));
             mvc.perform(put("/api/sedes/" + sedeFisicaO).header(HttpHeaders.AUTHORIZATION, tokenS).contentType(ct)
                             .content("{\"nombre\":\"Robada\"}"))
                     .andExpect(status().isNotFound());
@@ -7758,11 +7781,68 @@ class AislamientoEmpresasTest {
 
     // ------------------------------------------------------------------ meta de ventas (spec 040)
 
+    /** PNG real de 1x1 px para probar el logo. */
+    private static final byte[] PNG_PEQUENO = java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    @Autowired private com.proyecto.supply_core.empresa.service.LogoEmpresaService logoEmpresa;
+
+    @Test
+    void elLogoYElPerfilSonDeCadaEmpresa() throws Exception {
+        String adminA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String adminB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
+        try {
+            mvc.perform(multipart("/api/empresa/logo").file(new org.springframework.mock.web.MockMultipartFile("archivo", "logo.png", "image/png",
+                            PNG_PEQUENO)).header(HttpHeaders.AUTHORIZATION, adminA))
+                    .andExpect(status().isNoContent());
+            mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, adminA)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nombreComercial\":\"Empresa Demo\",\"monedaBase\":\"COP\","
+                                    + "\"telefonoPrincipal\":\"601 555 0101\",\"pieFactura\":\"Pie secreto de A\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.tieneLogo").value(true))
+                    .andExpect(jsonPath("$.pieFactura").value("Pie secreto de A"))
+                    .andExpect(jsonPath("$.logoClave").doesNotExist());
+            // A lee su logo; el contenido es el que subió y no se sirve como HTML
+            byte[] leido = mvc.perform(get("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, adminA))
+                    .andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string("Content-Type", "image/png"))
+                    .andReturn().getResponse().getContentAsByteArray();
+            assertEquals(PNG_PEQUENO.length, leido.length);
+            // B no tiene logo: 404, nunca los bytes de A; su perfil no trae lo de A
+            mvc.perform(get("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, adminB))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/empresa").header(HttpHeaders.AUTHORIZATION, adminB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.tieneLogo").value(false))
+                    .andExpect(jsonPath("$.pieFactura").doesNotExist())
+                    .andExpect(jsonPath("$.telefonoPrincipal").doesNotExist());
+            // el logo que va en el tiquete también sale de la empresa de la sesión
+            assertNull(EmpresaContexto.como(empresaB, () -> logoEmpresa.logoDataUrl()));
+            assertNotNull(EmpresaContexto.como(empresaA, () -> logoEmpresa.logoDataUrl()));
+            // quitar el de B no toca el de A
+            mvc.perform(delete("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, adminB))
+                    .andExpect(status().isNoContent());
+            mvc.perform(get("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, adminA)).andExpect(status().isOk());
+            // un archivo que no es PNG ni JPEG no entra, aunque se llame .png
+            mvc.perform(multipart("/api/empresa/logo").file(new org.springframework.mock.web.MockMultipartFile("archivo", "logo.png", "image/png",
+                            "%PDF-1.7 falso".getBytes())).header(HttpHeaders.AUTHORIZATION, adminA))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("LOGO_FORMATO"));
+            // los permisos: un cajero no sube logo
+            mvc.perform(multipart("/api/empresa/logo").file(new org.springframework.mock.web.MockMultipartFile("archivo", "logo.png", "image/png",
+                            PNG_PEQUENO)).header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "CAJERO")))
+                    .andExpect(status().isForbidden());
+        } finally {
+            mvc.perform(delete("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, adminA));
+            jdbc.update("UPDATE empresa SET logo_clave = NULL, logo_mime = NULL, telefono_principal = NULL, "
+                    + "pie_factura = NULL WHERE id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
     @Test
     void laMetaDeVentasDiariaEsDeCadaEmpresaYSePuedeQuitar() throws Exception {
         String adminA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
-        String nitA = jdbc.queryForObject("SELECT nit FROM empresa WHERE id = ?", String.class, empresaA);
-        String base = "{\"razonSocial\":\"Empresa Demo S.A.S.\",\"nit\":\"" + nitA + "\",\"monedaBase\":\"COP\"";
+
+        String base = "{\"nombreComercial\":\"Empresa Demo\",\"monedaBase\":\"COP\"";
         try {
             mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, adminA)
                             .contentType(MediaType.APPLICATION_JSON).content(base + ",\"metaVentasDia\":500000}"))
@@ -8421,6 +8501,174 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM auditoria_plataforma WHERE empresa_id IN (?, ?) AND accion = 'SUSCRIPCION_AVISO'",
                     empresaA, empresaB);
             jdbc.update("UPDATE suscripcion SET vence_en = NULL WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    // ------------------------------------------------------------------ bodegas con sus productos (spec 062-A)
+
+    /** Crea un producto en la empresa con ese código. */
+    private Long productoDeLote(Long empresa, Long categoria, String codigo) {
+        return EmpresaContexto.como(empresa, () -> {
+            Producto p = new Producto();
+            p.setCodigo(codigo);
+            p.setNombre("Producto " + codigo);
+            p.setCategoria(categorias.findById(categoria).orElseThrow());
+            p.setUnidadMedida(unidades.findAll().get(0));
+            return productos.save(p).getId();
+        });
+    }
+
+    private Long bodegaDeLote(Long empresa, String nombre) {
+        return EmpresaContexto.como(empresa, () -> {
+            Bodega b = new Bodega();
+            b.setNombre(nombre);
+            return bodegas.save(b).getId();
+        });
+    }
+
+    private void ponerStock(Long empresa, Long producto, Long bodega, String cantidad) {
+        jdbc.update("INSERT INTO stock_producto_bodega (empresa_id, producto_id, bodega_id, cantidad) VALUES (?, ?, ?, ?) "
+                + "ON DUPLICATE KEY UPDATE cantidad = ?", empresa, producto, bodega, cantidad, cantidad);
+    }
+
+    private void limpiarLote(List<Long> productosIds, List<Long> bodegasIds) {
+        for (Long p : productosIds) {
+            jdbc.update("DELETE FROM movimiento_inventario WHERE producto_id = ?", p);
+            jdbc.update("DELETE FROM stock_producto_bodega WHERE producto_id = ?", p);
+            jdbc.update("DELETE FROM producto WHERE id = ?", p);
+        }
+        for (Long b : bodegasIds) {
+            jdbc.update("DELETE FROM bodega WHERE id = ?", b);
+        }
+        jdbc.update("DELETE FROM auditoria WHERE accion = 'INVENTARIO_LOTE'");
+    }
+
+    private static String loteJson(String tipo, Long origen, Long destino, String motivo, String lineas) {
+        return "{\"tipo\":\"" + tipo + "\"" + (origen == null ? "" : ",\"bodegaOrigenId\":" + origen)
+                + ",\"bodegaDestinoId\":" + destino + (motivo == null ? "" : ",\"motivo\":\"" + motivo + "\"")
+                + ",\"lineas\":[" + lineas + "]}";
+    }
+
+    @Test
+    void elLoteEsTodoONadaYDejaSuKardex() throws Exception {
+        Long p1 = productoDeLote(empresaA, categoriaA, "LOTE-1");
+        Long p2 = productoDeLote(empresaA, categoriaA, "LOTE-2");
+        Long destino = bodegaDeLote(empresaA, "Bodega lote destino");
+        try {
+            ponerStock(empresaA, p1, bodegaA, "10");
+            ponerStock(empresaA, p2, bodegaA, "1");
+            String ta = token(empresaA, usuarioA, "ALMACENISTA");
+            String ct = MediaType.APPLICATION_JSON_VALUE;
+            String lineas = "{\"productoId\":" + p1 + ",\"cantidad\":5},{\"productoId\":" + p2 + ",\"cantidad\":5}";
+
+            // la segunda línea no alcanza: 409 y ni la primera queda aplicada
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, ta).contentType(ct)
+                            .content(loteJson("TRASLADO", bodegaA, destino, null, lineas)))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("STOCK_INSUFICIENTE"))
+                    .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("LOTE-2")));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM movimiento_inventario WHERE producto_id IN (?, ?)",
+                    Integer.class, p1, p2));
+            assertEquals(0, new java.math.BigDecimal("10").compareTo(existencia(p1, bodegaA)));
+            assertEquals(0, new java.math.BigDecimal("1").compareTo(existencia(p2, bodegaA)));
+            assertEquals(0, java.math.BigDecimal.ZERO.compareTo(existencia(p1, destino)));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE accion = 'INVENTARIO_LOTE'", Integer.class));
+
+            // repetidos y tipo no permitido: 400 sin tocar nada
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, ta).contentType(ct)
+                            .content(loteJson("TRASLADO", bodegaA, destino, null,
+                                    "{\"productoId\":" + p1 + ",\"cantidad\":1},{\"productoId\":" + p1 + ",\"cantidad\":2}")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("PRODUCTO_REPETIDO"));
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, ta).contentType(ct)
+                            .content(loteJson("SALIDA_CONSUMO", bodegaA, destino, null,
+                                    "{\"productoId\":" + p1 + ",\"cantidad\":1}")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("TIPO_NO_PERMITIDO_EN_LOTE"));
+            // quien no mueve inventario no puede
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION,
+                            token(empresaA, usuarioA, "COMPRADOR")).contentType(ct)
+                            .content(loteJson("TRASLADO", bodegaA, destino, null, "{\"productoId\":" + p1 + ",\"cantidad\":1}")))
+                    .andExpect(status().isForbidden());
+
+            // lote correcto: cada producto queda con su TRASLADO y los saldos de origen y destino
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, ta).contentType(ct)
+                            .content(loteJson("TRASLADO", bodegaA, destino, null,
+                                    "{\"productoId\":" + p1 + ",\"cantidad\":5},{\"productoId\":" + p2 + ",\"cantidad\":1}")))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.lineas").value(2));
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM movimiento_inventario WHERE tipo = 'TRASLADO' "
+                    + "AND referencia_tipo = 'LOTE' AND producto_id IN (?, ?) AND bodega_origen_id = ? AND bodega_destino_id = ?",
+                    Integer.class, p1, p2, bodegaA, destino));
+            assertEquals(0, new java.math.BigDecimal("5").compareTo(jdbc.queryForObject(
+                    "SELECT stock_resultante FROM movimiento_inventario WHERE producto_id = ?", java.math.BigDecimal.class, p1)));
+            assertEquals(0, new java.math.BigDecimal("5").compareTo(jdbc.queryForObject(
+                    "SELECT stock_resultante_destino FROM movimiento_inventario WHERE producto_id = ?",
+                    java.math.BigDecimal.class, p1)));
+            assertEquals(0, new java.math.BigDecimal("5").compareTo(existencia(p1, destino)));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE accion = 'INVENTARIO_LOTE' AND empresa_id = ?",
+                    Integer.class, empresaA));
+        } finally {
+            limpiarLote(List.of(p1, p2), List.of(destino));
+        }
+    }
+
+    @Test
+    void elLoteNoUsaBodegasNiProductosDeOtraEmpresa() throws Exception {
+        Long p1 = productoDeLote(empresaA, categoriaA, "FUGA-LOTE-1");
+        Long destinoA = bodegaDeLote(empresaA, "Bodega fuga destino A");
+        Long pB = productoDeLote(empresaB, categoriaB, "FUGA-LOTE-B");
+        try {
+            ponerStock(empresaA, p1, bodegaA, "10");
+            ponerStock(empresaB, pB, bodegaB, "10");
+            String ta = token(empresaA, usuarioA, "ALMACENISTA");
+            String ct = MediaType.APPLICATION_JSON_VALUE;
+            String linea = "{\"productoId\":" + p1 + ",\"cantidad\":2}";
+
+            // destino de B
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, ta).contentType(ct)
+                    .content(loteJson("TRASLADO", bodegaA, bodegaB, null, linea))).andExpect(status().isNotFound());
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, ta).contentType(ct)
+                    .content(loteJson("AJUSTE_POSITIVO", null, bodegaB, "Existencia inicial", linea)))
+                    .andExpect(status().isNotFound());
+            // origen de B
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, ta).contentType(ct)
+                    .content(loteJson("TRASLADO", bodegaB, destinoA, null, linea))).andExpect(status().isNotFound());
+            // producto de B
+            mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, ta).contentType(ct)
+                    .content(loteJson("TRASLADO", bodegaA, destinoA, null, "{\"productoId\":" + pB + ",\"cantidad\":2}")))
+                    .andExpect(status().isNotFound());
+
+            assertEquals(0, new java.math.BigDecimal("10").compareTo(existencia(pB, bodegaB)));
+            assertEquals(0, new java.math.BigDecimal("10").compareTo(existencia(p1, bodegaA)));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM movimiento_inventario WHERE producto_id IN (?, ?)",
+                    Integer.class, p1, pB));
+        } finally {
+            limpiarLote(List.of(p1, pB), List.of(destinoA));
+        }
+    }
+
+    @Test
+    void elConteoDeProductosPorBodegaEsDeSuEmpresa() throws Exception {
+        Long p1 = productoDeLote(empresaA, categoriaA, "CONTEO-1");
+        Long p2 = productoDeLote(empresaA, categoriaA, "CONTEO-2");
+        Long p3 = productoDeLote(empresaA, categoriaA, "CONTEO-3");
+        Long bodegaVacia = bodegaDeLote(empresaA, "Bodega conteo A");
+        try {
+            ponerStock(empresaA, p1, bodegaVacia, "4");
+            ponerStock(empresaA, p2, bodegaVacia, "1");
+            ponerStock(empresaA, p3, bodegaVacia, "0"); // sin existencia: no cuenta
+            String ta = token(empresaA, usuarioA, "ALMACENISTA");
+            String tb = token(empresaB, usuarioB, "ALMACENISTA");
+
+            mvc.perform(get("/api/bodegas").header(HttpHeaders.AUTHORIZATION, ta)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id==" + bodegaVacia + ")].productosConExistencia").value(2));
+            mvc.perform(get("/api/bodegas").header(HttpHeaders.AUTHORIZATION, tb)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id==" + bodegaVacia + ")]").isEmpty())
+                    .andExpect(jsonPath("$[?(@.id==" + bodegaB + ")].productosConExistencia").value(jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM stock_producto_bodega WHERE bodega_id = ? AND cantidad > 0", Integer.class, bodegaB)));
+            mvc.perform(get("/api/bodegas/" + bodegaVacia).header(HttpHeaders.AUTHORIZATION, tb))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/bodegas/" + bodegaVacia).header(HttpHeaders.AUTHORIZATION, ta))
+                    .andExpect(jsonPath("$.productosConExistencia").value(2));
+        } finally {
+            limpiarLote(List.of(p1, p2, p3), List.of(bodegaVacia));
         }
     }
 }

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  Bodega, CambioVariantes, CargaMasiva, Categoria, CorreoExportacion, Cronograma, Movimiento, MovimientoNuevo, RegistroMovimiento, StockBodega, InventarioResumen, Pagina, Producto, ProductoConVariantes, ProductoEnSede, ProductoNuevo, Proveedor, Reabastecimiento, ResumenSede, Solicitud, SugerenciaReorden, UnidadMedida, Variantes, Presentacion, PresentacionNueva } from '../api/modelos';
+  Bodega, CambioVariantes, CargaMasiva, Categoria, CorreoExportacion, Cronograma, Movimiento, MovimientoLoteNuevo, MovimientoNuevo, RegistroMovimiento, RespuestaLote, StockBodega, InventarioResumen, Pagina, Producto, ProductoConVariantes, ProductoEnSede, ProductoNuevo, Proveedor, Reabastecimiento, ResumenSede, Solicitud, SugerenciaReorden, UnidadMedida, Variantes, Presentacion, PresentacionNueva } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
 /** Filtros del kardex; los vacíos no se envían. */
@@ -256,6 +256,26 @@ export class InventarioService {
     return this.http.get<Bodega[]>(api('/api/bodegas'), { params: parametros({ activo: true }) });
   }
 
+  /** Todas las bodegas (activas e inactivas) con su conteo de productos con existencia (spec 062). */
+  bodegasConConteo(): Observable<Bodega[]> {
+    return this.http.get<Bodega[]>(api('/api/bodegas'));
+  }
+
+  /** @param id bodega; detalle con su conteo de productos con existencia (spec 062) */
+  bodega(id: number): Observable<Bodega> {
+    return this.http.get<Bodega>(api(`/api/bodegas/${id}`));
+  }
+
+  /**
+   * Spec 062: anexa varios productos a una bodega en una sola operación (traslado o existencia inicial). Es todo o
+   * nada: si una línea falla el servidor no cambia nada y dice cuál producto falló.
+   *
+   * @param datos tipo, bodegas, motivo y líneas (el stock solo cambia por movimientos)
+   */
+  moverLote(datos: MovimientoLoteNuevo): Observable<RespuestaLote> {
+    return this.http.post<RespuestaLote>(api('/api/inventario/movimientos/lote'), datos);
+  }
+
   /** @param bodegaId filtro opcional; existencia de cada producto en cada bodega (las cantidades las calcula el backend) */
   stock(bodegaId?: number | null): Observable<StockBodega[]> {
     return this.http.get<StockBodega[]>(api('/api/inventario/stock'), { params: parametros({ bodegaId }) });
@@ -292,9 +312,9 @@ export class InventarioService {
     return this.http.post<CorreoExportacion>(api('/api/exportaciones/inventario/stock/correo'), {}, { params: parametros({ formato: 'xlsx' }) });
   }
 
-  /** Existencias en Excel. */
-  exportarStock(): Observable<Blob> {
-    return this.http.get(api('/api/exportaciones/inventario/stock'), { params: parametros({ formato: 'xlsx' }), responseType: 'blob' });
+  /** @param bodegaId bodega ({@code null} = todas); existencias en Excel */
+  exportarStock(bodegaId?: number | null): Observable<Blob> {
+    return this.http.get(api('/api/exportaciones/inventario/stock'), { params: parametros({ formato: 'xlsx', bodegaId }), responseType: 'blob' });
   }
 
   /** @param productoId producto @returns sus presentaciones con el valor por unidad (spec 045) */

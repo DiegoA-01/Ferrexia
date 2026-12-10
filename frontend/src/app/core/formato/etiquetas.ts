@@ -76,6 +76,7 @@ const ETIQUETAS: Record<string, [string, Tono]> = {
   ANULACION_DESPACHO: ['Despacho anulado', 'gris'],
   ANULACION_VENTA: ['Venta anulada', 'gris'],
   DEVOLUCION_CLIENTE: ['Devolución de cliente', 'verde'],
+  LOTE: ['Anexo en lote', 'gris'],
   // Pago a proveedores
   TRANSFERENCIA: ['Transferencia', 'gris'],
   CONSIGNACION: ['Consignación', 'gris'],

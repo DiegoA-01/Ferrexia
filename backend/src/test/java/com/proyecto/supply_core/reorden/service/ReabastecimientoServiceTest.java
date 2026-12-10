@@ -75,7 +75,7 @@ class ReabastecimientoServiceTest {
     @BeforeEach
     void preparar() {
         when(empresaService.obtener()).thenReturn(new EmpresaResponse(1L, "Demo", "900", null, "COP", null, null, null,
-                24, null, "demo", 6, 3, 30, false, null));
+                24, null, "demo", 6, 3, 30, false, null, "Demo", null, null, null, null, false));
         when(reordenService.porRecibir(any(), any())).thenReturn(Map.of());
         when(reordenService.enSolicitudes(any())).thenReturn(Map.of());
     }
@@ -223,7 +223,7 @@ class ReabastecimientoServiceTest {
     /** Seguridad de 2 días hábiles: con 1 unidad por día el punto de pedido es 12 y el objetivo 42 (ver ReabastecimientoCalculoTest). */
     private void empresaConSeguridad2() {
         when(empresaService.obtener()).thenReturn(new EmpresaResponse(1L, "Demo", "900", null, "COP", null, null, null,
-                24, null, "demo", 6, 2, 30, false, null));
+                24, null, "demo", 6, 2, 30, false, null, "Demo", null, null, null, null, false));
         when(clasificacion.clasesDe(any())).thenReturn(Map.of(5L, new ClaseAbcXyz("C", "Z")));
     }
 

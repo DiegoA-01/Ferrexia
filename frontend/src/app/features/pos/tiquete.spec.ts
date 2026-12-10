@@ -30,4 +30,33 @@ describe('Tiquete de 80 mm', () => {
     expect(html).toContain('COPIA 1');
     expect(html).toContain('Ferretería &lt;Demo&gt;');
   });
+
+  it("pinta el perfil comercial: logo, nombre comercial, teléfonos, horario y el pie con sus saltos de línea", () => {
+    const html = htmlTiquete({
+      ...tiquete(false), nombreComercial: "El Tornillo", telefonos: "601 555 0101 · 300 555 0102", horario: "Lun a Sáb 8 a 6",
+      pieFactura: "Gracias\nVuelva pronto", logo: "data:image/png;base64,iVBORw0KGgo=",
+    });
+    expect(html).toContain("<img class=\"logo\" alt=\"\" src=\"data:image/png;base64,iVBORw0KGgo=\">");
+    expect(html).toContain("<h1>El Tornillo</h1>");
+    expect(html).toContain("Ferretería &lt;Demo&gt;");
+    expect(html).toContain("Tel. 601 555 0101 · 300 555 0102");
+    expect(html).toContain("Lun a Sáb 8 a 6");
+    expect(html).toContain("Gracias<br>Vuelva pronto");
+  });
+
+  it("un logo que no es un data URL de PNG o JPEG no se pinta", () => {
+    for (const logo of ["https://malo.com/x.png", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,AA\" onerror=\"x", "javascript:alert(1)"]) {
+      expect(htmlTiquete({ ...tiquete(false), logo })).not.toContain("<img");
+    }
+  });
+
+  it("el pie con HTML sale escapado y sin perfil el tiquete queda como antes", () => {
+    const con = htmlTiquete({ ...tiquete(false), pieFactura: "<script>alert(1)</script>" });
+    expect(con).not.toContain("<script>");
+    expect(con).toContain("&lt;script&gt;");
+    const sin = htmlTiquete(tiquete(false));
+    expect(sin).toContain("Gracias por su compra");
+    expect(sin).not.toContain("<img");
+    expect(sin).not.toContain("Tel.");
+  });
 });

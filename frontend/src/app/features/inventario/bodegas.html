@@ -1,0 +1,37 @@
+<div class="pagina">
+  <div>
+    <p class="migas"><a routerLink="/app/inicio">Inicio</a> / <a routerLink="/app/inventario">Inventario</a> / Bodegas</p>
+    <div class="encabezado">
+      <div>
+        <h1>Bodegas</h1>
+        <p>Dónde se guarda el stock. Abre una bodega para ver sus productos y anexarle más.</p>
+      </div>
+      <div class="acciones">
+        @if (sesion.tienePermiso('BODEGA_GESTIONAR')) {
+          <a class="boton" routerLink="/app/configuracion/bodegas"><span class="material-symbols-outlined">edit</span> Crear o editar bodegas</a>
+        }
+      </div>
+    </div>
+  </div>
+
+  <section class="tarjeta">
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Bodega</th><th>Sede</th><th>Estado</th><th class="num">Productos con existencia</th><th></th></tr></thead>
+        <tbody>
+          @for (b of lista(); track b.id) {
+            <tr>
+              <td><strong>{{ b.nombre }}</strong>@if (b.direccion) { <div class="texto-chico texto-2">{{ b.direccion }}</div> }</td>
+              <td>{{ b.sedeNombre ?? 'Sin sede' }}</td>
+              <td><span class="chip" [class.verde]="b.activo">{{ b.activo ? 'Activa' : 'Inactiva' }}</span></td>
+              <td class="num">{{ b.productosConExistencia ?? 0 }} {{ b.productosConExistencia === 1 ? 'producto' : 'productos' }}</td>
+              <td class="num"><a class="boton chico" [routerLink]="['/app/inventario/bodegas', b.id]">Abrir</a></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="vacio">{{ lista() ? 'Todavía no hay bodegas.' : 'Cargando…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

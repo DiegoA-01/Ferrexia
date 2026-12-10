@@ -32,6 +32,7 @@ import com.proyecto.supply_core.empresa.dto.SedeResponse;
 import com.proyecto.supply_core.empresa.enums.TipoPolitica;
 import com.proyecto.supply_core.empresa.service.CentroCostoService;
 import com.proyecto.supply_core.empresa.service.EmpresaService;
+import com.proyecto.supply_core.empresa.service.LogoEmpresaService;
 import com.proyecto.supply_core.empresa.service.PoliticaAprobacionService;
 import com.proyecto.supply_core.empresa.service.SedeService;
 import com.proyecto.supply_core.usuario.entity.Rol;
@@ -42,6 +43,8 @@ class EmpresaModuloControllerTest extends WebTestBase {
 
     @MockitoBean
     private EmpresaService empresaService;
+    @MockitoBean
+    private LogoEmpresaService logoService;
     @MockitoBean
     private SedeService sedeService;
     @MockitoBean
@@ -62,7 +65,7 @@ class EmpresaModuloControllerTest extends WebTestBase {
 
     @Test
     void cualquierInternoConsultaPeroElProveedorNo() throws Exception {
-        when(empresaService.obtener()).thenReturn(new EmpresaResponse(1L, "Demo", "900000000-1", null, "COP", null, null, null, 24, null, "demo", 5, 2, 30, false, null));
+        when(empresaService.obtener()).thenReturn(new EmpresaResponse(1L, "Demo", "900000000-1", null, "COP", null, null, null, 24, null, "demo", 5, 2, 30, false, null, "Demo", null, null, null, null, false));
         when(sedeService.listar(any())).thenReturn(List.of(new SedeResponse(1L, "Principal", null, null, true)));
 
         mvc.perform(get("/api/empresa").header(HttpHeaders.AUTHORIZATION, bearer("SOLICITANTE")))
@@ -80,7 +83,7 @@ class EmpresaModuloControllerTest extends WebTestBase {
     void soloAdminSistemaEditaEmpresaSedesYCentros() throws Exception {
         mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_COMPRAS"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"razonSocial":"X","nit":"900000000-1","monedaBase":"COP"}"""))
+                                {"nombreComercial":"X","monedaBase":"COP"}"""))
                 .andExpect(status().isForbidden());
         mvc.perform(put("/api/sedes/1").header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
@@ -127,12 +130,40 @@ class EmpresaModuloControllerTest extends WebTestBase {
     // ------------------------------------------------------------- validaciones
 
     @Test
-    void empresaValidaNitYMoneda() throws Exception {
+    void elLogoSoloLoGestionaQuienTieneEmpresaGestionarYSeSirveComoImagen() throws Exception {
+        org.springframework.mock.web.MockMultipartFile archivo = new org.springframework.mock.web.MockMultipartFile(
+                "archivo", "logo.png", "image/png", new byte[] { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 });
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/empresa/logo")
+                        .file(archivo).header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR")))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/empresa/logo")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR")))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/empresa/logo")
+                        .file(archivo).header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isNoContent());
+        when(logoService.logo()).thenReturn(Optional.of(new LogoEmpresaService.Logo(new byte[] { 1, 2 }, "image/png")));
+        mvc.perform(get("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Type", "image/png"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+        when(logoService.logo()).thenReturn(Optional.empty());
+        mvc.perform(get("/api/empresa/logo").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void empresaValidaNombreYMoneda() throws Exception {
         mvc.perform(put("/api/empresa").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"razonSocial":"","nit":"90.000","monedaBase":"PESOS"}"""))
+                                {"nombreComercial":"","telefonoPrincipal":"abc","monedaBase":"PESOS"}"""))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detalles", hasItems("razonSocial: es obligatoria",
+                .andExpect(jsonPath("$.detalles", hasItems("nombreComercial: es obligatorio",
                         "monedaBase: debe ser un código de 3 letras (ej. COP)")));
     }
 

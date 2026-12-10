@@ -181,4 +181,22 @@ public interface StockProductoBodegaRepository extends JpaRepository<StockProduc
      * @return {@code true} si alguna fila supera el mínimo
      */
     boolean existsByBodegaIdAndCantidadGreaterThan(Long bodegaId, BigDecimal minimo);
+
+    /**
+     * Cuenta, por bodega, los productos con existencia mayor que cero (una sola consulta; Hibernate agrega la
+     * empresa por {@code @TenantId}).
+     *
+     * @return filas {@code [bodegaId, cantidad de productos]}; las bodegas sin existencia no aparecen
+     */
+    @Query("select s.bodega.id, count(s) from StockProductoBodega s where s.cantidad > 0 group by s.bodega.id")
+    List<Object[]> productosConExistenciaPorBodega();
+
+    /**
+     * Cuenta los productos con existencia mayor que cero en una bodega.
+     *
+     * @param bodegaId bodega
+     * @return cantidad de productos
+     */
+    @Query("select count(s) from StockProductoBodega s where s.bodega.id = :bodegaId and s.cantidad > 0")
+    long productosConExistencia(@Param("bodegaId") Long bodegaId);
 }

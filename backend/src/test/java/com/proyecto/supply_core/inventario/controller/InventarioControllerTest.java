@@ -24,6 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.web.WebTestBase;
+import com.proyecto.supply_core.inventario.dto.MovimientoLoteResponse;
 import com.proyecto.supply_core.inventario.dto.MovimientoResponse;
 import com.proyecto.supply_core.inventario.dto.RegistroMovimientoResponse;
 import com.proyecto.supply_core.inventario.enums.TipoMovimiento;
@@ -71,6 +72,35 @@ class InventarioControllerTest extends WebTestBase {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.movimiento.stockResultante").value(7))
                 .andExpect(jsonPath("$.bajoStockMinimo").value(false));
+    }
+
+    @Test
+    void elLoteExigePermisoYValidaTamanoYLineas() throws Exception {
+        String ok = """
+                {"tipo":"TRASLADO","bodegaOrigenId":1,"bodegaDestinoId":2,"lineas":[{"productoId":10,"cantidad":2}]}""";
+        mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content(ok))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(movimientoService);
+
+        StringBuilder lineas = new StringBuilder();
+        for (int i = 1; i <= 201; i++) {
+            lineas.append(i > 1 ? "," : "").append("{\"productoId\":").append(i).append(",\"cantidad\":1}");
+        }
+        mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, bearer("ALMACENISTA"))
+                        .contentType(MediaType.APPLICATION_JSON).content(
+                                "{\"tipo\":\"TRASLADO\",\"bodegaOrigenId\":1,\"bodegaDestinoId\":2,\"lineas\":[" + lineas + "]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, bearer("ALMACENISTA"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"tipo":"TRASLADO","bodegaOrigenId":1,"bodegaDestinoId":2,"lineas":[{"productoId":10,"cantidad":0}]}"""))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(movimientoService);
+
+        when(movimientoService.registrarLote(any())).thenReturn(new MovimientoLoteResponse(0, List.of()));
+        mvc.perform(post("/api/inventario/movimientos/lote").header(HttpHeaders.AUTHORIZATION, bearer("ALMACENISTA"))
+                        .contentType(MediaType.APPLICATION_JSON).content(ok))
+                .andExpect(status().isCreated());
     }
 
     @Test

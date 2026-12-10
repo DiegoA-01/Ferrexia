@@ -54,7 +54,11 @@ public class BodegaService {
         List<Bodega> bodegas = activo == null
                 ? bodegaRepository.findByEmpresaIdOrderByNombreAsc(EmpresaContexto.requerida())
                 : bodegaRepository.findByEmpresaIdAndActivoOrderByNombreAsc(EmpresaContexto.requerida(), activo);
-        return bodegas.stream().map(BodegaResponse::of).toList();
+        java.util.Map<Long, Long> conteo = new java.util.HashMap<>();
+        for (Object[] fila : stockRepository.productosConExistenciaPorBodega()) {
+            conteo.put((Long) fila[0], (Long) fila[1]);
+        }
+        return bodegas.stream().map(b -> BodegaResponse.of(b, conteo.getOrDefault(b.getId(), 0L))).toList();
     }
 
     /**
@@ -66,7 +70,8 @@ public class BodegaService {
      */
     @Transactional(readOnly = true)
     public BodegaResponse obtener(Long id) {
-        return BodegaResponse.of(buscar(id));
+        Bodega b = buscar(id);
+        return BodegaResponse.of(b, stockRepository.productosConExistencia(id));
     }
 
     /**
@@ -86,7 +91,7 @@ public class BodegaService {
         aplicar(b, req);
         Bodega guardada = bodegaRepository.save(b);
         auditoriaService.exito(AccionAuditoria.BODEGA_CREAR, EntidadAuditada.BODEGA, guardada.getId(), "nombre=" + nombre);
-        return BodegaResponse.of(guardada);
+        return BodegaResponse.of(guardada, 0);
     }
 
     /**
@@ -109,7 +114,7 @@ public class BodegaService {
         aplicar(b, req);
         auditoriaService.exito(AccionAuditoria.BODEGA_EDITAR, EntidadAuditada.BODEGA, id,
                 "nombre: " + antes + " -> " + b.getNombre());
-        return BodegaResponse.of(b);
+        return BodegaResponse.of(b, stockRepository.productosConExistencia(b.getId()));
     }
 
     /**
@@ -131,7 +136,7 @@ public class BodegaService {
         b.setActivo(activo);
         auditoriaService.exito(AccionAuditoria.BODEGA_CAMBIAR_ESTADO, EntidadAuditada.BODEGA, id,
                 "nombre=" + b.getNombre() + ", activo=" + activo);
-        return BodegaResponse.of(b);
+        return BodegaResponse.of(b, stockRepository.productosConExistencia(b.getId()));
     }
 
     /**

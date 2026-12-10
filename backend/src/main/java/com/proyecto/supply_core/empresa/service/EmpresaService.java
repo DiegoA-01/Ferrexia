@@ -1,6 +1,5 @@
 package com.proyecto.supply_core.empresa.service;
 
-import java.util.List;
 import java.util.Locale;
 
 import org.springframework.stereotype.Service;
@@ -9,18 +8,20 @@ import org.springframework.transaction.annotation.Transactional;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
-import com.proyecto.supply_core.common.exception.NegocioException;
+import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.tenant.EmpresaContexto;
 import com.proyecto.supply_core.empresa.dto.EmpresaRequest;
 import com.proyecto.supply_core.empresa.dto.EmpresaResponse;
 import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
-import com.proyecto.supply_core.plataforma.service.DatosEmpresa;
 
 /** Consulta y edición de los datos de la (única) empresa. */
 @Service
 public class EmpresaService {
+
+    /** Líneas máximas del pie del tiquete. */
+    static final int MAX_LINEAS_PIE = 6;
 
     private final EmpresaRepository empresaRepository;
     private final AuditoriaService auditoriaService;
@@ -46,26 +47,27 @@ public class EmpresaService {
     }
 
     /**
-     * Actualiza los datos de la empresa.
+     * Actualiza los datos de la empresa. La razón social y el NIT los cambia la plataforma (D58), no este método.
      *
      * @param req datos validados
      * @return empresa actualizada
-     * @throws NegocioException si otra empresa ya usa el NIT
+     * @throws ParametroInvalidoException {@code PIE_DEMASIADO_LARGO} si el pie pasa de 6 líneas
      */
     @Transactional
     public EmpresaResponse actualizar(EmpresaRequest req) {
         Empresa e = buscar();
-        String nit = req.nit().trim();
-        if (!nit.equalsIgnoreCase(e.getNit())) {
-            // las sedes de un mismo grupo comparten NIT (spec 060); solo se valida si el NIT cambia
-            List<Empresa> conEseNit = empresaRepository.findByNitIgnoreCase(nit);
-            if (!DatosEmpresa.nitPermitido(conEseNit, e.getGrupoId(), e.getId())) {
-                throw new NegocioException("NIT_DUPLICADO", "Otra empresa fuera del grupo ya usa el NIT " + nit);
-            }
+        String pie = limpiar(req.pieFactura());
+        if (pie != null && pie.split("\\R", -1).length > MAX_LINEAS_PIE) {
+            throw new ParametroInvalidoException("PIE_DEMASIADO_LARGO",
+                    "El pie de factura admite como máximo " + MAX_LINEAS_PIE + " líneas");
         }
         String antes = describir(e);
-        e.setRazonSocial(req.razonSocial().trim());
-        e.setNit(nit);
+        // la razón social y el NIT los cambia solo la consola de la plataforma (D58)
+        e.setNombreComercial(req.nombreComercial().trim());
+        e.setTelefonoPrincipal(limpiar(req.telefonoPrincipal()));
+        e.setTelefonoSecundario(limpiar(req.telefonoSecundario()));
+        e.setHorarioAtencion(limpiar(req.horarioAtencion()));
+        e.setPieFactura(pie);
         e.setDireccionPrincipal(req.direccionPrincipal() == null || req.direccionPrincipal().isBlank()
                 ? null : req.direccionPrincipal().trim());
         e.setMonedaBase(req.monedaBase().trim().toUpperCase(Locale.ROOT));
@@ -103,6 +105,16 @@ public class EmpresaService {
     }
 
     /**
+     * Recorta un texto opcional y lo vuelve {@code null} si queda vacío.
+     *
+     * @param texto texto recibido
+     * @return texto recortado o {@code null}
+     */
+    private static String limpiar(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    /**
      * Carga la empresa única.
      *
      * @return entidad
@@ -117,10 +129,13 @@ public class EmpresaService {
      * Resumen para la auditoría.
      *
      * @param e empresa
-     * @return texto con razón social, NIT, moneda y reglas
+     * @return texto con perfil, moneda y reglas
      */
     private static String describir(Empresa e) {
-        return "razonSocial=" + e.getRazonSocial() + ", nit=" + e.getNit() + ", moneda=" + e.getMonedaBase()
+        return "nombreComercial=" + e.getNombreComercial() + ", telefonos=" + e.getTelefonoPrincipal() + "/"
+                + e.getTelefonoSecundario() + ", horario=" + e.getHorarioAtencion() + ", pie="
+                + (e.getPieFactura() == null ? "no" : e.getPieFactura().length() + " caracteres")
+                + ", direccion=" + e.getDireccionPrincipal() + ", moneda=" + e.getMonedaBase()
                 + ", topeAnticipoPct=" + e.getTopeAnticipoPct() + ", toleranciaFacturaPct=" + e.getToleranciaFacturaPct()
                 + ", toleranciaFacturaMonto=" + e.getToleranciaFacturaMonto() + ", slaAprobacionHoras="
                 + e.getSlaAprobacionHoras() + ", plazoEntregaDiasDefecto=" + e.getPlazoEntregaDiasDefecto()

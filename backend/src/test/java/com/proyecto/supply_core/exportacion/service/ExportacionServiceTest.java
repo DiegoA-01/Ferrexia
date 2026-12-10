@@ -93,9 +93,12 @@ class ExportacionServiceTest {
             mock(com.proyecto.supply_core.reporte.service.VentaReporteService.class);
     private final com.proyecto.supply_core.reporte.service.CajaReporteService cajaReporte =
             mock(com.proyecto.supply_core.reporte.service.CajaReporteService.class);
+    private final com.proyecto.supply_core.empresa.service.LogoEmpresaService logoService =
+            mock(com.proyecto.supply_core.empresa.service.LogoEmpresaService.class);
     private final ExportacionService service = new ExportacionService(movimientos, solicitudes, ordenes, empresas,
             usuarios, centros, proveedores, new ExcelGenerador(), new OrdenPdfGenerador(), auditoria, email, null,
-            ventaReporte, cajaReporte, new com.proyecto.supply_core.exportacion.generador.TablaPdfGenerador());
+            ventaReporte, cajaReporte, new com.proyecto.supply_core.exportacion.generador.TablaPdfGenerador(),
+            logoService);
 
     @BeforeEach
     void sesion() {
@@ -104,7 +107,7 @@ class ExportacionServiceTest {
                 new UsuarioAutenticado(3L, "ana@ferreteria.com", "Ana", Set.of("COMPRADOR"), null, 1L));
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         when(empresas.obtener()).thenReturn(new EmpresaResponse(1L, "Ferretería El Tornillo", "900123456-7",
-                "Calle 10 # 5-20", "COP", null, null, null, 24, null, "tornillo", 5, 2, 30, false, null));
+                "Calle 10 # 5-20", "COP", null, null, null, 24, null, "tornillo", 5, 2, 30, false, null, "Tornillo", null, null, null, null, false));
         when(usuarios.obtener(3L)).thenReturn(usuario(3L, "Ana Compras"));
         when(centros.listar(null)).thenReturn(List.of(new CentroCostoResponse(2L, "CC-02", "Obras", true)));
         when(proveedores.obtener(11L)).thenReturn(new ProveedorResponse(11L, "Eléctricos del Norte", "901555444-1",
@@ -245,6 +248,77 @@ class ExportacionServiceTest {
         assertTrue(texto.contains("1.190.000,00 COP"), texto);
         verify(auditoria).exito(eq(AccionAuditoria.EXPORTAR_ARCHIVO), eq(EntidadAuditada.EXPORTACION), eq(5L),
                 contains("OC-000005 v2"));
+    }
+
+    /** PNG real de 10 x 10 píxeles para el logo de los PDF. */
+    private static byte[] pngReal() throws Exception {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(10, 10, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", out);
+        return out.toByteArray();
+    }
+
+    /** Cuenta las imágenes de la primera página del PDF. */
+    private static int imagenes(byte[] pdf) throws Exception {
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            int n = 0;
+            for (var nombre : doc.getPage(0).getResources().getXObjectNames()) {
+                if (doc.getPage(0).getResources().getXObject(nombre) instanceof
+                        org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject) {
+                    n++;
+                }
+            }
+            return n;
+        }
+    }
+
+    @Test
+    void laOrdenEnPdfLlevaElLogoYLosTelefonosDeLaEmpresa() throws Exception {
+        when(ordenes.obtener(5L)).thenReturn(orden());
+        when(empresas.obtener()).thenReturn(new EmpresaResponse(1L, "Ferretería El Tornillo", "900123456-7",
+                "Calle 10 # 5-20", "COP", null, null, null, 24, null, "tornillo", 5, 2, 30, false, null, "Tornillos",
+                "601 555 0101", "300 555 0102", null, null, true));
+        when(logoService.logo()).thenReturn(java.util.Optional.of(
+                new com.proyecto.supply_core.empresa.service.LogoEmpresaService.Logo(pngReal(), "image/png")));
+
+        ArchivoExportado a = service.orden("pdf", 5L, DestinoExportacion.DESCARGA);
+
+        assertEquals("%PDF", new String(a.contenido(), 0, 4));
+        assertEquals(1, imagenes(a.contenido()));
+        try (PDDocument pdf = Loader.loadPDF(a.contenido())) {
+            assertTrue(new PDFTextStripper().getText(pdf).contains("Tel. 601 555 0101 · 300 555 0102"));
+        }
+    }
+
+    @Test
+    void unLogoCorruptoNoRompeElPdfDeLaOrdenNiDelReporte() throws Exception {
+        when(ordenes.obtener(5L)).thenReturn(orden());
+        when(logoService.logo()).thenReturn(java.util.Optional.of(
+                new com.proyecto.supply_core.empresa.service.LogoEmpresaService.Logo("no soy una imagen".getBytes(),
+                        "image/png")));
+
+        ArchivoExportado a = service.orden("pdf", 5L, DestinoExportacion.DESCARGA);
+        assertEquals("%PDF", new String(a.contenido(), 0, 4));
+        assertEquals(0, imagenes(a.contenido()));
+
+        byte[] tabla = new com.proyecto.supply_core.exportacion.generador.TablaPdfGenerador().generar("Reporte",
+                "Mes", empresas.obtener(), "Ana", List.of(new com.proyecto.supply_core.exportacion.generador
+                        .TablaPdfGenerador.Seccion("S", List.of("A"), List.of(List.of("x")))), "basura".getBytes());
+        assertEquals("%PDF", new String(tabla, 0, 4));
+    }
+
+    @Test
+    void elPdfDeReportesLlevaElLogoYElNombreComercial() throws Exception {
+        when(empresas.obtener()).thenReturn(new EmpresaResponse(1L, "Razón S.A.S.", "900123456-7", null, "COP", null,
+                null, null, 24, null, "tornillo", 5, 2, 30, false, null, "Marca Comercial", null, null, null, null,
+                true));
+        byte[] tabla = new com.proyecto.supply_core.exportacion.generador.TablaPdfGenerador().generar("Reporte", "Mes",
+                empresas.obtener(), "Ana", List.of(new com.proyecto.supply_core.exportacion.generador
+                        .TablaPdfGenerador.Seccion("S", List.of("A"), List.of(List.of("x")))), pngReal());
+        assertEquals(1, imagenes(tabla));
+        try (PDDocument pdf = Loader.loadPDF(tabla)) {
+            assertTrue(new PDFTextStripper().getText(pdf).contains("Marca Comercial — Reporte"));
+        }
     }
 
     @Test

@@ -320,3 +320,70 @@ describe('Meta de ventas diaria en Datos de la empresa (spec 040)', () => {
     quitada.flush(empresa);
   });
 });
+
+describe("Perfil comercial en Datos de la empresa (spec 062)", () => {
+  const empresa = { id: 1, razonSocial: "Demo S.A.S.", nombreComercial: "Demo", nit: "900123456-7", monedaBase: "COP", tieneLogo: false };
+
+  it("la razón social y el NIT salen deshabilitados y no viajan al guardar", async () => {
+    const f = montar(ConfigEmpresa, ["ADMIN_SISTEMA"]);
+    TestBed.inject(SesionService).empresa.set(empresa as never);
+    f.detectChanges();
+    await f.whenStable();
+    const rs = (f.nativeElement as HTMLElement).querySelector("#rs") as HTMLInputElement;
+    const nit = (f.nativeElement as HTMLElement).querySelector("#nit") as HTMLInputElement;
+    expect(rs.disabled).toBe(true);
+    expect(nit.disabled).toBe(true);
+    expect(texto(f)).toContain("comunícate con Ferrexia");
+
+    c(f)["cambiar"]("pieFactura", "Gracias");
+    c(f)["guardar"]();
+    const put = backend.expectOne("/api/empresa");
+    expect(put.request.body.razonSocial).toBeUndefined();
+    expect(put.request.body.nit).toBeUndefined();
+    expect(put.request.body.nombreComercial).toBe("Demo");
+    expect(put.request.body.pieFactura).toBe("Gracias");
+    put.flush(empresa);
+  });
+
+  it("avisa cuando el pie pasa de 6 líneas sin bloquear el guardado", () => {
+    const f = montar(ConfigEmpresa, ["ADMIN_SISTEMA"]);
+    TestBed.inject(SesionService).empresa.set(empresa as never);
+    f.detectChanges();
+    c(f)["cambiar"]("pieFactura", "1\n2\n3\n4\n5\n6\n7");
+    expect(c(f)["lineasPie"]()).toBe(7);
+    expect(c(f)["pieExcedido"]()).toBe(true);
+  });
+
+  it("subir el logo llama al servicio con el archivo y recarga la vista previa", () => {
+    const f = montar(ConfigEmpresa, ["ADMIN_SISTEMA"]);
+    TestBed.inject(SesionService).empresa.set(empresa as never);
+    f.detectChanges();
+    const archivo = new File([new Uint8Array([1, 2, 3])], "logo.png", { type: "image/png" });
+    c(f)["elegirLogo"]({ target: { files: [archivo], value: "x" } } as unknown as Event);
+    const subida = backend.expectOne("/api/empresa/logo");
+    expect(subida.request.method).toBe("POST");
+    expect((subida.request.body as FormData).get("archivo")).toBe(archivo);
+    subida.flush(null, { status: 204, statusText: "No Content" });
+    const vista = backend.expectOne("/api/empresa/logo");
+    expect(vista.request.method).toBe("GET");
+    vista.flush(new Blob([new Uint8Array([1])], { type: "image/png" }));
+    expect(c(f)["vistaLogo"]()).toMatch(/^blob:/);
+  });
+
+  it("quitar el logo pide confirmación y no llama al servidor si se cancela", () => {
+    const f = montar(ConfigEmpresa, ["ADMIN_SISTEMA"]);
+    TestBed.inject(SesionService).empresa.set(empresa as never);
+    f.detectChanges();
+    const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
+    c(f)["quitarLogo"]();
+    expect(confirmar).toHaveBeenCalled();
+    backend.expectNone("/api/empresa/logo");
+
+    confirmar.mockReturnValue(true);
+    c(f)["quitarLogo"]();
+    const baja = backend.expectOne("/api/empresa/logo");
+    expect(baja.request.method).toBe("DELETE");
+    baja.flush(null, { status: 204, statusText: "No Content" });
+    confirmar.mockRestore();
+  });
+});

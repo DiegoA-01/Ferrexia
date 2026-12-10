@@ -29,7 +29,9 @@ public record EmpresaResponse(Long id, String razonSocial, String nit, String di
         String monedaBase, BigDecimal topeAnticipoPct, BigDecimal toleranciaFacturaPct,
         BigDecimal toleranciaFacturaMonto, int slaAprobacionHoras, LocalDateTime creadoEn,
         String codigoPublico, int plazoEntregaDiasDefecto, int diasSeguridadDefecto, int diasCoberturaDefecto,
-        boolean preciosDelegadosCompras, BigDecimal metaVentasDia) {
+        boolean preciosDelegadosCompras, BigDecimal metaVentasDia,
+        String nombreComercial, String telefonoPrincipal, String telefonoSecundario, String horarioAtencion,
+        String pieFactura, boolean tieneLogo) {
 
     /**
      * Convierte la entidad en DTO.
@@ -42,6 +44,7 @@ public record EmpresaResponse(Long id, String razonSocial, String nit, String di
                 e.getMonedaBase(), e.getTopeAnticipoPct(), e.getToleranciaFacturaPct(), e.getToleranciaFacturaMonto(),
                 e.getSlaAprobacionHoras(), e.getCreadoEn(), e.getCodigoPublico(), e.getPlazoEntregaDiasDefecto(),
                 e.getDiasSeguridadDefecto(), e.getDiasCoberturaDefecto(), e.isPreciosDelegadosCompras(),
-                e.getMetaVentasDia());
+                e.getMetaVentasDia(), e.getNombreComercial(), e.getTelefonoPrincipal(), e.getTelefonoSecundario(),
+                e.getHorarioAtencion(), e.getPieFactura(), e.getLogoClave() != null);
     }
 }

@@ -17,6 +17,17 @@ function escapar(texto: string | null | undefined): string {
   return (texto ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
+/** Data URL de un PNG o JPEG; cualquier otra cosa no se pinta como imagen (spec 062). */
+const LOGO_VALIDO = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+
+/**
+ * @param texto texto con saltos de línea (pie del tiquete)
+ * @returns el texto escapado y con cada salto de línea convertido en un salto de línea de HTML
+ */
+function conSaltos(texto: string | null | undefined): string {
+  return escapar(texto).replace(/\r?\n/g, '<br>');
+}
+
 /**
  * @param valor valor en pesos
  * @returns valor formateado (los montos ya vienen calculados por el backend)
@@ -52,12 +63,17 @@ export function htmlTiquete(t: Tiquete): string {
   table { width: 100%; border-collapse: collapse; } td { vertical-align: top; padding: 0; }
   hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
   .total td { font-weight: bold; font-size: 14px; }
+  .logo { display: block; margin: 0 auto 4px; max-width: 60mm; max-height: 30mm; }
   .copia { text-align: center; font-weight: bold; font-size: 16px; border: 2px solid #000; margin: 4px 0; }
 </style></head><body>
   ${t.copia ? `<div class="copia">COPIA ${t.impresion! - 1}</div>` : ''}
-  <h1>${escapar(t.empresa)}</h1>
+  ${t.logo && LOGO_VALIDO.test(t.logo) ? `<img class="logo" alt="" src="${t.logo}">` : ''}
+  <h1>${escapar(t.nombreComercial || t.empresa)}</h1>
+  ${t.nombreComercial && t.nombreComercial !== t.empresa ? `<div class="c">${escapar(t.empresa)}</div>` : ''}
   <div class="c">NIT ${escapar(t.nit)}</div>
   ${t.direccion ? `<div class="c">${escapar(t.direccion)}</div>` : ''}
+  ${t.telefonos ? `<div class="c">Tel. ${escapar(t.telefonos)}</div>` : ''}
+  ${t.horario ? `<div class="c">${escapar(t.horario)}</div>` : ''}
   <div class="c">${escapar(t.sede)} · ${escapar(v.caja)}</div>
   <hr>
   <div>Venta <b>${escapar(v.consecutivo)}</b>${v.estado === 'ANULADA' ? ' · ANULADA' : ''}</div>
@@ -80,7 +96,7 @@ export function htmlTiquete(t: Tiquete): string {
   </table>
   ${(v.cambiosPago ?? []).length ? '<div class="c">Pago corregido</div>' : ''}
   <hr>
-  <div class="c">Gracias por su compra</div>
+  <div class="c">${t.pieFactura ? conSaltos(t.pieFactura) : 'Gracias por su compra'}</div>
   ${t.copia ? `<div class="c">Reimpreso ${escapar(new Date(t.impresoEn!).toLocaleString('es-CO'))}</div>` : ''}
 </body></html>`;
 }
