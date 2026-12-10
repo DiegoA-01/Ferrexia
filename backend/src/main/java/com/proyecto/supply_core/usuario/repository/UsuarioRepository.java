@@ -35,14 +35,16 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     /**
      * Administradores de una empresa, el más antiguo primero. La consola de la plataforma trabaja sin empresa en el
-     * contexto, por eso va en SQL nativo con {@code empresa_id} escrito a mano; solo trae nombre y correo.
+     * contexto, por eso va en SQL nativo con {@code empresa_id} escrito a mano; solo trae nombre y correo. Excluye a los usuarios internos que la 035 crea para el
+     * super administrador del grupo (los que tienen vínculo en {@code usuario_grupo_empresa}).
      *
      * @param empresaId empresa
-     * @return usuarios con rol ADMIN_SISTEMA
+     * @return usuarios con rol ADMIN_SISTEMA, sin el usuario interno del super administrador del grupo (spec 060)
      */
     @Query(value = "SELECT u.nombre_completo AS nombre, u.correo AS correo FROM usuario u "
             + "JOIN usuario_rol ur ON ur.usuario_id = u.id JOIN rol r ON r.id = ur.rol_id "
-            + "WHERE u.empresa_id = :empresaId AND r.codigo = 'ADMIN_SISTEMA' ORDER BY u.id", nativeQuery = true)
+            + "WHERE u.empresa_id = :empresaId AND r.codigo = 'ADMIN_SISTEMA' "
+            + "AND NOT EXISTS (SELECT 1 FROM usuario_grupo_empresa uge WHERE uge.usuario_id = u.id) ORDER BY u.id", nativeQuery = true)
     List<AdministradorVista> administradorDe(@Param("empresaId") Long empresaId);
 
     /**

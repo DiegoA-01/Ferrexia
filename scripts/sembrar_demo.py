@@ -14,7 +14,7 @@ de Kraljic con "Recalcular ahora". SOLO para la base de Docker de la demostraci�
 
 Crea, con contraseñas aleatorias fuertes: la empresa, su administrador, un jefe de compras, un jefe de bodega,
 un bodeguero, un solicitante, un aprobador, un comprador, tesorería, un auditor y un proveedor sin cuenta, más
-sede, centro de costo, bodega, productos con existencias y políticas de aprobación.
+centro de costo, bodega (en la sede principal que crea el alta), productos con existencias y políticas de aprobación.
 
 Las claves y los secretos de la app autenticadora se guardan en `credenciales-docker.local.txt` (ignorado por git).
 Solo usa la biblioteca estándar de Python 3.
@@ -126,9 +126,14 @@ def main():
     # 2. Empresa cliente con su administrador
     admin_correo, admin_clave = 'admin@ferreteriademo.local', clave()
     exigir('crear empresa', llamar('POST', '/api/plataforma/empresas', {
-        'razonSocial': 'Ferretería Demo S.A.S.', 'nit': '901234567',
+        # Spec 060: el alta pide nombre comercial, correo y dirección de la empresa, teléfono del administrador y el
+        # correo y la clave escritos dos veces; el alta crea también la "Sede principal".
+        'razonSocial': 'Ferretería Demo S.A.S.', 'nombreComercial': 'Ferretería Demo', 'nit': '901234567',
+        'correoEmpresa': 'contacto@ferreteriademo.local', 'direccionPrincipal': 'Calle 10 # 20-30',
         'planCodigo': 'EMPRESARIAL', 'estadoInicial': 'ACTIVA',
-        'adminNombre': 'Dueño Ferretería', 'adminCorreo': admin_correo, 'adminPassword': admin_clave}, tok_dueno))
+        'adminNombre': 'Dueño Ferretería', 'adminTelefono': '3001234567',
+        'adminCorreo': admin_correo, 'adminCorreoConfirmacion': admin_correo,
+        'adminPassword': admin_clave, 'adminPasswordConfirmacion': admin_clave}, tok_dueno))
     tok_admin, secreto_admin = entrar_con_mfa('/api/auth/login', '/api/auth/mfa',
                                               {'correo': admin_correo, 'password': admin_clave}, 'desafioMfa')
 
@@ -136,7 +141,9 @@ def main():
     # Pide y lee el informe de compras, y aprueba solo las solicitudes que hace el propio jefe de compras.
 
     # 3. Estructura de la empresa
-    sede = exigir('sede', llamar('POST', '/api/sedes', {'nombre': 'Sede principal', 'direccion': 'Calle 10 # 20-30'}, tok_admin))
+    # Spec 060: la empresa ya no crea sedes (POST /api/sedes se quitó); se usa la "Sede principal" que creó el alta
+    sedes = exigir('sedes', llamar('GET', '/api/sedes', None, tok_admin))
+    sede = next(s for s in sedes if s['nombre'] == 'Sede principal')
     cc = exigir('centro de costo', llamar('POST', '/api/centros-costo', {'codigo': 'OBRAS', 'nombre': 'Obras y mantenimiento'}, tok_admin))
     bodega = exigir('bodega', llamar('POST', '/api/bodegas', {'nombre': 'Bodega principal', 'direccion': 'Sede principal', 'sedeId': sede['id']}, tok_admin))
     # Spec 053: el dueño se crea con la empresa, antes que el centro de costo; sin él no puede hacer solicitudes

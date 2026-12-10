@@ -82,7 +82,9 @@ class EmpresaModuloControllerTest extends WebTestBase {
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"razonSocial":"X","nit":"900000000-1","monedaBase":"COP"}"""))
                 .andExpect(status().isForbidden());
-        mvc.perform(patch("/api/sedes/1/desactivar").header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR")))
+        mvc.perform(put("/api/sedes/1").header(HttpHeaders.AUTHORIZATION, bearer("COMPRADOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nombre":"Norte"}"""))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/centros-costo").header(HttpHeaders.AUTHORIZATION, bearer("AUDITOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
@@ -101,6 +103,27 @@ class EmpresaModuloControllerTest extends WebTestBase {
         verifyNoInteractions(politicaService);
     }
 
+    /** Spec 060 (D54 = c): el administrador ya no crea, activa ni desactiva sedes; sí edita la suya. */
+    @Test
+    void laEmpresaYaNoCreaNiCambiaDeEstadoSusSedes() throws Exception {
+        when(sedeService.actualizar(eq(1L), any())).thenReturn(new SedeResponse(1L, "Norte", null, null, true));
+
+        mvc.perform(post("/api/sedes").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nombre":"Norte"}"""))
+                .andExpect(status().isMethodNotAllowed());
+        // sin ruta: Spring responde 404 o 405 según la variante, nunca un 2xx
+        for (String accion : new String[] { "activar", "desactivar" }) {
+            int estado = mvc.perform(patch("/api/sedes/1/" + accion).header(HttpHeaders.AUTHORIZATION,
+                    bearer("ADMIN_SISTEMA"))).andReturn().getResponse().getStatus();
+            org.junit.jupiter.api.Assertions.assertTrue(estado == 404 || estado == 405, "estado " + estado);
+        }
+        mvc.perform(put("/api/sedes/1").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nombre":"Norte","direccion":"Calle 1"}"""))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value("Norte"));
+    }
+
     // ------------------------------------------------------------- validaciones
 
     @Test
@@ -116,7 +139,7 @@ class EmpresaModuloControllerTest extends WebTestBase {
     @Test
     void sedeSoloAceptaUnEnlaceDeGoogleMaps() throws Exception {
         // Spec 020: la ubicación es el enlace de Google Maps (ya no latitud y longitud)
-        mvc.perform(post("/api/sedes").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
+        mvc.perform(put("/api/sedes/1").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"nombre":"Norte","enlaceMapa":"https://evil.com/maps"}"""))
                 .andExpect(status().isBadRequest())

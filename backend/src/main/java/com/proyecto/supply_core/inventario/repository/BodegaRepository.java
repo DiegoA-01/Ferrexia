@@ -57,12 +57,4 @@ public interface BodegaRepository extends JpaRepository<Bodega, Long> {
      * @return {@code true} si otra lo tiene
      */
     boolean existsByEmpresaIdAndNombreIgnoreCaseAndIdNot(Long empresaId, String nombre, Long id);
-
-    /**
-     * Indica si una sede tiene bodegas activas (para no desactivar la sede).
-     *
-     * @param sedeId sede
-     * @return {@code true} si tiene al menos una bodega activa
-     */
-    boolean existsBySedeIdAndActivoTrue(Long sedeId);
 }

@@ -1,5 +1,6 @@
 package com.proyecto.supply_core.empresa.service;
 
+import java.util.List;
 import java.util.Locale;
 
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import com.proyecto.supply_core.empresa.dto.EmpresaRequest;
 import com.proyecto.supply_core.empresa.dto.EmpresaResponse;
 import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
+import com.proyecto.supply_core.plataforma.service.DatosEmpresa;
 
 /** Consulta y edición de los datos de la (única) empresa. */
 @Service
@@ -54,8 +56,12 @@ public class EmpresaService {
     public EmpresaResponse actualizar(EmpresaRequest req) {
         Empresa e = buscar();
         String nit = req.nit().trim();
-        if (empresaRepository.existsByNitIgnoreCaseAndIdNot(nit, e.getId())) {
-            throw new NegocioException("NIT_DUPLICADO", "Otra empresa ya usa el NIT " + nit);
+        if (!nit.equalsIgnoreCase(e.getNit())) {
+            // las sedes de un mismo grupo comparten NIT (spec 060); solo se valida si el NIT cambia
+            List<Empresa> conEseNit = empresaRepository.findByNitIgnoreCase(nit);
+            if (!DatosEmpresa.nitPermitido(conEseNit, e.getGrupoId(), e.getId())) {
+                throw new NegocioException("NIT_DUPLICADO", "Otra empresa fuera del grupo ya usa el NIT " + nit);
+            }
         }
         String antes = describir(e);
         e.setRazonSocial(req.razonSocial().trim());

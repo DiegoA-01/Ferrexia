@@ -1,0 +1,138 @@
+<form [formGroup]="form" (ngSubmit)="guardar()" class="formulario dos" novalidate>
+  <h3 class="ancho grupo-titulo">Empresa</h3>
+  <div class="campo"><label for="ef-nc">Nombre comercial o marca</label><input id="ef-nc" class="entrada" formControlName="nombreComercial">
+    @if (problema('form', 'nombreComercial'); as p) { <span class="error">{{ p }}</span> }</div>
+  <div class="campo"><label for="ef-rs">Razón social</label><input id="ef-rs" class="entrada" formControlName="razonSocial">
+    @if (problema('form', 'razonSocial'); as p) { <span class="error">{{ p }}</span> }</div>
+  <div class="campo"><label for="ef-nit">NIT</label><input id="ef-nit" class="entrada" formControlName="nit">
+    @if (problema('form', 'nit'); as p) { <span class="error">{{ p }}</span> }
+    @else if (modo() === 'editar') { <span class="ayuda">Si cambia el NIT, las demás sedes del grupo no se cambian solas.</span> }
+    @else if (modo() === 'sede') { <span class="ayuda">Las sedes del mismo grupo pueden compartir el NIT.</span> }</div>
+  <div class="campo"><label for="ef-ce">Correo de la empresa</label><input id="ef-ce" type="email" class="entrada" formControlName="correoEmpresa">
+    @if (problema('form', 'correoEmpresa'); as p) { <span class="error">{{ p }}</span> }</div>
+  <div class="campo"><label for="ef-dir">Dirección</label><input id="ef-dir" class="entrada" formControlName="direccionPrincipal">
+    @if (problema('form', 'direccionPrincipal'); as p) { <span class="error">{{ p }}</span> }</div>
+  <div class="campo"><label for="ef-sub">Subdominio (opcional)</label>
+    <div class="con-sufijo"><input id="ef-sub" class="entrada" formControlName="subdominio" autocomplete="off"><span class="sufijo">.ferrexia.com</span></div>
+    @if (problema('form', 'subdominio'); as p) { <span class="error">{{ p }}</span> }</div>
+  <div class="campo"><label for="ef-em">Correo de emergencia (opcional)</label><input id="ef-em" type="email" class="entrada" formControlName="correoEmergencia">
+    @if (problema('form', 'correoEmergencia'); as p) { <span class="error">{{ p }}</span> }</div>
+  @if (modo() === 'editar') {
+    <div class="campo"><label for="ef-tel">Teléfono del administrador</label><input id="ef-tel" type="tel" class="entrada" formControlName="adminTelefono">
+      @if (problema('form', 'adminTelefono'); as p) { <span class="error">{{ p }}</span> }</div>
+  } @else {
+    <h3 class="ancho grupo-titulo">Administrador</h3>
+    @if (modo() === 'sede') { <p class="ayuda ancho">El administrador de la sede necesita un correo propio.</p> }
+    <div class="campo"><label for="ef-an">Nombre</label><input id="ef-an" class="entrada" formControlName="adminNombre">
+      @if (problema('form', 'adminNombre'); as p) { <span class="error">{{ p }}</span> }</div>
+    <div class="campo"><label for="ef-at">Teléfono</label><input id="ef-at" type="tel" class="entrada" formControlName="adminTelefono">
+      @if (problema('form', 'adminTelefono'); as p) { <span class="error">{{ p }}</span> }</div>
+    <div class="campo"><label for="ef-ac">Correo</label><input id="ef-ac" type="email" class="entrada" formControlName="adminCorreo">
+      @if (problema('form', 'adminCorreo'); as p) { <span class="error">{{ p }}</span> }</div>
+    <div class="campo"><label for="ef-acc">Confirmar correo</label><input id="ef-acc" type="email" class="entrada" formControlName="adminCorreoConfirmacion" autocomplete="off">
+      @if (problema('form', 'adminCorreoConfirmacion'); as p) { <span class="error">{{ p }}</span> }</div>
+    <div class="campo"><label for="ef-ap">Contraseña inicial</label>
+      <div class="con-ojo">
+        <input id="ef-ap" [type]="verClave() ? 'text' : 'password'" class="entrada" formControlName="adminPassword" autocomplete="new-password">
+        <button type="button" class="ojo" (click)="verClave.set(!verClave())"
+                [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
+          <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span>
+        </button>
+      </div>
+      @if (problema('form', 'adminPassword'); as p) { <span class="error">{{ p }}</span> }
+      @else { <span class="ayuda">Mínimo 8 caracteres, con al menos una letra y un número.</span> }</div>
+    <div class="campo"><label for="ef-apc">Confirmar contraseña</label>
+      <div class="con-ojo">
+        <input id="ef-apc" [type]="verClave() ? 'text' : 'password'" class="entrada" formControlName="adminPasswordConfirmacion" autocomplete="new-password">
+        <button type="button" class="ojo" (click)="verClave.set(!verClave())"
+                [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()">
+          <span class="material-symbols-outlined">{{ verClave() ? 'visibility_off' : 'visibility' }}</span>
+        </button>
+      </div>
+      @if (problema('form', 'adminPasswordConfirmacion'); as p) { <span class="error">{{ p }}</span> }</div>
+
+    <h3 class="ancho grupo-titulo">Suscripción</h3>
+    <div class="campo"><label for="ef-est">Estado inicial</label>
+      <select id="ef-est" class="entrada" formControlName="estadoInicial"><option value="PRUEBA">En prueba</option><option value="ACTIVA">Activa</option></select></div>
+    <div class="campo"><label for="ef-ini">Inicio del periodo</label><input id="ef-ini" type="date" class="entrada" formControlName="inicioPeriodo">
+      <span class="ayuda">Si lo dejas vacío, empieza hoy.</span></div>
+    @if (enPrueba()) {
+      <div class="campo ancho"><label for="ef-dias">Días de prueba</label>
+        <div class="fila">
+          @for (d of [7, 15, 30]; track d) {
+            <button type="button" class="boton chico" [class.primario]="form.controls.diasPrueba.value === d" (click)="elegirDias(d)">{{ d }}</button>
+          }
+          <input id="ef-dias" type="number" min="1" max="90" class="entrada dias" formControlName="diasPrueba" aria-label="Otro número de días (1 a 90)">
+          <span class="ayuda">Otro (1 a 90). El fin de la prueba lo calcula el sistema y se ve en el detalle.</span>
+        </div>
+        @if (problema('form', 'diasPrueba'); as p) { <span class="error">{{ p }}</span> }</div>
+    }
+
+    <fieldset class="panel-modulos ancho">
+      <legend>Módulos que va a usar</legend>
+      <p class="ayuda">Marca lo que esta empresa necesita. Lo que no marques queda apagado; lo puedes prender después
+        desde su detalle.</p>
+      <div class="fila">
+        <button type="button" class="boton chico" (click)="marcarTodos(true)">Marcar todos</button>
+        <button type="button" class="boton chico" (click)="marcarTodos(false)">Quitar todos</button>
+        <span class="texto-chico texto-2">{{ marcados().length }} de {{ catalogo().length }} marcados</span>
+      </div>
+      <div class="lista-modulos">
+        @for (m of catalogo(); track m.codigo) {
+          <label class="opcion-modulo">
+            <input type="checkbox" [checked]="marcados().includes(m.codigo!)" (change)="marcar(m.codigo!)">
+            <span><strong>{{ m.nombre }}</strong>@if (m.descripcion) { <span class="texto-chico texto-2">{{ m.descripcion }}</span> }</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+  }
+</form>
+
+@if (modo() === 'sede') {
+  <form [formGroup]="grupoForm" class="formulario dos" novalidate (submit)="$event.preventDefault()">
+    @if (pideGrupo()) {
+      <h3 class="ancho grupo-titulo">Grupo</h3>
+      <div class="campo ancho"><label for="ef-gn">Nombre del grupo</label><input id="ef-gn" class="entrada" formControlName="grupoNombre">
+        <span class="ayuda">Esta empresa todavía no tiene grupo: se crea uno que reúne a todas sus sedes.</span></div>
+    }
+    @if (pideSuperAdmin()) {
+      <h3 class="ancho grupo-titulo">Super administrador</h3>
+      <p class="ayuda ancho">Con este correo el dueño entra por /grupo/ingreso a todas sus sedes.</p>
+      <div class="campo"><label for="ef-sn">Nombre</label><input id="ef-sn" class="entrada" formControlName="nombre">
+        @if (problema('grupoForm', 'nombre'); as p) { <span class="error">{{ p }}</span> }</div>
+      <div class="campo"><label for="ef-sc">Correo</label><input id="ef-sc" type="email" class="entrada" formControlName="correo">
+        @if (problema('grupoForm', 'correo'); as p) { <span class="error">{{ p }}</span> }</div>
+      <div class="campo"><label for="ef-scc">Confirmar correo</label><input id="ef-scc" type="email" class="entrada" formControlName="correoConfirmacion" autocomplete="off">
+        @if (problema('grupoForm', 'correoConfirmacion'); as p) { <span class="error">{{ p }}</span> }</div>
+      <div class="campo"><label for="ef-sp">Clave</label>
+        <div class="con-ojo">
+          <input id="ef-sp" [type]="verClaveSuper() ? 'text' : 'password'" class="entrada" formControlName="password" autocomplete="new-password">
+          <button type="button" class="ojo" (click)="verClaveSuper.set(!verClaveSuper())"
+                  [attr.aria-label]="verClaveSuper() ? 'Ocultar clave' : 'Mostrar clave'" [attr.aria-pressed]="verClaveSuper()">
+            <span class="material-symbols-outlined">{{ verClaveSuper() ? 'visibility_off' : 'visibility' }}</span>
+          </button>
+        </div>
+        @if (problema('grupoForm', 'password'); as p) { <span class="error">{{ p }}</span> }
+        @else { <span class="ayuda">De 12 a 72 caracteres, con al menos una letra y un número.</span> }</div>
+      <div class="campo"><label for="ef-spc">Confirmar clave</label>
+        <input id="ef-spc" [type]="verClaveSuper() ? 'text' : 'password'" class="entrada" formControlName="passwordConfirmacion" autocomplete="new-password">
+        @if (problema('grupoForm', 'passwordConfirmacion'); as p) { <span class="error">{{ p }}</span> }</div>
+    } @else {
+      <h3 class="ancho grupo-titulo">Super administrador</h3>
+      <p class="ancho texto-2">Entrará a esta sede con: {{ superExistentes().join(', ') }}</p>
+    }
+  </form>
+}
+
+@if (intento() && pendientes().length) {
+  <div class="aviso rojo faltantes" role="alert">
+    <div><strong>No se puede guardar todavía. Corrige:</strong>
+    <ul>@for (p of pendientes(); track p) { <li>{{ p }}</li> }</ul></div>
+  </div>
+}
+<div class="fila margen-arriba">
+  <button type="button" class="boton primario" [disabled]="trabajando()" (click)="guardar()">
+    {{ modo() === 'alta' ? 'Crear empresa' : modo() === 'sede' ? 'Agregar sede' : 'Guardar datos' }}</button>
+  <button type="button" class="boton" (click)="cancelar.emit()">Cancelar</button>
+</div>

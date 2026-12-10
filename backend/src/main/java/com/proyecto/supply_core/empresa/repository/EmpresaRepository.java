@@ -13,21 +13,38 @@ import com.proyecto.supply_core.empresa.entity.Empresa;
 public interface EmpresaRepository extends JpaRepository<Empresa, Long> {
 
     /**
-     * Indica si otra empresa ya usa el NIT.
-     *
-     * @param nit NIT a verificar
-     * @param id  empresa que se está editando
-     * @return {@code true} si otra empresa lo tiene
-     */
-    boolean existsByNitIgnoreCaseAndIdNot(String nit, Long id);
-
-    /**
      * Indica si alguna empresa ya usa el NIT (alta de una empresa nueva).
      *
      * @param nit NIT a verificar
      * @return {@code true} si existe
      */
     boolean existsByNitIgnoreCase(String nit);
+
+    /**
+     * Empresas que usan un NIT (desde la V75 puede repetirse entre empresas del mismo grupo, spec 060). La consola
+     * de la plataforma trabaja sin empresa en el contexto y {@code Empresa} no usa {@code @TenantId}.
+     *
+     * @param nit NIT a buscar, sin distinguir mayúsculas
+     * @return empresas con ese NIT (vacía si nadie lo usa)
+     */
+    List<Empresa> findByNitIgnoreCase(String nit);
+
+    /**
+     * Indica si alguna empresa ya usa el subdominio (el índice único de la base tampoco distingue mayúsculas).
+     *
+     * @param subdominio subdominio normalizado
+     * @return {@code true} si existe
+     */
+    boolean existsBySubdominio(String subdominio);
+
+    /**
+     * Indica si otra empresa distinta de la dada ya usa el subdominio (edición).
+     *
+     * @param subdominio subdominio normalizado
+     * @param id         empresa que se está editando
+     * @return {@code true} si otra lo tiene
+     */
+    boolean existsBySubdominioAndIdNot(String subdominio, Long id);
 
     /**
      * Resuelve el id de una empresa por su código público.

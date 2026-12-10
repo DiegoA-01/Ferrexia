@@ -31,7 +31,28 @@ public class Empresa {
     @Column(name = "razon_social", nullable = false, length = 200)
     private String razonSocial;
 
-    @Column(nullable = false, unique = true, length = 30)
+    /** Nombre comercial o marca que ve el cliente (spec 060); la razón social queda para los documentos legales. */
+    @Column(name = "nombre_comercial", nullable = false, length = 150)
+    private String nombreComercial;
+
+    /** Correo de contacto de la empresa (spec 060); distinto del correo de ingreso del administrador. */
+    @Column(name = "correo_empresa", length = 150)
+    private String correoEmpresa;
+
+    /** Teléfono del administrador, guardado como dato de contacto de la empresa (spec 060). */
+    @Column(name = "telefono_admin", length = 20)
+    private String telefonoAdmin;
+
+    /** Correo de emergencia opcional (spec 060). */
+    @Column(name = "correo_emergencia", length = 150)
+    private String correoEmergencia;
+
+    /** Subdominio del POS en minúsculas (spec 060); solo se guarda y valida, no enruta. */
+    @Column(length = 63)
+    private String subdominio;
+
+    /** NIT; puede repetirse solo entre empresas del mismo grupo (spec 060: lo exige Java, no la base). */
+    @Column(nullable = false, length = 30)
     private String nit;
 
     /** Grupo al que pertenece la empresa (spec 035); {@code null} si no tiene. Lo asigna la consola de la plataforma. */

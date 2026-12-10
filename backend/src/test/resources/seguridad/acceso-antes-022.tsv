@@ -1,5 +1,6 @@
 # Acceso antes de la spec 022: endpoint, roles (o -) y |I si exige usuario interno
 # Spec 048: TurnoController#cerrar y #registrarMovimiento ya no llevan permiso en el controlador (antes CAJERO,SUPERVISOR_VENTAS); el servicio exige TURNO_OPERAR en el turno propio y TURNO_OPERAR_AJENO en el ajeno.
+# Spec 060 (D54): SedeController#crear, #activar y #desactivar se quitaron; las sedes las abre la plataforma (cada sede es una empresa del grupo).
 AdjudicacionController#adjudicar(Long,AdjudicarRequest)	COMPRADOR|I
 AdjudicacionController#deRfq(Long)	ADMIN_COMPRAS,APROBADOR,AUDITOR,COMPRADOR|I
 AdjudicacionController#decidir(Long,DecisionAdjudicacionRequest)	-|I
@@ -259,10 +260,7 @@ RfqController#crear(RfqCrearRequest)	COMPRADOR
 RfqController#obtener(Long)	ADMIN_COMPRAS,APROBADOR,AUDITOR,COMPRADOR
 RolController#listar()	ADMIN_SISTEMA,AUDITOR
 RotacionController#rotacion(LocalDate,LocalDate,Long,Long)	ADMINISTRATIVO,ADMIN_COMPRAS,ADMIN_SISTEMA,ALMACENISTA,APROBADOR,AUDITOR,COMPRADOR
-SedeController#activar(Long)	ADMIN_SISTEMA|I
 SedeController#actualizar(Long,SedeRequest)	ADMIN_SISTEMA|I
-SedeController#crear(SedeRequest)	ADMIN_SISTEMA|I
-SedeController#desactivar(Long)	ADMIN_SISTEMA|I
 SedeController#listar(Boolean)	-|I
 SedeController#obtener(Long)	-|I
 SolicitudController#actualizar(Long,SolicitudRequest)	SOLICITANTE|I

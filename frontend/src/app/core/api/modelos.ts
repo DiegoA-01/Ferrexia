@@ -246,6 +246,16 @@ export type Proveedor = S['ProveedorResponse'];
 export type EmpresaPlataforma = S['EmpresaPlataformaResponse'];
 export type EmpresaDetalle = S['EmpresaDetalleResponse'];
 export type EmpresaCrear = S['EmpresaCrearRequest'];
+// Spec 060: datos de la empresa, prueba, clave del administrador y sedes del cliente
+export type EmpresaEditar = S['EditarEmpresa'];
+export type PruebaAjuste = S['AjustarPrueba'];
+export type AdminRestablecer = S['RestablecerAdmin'];
+export type AdminEmpresa = S['Administrador'];
+export type GrupoDeEmpresa = S['GrupoDeEmpresa'];
+export type SedeDelGrupo = S['SedeDelGrupo'];
+export type SedeNueva = S['AgregarSede'];
+export type SuperAdminDeSede = S['SuperAdminNuevo'];
+export type SedeAgregada = S['SedeAgregadaResponse'];
 export type DesafioMfa = S['DesafioMfaResponse'];
 export type SesionPlataforma = S['SesionPlataformaResponse'];
 export type Plan = S['Respuesta'];

@@ -410,3 +410,37 @@ La columna es `VARCHAR(60)`: no pide migración. Front: sus textos en `auditoria
   entre las dos sedes, crear un empleado en la sede nueva y comprobar que solo ve su sede; trasladar un producto (mismo
   código en las dos) y ver el tablero del grupo; con el admin de una sede comprobar que no aparece "Nueva sede" y que
   edita la dirección.
+
+## Revisión del arquitecto sobre lo construido (2026-12-10, antes del commit)
+Desvíos aceptados (no cambian el comportamiento de la spec):
+- `DatosEmpresa.exigirConfirmacion(valor, confirmacion, campo, esCorreo)`: el cuarto parámetro dice si se compara
+  como correo (sin mayúsculas ni espacios) o exacto (clave).
+- `SuperAdminNuevo.password`: las mismas anotaciones que `SuperAdminCrearRequest` de la 035 (12 a 72, letra y
+  número), no la clave fuerte completa de D10. Se alinea con la 035 en la misma spec que suba la clave del alta (fuera
+  de alcance); el super administrador tiene MFA obligatorio.
+- Se borró la prueba "sede con bodegas activas no se desactiva" (el método ya no existe) y las tres filas de
+  `SedeController` (crear, activar, desactivar) de `acceso-antes-022.tsv` (los endpoints ya no existen).
+- Front: un fallo de "Agregar sede" después del alta solo muestra el mensaje con enlace a `/plataforma/grupos`;
+  `window.prompt` de `cambiarEstado` es anterior a esta spec y se queda.
+
+Correcciones pedidas (T11-bis):
+1. **V75, relleno de `nombre_comercial`:** `razon_social` es `VARCHAR(200)` y `nombre_comercial` `VARCHAR(150)`; con
+   una razón social de más de 150 caracteres el `UPDATE` falla en modo estricto y la migración no corre. Usar
+   `UPDATE empresa SET nombre_comercial = LEFT(razon_social, 150);`. La V75 no ha salido de esta rama: se corrige
+   antes del commit (la base de pruebas la recrea Flyway; una base local que ya la corrió: `flyway repair` o
+   recrearla). El constructor corto de `EmpresaCrearRequest` copia la razón social al nombre comercial: recortarla a
+   150 también.
+2. **Editar en la consola (`EmpresaPlataformaService.editar`):** validar el NIT **solo si cambia**
+   (`!nit.equalsIgnoreCase(e.getNit())`). Hoy se valida siempre: una empresa que sale de su grupo (o pasa a otro) por
+   la pantalla de grupos queda con el NIT de sus antiguas sedes y ya no se le puede editar ni el teléfono (409).
+   Prueba: empresa con NIT compartido fuera de su grupo edita otro campo → 200.
+3. **Editar desde la empresa (`EmpresaService.actualizar`):** hoy `existsByNitIgnoreCaseAndIdNot` da 409 a toda sede
+   que comparte NIT con su cliente, así que ni el administrador ni el super administrador pueden guardar
+   Configuración › Empresa en una sede creada con "Agregar sede". La 062 (D58) quita el NIT de esa pantalla, pero si
+   la 060 se despliega sola es una regresión. Arreglo mínimo aquí: validar solo si el NIT cambia y con
+   `DatosEmpresa.nitPermitido(findByNitIgnoreCase(nit), e.getGrupoId(), e.getId())`. Prueba en
+   `AislamientoEmpresasTest` (la sede agregada guarda sus datos de empresa con el mismo NIT → 200).
+4. Menores: en `editar`, el `catch (DataIntegrityViolationException)` traduce todo a `SUBDOMINIO_DUPLICADO`; hacer
+   como en `crear` (solo si el subdominio está ocupado, si no relanzar). `BodegaRepository.existsBySedeIdAndActivoTrue`
+   quedó sin uso: borrarlo. **No** borrar `AccionAuditoria.SEDE_CREAR` ni `SEDE_CAMBIAR_ESTADO`: las filas viejas de
+   `auditoria` los usan.

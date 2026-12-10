@@ -5,13 +5,17 @@
       <div class="encabezado">
         <div><h1>{{ c.titulo }}</h1><p>{{ c.descripcion }}</p></div>
         <div class="acciones">
-          @if (puedeEditar()) { <button type="button" class="boton primario" (click)="nuevo()"><span class="material-symbols-outlined">add</span> Nueva {{ c.singular }}</button> }
+          @if (puedeEditar() && !c.sinCrear) { <button type="button" class="boton primario" (click)="nuevo()"><span class="material-symbols-outlined">add</span> Nueva {{ c.singular }}</button> }
         </div>
       </div>
     </div>
 
     @if (!puedeEditar()) {
       <div class="aviso"><span class="material-symbols-outlined">visibility</span>Solo consulta: este catálogo lo administra otro rol de tu empresa.</div>
+    }
+
+    @if (c.nota) {
+      <div class="aviso"><span class="material-symbols-outlined">info</span>{{ c.nota }}</div>
     }
 
     @if (abierto()) {
@@ -88,7 +92,9 @@
                 @if (puedeEditar()) {
                   <td class="num"><div class="fila fin">
                     <button type="button" class="boton chico" (click)="editar(f)">Editar</button>
-                    <button type="button" class="boton chico" [class.peligro]="f.activo !== false" (click)="alternar(f)">{{ f.activo === false ? 'Activar' : 'Desactivar' }}</button>
+                    @if (!c.sinEstado) {
+                      <button type="button" class="boton chico" [class.peligro]="f.activo !== false" (click)="alternar(f)">{{ f.activo === false ? 'Activar' : 'Desactivar' }}</button>
+                    }
                   </div></td>
                 }
               </tr>

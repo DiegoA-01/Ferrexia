@@ -47,9 +47,13 @@ class PlataformaConsolaControllerTest extends WebTestBase {
     @MockitoBean
     private PlataformaAuditoriaService auditoriaService;
 
+    @MockitoBean
+    private com.proyecto.supply_core.plataforma.service.SedeClientePlataformaService sedeClienteService;
+
     private static EmpresaPlataformaResponse empresa() {
         return new EmpresaPlataformaResponse(8L, "Ferretería El Tornillo", "900456789-1", "BASICO",
-                "Básico", EstadoSuscripcion.ACTIVA, null, LocalDateTime.now());
+                "Básico", EstadoSuscripcion.ACTIVA, null, LocalDateTime.now(), "Ferretería El Tornillo", "info@x.co",
+                "3001234567", null, null, "Calle 1", null, null, null, null);
     }
 
     private static EmpresaDetalleResponse detalle() {
@@ -58,8 +62,11 @@ class PlataformaConsolaControllerTest extends WebTestBase {
     }
 
     private static final String ALTA = """
-            {"razonSocial":"Ferrecentro","nit":"901223114-5","codigoPublico":"ferrecentro","planCodigo":"BASICO",
-             "adminNombre":"Laura Gómez","adminCorreo":"laura@ferrecentro.co","adminPassword":"Clave12345"}""";
+            {"razonSocial":"Ferrecentro","nombreComercial":"Ferrecentro","nit":"901223114-5","correoEmpresa":"info@ferrecentro.co",
+             "direccionPrincipal":"Calle 1 # 2-3","codigoPublico":"ferrecentro","planCodigo":"BASICO",
+             "adminNombre":"Laura Gómez","adminTelefono":"3001234567","adminCorreo":"laura@ferrecentro.co",
+             "adminCorreoConfirmacion":"laura@ferrecentro.co","adminPassword":"Clave12345",
+             "adminPasswordConfirmacion":"Clave12345"}""";
 
     @Test
     void sinTokenDeLaPlataformaNadaDeLaConsolaFunciona() throws Exception {

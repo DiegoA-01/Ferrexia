@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  AuditoriaPlataforma, EmpresaCrear, EmpresaDetalle, GrupoPlataforma, SuperAdmin, SuperAdminNuevo,
+  AdminRestablecer, AuditoriaPlataforma, EmpresaCrear, EmpresaEditar, PruebaAjuste, SedeAgregada, SedeNueva, EmpresaDetalle, GrupoPlataforma, SuperAdmin, SuperAdminNuevo,
   EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma, Pagina, Plan,
   PlanCambios, PlanNuevo,
 } from '../api/modelos';
@@ -26,6 +26,46 @@ export class PlataformaService {
   /** Alta de una empresa con su administrador inicial. */
   crear(datos: EmpresaCrear): Observable<EmpresaDetalle> {
     return this.http.post<EmpresaDetalle>(api('/api/plataforma/empresas'), datos);
+  }
+
+  /**
+   * Edita los datos de la empresa (spec 060).
+   *
+   * @param id      empresa
+   * @param cambios nombre comercial, razón social, NIT, correos, teléfono, subdominio y dirección
+   */
+  editar(id: number, cambios: EmpresaEditar): Observable<EmpresaDetalle> {
+    return this.http.put<EmpresaDetalle>(api(`/api/plataforma/empresas/${id}`), cambios);
+  }
+
+  /**
+   * Cambia el inicio y los días de la prueba; el fin lo calcula el servidor (409 si la empresa no está en prueba).
+   *
+   * @param id     empresa
+   * @param prueba inicio y días
+   */
+  ajustarPrueba(id: number, prueba: PruebaAjuste): Observable<EmpresaDetalle> {
+    return this.http.put<EmpresaDetalle>(api(`/api/plataforma/empresas/${id}/prueba`), prueba);
+  }
+
+  /**
+   * Restablece la clave de un administrador de la empresa (204; la clave nunca vuelve).
+   *
+   * @param id    empresa
+   * @param datos correo del administrador, clave nueva con su confirmación y si se reinicia el segundo factor
+   */
+  restablecerAdmin(id: number, datos: AdminRestablecer): Observable<void> {
+    return this.http.post<void>(api(`/api/plataforma/empresas/${id}/administrador/clave`), datos);
+  }
+
+  /**
+   * Agrega una sede al cliente: crea otra empresa en su grupo (y el grupo y su super administrador si hacen falta).
+   *
+   * @param origenId empresa a la que se le agrega la sede
+   * @param datos    la sede, y el grupo y el super administrador cuando el servidor los pide
+   */
+  agregarSede(origenId: number, datos: SedeNueva): Observable<SedeAgregada> {
+    return this.http.post<SedeAgregada>(api(`/api/plataforma/empresas/${origenId}/sedes`), datos);
   }
 
   /**
