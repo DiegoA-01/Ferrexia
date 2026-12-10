@@ -1,6 +1,6 @@
 import { Acceso, conPermiso, soloInternos } from '../sesion/acceso';
 
-/** Opción del menú lateral. Se muestra si el usuario tiene el rol (o su permiso, spec 022); si el módulo está apagado sale bloqueada. */
+/** Opción del menú lateral. Se muestra si el usuario tiene el rol (o su permiso, spec 022); si el módulo de la empresa está apagado la opción no aparece (spec 061). */
 export interface OpcionMenu {
   texto: string;
   icono: string;
@@ -186,15 +186,20 @@ export const MENU: SeccionMenu[] = [
 ];
 
 /**
- * Secciones del menú con solo las opciones que el usuario puede usar; quita las que quedan vacías.
- * La usan la barra lateral y la página de Inicio para que muestren siempre lo mismo.
+ * Secciones del menú con solo las opciones que el usuario puede usar y cuyo módulo está activo en la empresa
+ * (spec 061: un módulo apagado desaparece, ya no sale con candado); quita las secciones que quedan vacías.
+ * La usan la barra lateral, las pestañas y la página de Inicio para que muestren siempre lo mismo.
  *
- * @param tieneRol dice si el usuario tiene alguno de los roles (sin roles = cualquiera)
+ * @param tieneRol    dice si el usuario tiene alguno de los roles (sin roles = cualquiera)
+ * @param tieneModulo dice si la empresa tiene el módulo activo (sin módulo = siempre)
  * @return secciones visibles para el usuario, en el orden del menú
  */
-export function seccionesVisibles(tieneRol: (roles?: readonly string[]) => boolean): SeccionMenu[] {
+export function seccionesVisibles(
+  tieneRol: (roles?: readonly string[]) => boolean,
+  tieneModulo: (modulo: string | undefined) => boolean = () => true,
+): SeccionMenu[] {
   return MENU
-    .map(s => ({ ...s, opciones: s.opciones.filter(o => tieneRol(o.roles)) }))
+    .map(s => ({ ...s, opciones: s.opciones.filter(o => tieneRol(o.roles) && tieneModulo(o.modulo)) }))
     .filter(s => s.opciones.length > 0);
 }
 

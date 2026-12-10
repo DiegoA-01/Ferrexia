@@ -102,6 +102,7 @@ class EmpresaPlataformaServiceTest {
         suscripcion.setEstado(EstadoSuscripcion.ACTIVA);
         when(empresas.findById(8L)).thenReturn(Optional.of(empresa));
         when(suscripciones.findByEmpresaId(8L)).thenReturn(Optional.of(suscripcion));
+        when(suscripciones.bloquearPorEmpresa(8L)).thenReturn(Optional.of(suscripcion));
         when(excepciones.findByEmpresaId(8L)).thenReturn(List.of());
         List<Modulo> catalogo = List.of(modulo("COMPRAS"), modulo("INVENTARIO"), modulo("REPORTES"));
         when(modulos.findAllByOrderByCodigoAsc()).thenReturn(catalogo);
@@ -367,6 +368,7 @@ class EmpresaPlataformaServiceTest {
         assertThrows(ParametroInvalidoException.class, () -> service.cambiarEstado(8L, EstadoSuscripcion.SUSPENDIDA, "  "));
 
         var r = service.cambiarEstado(8L, EstadoSuscripcion.SUSPENDIDA, "No pagó el plan");
+        verify(suscripciones, org.mockito.Mockito.atLeastOnce()).bloquearPorEmpresa(8L);
 
         assertEquals(EstadoSuscripcion.SUSPENDIDA, r.empresa().estado());
         assertEquals("No pagó el plan", suscripcion.getMotivoEstado());
@@ -392,6 +394,37 @@ class EmpresaPlataformaServiceTest {
         assertEquals("TRANSICION_INVALIDA", codigo(() -> service.cambiarEstado(8L, EstadoSuscripcion.ACTIVA, null)));
         suscripcion.setEstado(EstadoSuscripcion.ACTIVA);
         assertEquals("TRANSICION_INVALIDA", codigo(() -> service.cambiarEstado(8L, EstadoSuscripcion.PRUEBA, null)));
+    }
+
+    @Test
+    void reactivarAManoUnaEmpresaVencidaPideUnPagoOUnVencimiento() {
+        suscripcion.setEstado(EstadoSuscripcion.SUSPENDIDA);
+        suscripcion.setSuspensionAutomatica(true);
+        suscripcion.setVenceEn(LocalDate.of(2026, 12, 10));
+
+        assertEquals("SUSCRIPCION_VENCIDA", codigo(() -> service.cambiarEstado(8L, EstadoSuscripcion.ACTIVA, null)));
+        assertEquals(EstadoSuscripcion.SUSPENDIDA, suscripcion.getEstado());
+    }
+
+    @Test
+    void reactivarConVencimientoFuturoDejaActivaYSinMarcaAutomatica() {
+        suscripcion.setEstado(EstadoSuscripcion.SUSPENDIDA);
+        suscripcion.setSuspensionAutomatica(true);
+        suscripcion.setVenceEn(LocalDate.of(2026, 12, 11));
+
+        service.cambiarEstado(8L, EstadoSuscripcion.ACTIVA, null);
+
+        assertEquals(EstadoSuscripcion.ACTIVA, suscripcion.getEstado());
+        assertFalse(suscripcion.isSuspensionAutomatica());
+    }
+
+    @Test
+    void suspenderAManoNoEsSuspensionAutomatica() {
+        suscripcion.setSuspensionAutomatica(true);
+
+        service.cambiarEstado(8L, EstadoSuscripcion.SUSPENDIDA, "Acuerdo");
+
+        assertFalse(suscripcion.isSuspensionAutomatica());
     }
 
     // ----------------------------------------------------------------- apoyo

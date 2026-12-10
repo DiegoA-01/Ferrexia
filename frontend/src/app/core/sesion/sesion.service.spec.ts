@@ -28,7 +28,11 @@ describe('SesionService + authInterceptor', () => {
     backend = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => backend.verify());
+  // Cada renovación de la sesión vuelve a leer los módulos (spec 061); las pruebas que no lo miran lo responden aquí.
+  afterEach(() => {
+    backend.match('/api/empresa/modulos').forEach(r => r.flush({ estado: 'ACTIVA', modulos: [] }));
+    backend.verify();
+  });
 
   it('guarda el JWT en memoria y el refresh en sessionStorage, y lo envía en cada llamada', () => {
     sesion.ingresar('ana@x.co', 'secreta').subscribe();
@@ -61,6 +65,42 @@ describe('SesionService + authInterceptor', () => {
     reintento.flush({ ok: true });
     expect(resultado).toEqual({ ok: true });
     expect(sessionStorage.getItem('sc.refresh')).toBe('r-2');
+  });
+
+  it('refrescar() vuelve a leer los módulos de la empresa (spec 061)', () => {
+    sesion.ingresar('ana@x.co', 'secreta').subscribe();
+    backend.expectOne('/api/auth/login').flush(respuesta('jwt-1', 'r-1'));
+
+    sesion.refrescar().subscribe();
+    backend.expectOne('/api/auth/refresh').flush(respuesta('jwt-2', 'r-2'));
+    backend.expectOne('/api/empresa/modulos').flush({ estado: 'ACTIVA', modulos: ['VENTAS'] });
+    expect(sesion.modulos()?.modulos).toEqual(['VENTAS']);
+  });
+
+  it('un 403 MODULO_NO_CONTRATADO recarga los módulos; otro 403 no (spec 061)', () => {
+    sesion.ingresar('ana@x.co', 'secreta').subscribe();
+    backend.expectOne('/api/auth/login').flush(respuesta('jwt-1', 'r-1'));
+
+    http.get('/api/ordenes').subscribe({ error: () => undefined });
+    backend.expectOne('/api/ordenes').flush({ codigo: 'MODULO_NO_CONTRATADO' }, { status: 403, statusText: 'Forbidden' });
+    backend.expectOne('/api/empresa/modulos').flush({ estado: 'ACTIVA', modulos: [] });
+    expect(sesion.modulos()?.modulos).toEqual([]);
+
+    http.get('/api/ordenes').subscribe({ error: () => undefined });
+    backend.expectOne('/api/ordenes').flush({ codigo: 'SIN_PERMISO' }, { status: 403, statusText: 'Forbidden' });
+    backend.expectNone('/api/empresa/modulos');
+  });
+
+  it('dos 403 de contrato seguidos lanzan una sola lectura de módulos (T9-bis c)', () => {
+    sesion.ingresar('ana@x.co', 'secreta').subscribe();
+    backend.expectOne('/api/auth/login').flush(respuesta('jwt-1', 'r-1'));
+
+    http.get('/api/ordenes').subscribe({ error: () => undefined });
+    http.get('/api/pagos').subscribe({ error: () => undefined });
+    backend.expectOne('/api/ordenes').flush({ codigo: 'MODULO_NO_CONTRATADO' }, { status: 403, statusText: 'Forbidden' });
+    backend.expectOne('/api/pagos').flush({ codigo: 'MODULO_NO_CONTRATADO' }, { status: 403, statusText: 'Forbidden' });
+
+    backend.expectOne('/api/empresa/modulos').flush({ estado: 'ACTIVA', modulos: [] });
   });
 
   it('las rutas de la plataforma no llevan el token de la empresa', () => {

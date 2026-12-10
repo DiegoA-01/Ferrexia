@@ -35,7 +35,8 @@ import com.proyecto.supply_core.plataforma.service.EmpresaPlataformaService;
 import com.proyecto.supply_core.plataforma.service.PlanPlataformaService;
 import com.proyecto.supply_core.plataforma.service.PlataformaAuditoriaService;
 
-@WebMvcTest({ PlataformaEmpresaController.class, PlataformaPlanController.class, PlataformaAuditoriaController.class })
+@WebMvcTest({ PlataformaEmpresaController.class, PlataformaPlanController.class, PlataformaAuditoriaController.class,
+        PlataformaPagoController.class })
 class PlataformaConsolaControllerTest extends WebTestBase {
 
     @MockitoBean
@@ -50,10 +51,16 @@ class PlataformaConsolaControllerTest extends WebTestBase {
     @MockitoBean
     private com.proyecto.supply_core.plataforma.service.SedeClientePlataformaService sedeClienteService;
 
+    @MockitoBean
+    private com.proyecto.supply_core.plataforma.service.SuscripcionPlataformaService suscripcionService;
+
+    @MockitoBean
+    private com.proyecto.supply_core.plataforma.service.PagoSuscripcionService pagoService;
+
     private static EmpresaPlataformaResponse empresa() {
         return new EmpresaPlataformaResponse(8L, "Ferretería El Tornillo", "900456789-1", "BASICO",
                 "Básico", EstadoSuscripcion.ACTIVA, null, LocalDateTime.now(), "Ferretería El Tornillo", "info@x.co",
-                "3001234567", null, null, "Calle 1", null, null, null, null);
+                "3001234567", null, null, "Calle 1", null, null, null, null, null);
     }
 
     private static EmpresaDetalleResponse detalle() {
@@ -210,5 +217,74 @@ class PlataformaConsolaControllerTest extends WebTestBase {
         verify(auditoriaService).buscar(eq(8L), any());
         mvc.perform(get("/api/plataforma/auditoria?empresaId=0").header(HttpHeaders.AUTHORIZATION, bearerPlataforma()))
                 .andExpect(status().isBadRequest());
+    }
+
+    private static final String PAGO = """
+            {"empresaId":8,"valor":150000.50,"metodo":"TRANSFERENCIA","referencia":"T-1","estado":"RECIBIDO",
+             "meses":3,"fechaPago":"2026-12-01"}""";
+
+    @Test
+    void losPagosSoloLosVeLaConsolaYSeValidanAntesDelService() throws Exception {
+        String auth = bearerPlataforma();
+        mvc.perform(get("/api/plataforma/pagos").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/plataforma/pagos").contentType(MediaType.APPLICATION_JSON).content(PAGO)
+                        .header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(pagoService);
+
+        when(pagoService.registrar(any())).thenReturn(null);
+        mvc.perform(post("/api/plataforma/pagos").contentType(MediaType.APPLICATION_JSON).content(PAGO)
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isCreated());
+        verify(pagoService).registrar(any());
+
+        String[] malos = { PAGO.replace("150000.50", "0"), PAGO.replace("150000.50", "10.123"),
+                PAGO.replace("\"meses\":3", "\"meses\":13"), PAGO.replace("\"meses\":3", "\"meses\":0"),
+                PAGO.replace("2026-12-01", "2999-01-01"), PAGO.replace("\"metodo\":\"TRANSFERENCIA\",", "") };
+        for (String malo : malos) {
+            mvc.perform(post("/api/plataforma/pagos").contentType(MediaType.APPLICATION_JSON).content(malo)
+                            .header(HttpHeaders.AUTHORIZATION, auth))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/plataforma/pagos/5/anular").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\" \"}").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void laListaDePagosVaDeVeinteEnVeinteYLaVistaPreviaPideMesesValidos() throws Exception {
+        String auth = bearerPlataforma();
+        when(pagoService.buscar(any(), any(), any(), any(), any()))
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0L, 0));
+
+        mvc.perform(get("/api/plataforma/pagos?empresaId=8&estado=RECIBIDO&desde=2026-12-01")
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tamano").value(20));
+        verify(pagoService).buscar(eq(8L), eq(com.proyecto.supply_core.plataforma.enums.EstadoPagoSuscripcion.RECIBIDO),
+                eq(java.time.LocalDate.of(2026, 12, 1)), isNull(), eq(PageRequest.of(0, 20)));
+        mvc.perform(get("/api/plataforma/pagos/vista-previa?empresaId=8&meses=13")
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void elVencimientoSeFijaConMotivoYNoConFechaPasada() throws Exception {
+        String auth = bearerPlataforma();
+        mvc.perform(put("/api/plataforma/empresas/8/vencimiento").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"venceEn\":\"2999-01-10\",\"motivo\":\"Cortesía\"}")
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/plataforma/empresas/8/vencimiento").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"venceEn\":\"2999-01-10\"}").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/plataforma/empresas/8/vencimiento").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"venceEn\":\"2000-01-10\",\"motivo\":\"x\"}")
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/plataforma/empresas/8/suscripcion").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/plataforma/empresas/8/pagos").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk());
     }
 }

@@ -264,6 +264,16 @@ export type PlanCambios = S['Editar'];
 export type ModuloPlataforma = S['ModuloRespuesta'];
 export type AuditoriaPlataforma = S['AuditoriaPlataformaResponse'];
 export type EstadoSuscripcion = NonNullable<S['ModulosEmpresaResponse']['estado']>;
+// Spec 061: pagos de la suscripción, vencimiento y situación (todo lo calcula el servidor)
+export type PagoSuscripcion = S['PagoSuscripcionResponse'];
+export type PagoSuscripcionNuevo = S['PagoNuevo'];
+export type EstadoPagoSuscripcion = NonNullable<PagoSuscripcion['estado']>;
+export type MetodoPagoSuscripcion = NonNullable<PagoSuscripcion['metodo']>;
+export type VistaPreviaPago = S['VistaPrevia'];
+export type ResumenPagosSuscripcion = S['ResumenPagos'];
+export type SuscripcionEmpresa = S['SuscripcionResponse'];
+export type SituacionSuscripcion = NonNullable<SuscripcionEmpresa['situacion']>;
+export type VencimientoFijar = S['FijarVencimiento'];
 
 // Grupo de empresas (spec 035)
 export type GrupoPlataforma = S['GrupoResponse'];

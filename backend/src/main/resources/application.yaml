@@ -87,6 +87,7 @@ app:
     admin-correo: ${PLATAFORMA_ADMIN_CORREO:dueno@supplycore.local}
     admin-password: ${PLATAFORMA_ADMIN_PASSWORD:}   # 12 a 72 caracteres; solo se usa si aún no hay usuario de plataforma
     cache-segundos: ${PLATAFORMA_CACHE_SEGUNDOS:30} # cuánto se recuerda la suscripción y los módulos de una empresa
+    # vencimientos-cron: "0 30 6 * * *"            # hora del proceso diario de avisos y suspensión (spec 061); "-" lo apaga
 
 # Solo la salud de la aplicación; ningún otro endpoint de actuator queda expuesto
 management:

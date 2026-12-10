@@ -8344,4 +8344,83 @@ class AislamientoEmpresasTest {
             jdbc.update("UPDATE proveedor SET estado = ? WHERE id = ?", estadoB, proveedorB);
         }
     }
+
+    // ------------------------------------------------------------------ vencimiento de la suscripción (spec 061)
+
+    @Autowired private com.proyecto.supply_core.plataforma.service.VencimientoSuscripcionPaso vencimientoPaso;
+
+    @Test
+    void elVencimientoDelDuenoEsDeSuEmpresa() throws Exception {
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        jdbc.update("UPDATE suscripcion SET vence_en = ? WHERE empresa_id = ?", hoy.plusDays(2), empresaA);
+        jdbc.update("UPDATE suscripcion SET vence_en = ? WHERE empresa_id = ?", hoy.plusDays(60), empresaB);
+        try {
+            // el Dueño de A ve la fecha de A
+            mvc.perform(get("/api/empresa/modulos").header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ADMIN_SISTEMA")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.vencimiento.venceEn").value(hoy.plusDays(2).toString()))
+                    .andExpect(jsonPath("$.vencimiento.situacion").value("POR_VENCER"))
+                    .andExpect(jsonPath("$.vencimiento.diasParaVencer").value(2));
+            // el Dueño de B, al día, no ve nada (ni la fecha de A)
+            mvc.perform(get("/api/empresa/modulos").header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "ADMIN_SISTEMA")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.vencimiento").doesNotExist());
+            // un cajero de A, aunque su empresa esté por vencer, no ve la franja
+            mvc.perform(get("/api/empresa/modulos").header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "CAJERO")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.vencimiento").doesNotExist());
+        } finally {
+            jdbc.update("UPDATE suscripcion SET vence_en = NULL WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    @Test
+    void unTokenDeEmpresaNoEntraALosPagosDeLaConsola() throws Exception {
+        String dueno = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String pago = "{\"empresaId\":" + empresaA + ",\"valor\":100000,\"metodo\":\"EFECTIVO\",\"estado\":\"PENDIENTE\","
+                + "\"meses\":1,\"fechaPago\":\"" + java.time.LocalDate.now() + "\"}";
+
+        mvc.perform(get("/api/plataforma/pagos").header(HttpHeaders.AUTHORIZATION, dueno))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/plataforma/pagos").contentType(MediaType.APPLICATION_JSON).content(pago)
+                        .header(HttpHeaders.AUTHORIZATION, dueno))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/plataforma/empresas/" + empresaA + "/suscripcion").header(HttpHeaders.AUTHORIZATION, dueno))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(put("/api/plataforma/empresas/" + empresaA + "/vencimiento").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"venceEn\":\"" + java.time.LocalDate.now().plusDays(30) + "\",\"motivo\":\"x\"}")
+                        .header(HttpHeaders.AUTHORIZATION, dueno))
+                .andExpect(status().is4xxClientError());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM pago_suscripcion WHERE empresa_id IN (?, ?)",
+                Integer.class, empresaA, empresaB));
+    }
+
+    @Test
+    void losAvisosDeVencimientoSoloLlegaALosDuenosDeSuEmpresa() {
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        jdbc.update("UPDATE suscripcion SET vence_en = ? WHERE empresa_id = ?", hoy.plusDays(2), empresaA);
+        jdbc.update("UPDATE suscripcion SET vence_en = ? WHERE empresa_id = ?", hoy.plusDays(60), empresaB);
+        try {
+            var accion = EmpresaContexto.como(empresaA, () -> vencimientoPaso.revisar(empresaA, hoy));
+            var deB = EmpresaContexto.como(empresaB, () -> vencimientoPaso.revisar(empresaB, hoy));
+
+            assertEquals(com.proyecto.supply_core.plataforma.service.ReglaVencimiento.Accion.AVISO_PREVIO, accion);
+            assertEquals(com.proyecto.supply_core.plataforma.service.ReglaVencimiento.Accion.NADA, deB);
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM notificacion WHERE empresa_id = ? "
+                    + "AND evento = 'SUSCRIPCION_POR_VENCER' AND usuario_id = ?", Integer.class, empresaA, usuarioA));
+            // el segundo usuario de A no es Dueño (ADMIN_COMPRAS) y B no recibe nada
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notificacion WHERE usuario_id = ? "
+                    + "AND evento = 'SUSCRIPCION_POR_VENCER'", Integer.class, usuarioA2));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notificacion WHERE empresa_id = ? "
+                    + "AND evento LIKE 'SUSCRIPCION_%'", Integer.class, empresaB));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM aviso_suscripcion WHERE empresa_id = ?",
+                    Integer.class, empresaB));
+        } finally {
+            jdbc.update("DELETE FROM notificacion WHERE evento LIKE 'SUSCRIPCION_%'");
+            jdbc.update("DELETE FROM aviso_suscripcion WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM auditoria_plataforma WHERE empresa_id IN (?, ?) AND accion = 'SUSCRIPCION_AVISO'",
+                    empresaA, empresaB);
+            jdbc.update("UPDATE suscripcion SET vence_en = NULL WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
 }

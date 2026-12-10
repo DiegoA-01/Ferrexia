@@ -423,6 +423,7 @@ export const routes: Routes = [
       { path: 'grupos', title: 'Grupos · Plataforma', loadComponent: () => import('./features/plataforma/grupos').then(m => m.Grupos) },
       // spec 024: sin planes; los módulos se eligen en cada empresa. La dirección vieja lleva a Empresas.
       { path: 'planes', redirectTo: 'empresas', pathMatch: 'full' },
+      { path: 'pagos', title: 'Pagos · Plataforma', loadComponent: () => import('./features/plataforma/pagos').then(m => m.Pagos) },
       { path: 'auditoria', title: 'Auditoría global · Plataforma', loadComponent: () => import('./features/plataforma/auditoria-global').then(m => m.AuditoriaGlobal) },
     ],
   },

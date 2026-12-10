@@ -69,7 +69,6 @@
   .texto { flex: 1; }
   &:hover { background: rgb(255 255 255 / 8%); }
   &.activa { color: #fff; background: linear-gradient(180deg, #f06a3c, #e04a17); box-shadow: 0 6px 16px rgb(217 58 11 / 40%), inset 0 1px 0 rgb(255 255 255 / 25%); }
-  &.bloqueada { color: rgb(255 255 255 / 38%); cursor: not-allowed; }
   &.salir { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 }
 
@@ -80,7 +79,6 @@
 }
 
 .contador { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: rgb(255 255 255 / 22%); font-size: 12px; font-weight: 600; text-align: center; }
-.candado { font-size: 16px; }
 
 .contenido { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 
@@ -171,8 +169,6 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
   .material-symbols-outlined { font-size: 19px; }
   &:hover, &:focus-visible { background: #f6f6f6; color: var(--sc-texto, #1f1f1f); }
   &.activa { background: var(--sc-primario-suave); color: #8a3a1c; .material-symbols-outlined { color: var(--sc-primario); } }
-  &.bloqueada { opacity: .6; cursor: not-allowed; }
-  .candado { font-size: 16px; }
 }
 
 // Spec 017: al bajar, la fila queda pegada arriba y se vuelve más delgada
@@ -206,8 +202,6 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
   &:hover { background: rgb(255 255 255 / 10%); color: #fff; }
   &:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   &.activa { background: #d93a0b; color: #fff; box-shadow: 0 6px 16px rgb(217 58 11 / 40%), inset 0 1px 0 rgb(255 255 255 / 25%); }
-  &.bloqueada { color: rgb(214 207 202 / 40%); cursor: not-allowed; &:hover { background: transparent; color: rgb(214 207 202 / 40%); } }
-  .candado { position: absolute; right: 4px; bottom: 4px; font-size: 14px; }
 }
 .riel-insignia {
   position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
@@ -277,7 +271,7 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
 // ---- Gestos y movimiento (CSS puro)
 .icono-boton { transition: background .15s, transform .15s; &:hover { background: rgba(28, 25, 23, .09); transform: translateY(-1px); } }
 .usuario { border-radius: 999px; transition: background .15s; &:hover { background: rgb(0 0 0 / 4%); } }
-.riel-item { transition: background .15s, color .15s, transform .15s; &:hover:not(.bloqueada) { transform: translateY(-1px); } }
+.riel-item { transition: background .15s, color .15s, transform .15s; &:hover { transform: translateY(-1px); } }
 .riel-logo { transition: transform .15s, box-shadow .15s; &:hover { transform: scale(1.05); box-shadow: 0 6px 16px rgb(217 58 11 / 40%); } }
 
 @media (prefers-reduced-motion: reduce) {

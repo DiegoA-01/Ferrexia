@@ -102,16 +102,33 @@ public enum EventoNotificacion {
     /** Un indicador de compras del mes cerrado quedó por debajo de su meta (destino: ADMIN_SISTEMA y ADMIN_COMPRAS, spec 057). */
     INDICADOR_EN_ROJO("Indicador de compras por debajo de la meta"),
     /** Un producto crítico quedó con un solo proveedor activo (destino: quien gestiona la clasificación, spec 058). */
-    FUENTE_UNICA("Producto crítico con un solo proveedor activo");
+    FUENTE_UNICA("Producto crítico con un solo proveedor activo", false),
+    /** Spec 061: la suscripción vence en 3 días o menos (destino: ADMIN_SISTEMA; obligatorio, la empresa no lo apaga). */
+    SUSCRIPCION_POR_VENCER("Tu suscripción está por vencer", true),
+    /** Spec 061: la suscripción venció y está en sus días de gracia (destino: ADMIN_SISTEMA; obligatorio). */
+    SUSCRIPCION_EN_GRACIA("Tu suscripción venció", true),
+    /** Spec 061: se suspendió el servicio por falta de pago (destino: ADMIN_SISTEMA; obligatorio). */
+    SUSCRIPCION_SUSPENDIDA("Servicio suspendido por falta de pago", true);
 
     /** Asunto del correo. */
     private final String asunto;
+    /** Si se entrega siempre, sin importar lo que la empresa configure. */
+    private final boolean obligatorio;
+
+    /**
+     * @param asunto      asunto del correo
+     * @param obligatorio {@code true} si la empresa no puede apagarlo
+     */
+    EventoNotificacion(String asunto, boolean obligatorio) {
+        this.asunto = asunto;
+        this.obligatorio = obligatorio;
+    }
 
     /**
      * @param asunto asunto del correo
      */
     EventoNotificacion(String asunto) {
-        this.asunto = asunto;
+        this(asunto, false);
     }
 
     /**
@@ -121,5 +138,14 @@ public enum EventoNotificacion {
      */
     public String asunto() {
         return asunto;
+    }
+
+    /**
+     * Indica si el evento se entrega siempre (bandeja y correo), fuera de la configuración de la empresa.
+     *
+     * @return {@code true} para los avisos de vencimiento de la suscripción
+     */
+    public boolean obligatorio() {
+        return obligatorio;
     }
 }

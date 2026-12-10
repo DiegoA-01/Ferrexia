@@ -90,7 +90,7 @@ class SedeClientePlataformaServiceTest {
     private static EmpresaDetalleResponse detalle(Long id) {
         return new EmpresaDetalleResponse(new EmpresaPlataformaResponse(id, "Ferretería XYZ S.A.S.", "900456789-1",
                 "BASICO", "Básico", EstadoSuscripcion.PRUEBA, null, null, "Ferretería XYZ Norte", "info@xyz.co",
-                "3001234567", null, null, "Calle 1", null, null, null, null), List.of());
+                "3001234567", null, null, "Calle 1", null, null, null, null, null), List.of());
     }
 
     private static EmpresaCrearRequest sede(String adminCorreo) {

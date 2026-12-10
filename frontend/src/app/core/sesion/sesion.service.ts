@@ -23,6 +23,8 @@ export class SesionService {
 
   private token: string | null = null;
   private refrescando: Observable<LoginResponse> | null = null;
+  /** Hay una lectura de módulos en curso: otra llamada no lanza una segunda. */
+  private recargandoModulos = false;
 
   /** Usuario de la sesión ({@code null} sin sesión). */
   readonly usuario = signal<UsuarioSesion | null>(null);
@@ -141,7 +143,10 @@ export class SesionService {
       return throwError(() => new Error('Sin sesión renovable'));
     }
     this.refrescando = this.http.post<LoginResponse>(api('/api/auth/refresh'), { refreshToken }).pipe(
-      tap(r => this.guardar(r)),
+      tap(r => {
+        this.guardar(r);
+        this.recargarModulos();
+      }),
       finalize(() => (this.refrescando = null)),
       shareReplay(1),
     );
@@ -175,6 +180,27 @@ export class SesionService {
       this.modulos.set(r.modulos);
       this.permisos.set(r.permisos ? new Set(r.permisos) : null);
     }));
+  }
+
+  /**
+   * Vuelve a pedir los módulos y el vencimiento de la empresa (spec 061): se llama al renovar la sesión y al primer 403
+   * por módulo o suscripción, para que el menú siga lo que el dueño de la plataforma decidió. No aplica al proveedor ni
+   * sin sesión; si falla, se deja lo que había.
+   */
+  recargarModulos(): void {
+    if (!this.autenticado() || this.esProveedor()) {
+      return;
+    }
+    if (this.recargandoModulos) {
+      return;
+    }
+    this.recargandoModulos = true;
+    this.http.get<ModulosEmpresa>(api('/api/empresa/modulos')).pipe(
+      finalize(() => (this.recargandoModulos = false)),
+    ).subscribe({
+      next: m => this.modulos.set(m),
+      error: () => undefined,
+    });
   }
 
   /**

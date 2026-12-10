@@ -82,6 +82,14 @@ const ETIQUETAS: Record<string, [string, Tono]> = {
   CHEQUE: ['Cheque', 'gris'],
   EFECTIVO: ['Efectivo', 'gris'],
   TARJETA: ['Tarjeta', 'gris'],
+  TARJETA_DEBITO: ['Tarjeta débito', 'gris'],
+  TARJETA_CREDITO: ['Tarjeta crédito', 'gris'],
+  // Pagos de la suscripción y su vencimiento (spec 061)
+  EN_PROCESO: ['En proceso', 'naranja'],
+  AL_DIA: ['Al día', 'verde'],
+  POR_VENCER: ['Por vencer', 'ambar'],
+  EN_GRACIA: ['En gracia', 'ambar'],
+  SIN_VENCIMIENTO: ['Sin vencimiento', 'gris'],
 };
 
 /** Roles con nombre para mostrar. */

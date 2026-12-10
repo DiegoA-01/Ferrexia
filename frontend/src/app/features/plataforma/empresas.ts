@@ -3,11 +3,12 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { RouterLink } from '@angular/router';
 
 import {
-  AdminEmpresa, EmpresaCrear, EmpresaDetalle, EmpresaEditar, EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma,
+  AdminEmpresa, EmpresaCrear, EmpresaDetalle, EmpresaEditar, EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma, PagoSuscripcion,
+  SuscripcionEmpresa,
 } from '../../core/api/modelos';
 import { mensajeError } from '../../core/http/api';
-import { Estado } from '../../core/formato/etiquetas';
-import { FechaPipe } from '../../core/formato/formato';
+import { Estado, etiqueta } from '../../core/formato/etiquetas';
+import { FechaPipe, PesosPipe } from '../../core/formato/formato';
 import { PlataformaService } from '../../core/servicios/plataforma.service';
 import { Avisos } from '../../core/ui/avisos';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
@@ -25,7 +26,7 @@ const CLAVE_FUERTE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,72}$
  */
 @Component({
   selector: 'sc-empresas',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, VentanaVidrio, EmpresaFormulario],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, PesosPipe, VentanaVidrio, EmpresaFormulario],
   templateUrl: './empresas.html',
   styleUrl: './empresas.scss',
 })
@@ -53,6 +54,13 @@ export class Empresas implements OnInit {
   protected readonly restableciendo = signal(false);
   protected readonly verClaveNueva = signal(false);
   protected readonly trabajando = signal(false);
+  protected readonly etiqueta = etiqueta;
+  /** Spec 061: suscripción de la empresa abierta (vencimiento, situación y días los calcula el servidor). */
+  protected readonly suscripcion = signal<SuscripcionEmpresa | null>(null);
+  /** Spec 061: historial de pagos de suscripción de la empresa abierta. */
+  protected readonly historial = signal<PagoSuscripcion[]>([]);
+  /** Spec 061: ventana de "Fijar vencimiento" abierta. */
+  protected readonly fijando = signal(false);
   protected readonly busqueda = signal('');
 
   protected readonly filtradas = computed(() => {
@@ -70,6 +78,11 @@ export class Empresas implements OnInit {
   protected readonly pruebaForm = this.fb.group({
     inicioPeriodo: ['', Validators.required],
     diasPrueba: [15, [Validators.required, Validators.min(1), Validators.max(90)]],
+  });
+  /** Spec 061: nueva fecha de vencimiento y su motivo (la fecha se escribe, no se calcula aquí). */
+  protected readonly vencimientoForm = this.fb.group({
+    venceEn: ['', Validators.required],
+    motivo: ['', [Validators.required, Validators.maxLength(500)]],
   });
   /** Spec 060: clave nueva del administrador; la confirmación se compara aquí solo como ayuda. */
   protected readonly claveForm = this.fb.group({
@@ -341,8 +354,53 @@ export class Empresas implements OnInit {
     return 'debe tener entre 12 y 72 caracteres, con mayúscula, minúscula, número y símbolo';
   }
 
+  /** Abre la ventana para fijar el vencimiento a mano, con la fecha actual si la hay. */
+  protected abrirVencimiento(): void {
+    this.vencimientoForm.reset({ venceEn: this.suscripcion()?.venceEn ?? '', motivo: '' });
+    this.fijando.set(true);
+  }
+
+  /** Guarda el vencimiento fijado a mano; no cambia el estado de la suscripción y queda en la auditoría. */
+  protected fijarVencimiento(): void {
+    const id = this.detalle()?.empresa?.id;
+    if (!id) {
+      return;
+    }
+    if (this.vencimientoForm.invalid) {
+      this.vencimientoForm.markAllAsTouched();
+      return;
+    }
+    const v = this.vencimientoForm.getRawValue();
+    this.trabajando.set(true);
+    this.servicio.fijarVencimiento(id, { venceEn: v.venceEn, motivo: v.motivo.trim() }).subscribe({
+      next: s => {
+        this.trabajando.set(false);
+        this.fijando.set(false);
+        this.suscripcion.set(s);
+        this.avisos.ok('Vencimiento fijado. Queda en la auditoría global.');
+        this.cargar();
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.avisos.error(e);
+      },
+    });
+  }
+
+  /** @param id empresa abierta: pide su suscripción y su historial de pagos */
+  private cargarSuscripcion(id: number): void {
+    this.suscripcion.set(null);
+    this.historial.set([]);
+    this.servicio.suscripcion(id).subscribe({ next: s => this.suscripcion.set(s), error: () => undefined });
+    this.servicio.pagosDeEmpresa(id).subscribe({ next: p => this.historial.set(p), error: () => undefined });
+  }
+
   /** @param d detalle que pasa a verse (cierra los formularios abiertos de la empresa anterior) */
   private mostrar(d: EmpresaDetalle): void {
+    this.fijando.set(false);
+    if (d.empresa?.id) {
+      this.cargarSuscripcion(d.empresa.id);
+    }
     this.editando.set(false);
     this.ajustando.set(false);
     this.agregandoSede.set(false);

@@ -19,6 +19,7 @@ import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.common.dto.PageResponse;
+import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.util.Ordenamiento;
 import com.proyecto.supply_core.notificacion.dto.CantidadResponse;
@@ -185,7 +186,8 @@ public class NotificacionService {
      * Configuración de canales por evento: todos los eventos conocidos en los dos canales. Los que la empresa nunca
      * cambió no tienen fila y salen activos con {@code id} vacío (sin fila = activo).
      *
-     * @return una entrada por evento y canal, ordenadas por evento y canal
+     * @return una entrada por evento y canal, ordenadas por evento y canal (sin los eventos obligatorios, que no se
+     *         configuran)
      */
     @Transactional(readOnly = true)
     public List<ConfigNotificacionResponse> configuracion() {
@@ -194,6 +196,9 @@ public class NotificacionService {
                 .forEach(c -> guardadas.put(c.getEvento() + "/" + c.getCanal(), c));
         List<ConfigNotificacionResponse> todas = new ArrayList<>();
         for (EventoNotificacion evento : EventoNotificacion.values()) {
+            if (evento.obligatorio()) {
+                continue;
+            }
             for (CanalNotificacion canal : CanalNotificacion.values()) {
                 ConfigNotificacion c = guardadas.get(evento + "/" + canal);
                 todas.add(c != null ? ConfigNotificacionResponse.of(c)
@@ -212,10 +217,12 @@ public class NotificacionService {
      * @param canal  canal
      * @param activo nuevo estado
      * @return configuración guardada
+     * @throws NegocioException 409 {@code EVENTO_OBLIGATORIO} si el evento no se puede apagar
      */
     @Transactional
     public ConfigNotificacionResponse cambiarConfiguracion(EventoNotificacion evento, CanalNotificacion canal,
             boolean activo) {
+        exigirApagable(evento);
         ConfigNotificacion c = configRepository.findByEventoAndCanal(evento, canal).orElse(null);
         if (c == null) {
             c = configRepository.save(new ConfigNotificacion(evento, canal, activo));
@@ -232,11 +239,13 @@ public class NotificacionService {
      * @param id     id de la configuración
      * @param activo nuevo estado
      * @return configuración actualizada
+     * @throws NegocioException 409 {@code EVENTO_OBLIGATORIO} si el evento no se puede apagar
      */
     @Transactional
     public ConfigNotificacionResponse cambiarConfiguracion(Long id, boolean activo) {
         ConfigNotificacion c = configRepository.findById(id)
                 .orElseThrow(() -> new NoEncontradoException("Configuración de notificación no encontrada"));
+        exigirApagable(c.getEvento());
         if (c.isActivo() != activo) {
             c.setActivo(activo);
             auditoriaService.exito(AccionAuditoria.CONFIG_NOTIFICACION_CAMBIAR, EntidadAuditada.CONFIG_NOTIFICACION,
@@ -276,13 +285,28 @@ public class NotificacionService {
     }
 
     /**
+     * Un evento obligatorio no se configura.
+     *
+     * @param evento evento
+     * @throws NegocioException 409 {@code EVENTO_OBLIGATORIO} si es obligatorio
+     */
+    private static void exigirApagable(EventoNotificacion evento) {
+        if (evento.obligatorio()) {
+            throw new NegocioException("EVENTO_OBLIGATORIO", "Este aviso es obligatorio y no se puede apagar");
+        }
+    }
+
+    /**
      * Indica si el evento se notifica por el canal (sin fila de configuración = activo).
      *
      * @param evento evento
      * @param canal  canal
-     * @return {@code true} si se debe enviar
+     * @return {@code true} si se debe enviar (siempre, si el evento es obligatorio)
      */
     private boolean canalActivo(EventoNotificacion evento, CanalNotificacion canal) {
+        if (evento.obligatorio()) {
+            return true;
+        }
         return configRepository.findByEventoAndCanal(evento, canal).map(ConfigNotificacion::isActivo).orElse(true);
     }
 

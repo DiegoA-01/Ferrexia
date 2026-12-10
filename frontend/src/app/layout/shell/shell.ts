@@ -11,7 +11,7 @@ import { filter, map } from 'rxjs';
 import { Notificacion, Proveedor } from '../../core/api/modelos';
 import { FechaPipe, iniciales } from '../../core/formato/formato';
 import { nombreRol } from '../../core/formato/etiquetas';
-import { OpcionMenu, SeccionMenu, seccionDeRuta, seccionesVisibles } from '../../core/navegacion/menu';
+import { SeccionMenu, seccionDeRuta, seccionesVisibles } from '../../core/navegacion/menu';
 import { ComprasService } from '../../core/servicios/compras.service';
 import { InventarioService } from '../../core/servicios/inventario.service';
 import { NotificacionesService } from '../../core/servicios/notificaciones.service';
@@ -57,7 +57,7 @@ export class Shell implements OnInit {
   protected readonly totalAvisos = computed(() => this.notificaciones.noLeidas() + this.pendientes().length);
 
   /** Secciones con solo las opciones que el rol del usuario puede usar. */
-  protected readonly secciones = computed(() => seccionesVisibles(r => this.sesion.tieneRol(r)));
+  protected readonly secciones = computed(() => seccionesVisibles(r => this.sesion.tieneRol(r), m => this.sesion.tieneModulo(m)));
 
   /** Dirección de la pantalla actual; se actualiza en cada navegación. */
   private readonly url = signal(this.router.url);
@@ -187,18 +187,10 @@ export class Shell implements OnInit {
 
   /**
    * @param seccion categoría del menú
-   * @return {@code true} si todas sus pantallas son de módulos no contratados (el riel la muestra con candado)
-   */
-  protected categoriaBloqueada(seccion: SeccionMenu): boolean {
-    return seccion.opciones.every(o => this.bloqueada(o));
-  }
-
-  /**
-   * @param seccion categoría del menú
-   * @return pantalla a la que lleva su ícono en el riel: la primera que la persona puede abrir
+   * @return pantalla a la que lleva su ícono en el riel: la primera de la categoría
    */
   protected destinoDe(seccion: SeccionMenu): string {
-    return (seccion.opciones.find(o => !this.bloqueada(o)) ?? seccion.opciones[0]).ruta;
+    return seccion.opciones[0].ruta;
   }
 
   /**
@@ -297,11 +289,6 @@ export class Shell implements OnInit {
     } catch {
       // sin almacenamiento: se pierde solo el recuerdo entre visitas
     }
-  }
-
-  /** @param opcion opción del menú */
-  protected bloqueada(opcion: OpcionMenu): boolean {
-    return !this.sesion.tieneModulo(opcion.modulo);
   }
 
   /** Busca por consecutivo: OC-…, SOL-… o RFQ-… abre el listado filtrado. */

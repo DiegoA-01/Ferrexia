@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { Factura, Producto, Proveedor, SolicitudResumen, SugerenciaReorden } from '../../core/api/modelos';
 import { horasDesde } from '../../core/formato/formato';
-import { OpcionMenu, ROLES_PROVEEDORES, SeccionMenu, seccionesVisibles } from '../../core/navegacion/menu';
+import { ROLES_PROVEEDORES, SeccionMenu, seccionesVisibles } from '../../core/navegacion/menu';
 import { ComprasService } from '../../core/servicios/compras.service';
 import { InventarioService } from '../../core/servicios/inventario.service';
 import { OrdenesService } from '../../core/servicios/ordenes.service';
@@ -57,7 +57,7 @@ export class Inicio implements OnInit {
   protected readonly proveedoresNuevos = signal<Proveedor[]>([]);
 
   /** Categorías del menú (sin Inicio) con las opciones que el usuario ve en su barra lateral (spec 012). */
-  protected readonly accesos = computed(() => seccionesVisibles(r => this.sesion.tieneRol(r)).filter(s => s.titulo));
+  protected readonly accesos = computed(() => seccionesVisibles(r => this.sesion.tieneRol(r), m => this.sesion.tieneModulo(m)).filter(s => s.titulo));
 
   protected readonly saludo = computed(() => {
     const h = new Date().getHours();
@@ -113,7 +113,7 @@ export class Inicio implements OnInit {
    * @return lo que tiene pendiente, solo de las pantallas que la persona ve en esa categoría
    */
   protected pendientesDe(categoria: SeccionMenu): string[] {
-    const rutas = new Set(categoria.opciones.filter(o => !this.bloqueada(o)).map(o => o.ruta));
+    const rutas = new Set(categoria.opciones.map(o => o.ruta));
     return this.pendientes().filter(p => p.cantidad > 0 && rutas.has(p.ruta)).map(p => p.texto(p.cantidad));
   }
 
@@ -121,18 +121,10 @@ export class Inicio implements OnInit {
    * Pantalla a la que entra la tarjeta de una categoría: la primera de su lista que la persona puede usar (spec 013).
    *
    * @param categoria categoría del menú, ya filtrada por los roles del usuario
-   * @return ruta de la primera opción sin candado, o {@code null} si todas tienen el módulo apagado
+   * @return ruta de la primera opción de la categoría (las de módulos apagados ya no llegan)
    */
-  protected destino(categoria: SeccionMenu): string | null {
-    return categoria.opciones.find(o => !this.bloqueada(o))?.ruta ?? null;
-  }
-
-  /**
-   * @param opcion opción del menú
-   * @return {@code true} si su módulo no está contratado (sale con candado, como en la barra lateral)
-   */
-  protected bloqueada(opcion: OpcionMenu): boolean {
-    return !this.sesion.tieneModulo(opcion.modulo);
+  protected destino(categoria: SeccionMenu): string {
+    return categoria.opciones[0].ruta;
   }
 
   ngOnInit(): void {

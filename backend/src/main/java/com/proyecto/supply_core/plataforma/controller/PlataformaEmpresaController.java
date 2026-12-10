@@ -17,7 +17,10 @@ import com.proyecto.supply_core.plataforma.dto.EmpresaCambiosRequests;
 import com.proyecto.supply_core.plataforma.dto.EmpresaCrearRequest;
 import com.proyecto.supply_core.plataforma.dto.EmpresaDetalleResponse;
 import com.proyecto.supply_core.plataforma.dto.EmpresaPlataformaResponse;
+import com.proyecto.supply_core.plataforma.dto.PagoDtos;
 import com.proyecto.supply_core.plataforma.service.EmpresaPlataformaService;
+import com.proyecto.supply_core.plataforma.service.PagoSuscripcionService;
+import com.proyecto.supply_core.plataforma.service.SuscripcionPlataformaService;
 import com.proyecto.supply_core.plataforma.service.SedeClientePlataformaService;
 
 import jakarta.validation.Valid;
@@ -35,13 +38,20 @@ public class PlataformaEmpresaController {
 
     private final EmpresaPlataformaService empresaService;
     private final SedeClientePlataformaService sedeClienteService;
+    private final SuscripcionPlataformaService suscripcionService;
+    private final PagoSuscripcionService pagoService;
 
     /**
      * @param empresaService     lógica de empresas de la plataforma
      * @param sedeClienteService agregar sedes a un cliente (spec 060)
+     * @param suscripcionService vencimiento y situación de la suscripción (spec 061)
+     * @param pagoService        historial de pagos de la empresa (spec 061)
      */
     public PlataformaEmpresaController(EmpresaPlataformaService empresaService,
-            SedeClientePlataformaService sedeClienteService) {
+            SedeClientePlataformaService sedeClienteService, SuscripcionPlataformaService suscripcionService,
+            PagoSuscripcionService pagoService) {
+        this.suscripcionService = suscripcionService;
+        this.pagoService = pagoService;
         this.empresaService = empresaService;
         this.sedeClienteService = sedeClienteService;
     }
@@ -182,5 +192,44 @@ public class PlataformaEmpresaController {
     public EmpresaDetalleResponse cambiarEstado(@PathVariable @Positive(message = "debe ser un id válido") Long id,
             @Valid @RequestBody EmpresaCambiosRequests.CambiarEstado request) {
         return empresaService.cambiarEstado(id, request.estado(), request.motivo());
+    }
+
+    /**
+     * Suscripción de la empresa con su vencimiento, su situación (por vencer, en gracia...) y los días que faltan
+     * (spec 061). Errores: 404 si no existe.
+     *
+     * @param id id positivo
+     * @return suscripción con su situación
+     */
+    @GetMapping("/{id}/suscripcion")
+    public PagoDtos.SuscripcionResponse suscripcion(
+            @PathVariable @Positive(message = "debe ser un id válido") Long id) {
+        return suscripcionService.obtener(id);
+    }
+
+    /**
+     * Historial completo de pagos de la empresa, el más reciente primero (spec 061). Errores: 404 si no existe.
+     *
+     * @param id id positivo
+     * @return pagos de la empresa
+     */
+    @GetMapping("/{id}/pagos")
+    public List<PagoDtos.PagoResponse> pagos(@PathVariable @Positive(message = "debe ser un id válido") Long id) {
+        return pagoService.historialDe(id);
+    }
+
+    /**
+     * Fija el vencimiento a mano, con motivo (spec 061). No cambia el estado. Errores: 400 si falta el motivo o la
+     * fecha es pasada; 404 si no existe; 409 {@code SUSCRIPCION_CANCELADA}.
+     *
+     * @param id      id positivo
+     * @param request nuevo vencimiento y motivo
+     * @return suscripción actualizada
+     */
+    @PutMapping("/{id}/vencimiento")
+    public PagoDtos.SuscripcionResponse fijarVencimiento(
+            @PathVariable @Positive(message = "debe ser un id válido") Long id,
+            @Valid @RequestBody PagoDtos.FijarVencimiento request) {
+        return suscripcionService.fijarVencimiento(id, request);
     }
 }

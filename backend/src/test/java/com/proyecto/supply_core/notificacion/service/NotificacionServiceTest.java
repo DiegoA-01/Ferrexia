@@ -117,6 +117,32 @@ class NotificacionServiceTest {
     }
 
     @Test
+    void unEventoObligatorioSeEntregaAunqueLaEmpresaLoTengaApagado() {
+        when(usuarios.findByActivoTrueAndRoles_Codigo("ADMIN_SISTEMA")).thenReturn(List.of(usuario(1L, "dueno@x.com")));
+        for (CanalNotificacion canal : CanalNotificacion.values()) {
+            when(config.findByEventoAndCanal(EventoNotificacion.SUSCRIPCION_EN_GRACIA, canal))
+                    .thenReturn(Optional.of(new ConfigNotificacion(EventoNotificacion.SUSCRIPCION_EN_GRACIA, canal, false)));
+        }
+
+        int n = service.notificarRol("ADMIN_SISTEMA", EventoNotificacion.SUSCRIPCION_EN_GRACIA, "Venció");
+
+        assertEquals(1, n);
+        verify(notificaciones).saveAll(anyList());
+        verify(email).enviar(eq("dueno@x.com"), anyString(), eq("Venció"));
+    }
+
+    @Test
+    void laConfiguracionNoListaLosEventosObligatoriosYNoSePuedenApagar() {
+        assertTrue(service.configuracion().stream().noneMatch(c -> c.evento().obligatorio()));
+        assertTrue(service.configuracion().stream().anyMatch(c -> c.evento() == EventoNotificacion.FUENTE_UNICA));
+
+        var e = assertThrows(com.proyecto.supply_core.common.exception.NegocioException.class, () -> service
+                .cambiarConfiguracion(EventoNotificacion.SUSCRIPCION_POR_VENCER, CanalNotificacion.EMAIL, false));
+        assertEquals("EVENTO_OBLIGATORIO", e.getCodigo());
+        verify(config, never()).save(any());
+    }
+
+    @Test
     void elCorreoSaleSoloDespuesDelCommit() {
         TransactionSynchronizationManager.initSynchronization();
         when(usuarios.findById(1L)).thenReturn(Optional.of(usuario(1L, "a@x.com")));
@@ -193,13 +219,14 @@ class NotificacionServiceTest {
     }
 
     @Test
-    void laConfiguracionListaTodosLosEventosAunqueLaEmpresaNoTengaFilas() {
+    void laConfiguracionListaLosEventosConfigurablesAunqueLaEmpresaNoTengaFilas() {
         ConfigNotificacion apagado = new ConfigNotificacion(EventoNotificacion.STOCK_BAJO_MINIMO, CanalNotificacion.EMAIL, false);
         when(config.findAllByOrderByEventoAscCanalAsc()).thenReturn(java.util.List.of(apagado));
 
         var lista = service.configuracion();
 
-        assertEquals(EventoNotificacion.values().length * CanalNotificacion.values().length, lista.size());
+        long configurables = java.util.Arrays.stream(EventoNotificacion.values()).filter(e -> !e.obligatorio()).count();
+        assertEquals(configurables * CanalNotificacion.values().length, lista.size());
         var correoStock = lista.stream().filter(r -> r.evento() == EventoNotificacion.STOCK_BAJO_MINIMO
                 && r.canal() == CanalNotificacion.EMAIL).findFirst().orElseThrow();
         assertEquals(false, correoStock.activo());

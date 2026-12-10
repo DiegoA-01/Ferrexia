@@ -33,7 +33,8 @@
               <tr class="seleccionable" [class.seleccionada]="detalle()?.empresa?.id === e.id" (click)="abrir(e)">
                 <td><strong>{{ e.nombreComercial || e.razonSocial }}</strong>
                   @if (e.nombreComercial && e.nombreComercial !== e.razonSocial) { <div class="texto-chico texto-2">{{ e.razonSocial }}</div> }</td>
-                <td><sc-estado [valor]="e.estado" /></td>
+                <td><sc-estado [valor]="e.estado" />
+                  @if (e.situacion === 'POR_VENCER' || e.situacion === 'EN_GRACIA') { <sc-estado [valor]="e.situacion" /> }</td>
                 <td class="oculto-movil">{{ e.creadoEn | fecha }}</td>
               </tr>
             } @empty {
@@ -87,6 +88,47 @@
             <div class="fila"><button type="submit" class="boton primario" [disabled]="trabajando()">Guardar prueba</button>
               <button type="button" class="boton" (click)="ajustando.set(false)">Cancelar</button></div>
           </form>
+        }
+
+        <h3>Suscripción</h3>
+        @if (suscripcion(); as s) {
+          <div class="pares" data-suscripcion>
+            <div class="par"><span>Estado</span><span><sc-estado [valor]="s.estado" /></span></div>
+            <div class="par"><span>Situación</span><span><sc-estado [valor]="s.situacion" /></span></div>
+            <div class="par"><span>Inicio del periodo</span><span>{{ s.inicioPeriodo | fecha }}</span></div>
+            <div class="par"><span>{{ s.estado === 'PRUEBA' ? 'Prueba hasta' : 'Vence' }}</span><span>{{ s.venceEn | fecha }}</span></div>
+            @if (s.situacion === 'POR_VENCER' || s.situacion === 'EN_GRACIA') {
+              <div class="par"><span>Último día para pagar</span><span>{{ s.graciaHasta | fecha }}</span></div>
+              @if (s.situacion === 'POR_VENCER') { <div class="par"><span>Días para vencer</span><span>{{ s.diasParaVencer }}</span></div> }
+            }
+            <div class="par"><span>Último pago recibido</span><span>{{ s.ultimoPagoRecibido | fecha }}</span></div>
+            @if (s.suspensionAutomatica) { <div class="par"><span>Suspensión</span><span>Automática por falta de pago</span></div> }
+          </div>
+          <div class="fila margen-arriba">
+            <button type="button" class="boton" (click)="abrirVencimiento()">Fijar vencimiento</button>
+            <a class="boton" routerLink="/plataforma/pagos">Registrar pago</a>
+          </div>
+        } @else {
+          <p class="texto-2">Cargando suscripción…</p>
+        }
+        <h4>Historial de pagos</h4>
+        @if (historial().length) {
+          <div class="tabla-contenedor">
+            <table class="tabla" data-historial>
+              <thead><tr><th>Fecha</th><th>Valor</th><th>Método</th><th>Meses</th><th>Periodo</th><th>Estado</th></tr></thead>
+              <tbody>
+                @for (p of historial(); track p.id) {
+                  <tr>
+                    <td>{{ p.fechaPago | fecha }}</td><td>{{ p.valor | pesos }}</td><td>{{ etiqueta(p.metodo) }}</td><td>{{ p.meses }}</td>
+                    <td>@if (p.periodoDesde) { {{ p.periodoDesde | fecha }} al {{ p.periodoHasta | fecha }} } @else { — }</td>
+                    <td><sc-estado [valor]="p.estado" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="texto-2">Todavía no tiene pagos registrados.</p>
         }
 
         <h3>Grupo y sedes</h3>
@@ -149,6 +191,19 @@
       </section>
     }
   </div>
+
+  @if (fijando()) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-vence" titulo="Fijar vencimiento"
+                       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="fijando.set(false)">
+      <form id="form-vence" class="formulario" [formGroup]="vencimientoForm" (ngSubmit)="fijarVencimiento()">
+        <div class="campo"><label for="v-fecha">Nuevo vencimiento</label><input id="v-fecha" type="date" class="entrada" formControlName="venceEn"></div>
+        <div class="campo"><label for="v-motivo">Motivo (obligatorio)</label><textarea id="v-motivo" class="entrada" rows="3" maxlength="500" formControlName="motivo"></textarea></div>
+        <div class="aviso"><span class="material-symbols-outlined">info</span>No cambia el estado de la suscripción; queda en la auditoría global.</div>
+      </form>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="fijando.set(false)">Cancelar</button>
+      <button pie type="submit" form="form-vence" class="boton primario" [disabled]="trabajando()">Guardar</button>
+    </sc-ventana-vidrio>
+  }
 
   @if (restableciendo()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-restablecer" titulo="Restablecer contraseña del administrador"

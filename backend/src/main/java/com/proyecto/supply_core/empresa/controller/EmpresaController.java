@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.proyecto.supply_core.common.tenant.EmpresaContexto;
 import com.proyecto.supply_core.empresa.dto.EmpresaRequest;
 import com.proyecto.supply_core.empresa.dto.ModulosEmpresaResponse;
 import com.proyecto.supply_core.empresa.dto.EmpresaResponse;
@@ -39,12 +40,14 @@ public class EmpresaController {
     /**
      * Estado de la suscripción y módulos que la empresa puede usar hoy (los decide el dueño de la plataforma).
      *
-     * @return estado, plan y módulos activos
+     * @return estado, plan, módulos activos y, solo para el Dueño, el vencimiento si está por vencer o en gracia
      */
     @GetMapping("/modulos")
     public ModulosEmpresaResponse modulos() {
         AccesoEmpresaService.Resumen r = accesoEmpresa.resumen(SesionActual.usuario().empresaId());
-        return new ModulosEmpresaResponse(r.estado(), r.plan(), r.modulos().stream().sorted().toList());
+        var vencimiento = accesoEmpresa.vencimientoParaDueno(EmpresaContexto.requerida(),
+                SesionActual.usuario().roles());
+        return new ModulosEmpresaResponse(r.estado(), r.plan(), r.modulos().stream().sorted().toList(), vencimiento);
     }
 
     /**

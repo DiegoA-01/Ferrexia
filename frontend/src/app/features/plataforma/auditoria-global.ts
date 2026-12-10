@@ -13,6 +13,9 @@ const ACCIONES: Record<string, string> = {
   EMPRESA_ESTADO: 'Cambió el estado', PLAN_CREAR: 'Creó plan', PLAN_EDITAR: 'Editó plan',
   EMPRESA_EDITAR: 'Editó los datos de la empresa', EMPRESA_PRUEBA: 'Ajustó la prueba',
   EMPRESA_ADMIN_CLAVE: 'Restableció la clave del administrador', EMPRESA_SEDE_AGREGAR: 'Agregó una sede',
+  PAGO_REGISTRAR: 'Registró un pago de suscripción', PAGO_ESTADO: 'Cambió el estado de un pago', PAGO_ANULAR: 'Anuló un pago de suscripción',
+  SUSCRIPCION_VENCIMIENTO: 'Fijó el vencimiento a mano', SUSCRIPCION_AVISO: 'Aviso de vencimiento enviado',
+  SUSCRIPCION_SUSPENDER_AUTO: 'Suspendió por falta de pago', SUSCRIPCION_REACTIVAR_AUTO: 'Reactivó por pago recibido',
 };
 
 /**
