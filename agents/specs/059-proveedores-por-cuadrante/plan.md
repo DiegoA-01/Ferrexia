@@ -10,7 +10,7 @@ Rama de construcción por decidir, desde `develop` con la 058 ya mezclada.
 - `RfqService.validarInvitados` (invitación por categoría y elegidos por el solicitante), función "Quitar" (PR #88).
 - `aviso_proveedor` (V66), página pública `/api/publico/cotizar/{token}`.
 
-## Base de datos (V72)
+## Base de datos (V78 o la siguiente libre, D50)
 ```sql
 ALTER TABLE config_pesos_evaluacion
     ADD COLUMN cuadrante ENUM('ESTRATEGICO','APALANCADO','CUELLO_BOTELLA','RUTINARIO') NULL;  -- NULL = general

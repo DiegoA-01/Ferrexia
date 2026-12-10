@@ -1,11 +1,11 @@
 # Ferrexia (antes Supply-Core) — Progreso
 
-> **Última actualización: 2026-12-03.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
-> como histórico). Estado: **specs 000 a 041 y 043 a 054 mezcladas en `develop`** (`c04ad7d`, PR #86), más una tanda de
-> ajustes de estilo (ventanas de vidrio en toda la app, menú lateral que se abre al pasar el cursor, login nuevo, ventas
-> por turno compacta). **Por aprobar: 055** (correo y WhatsApp reales, D34, V69 reservada). **En construcción: 045**
-> (falta comprar y recibir por presentación). Migraciones: 68 (V1 a V68), **V69 reservada por la 055, próxima libre V70**.
-> Pruebas (`develop`): frontend 559 en verde; backend 1172 en el último `verify` completo (2026-12-02, con la 046).
+> **Última actualización: 2026-12-10.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
+> como histórico). Estado: **specs 000 a 041, 043 a 054, 056, 058 (A y B, falta T14), 060 y 061 mezcladas en
+> `develop`** (`7e94888`, PR #98); la 057 está a medias (V70, cierre de Martin sin PR). **PR #99 abierto:** 062 (V77).
+> Falta la revisión en Docker de la 035, 060, 061 y 062. **Por aprobar: 055** (D34, va de última con la V78 o mayor).
+> Migraciones: 74 archivos (V1 a V77 sin V69, V71 ni V72, inservibles por D50); V77 solo en la rama de la 062;
+> **próxima libre V78**. Pruebas (062, 2026-12-10): backend 1463 y frontend 657, todas en verde.
 > **Manda la sección 11.** Las secciones 0 a 10 se dejan como historia.
 
 > Estado al 2026-11-19 (historia): **Ventas y Caja en construcción por specs: hechas la 000 (CI), 001 (catálogo de venta), 002 (clientes) y 003 (cajas y turnos); sigue la 004, la venta (ver sección 7)**. Antes: frontend completo (fases 0 a 8), stack de Docker e informe de compras para el dueño (V25). Antes: **pasos 0 a 18, 18-a a 18-d, SaaS fase 2 y SaaS fase 3 completos + 11-bis (despachos) + giro a SaaS multiempresa: seguridad de sesión (V16), aislamiento por empresa (V17), recepción con calidad (V18), factura con cruce de tres vías (V19) y presupuesto por centro de costo (V20), contratos con orden directa (V21), delegación con SLA de aprobación (V22), reorden sugerida con carga masiva por Excel (sin migración), consola de plataforma con planes y módulos (V23), seguridad restante de SaaS 3: sesiones que se cortan, recuperación de clave y MFA de administradores (V24), exportación a Excel y PDF con archivos legibles, y cruce de totales de la IA con Gemini como proveedor de lectura (sin migración)**.
@@ -956,97 +956,78 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 
 ---
 
-## 11. Ferrexia: estado al 2026-12-04 y lo que falta (esta sección manda sobre las anteriores)
-
-### Spec 058 entrega A (2026-12-04, rama `feature/clasificacion-productos`, V74)
-- Construida: clasificación Kraljic y ABC-XYZ (motor en Java, tarea mensual, "Recalcular ahora", corrección manual con justificación, umbrales, aviso de fuente única), proveedores en riesgo, exportación (Excel y PDF en el backend; la pantalla ofrece Excel), casilla "sin sustituto" y etiqueta de cuadrante en solicitud y aprobación. Pantalla `/app/compras/clasificacion`.
-- La rama trae `develop` mezclado (045, V73) en `0efc456`. Pruebas: `./mvnw verify` completo en verde (incluidos
-  `contextLoads`, `ClasificacionIntegracionTest` y `AislamientoEmpresasTest`); frontend 591 en verde; Javadoc sin
-  advertencias. Los 9 criterios de aceptación de la entrega A están marcados (cada uno con su prueba).
-- T10 hecha: en Docker se aplicó la V74 y "Recalcular ahora" del Dueño clasificó 543 productos, todos provisionales
-  (RUTINARIO) porque la demo tiene menos de 3 compras por producto en 12 meses; ABC: 536 C sin XYZ, 3 AZ, 3 CZ, 1 BZ.
-  Falta el PR (lo abre el dueño). La entrega B (T11 a T15, con D48 y D49 ya tomadas) no se empezó.
-- `esquema.ts` y `modelos.ts` se editaron a mano en esta entrega: regenerarlos con `npm run api:tipos` cuando el backend
-  esté arriba.
-
-### Spec 045 parte 2: comprar y recibir por presentación (rama `feature/presentaciones-compra`, V73)
-- Hecha en el commit `07b8ac2`, mezclada en `develop` (PR #92), con **D45, D46 y D47** tomadas (las recomendadas): la solicitud
-  elige la presentación con cantidad entera y la guarda en unidades del producto más una foto de la presentación
-  (`presentacion_id`, `presentacion_nombre`, `presentacion_unidades`) que pasa a RFQ, orden, nueva versión y orden por
-  contrato; el bodeguero recibe en cajas o unidades y el servidor convierte (el stock sube solo por
-  `movimiento_inventario`, en unidades); orden y PDF muestran "2 Caja de 100 (200 UND)". Tres pruebas de fuga nuevas en
-  `AislamientoEmpresasTest`; frontend 584 en esa rama.
-- D27 (presentaciones por producto) ya estaba tomada; lo que dejaba abierto de la 045 (comprar y recibir) lo resuelven
-  D45 a D47.
-- Falta: probar en Docker una orden con presentación y una recepción en cajas (todavía no hay evidencia en la base) y
-  marcar los criterios de aceptación de `spec.md`.
+## 11. Ferrexia: estado al 2026-12-10 y lo que falta (esta sección manda sobre las anteriores)
 
 ### Repositorio
-- `develop` en `2eef2ec` (PR #92, la 045 mezclada). Los PR se mezclan con "Create a merge commit". `main` sigue en el
-  commit inicial.
-- Rama abierta: `feature/clasificacion-productos` (058-A, V74), con `develop` ya mezclado; falta su PR.
-  `feature/presentaciones-compra` (045) ya está mezclada y se puede borrar.
-- Las ramas de las tandas anteriores (`feature/reporte-anulados`, `feature/reunion-3-ajustes`,
-  `feature/eliminar-sin-perder-historial`, `feature/reunion-4`, `fix/buscador-traslados`, `style/despacho-ventana`,
-  `style/menu-lateral-expandible`, `style/reporte-turnos-compacto`, `style/login-aurora`,
-  `docs/progreso-2026-12-03`, `feature/proveedor-categorias-alta`, `chore/agentes-seccion-progress`,
-  `feature/dueno-aprueba-adjudicacion`) ya están mezcladas y se pueden borrar (locales y remotas).
-  `spec/compras-estrategicas` (#91) sigue viva para que el compañero termine la 057 y la 059.
+- `develop` en `7e94888` (PR #98). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
+- **PR #99 abierto:** `feature/bodegas-perfil-comercial` (062, V77). Trae además el interruptor `MFA_ADMIN_OBLIGATORIO`
+  en `docker-compose.yml` y `.env.example` (`4cfa6fb`) y el Javadoc de `subirLogo` y `EmpresaResponse` (`11b0b1d`) que
+  hacía fallar doclint en el CI.
+- Rama de Martin `feature/indicadores-compras-cierre` (057 T9 y T10, `1315d7e`): está en el remoto, **sin PR todavía**.
+- Ramas ya mezcladas que se pueden borrar: `feature/clasificacion-productos`, `feature/clasificacion-productos-b`,
+  `spec/plataforma-empresas-pagos-bodegas`, `feature/plataforma-empresas`, `feature/suscripcion-pagos`,
+  `feature/presentaciones-compra` y las de las tandas de los PR #76 a #90. `spec/compras-estrategicas` sigue viva para la 059.
 
-### Hecho del 2026-12-03 al 2026-12-04 (PR #87 a #91)
+### Hecho del 2026-12-04 al 2026-12-10 (PR #93 a #99)
 | Cambio | Qué quedó | Migración | PR |
 |---|---|---|---|
-| PROGRESS | Sección 11 (estado al 2026-12-03: PR #76 a #86, specs 043 a 055) | — | #87 |
-| Proveedores y RFQ | Categorías del proveedor al crearlo; en la nueva RFQ se pueden quitar los invitados no habilitados | — | #88 |
-| Agentes | Los prompts de los subagentes leen la última sección de `PROGRESS.md` (la que manda) | — | #89 |
-| 056 | El Dueño (ADMIN_SISTEMA en sus propios roles) aprueba su propia adjudicación con observación obligatoria, desde la bandeja o con "Aprobarla yo" en el análisis (**D35**); la excepción se extiende a pago, orden directa y factura, auditada (**D36**). Los demás siguen con 403 | — | #90 |
-| 057 (parcial) | Indicadores de compras con metas y semáforo, entregas atrasadas y calendario de pagos (de Martin, Advilmar24). Falta exportar, glosario 052 y demo (T9 y T10); el detalle está en "Pendiente para quien siga" de su `spec.md` (`68be8d7`) | V70 | #91 |
-| CI | Caché del navegador de Playwright y reintentos si la instalación se cuelga | — | #91 |
-| 057, 058, 059 | Specs de compras estratégicas escritas (guía de la reunión 4) | — | #91 |
-| 045 (parte 2) | Comprar y recibir por presentación (D45 a D47) | V73 | #92 |
+| 058-A | Clasificación Kraljic y ABC-XYZ, proveedores en riesgo, fuente única, exportación; revisada en Docker (T10) | V74 | #93 |
+| 058-B | Ruta de compra sugerida, reabastecimiento por clase (D48, D51), cronograma, riesgo con datos faltantes (D49). Falta solo **T14** (demo con 12 meses de historia, D52/D53) | — | #94 |
+| Dependabot | OpenPDF 2.4.0 → 2.4.1 | — | #95 |
+| Specs 060, 061, 062 | Reunión 5 aprobada; D54 a D59 tomadas (D54 = c: sede = empresa del grupo de la 035; NIT repetido solo dentro del grupo, anotado en `CLAUDE.md`) | — | #96 |
+| 060 | Empresas y sedes desde la consola de plataforma ("Agregar sede", datos de contacto, restablecer clave y MFA del administrador), con T11-bis de la revisión. Falta **T12 (Docker)** | V75 | #97 |
+| 061 | Pagos de la suscripción (solo registro), vencimiento calculado en Java, gracia de 4 días, suspensión automática, con T9-bis. Falta **T10 (Docker)** | V76 | #98 |
+| 062 | Bodegas con sus productos (anexar en lote, todo o nada) y perfil comercial en tiquete y PDF, con T10-bis; interruptor `MFA_ADMIN_OBLIGATORIO`; Javadoc para doclint. Falta **T11 (Docker)** | V77 | #99 (abierto) |
 
-Decisiones tomadas: **D35, D36** (056), **D45 a D47** (045), **D48, D49, D50** (058 y numeración de migraciones).
-Siguen abiertas **D34** (055) y **D41 a D44** (059).
+`npm run api:tipos` ya se regeneró en la 060 a la 062 (`esquema.ts` y `modelos.ts` dejan de estar editados a mano).
+Decisiones tomadas en el periodo: **D51 a D53** (058-B) y **D54 a D59** (reunión 5). Siguen abiertas **D34** (055) y
+**D41 a D44** (059).
 
-### Estado de las specs de las reuniones 3 y 4 y de compras estratégicas
+### Estado de las specs abiertas
 | Spec | Estado |
 |---|---|
-| 043, 044, 047, 048, 049, 050 | Hechas y revisadas en Docker |
-| 045 presentaciones | Venta hecha (V67); comprar y recibir mezclado (#92, V73); falta Docker (orden con presentación y recepción en cajas) y marcar criterios |
-| 046 eliminar sin perder historial | Hecha (V68), revisada en Docker |
-| 051 cotizaciones y avisos | Hecha (V66); falta revisión en Docker |
-| 052 léxico | Hecha; falta revisión en Docker |
-| 053 botones por permiso | Hecha, revisada en Docker |
-| 054 anti-bot en Docker | Hecha y probada; falta decidir T6 (la cierra D43 de la 059) |
-| 055 correo y WhatsApp | Por aprobar (D34). Va **de última**. La V69 no sirve (D50: V69, V71 y V72 quedan inutilizables porque Flyway corre sin `outOfOrder` y no se va a activar); tomará la V75 o posterior al empezar |
+| 035 sedes y super administrador | Hecha (V57); **falta revisión en Docker** (requisito de las pruebas manuales de la 060) |
+| 045 presentaciones | Mezclada (V67 y V73); falta Docker (orden con presentación y recepción en cajas) y marcar criterios |
+| 051 cotizaciones y avisos, 052 léxico | Hechas; falta revisión en Docker |
+| 055 correo y WhatsApp | Por aprobar (D34). Va **de última** y toma la **V78 o mayor** (la V69 no sirve, D50; spec, plan y tasks ya corregidos) |
 | 056 Dueño aprueba su adjudicación | Mezclada (#90); falta T7 en Docker (emitir la orden y registrar el pago) |
-| 057 indicadores de compras | De Martin. Mezclada en construcción (#91, V70); falta T9 y T10, la termina el compañero |
-| 058 clasificación de productos | Entrega A construida (V74) y revisada en Docker, falta el PR; entrega B pendiente |
-| 059 proveedores por cuadrante | De Martin. Propuesta (D41 a D44 abiertas); migración: la siguiente libre al empezar |
+| 057 indicadores de compras | De Martin. V70 mezclada (#91); T9 y T10 en `feature/indicadores-compras-cierre`, sin PR |
+| 058 clasificación de productos | A y B mezcladas (#93, #94); falta solo T14 |
+| 059 proveedores por cuadrante | De Martin. Propuesta (D41 a D44 abiertas); migración V78 o mayor al empezar |
+| 060, 061 | Hechas y mezcladas (#97, #98); falta Docker (T12 y T10) |
+| 062 | Hecha, PR #99 abierto; falta Docker (T11) y mezclar |
 
 ### Qué falta, en orden
-1. **Revisión en Docker de la 045** (ya mezclada, #92, V73): una orden con presentación y una recepción en cajas;
-   marcar sus criterios de aceptación.
-2. **PR de la 058-A** (T10 ya hecha; lo abre el dueño).
-3. **T7 de la 056 en Docker:** con el Dueño emitir la orden y registrar el pago; marcar criterios e índice.
-4. **Revisión en Docker de la 051 y la 052** y marcarlas en el índice (`agents/specs/README.md`).
-5. **PR de ajustes chicos** (lo está haciendo un compañero):
-   - `ProveedorService.suspender` no revoca las sesiones del portal (encontrado al hacer la 046).
-   - Aviso de Mi turno con la cuenta del cajero; "· cerrado por" separado en pantalla angosta; foco en "Nueva
-     categoría"; "Sobre el máximo" filtra solo la página visible; variantes en páginas distintas; reintento del código
-     automático.
-   - Traslados entre empresas: la lista de destinos sale vacía si la empresa no tiene `grupo_id` (se configura en la
-     consola de plataforma › Grupos); el formulario usa todavía `datalist` y no el `sc-buscador-producto`.
-   - Prueba que falla solo si se corren juntas `caja.spec.ts` y `turno-formularios.spec.ts` (NG0919, ciclo de imports
-     entre caja y POS); en la corrida completa pasa.
-6. **058 entrega B** (T11 a T15, con D48 y D49).
-7. **Cerrar lo heredado:** 023 a 027 y la revisión en Docker de 028 a 032 y 034 a 041.
-8. **Siguen abiertos:** paso 19 del backend (SMTP real, archivos por empresa, `permisos.sql`, OWASP, HTTPS, copias de
-   seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y anthropic-java 3, mezclar `develop` en `main`,
-   regenerar los tipos con `npm run api:tipos` (`esquema.ts` y `modelos.ts` de la 058 se editaron a mano).
-9. **055 de última:** aprobarla (tomar D34) y construirla con la V75 o la siguiente libre.
-
-La 057 y la 059 son de Martin (Advilmar24); no entran en este orden.
+1. **Cerrar la reunión 5 en Docker** (todo desde la rama de la 062, que contiene la 060 y la 061; ver trampa de la V77):
+   1. Revisión en Docker de la **035** (grupo y super administrador): es la base de "Agregar sede".
+   2. **T12 de la 060** (alta, editar, restablecer clave y MFA, "Agregar sede" con y sin grupo, NIT repetido solo en
+      el grupo).
+   3. **T10 de la 061** (registrar pago, vencimiento, aviso y gracia, suspensión automática, módulo apagado fuera del
+      menú).
+   4. **T11 de la 062** (anexar productos a una bodega en lote, perfil comercial en tiquete y PDF).
+   5. Marcar criterios e índice y **mezclar el PR #99**.
+2. **Lo que ya venía:**
+   1. 045 en Docker (orden con presentación y recepción en cajas).
+   2. T7 de la 056 en Docker.
+   3. 051 y 052 en Docker.
+   4. PR de ajustes chicos del compañero: `ProveedorService.suspender` no revoca las sesiones del portal; aviso de Mi
+      turno con la cuenta del cajero; "· cerrado por" en pantalla angosta; foco en "Nueva categoría"; "Sobre el
+      máximo" filtra solo la página visible; variantes en páginas distintas; reintento del código automático;
+      traslados entre empresas con `datalist` en vez de `sc-buscador-producto` (y destinos vacíos sin `grupo_id`);
+      prueba NG0919 que falla solo al correr juntas `caja.spec.ts` y `turno-formularios.spec.ts`.
+   5. Heredado: 023 a 027 y la revisión en Docker de 028 a 032 y 034 a 041.
+3. **058 T14:** `scripts/sembrar_demo.py --historia` (D52, D53). Requiere instalar Python en el equipo y reiniciar la
+   base de Docker con `docker compose down -v` (borra los datos de prueba): hacerlo **después** de las revisiones en
+   Docker del punto 1 y 2.
+4. **Fase siguiente de la reunión 5 (sin spec):** punto 11 (almacenamiento por empresa, va con el paso 19), punto 13
+   (alertas de errores del servidor al dueño del software), punto 15 (integraciones: WhatsApp en la 055, DIAN fase
+   futura, OCR, impresión directa, página web) y punto 16 (canal de novedades a las empresas). El punto 12
+   (paginación de la auditoría global) ya está hecho. Cada uno necesita su spec antes de construir.
+5. **Specs de Martin y la 055:** 059 y cierre de la 057 son de Martin (Advilmar24); que abra el PR de
+   `feature/indicadores-compras-cierre`. La **055 va de última**, con la V78 o la siguiente libre.
+6. **Siguen abiertos:** paso 19 del backend (SMTP real, archivos por empresa, `permisos.sql`, OWASP, HTTPS, copias de
+   seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y anthropic-java 3, mezclar `develop` en
+   `main`, error 429 de Maven Central en el CI (ver trampas). Los tipos (`npm run api:tipos`) ya están regenerados.
 
 ### Cómo se ve el enlace del proveedor (pregunta frecuente)
 El enlace no sale de la solicitud sino de la RFQ: Compras › Cotizaciones con IA → crear la RFQ desde la solicitud
@@ -1054,24 +1035,32 @@ aprobada → "Abrir y enviar invitaciones". Con la RFQ **ABIERTA** aparece la ta
 `RFQ_GESTIONAR`) con Copiar, WhatsApp y Regenerar por proveedor. En Docker, enviar la cotización exige las claves de
 Turnstile en el `.env`.
 
-### Entorno local de DiegoA-01 (2026-12-04)
-- Copia local en la rama `feature/clasificacion-productos` (058-A, con `develop` mezclado). La base local
-  `supply_core` y la de Docker ya tienen la **V74** aplicada: `contextLoads` falla en cualquier rama que no tenga la
-  V74 (por ejemplo `develop` hasta que se mezcle la 058-A).
+### Entorno local de DiegoA-01 (2026-12-10)
+- Copia local en `feature/bodegas-perfil-comercial` (062). La base local `supply_core` y la de Docker ya tienen la
+  **V77**: hasta que se mezcle el #99, `develop` (V76) no arranca contra ellas (ver trampa).
+- `MFA_ADMIN_OBLIGATORIO`: en `docker-compose.yml` y `.env.example` vale `true` por defecto; en el `.env` local está en
+  `false` para pruebas (dueños y administradores de empresa entran sin segundo factor). La consola de plataforma
+  siempre exige MFA y el super administrador de grupo (035) sigue con MFA fijo.
 - Stack `ferrexia` en el 8088. Se apaga con `docker compose stop` (conserva los datos).
-- Datos de prueba en la demo de Docker: proveedores "Prueba 046" y "Prueba 046 B", solicitud SOL-000006 aprobada.
 - `backend/mvnw.cmd` sigue modificado solo por el fin de línea: no se sube.
+- No hay Python instalado (bloquea la 058 T14).
 
 ### Trampas nuevas
-- **CI con 429 de Maven Central:** los jobs `docker` y `e2e` fallan cuando Maven Central responde 429 (demasiadas
-  peticiones). Arreglo propuesto, **no aplicado**: reintentos en `MAVEN_ARGS` de `backend/Dockerfile` y, opcional,
-  caché `type=gha` de buildx en el workflow. Mientras tanto, volver a correr el job.
+- **Docker Desktop sin DNS:** a veces no resuelve nombres y la construcción falla al bajar imágenes o dependencias.
+  Reiniciar Docker Desktop o hacer `docker pull` de la imagen base antes de `docker compose up -d --build`.
+- **Base adelantada (V77):** Flyway valida que toda migración aplicada exista en el código; con la base en V77, una
+  rama sin la V77 (hoy `develop`) falla al arrancar y en `contextLoads`. Construir Docker desde la rama de la 062
+  hasta mezclar el #99.
+- **CI con 429 de Maven Central:** los jobs `docker` y `e2e` fallan cuando Maven Central responde 429. Arreglo
+  propuesto, **no aplicado**: reintentos en `MAVEN_ARGS` de `backend/Dockerfile` y, opcional, caché `type=gha` de
+  buildx en el workflow. Mientras tanto, volver a correr el job.
+- **Doclint en el CI:** un método o record sin Javadoc tumba el build (pasó en la 062, `11b0b1d`); correr el
+  `verify` con doclint antes de subir.
 - **Migraciones fuera de orden (D50):** Flyway corre sin `outOfOrder`; un número menor que el último aplicado ya no
-  entra (por eso V69, V71 y V72 no se usan). Toda spec nueva toma un número mayor que cualquiera ya aplicado.
-- **Docker no se actualiza solo al mezclar un PR:** hay que traer `develop` y reconstruir (`docker compose up -d --build
-  web`). Si se construyó desde otra rama, la web muestra lo de esa rama (pasó con el menú lateral).
-- **Ancho de pantalla:** bajo 1024 px la app usa el menú de celular (botón ☰), no el riel; el panel nuevo solo se ve
-  en pantallas anchas.
+  entra (por eso V69, V71 y V72 no se usan). Toda spec nueva toma un número mayor que cualquiera ya aplicado (hoy V78).
+- **Docker no se actualiza solo al mezclar un PR:** hay que traer la rama y reconstruir (`docker compose up -d --build
+  web`). Si se construyó desde otra rama, la web muestra lo de esa rama.
+- **Ancho de pantalla:** bajo 1024 px la app usa el menú de celular (botón ☰), no el riel.
 - **Ventana de vidrio:** `<button pie>` solo llega al pie si es hijo directo de `sc-ventana-vidrio`; dentro de un
   `@if` con varios hermanos hay que envolverlos en `<ng-container pie>` (si no, Angular avisa NG8011).
 - **Migraciones en paralelo:** al renombrar o borrar una migración, correr `./mvnw clean`; si no, `target/classes`
