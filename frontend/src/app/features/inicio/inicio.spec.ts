@@ -60,18 +60,15 @@ describe('Inicio: categorías del menú (specs 012 y 013)', () => {
     expect(tarjetas(html).map(titulo)).not.toContain('Gestión');
   });
 
-  it('si la primera pantalla tiene el módulo apagado, entra por la siguiente disponible', () => {
+  it('si la primera pantalla tiene el módulo apagado, entra por la siguiente disponible (spec 061)', () => {
     const html = crear(['CAJERO'], ['VENTAS']);
     expect(tarjeta(html, 'Ventas').getAttribute('href')).toBe('/app/caja/mi-turno');
   });
 
-  it('con todos los módulos de la categoría apagados, la tarjeta lleva candado y no navega', () => {
+  it('con todos los módulos de la categoría apagados, la tarjeta desaparece, sin candado (spec 061)', () => {
     const html = crear(['AUDITOR'], ['VENTAS', 'CARTERA', 'CAJA']);
-    const ventas = tarjeta(html, 'Ventas');
-    expect(ventas.tagName).toBe('DIV');
-    expect(ventas.getAttribute('href')).toBeNull();
-    expect(ventas.getAttribute('aria-disabled')).toBe('true');
-    expect(ventas.querySelector('.candado')).not.toBeNull();
+    expect(tarjetas(html).map(titulo)).not.toContain('Ventas');
+    expect(html.querySelector('.candado')).toBeNull();
   });
 });
 

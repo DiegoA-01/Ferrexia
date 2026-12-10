@@ -141,6 +141,45 @@ class AccesoEmpresaServiceTest {
         return m;
     }
 
+    // ------------------------------------------------------------- spec 061: vencimiento para el Dueño
+
+    private AccesoEmpresaService conHoy(String dia) {
+        return new AccesoEmpresaService(suscripciones, excepciones, catalogo, 0,
+                java.time.Clock.fixed(java.time.Instant.parse(dia + "T15:00:00Z"), java.time.ZoneId.of("America/Bogota")));
+    }
+
+    @Test
+    void elDuenoVeElVencimientoCuandoFaltanTresDiasOMenos() {
+        suscripcion.setVenceEn(java.time.LocalDate.of(2027, 1, 10));
+
+        var v = conHoy("2027-01-08").vencimientoParaDueno(7L, Set.of("ADMIN_SISTEMA"));
+
+        assertEquals(java.time.LocalDate.of(2027, 1, 10), v.venceEn());
+        assertEquals(com.proyecto.supply_core.plataforma.enums.Situacion.POR_VENCER, v.situacion());
+        assertEquals(2L, v.diasParaVencer());
+        assertEquals(java.time.LocalDate.of(2027, 1, 13), v.graciaHasta());
+    }
+
+    @Test
+    void enGraciaElDuenoTambienLoVe() {
+        suscripcion.setVenceEn(java.time.LocalDate.of(2027, 1, 10));
+
+        var v = conHoy("2027-01-11").vencimientoParaDueno(7L, Set.of("ADMIN_SISTEMA", "CAJERO"));
+
+        assertEquals(com.proyecto.supply_core.plataforma.enums.Situacion.EN_GRACIA, v.situacion());
+        assertEquals(-1L, v.diasParaVencer());
+    }
+
+    @Test
+    void otrosRolesAlDiaOSinVencimientoNoLoVen() {
+        suscripcion.setVenceEn(java.time.LocalDate.of(2027, 1, 10));
+
+        assertEquals(null, conHoy("2027-01-08").vencimientoParaDueno(7L, Set.of("CAJERO")));
+        assertEquals(null, conHoy("2027-01-01").vencimientoParaDueno(7L, Set.of("ADMIN_SISTEMA")));
+        suscripcion.setVenceEn(null);
+        assertEquals(null, conHoy("2027-01-08").vencimientoParaDueno(7L, Set.of("ADMIN_SISTEMA")));
+    }
+
     private static EmpresaModulo excepcion(String modulo, boolean habilitado) {
         EmpresaModulo e = new EmpresaModulo();
         e.setEmpresaId(7L);

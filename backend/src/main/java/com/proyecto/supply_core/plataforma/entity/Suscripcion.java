@@ -68,6 +68,10 @@ public class Suscripcion {
     @Column(name = "vence_en")
     private LocalDate venceEn;
 
+    /** {@code true} si la suspendió el proceso diario por falta de pago (un pago recibido la reactiva). */
+    @Column(name = "suspension_automatica", nullable = false)
+    private boolean suspensionAutomatica;
+
     /** Fija la fecha de inicio al insertar. */
     @PrePersist
     void alCrear() {

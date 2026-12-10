@@ -41,5 +41,19 @@ public enum AccionPlataforma {
     /** La plataforma restableció la contraseña del administrador de una empresa (spec 060); nunca guarda la clave. */
     EMPRESA_ADMIN_CLAVE,
     /** La plataforma agregó una sede (empresa del grupo) a un cliente (spec 060). */
-    EMPRESA_SEDE_AGREGAR
+    EMPRESA_SEDE_AGREGAR,
+    /** Se registró un pago de suscripción (spec 061). */
+    PAGO_REGISTRAR,
+    /** Un pago de suscripción cambió de estado (en proceso o recibido, spec 061). */
+    PAGO_ESTADO,
+    /** Se anuló un pago de suscripción con motivo (spec 061). */
+    PAGO_ANULAR,
+    /** El dueño fijó el vencimiento de una suscripción a mano (spec 061). */
+    SUSCRIPCION_VENCIMIENTO,
+    /** El proceso diario avisó un vencimiento o su gracia (spec 061; sin usuario). */
+    SUSCRIPCION_AVISO,
+    /** El proceso diario suspendió una empresa por falta de pago (spec 061; sin usuario). */
+    SUSCRIPCION_SUSPENDER_AUTO,
+    /** Un pago recibido reactivó una suscripción suspendida por falta de pago (spec 061). */
+    SUSCRIPCION_REACTIVAR_AUTO
 }

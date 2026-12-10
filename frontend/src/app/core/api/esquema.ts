@@ -404,6 +404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plataforma/empresas/{id}/vencimiento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["fijarVencimiento"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plataforma/empresas/{id}/prueba": {
         parameters: {
             query?: never;
@@ -1652,7 +1668,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/plataforma/grupos": {
+    "/api/plataforma/pagos": {
         parameters: {
             query?: never;
             header?: never;
@@ -1660,6 +1676,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listar_7"];
+        put?: never;
+        post: operations["registrar_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plataforma/pagos/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["anular_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plataforma/grupos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listar_8"];
         put?: never;
         post: operations["crear_11"];
         delete?: never;
@@ -1707,7 +1755,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_8"];
+        get: operations["listar_9"];
         put?: never;
         post: operations["crear_12"];
         delete?: never;
@@ -1819,7 +1867,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_9"];
+        get: operations["listar_10"];
         put?: never;
         post: operations["crear_14"];
         delete?: never;
@@ -1869,7 +1917,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["anular_2"];
+        post: operations["anular_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1901,7 +1949,7 @@ export interface paths {
         };
         get: operations["deOrden"];
         put?: never;
-        post: operations["registrar_1"];
+        post: operations["registrar_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1933,7 +1981,7 @@ export interface paths {
         };
         get: operations["deOrden_1"];
         put?: never;
-        post: operations["registrar_2"];
+        post: operations["registrar_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1949,7 +1997,7 @@ export interface paths {
         };
         get: operations["deOrden_2"];
         put?: never;
-        post: operations["registrar_3"];
+        post: operations["registrar_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1981,7 +2029,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["registrar_4"];
+        post: operations["registrar_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2045,7 +2093,7 @@ export interface paths {
         };
         get: operations["movimientos"];
         put?: never;
-        post: operations["registrar_5"];
+        post: operations["registrar_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2059,7 +2107,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_10"];
+        get: operations["listar_11"];
         put?: never;
         post: operations["enviar_4"];
         delete?: never;
@@ -2205,7 +2253,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["anular_3"];
+        post: operations["anular_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2331,7 +2379,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_11"];
+        get: operations["listar_12"];
         put?: never;
         post: operations["subir"];
         delete?: never;
@@ -2397,7 +2445,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["anular_4"];
+        post: operations["anular_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2507,7 +2555,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_12"];
+        get: operations["listar_13"];
         put?: never;
         post: operations["crear_19"];
         delete?: never;
@@ -2523,7 +2571,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_13"];
+        get: operations["listar_14"];
         put?: never;
         post: operations["crear_20"];
         delete?: never;
@@ -2539,7 +2587,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_14"];
+        get: operations["listar_15"];
         put?: never;
         post: operations["crear_21"];
         delete?: never;
@@ -2555,7 +2603,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_15"];
+        get: operations["listar_16"];
         put?: never;
         post: operations["crear_22"];
         delete?: never;
@@ -2571,7 +2619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_16"];
+        get: operations["listar_17"];
         put?: never;
         post: operations["crear_23"];
         delete?: never;
@@ -3028,7 +3076,7 @@ export interface paths {
         patch: operations["activar_4"];
         trace?: never;
     };
-    "/api/plataforma/grupos/{id}/super-admin/{usuario}": {
+    "/api/plataforma/pagos/{id}/estado": {
         parameters: {
             query?: never;
             header?: never;
@@ -3044,7 +3092,7 @@ export interface paths {
         patch: operations["cambiarEstado_1"];
         trace?: never;
     };
-    "/api/plataforma/empresas/{id}/estado": {
+    "/api/plataforma/grupos/{id}/super-admin/{usuario}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3058,6 +3106,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["cambiarEstado_2"];
+        trace?: never;
+    };
+    "/api/plataforma/empresas/{id}/estado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["cambiarEstado_3"];
         trace?: never;
     };
     "/api/pedidos-internos/{id}": {
@@ -3169,7 +3233,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["anular_5"];
+        patch: operations["anular_6"];
         trace?: never;
     };
     "/api/config-notificaciones/{id}": {
@@ -3579,7 +3643,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_17"];
+        get: operations["listar_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3611,7 +3675,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_18"];
+        get: operations["listar_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3627,7 +3691,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_19"];
+        get: operations["listar_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3643,7 +3707,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_20"];
+        get: operations["listar_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4059,7 +4123,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_21"];
+        get: operations["listar_22"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4292,6 +4356,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plataforma/pagos/vista-previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["vistaPrevia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plataforma/pagos/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["resumen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plataforma/modulos": {
         parameters: {
             query?: never;
@@ -4300,6 +4396,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["modulos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plataforma/empresas/{id}/suscripcion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suscripcion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plataforma/empresas/{id}/pagos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pagos"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4491,7 +4619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["vistaPrevia"];
+        get: operations["vistaPrevia_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4747,7 +4875,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listar_22"];
+        get: operations["listar_23"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5083,7 +5211,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["resumen"];
+        get: operations["resumen_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5389,8 +5517,8 @@ export interface components {
             /** @enum {string} */
             modoProveedor?: "ABIERTA" | "ESPECIFICA";
             proveedorIds?: number[];
-            lineasSinRepetir?: boolean;
             proveedoresDelModo?: boolean;
+            lineasSinRepetir?: boolean;
         };
         AprobacionResponse: {
             /** Format: int64 */
@@ -5887,6 +6015,8 @@ export interface components {
             diasPrueba?: number;
             /** Format: date */
             venceEn?: string;
+            /** @enum {string} */
+            situacion?: "SIN_VENCIMIENTO" | "AL_DIA" | "POR_VENCER" | "EN_GRACIA" | "SUSPENDIDA" | "CANCELADA";
         };
         GrupoDeEmpresa: {
             /** Format: int64 */
@@ -5909,6 +6039,30 @@ export interface components {
             nit?: string;
             /** @enum {string} */
             estado?: "PRUEBA" | "ACTIVA" | "MOROSA" | "SUSPENDIDA" | "CANCELADA";
+        };
+        FijarVencimiento: {
+            /** Format: date */
+            venceEn: string;
+            motivo: string;
+        };
+        SuscripcionResponse: {
+            /** @enum {string} */
+            estado?: "PRUEBA" | "ACTIVA" | "MOROSA" | "SUSPENDIDA" | "CANCELADA";
+            /** Format: date */
+            inicioPeriodo?: string;
+            /** Format: int32 */
+            diasPrueba?: number;
+            /** Format: date */
+            venceEn?: string;
+            /** @enum {string} */
+            situacion?: "SIN_VENCIMIENTO" | "AL_DIA" | "POR_VENCER" | "EN_GRACIA" | "SUSPENDIDA" | "CANCELADA";
+            /** Format: date */
+            graciaHasta?: string;
+            /** Format: int64 */
+            diasParaVencer?: number;
+            suspensionAutomatica?: boolean;
+            /** Format: date */
+            ultimoPagoRecibido?: string;
         };
         AjustarPrueba: {
             /** Format: date */
@@ -6133,7 +6287,7 @@ export interface components {
         };
         ConfigNotificacionCambioRequest: {
             /** @enum {string} */
-            evento: "PROVEEDOR_PENDIENTE" | "STOCK_BAJO_MINIMO" | "STOCK_SOBRE_MAXIMO" | "VENTA_SIN_EXISTENCIA" | "STOCK_BAJO_SEDE" | "REABASTECIMIENTO_DIARIO" | "SOLICITUD_PENDIENTE_APROBACION" | "SOLICITUD_DECIDIDA" | "SOLICITUD_APROBADA" | "RFQ_INVITACION" | "RFQ_CERRADA" | "RFQ_CANCELADA" | "COTIZACION_RECIBIDA" | "EXTRACCION_REQUIERE_REVISION" | "ADJUDICACION_PENDIENTE_APROBACION" | "ADJUDICACION_DECIDIDA" | "COTIZACION_SELECCIONADA" | "COTIZACION_NO_SELECCIONADA" | "ORDEN_PDF_ENVIADO" | "ORDEN_EMITIDA" | "ORDEN_ACTUALIZADA" | "ORDEN_RESPUESTA_PROVEEDOR" | "ORDEN_DESPACHADA" | "PAGO_REGISTRADO" | "PAGO_ANULADO" | "RECEPCION_REGISTRADA" | "RECEPCION_EXCEDENTE" | "RECEPCION_CERRADA" | "FACTURA_EN_REVISION" | "FACTURA_DECIDIDA" | "SOLICITUD_SLA_POR_VENCER" | "SOLICITUD_ESCALADA" | "DELEGACION_ASIGNADA" | "INFORME_PEDIDO" | "PEDIDO_INTERNO" | "PEDIDO_INTERNO_RESPONDIDO" | "CATALOGO_ACTUALIZADO" | "PRECIO_BAJO_COSTO" | "CREDITO_BLOQUEADO" | "ALERTA_CAJERO" | "INFORME_RECIBIDO" | "TURNO_DIFERENCIA" | "CUADRE_DESCUADRE" | "TRASLADO_GRUPO_ENVIADO" | "ENTREGA_ATRASADA" | "INDICADOR_EN_ROJO" | "FUENTE_UNICA";
+            evento: "PROVEEDOR_PENDIENTE" | "STOCK_BAJO_MINIMO" | "STOCK_SOBRE_MAXIMO" | "VENTA_SIN_EXISTENCIA" | "STOCK_BAJO_SEDE" | "REABASTECIMIENTO_DIARIO" | "SOLICITUD_PENDIENTE_APROBACION" | "SOLICITUD_DECIDIDA" | "SOLICITUD_APROBADA" | "RFQ_INVITACION" | "RFQ_CERRADA" | "RFQ_CANCELADA" | "COTIZACION_RECIBIDA" | "EXTRACCION_REQUIERE_REVISION" | "ADJUDICACION_PENDIENTE_APROBACION" | "ADJUDICACION_DECIDIDA" | "COTIZACION_SELECCIONADA" | "COTIZACION_NO_SELECCIONADA" | "ORDEN_PDF_ENVIADO" | "ORDEN_EMITIDA" | "ORDEN_ACTUALIZADA" | "ORDEN_RESPUESTA_PROVEEDOR" | "ORDEN_DESPACHADA" | "PAGO_REGISTRADO" | "PAGO_ANULADO" | "RECEPCION_REGISTRADA" | "RECEPCION_EXCEDENTE" | "RECEPCION_CERRADA" | "FACTURA_EN_REVISION" | "FACTURA_DECIDIDA" | "SOLICITUD_SLA_POR_VENCER" | "SOLICITUD_ESCALADA" | "DELEGACION_ASIGNADA" | "INFORME_PEDIDO" | "PEDIDO_INTERNO" | "PEDIDO_INTERNO_RESPONDIDO" | "CATALOGO_ACTUALIZADO" | "PRECIO_BAJO_COSTO" | "CREDITO_BLOQUEADO" | "ALERTA_CAJERO" | "INFORME_RECIBIDO" | "TURNO_DIFERENCIA" | "CUADRE_DESCUADRE" | "TRASLADO_GRUPO_ENVIADO" | "ENTREGA_ATRASADA" | "INDICADOR_EN_ROJO" | "FUENTE_UNICA" | "SUSCRIPCION_POR_VENCER" | "SUSCRIPCION_EN_GRACIA" | "SUSCRIPCION_SUSPENDIDA";
             /** @enum {string} */
             canal: "EMAIL" | "INTERNA";
             activo: boolean;
@@ -6142,7 +6296,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             /** @enum {string} */
-            evento?: "PROVEEDOR_PENDIENTE" | "STOCK_BAJO_MINIMO" | "STOCK_SOBRE_MAXIMO" | "VENTA_SIN_EXISTENCIA" | "STOCK_BAJO_SEDE" | "REABASTECIMIENTO_DIARIO" | "SOLICITUD_PENDIENTE_APROBACION" | "SOLICITUD_DECIDIDA" | "SOLICITUD_APROBADA" | "RFQ_INVITACION" | "RFQ_CERRADA" | "RFQ_CANCELADA" | "COTIZACION_RECIBIDA" | "EXTRACCION_REQUIERE_REVISION" | "ADJUDICACION_PENDIENTE_APROBACION" | "ADJUDICACION_DECIDIDA" | "COTIZACION_SELECCIONADA" | "COTIZACION_NO_SELECCIONADA" | "ORDEN_PDF_ENVIADO" | "ORDEN_EMITIDA" | "ORDEN_ACTUALIZADA" | "ORDEN_RESPUESTA_PROVEEDOR" | "ORDEN_DESPACHADA" | "PAGO_REGISTRADO" | "PAGO_ANULADO" | "RECEPCION_REGISTRADA" | "RECEPCION_EXCEDENTE" | "RECEPCION_CERRADA" | "FACTURA_EN_REVISION" | "FACTURA_DECIDIDA" | "SOLICITUD_SLA_POR_VENCER" | "SOLICITUD_ESCALADA" | "DELEGACION_ASIGNADA" | "INFORME_PEDIDO" | "PEDIDO_INTERNO" | "PEDIDO_INTERNO_RESPONDIDO" | "CATALOGO_ACTUALIZADO" | "PRECIO_BAJO_COSTO" | "CREDITO_BLOQUEADO" | "ALERTA_CAJERO" | "INFORME_RECIBIDO" | "TURNO_DIFERENCIA" | "CUADRE_DESCUADRE" | "TRASLADO_GRUPO_ENVIADO" | "ENTREGA_ATRASADA" | "INDICADOR_EN_ROJO" | "FUENTE_UNICA";
+            evento?: "PROVEEDOR_PENDIENTE" | "STOCK_BAJO_MINIMO" | "STOCK_SOBRE_MAXIMO" | "VENTA_SIN_EXISTENCIA" | "STOCK_BAJO_SEDE" | "REABASTECIMIENTO_DIARIO" | "SOLICITUD_PENDIENTE_APROBACION" | "SOLICITUD_DECIDIDA" | "SOLICITUD_APROBADA" | "RFQ_INVITACION" | "RFQ_CERRADA" | "RFQ_CANCELADA" | "COTIZACION_RECIBIDA" | "EXTRACCION_REQUIERE_REVISION" | "ADJUDICACION_PENDIENTE_APROBACION" | "ADJUDICACION_DECIDIDA" | "COTIZACION_SELECCIONADA" | "COTIZACION_NO_SELECCIONADA" | "ORDEN_PDF_ENVIADO" | "ORDEN_EMITIDA" | "ORDEN_ACTUALIZADA" | "ORDEN_RESPUESTA_PROVEEDOR" | "ORDEN_DESPACHADA" | "PAGO_REGISTRADO" | "PAGO_ANULADO" | "RECEPCION_REGISTRADA" | "RECEPCION_EXCEDENTE" | "RECEPCION_CERRADA" | "FACTURA_EN_REVISION" | "FACTURA_DECIDIDA" | "SOLICITUD_SLA_POR_VENCER" | "SOLICITUD_ESCALADA" | "DELEGACION_ASIGNADA" | "INFORME_PEDIDO" | "PEDIDO_INTERNO" | "PEDIDO_INTERNO_RESPONDIDO" | "CATALOGO_ACTUALIZADO" | "PRECIO_BAJO_COSTO" | "CREDITO_BLOQUEADO" | "ALERTA_CAJERO" | "INFORME_RECIBIDO" | "TURNO_DIFERENCIA" | "CUADRE_DESCUADRE" | "TRASLADO_GRUPO_ENVIADO" | "ENTREGA_ATRASADA" | "INDICADOR_EN_ROJO" | "FUENTE_UNICA" | "SUSCRIPCION_POR_VENCER" | "SUSCRIPCION_EN_GRACIA" | "SUSCRIPCION_SUSPENDIDA";
             /** @enum {string} */
             canal?: "EMAIL" | "INTERNA";
             activo?: boolean;
@@ -7086,6 +7240,55 @@ export interface components {
             codigo: string;
             nombre: string;
             modulos: string[];
+        };
+        PagoNuevo: {
+            /** Format: int64 */
+            empresaId: number;
+            valor: number;
+            /** @enum {string} */
+            metodo: "TRANSFERENCIA" | "EFECTIVO" | "TARJETA_DEBITO" | "TARJETA_CREDITO" | "OTRO";
+            referencia?: string;
+            /** @enum {string} */
+            estado: "PENDIENTE" | "EN_PROCESO" | "RECIBIDO" | "ANULADO";
+            /** Format: int32 */
+            meses: number;
+            /** Format: date */
+            fechaPago: string;
+            nota?: string;
+        };
+        PagoSuscripcionResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            empresaId?: number;
+            empresaNombre?: string;
+            valor?: number;
+            moneda?: string;
+            /** @enum {string} */
+            metodo?: "TRANSFERENCIA" | "EFECTIVO" | "TARJETA_DEBITO" | "TARJETA_CREDITO" | "OTRO";
+            referencia?: string;
+            /** @enum {string} */
+            estado?: "PENDIENTE" | "EN_PROCESO" | "RECIBIDO" | "ANULADO";
+            /** Format: int32 */
+            meses?: number;
+            /** Format: date */
+            fechaPago?: string;
+            nota?: string;
+            /** Format: date */
+            periodoDesde?: string;
+            /** Format: date */
+            periodoHasta?: string;
+            /** Format: date-time */
+            recibidoEn?: string;
+            motivoAnulacion?: string;
+            /** Format: date-time */
+            anuladoEn?: string;
+            registradoPor?: string;
+            /** Format: date-time */
+            creadoEn?: string;
+        };
+        AnularPago: {
+            motivo: string;
         };
         GrupoCrearRequest: {
             nombre: string;
@@ -8065,6 +8268,10 @@ export interface components {
             /** Format: int32 */
             diasSeguridad?: number;
         };
+        CambioEstadoPago: {
+            /** @enum {string} */
+            estado: "PENDIENTE" | "EN_PROCESO" | "RECIBIDO" | "ANULADO";
+        };
         SuperAdminEstadoRequest: {
             activo: boolean;
         };
@@ -8082,7 +8289,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             /** @enum {string} */
-            evento?: "PROVEEDOR_PENDIENTE" | "STOCK_BAJO_MINIMO" | "STOCK_SOBRE_MAXIMO" | "VENTA_SIN_EXISTENCIA" | "STOCK_BAJO_SEDE" | "REABASTECIMIENTO_DIARIO" | "SOLICITUD_PENDIENTE_APROBACION" | "SOLICITUD_DECIDIDA" | "SOLICITUD_APROBADA" | "RFQ_INVITACION" | "RFQ_CERRADA" | "RFQ_CANCELADA" | "COTIZACION_RECIBIDA" | "EXTRACCION_REQUIERE_REVISION" | "ADJUDICACION_PENDIENTE_APROBACION" | "ADJUDICACION_DECIDIDA" | "COTIZACION_SELECCIONADA" | "COTIZACION_NO_SELECCIONADA" | "ORDEN_PDF_ENVIADO" | "ORDEN_EMITIDA" | "ORDEN_ACTUALIZADA" | "ORDEN_RESPUESTA_PROVEEDOR" | "ORDEN_DESPACHADA" | "PAGO_REGISTRADO" | "PAGO_ANULADO" | "RECEPCION_REGISTRADA" | "RECEPCION_EXCEDENTE" | "RECEPCION_CERRADA" | "FACTURA_EN_REVISION" | "FACTURA_DECIDIDA" | "SOLICITUD_SLA_POR_VENCER" | "SOLICITUD_ESCALADA" | "DELEGACION_ASIGNADA" | "INFORME_PEDIDO" | "PEDIDO_INTERNO" | "PEDIDO_INTERNO_RESPONDIDO" | "CATALOGO_ACTUALIZADO" | "PRECIO_BAJO_COSTO" | "CREDITO_BLOQUEADO" | "ALERTA_CAJERO" | "INFORME_RECIBIDO" | "TURNO_DIFERENCIA" | "CUADRE_DESCUADRE" | "TRASLADO_GRUPO_ENVIADO" | "ENTREGA_ATRASADA" | "INDICADOR_EN_ROJO" | "FUENTE_UNICA";
+            evento?: "PROVEEDOR_PENDIENTE" | "STOCK_BAJO_MINIMO" | "STOCK_SOBRE_MAXIMO" | "VENTA_SIN_EXISTENCIA" | "STOCK_BAJO_SEDE" | "REABASTECIMIENTO_DIARIO" | "SOLICITUD_PENDIENTE_APROBACION" | "SOLICITUD_DECIDIDA" | "SOLICITUD_APROBADA" | "RFQ_INVITACION" | "RFQ_CERRADA" | "RFQ_CANCELADA" | "COTIZACION_RECIBIDA" | "EXTRACCION_REQUIERE_REVISION" | "ADJUDICACION_PENDIENTE_APROBACION" | "ADJUDICACION_DECIDIDA" | "COTIZACION_SELECCIONADA" | "COTIZACION_NO_SELECCIONADA" | "ORDEN_PDF_ENVIADO" | "ORDEN_EMITIDA" | "ORDEN_ACTUALIZADA" | "ORDEN_RESPUESTA_PROVEEDOR" | "ORDEN_DESPACHADA" | "PAGO_REGISTRADO" | "PAGO_ANULADO" | "RECEPCION_REGISTRADA" | "RECEPCION_EXCEDENTE" | "RECEPCION_CERRADA" | "FACTURA_EN_REVISION" | "FACTURA_DECIDIDA" | "SOLICITUD_SLA_POR_VENCER" | "SOLICITUD_ESCALADA" | "DELEGACION_ASIGNADA" | "INFORME_PEDIDO" | "PEDIDO_INTERNO" | "PEDIDO_INTERNO_RESPONDIDO" | "CATALOGO_ACTUALIZADO" | "PRECIO_BAJO_COSTO" | "CREDITO_BLOQUEADO" | "ALERTA_CAJERO" | "INFORME_RECIBIDO" | "TURNO_DIFERENCIA" | "CUADRE_DESCUADRE" | "TRASLADO_GRUPO_ENVIADO" | "ENTREGA_ATRASADA" | "INDICADOR_EN_ROJO" | "FUENTE_UNICA" | "SUSCRIPCION_POR_VENCER" | "SUSCRIPCION_EN_GRACIA" | "SUSCRIPCION_SUSPENDIDA";
             mensaje?: string;
             leida?: boolean;
             /** Format: date-time */
@@ -8396,7 +8603,7 @@ export interface components {
             proveedorId?: number;
             proveedor?: string;
             /** @enum {string} */
-            evento?: "PROVEEDOR_PENDIENTE" | "STOCK_BAJO_MINIMO" | "STOCK_SOBRE_MAXIMO" | "VENTA_SIN_EXISTENCIA" | "STOCK_BAJO_SEDE" | "REABASTECIMIENTO_DIARIO" | "SOLICITUD_PENDIENTE_APROBACION" | "SOLICITUD_DECIDIDA" | "SOLICITUD_APROBADA" | "RFQ_INVITACION" | "RFQ_CERRADA" | "RFQ_CANCELADA" | "COTIZACION_RECIBIDA" | "EXTRACCION_REQUIERE_REVISION" | "ADJUDICACION_PENDIENTE_APROBACION" | "ADJUDICACION_DECIDIDA" | "COTIZACION_SELECCIONADA" | "COTIZACION_NO_SELECCIONADA" | "ORDEN_PDF_ENVIADO" | "ORDEN_EMITIDA" | "ORDEN_ACTUALIZADA" | "ORDEN_RESPUESTA_PROVEEDOR" | "ORDEN_DESPACHADA" | "PAGO_REGISTRADO" | "PAGO_ANULADO" | "RECEPCION_REGISTRADA" | "RECEPCION_EXCEDENTE" | "RECEPCION_CERRADA" | "FACTURA_EN_REVISION" | "FACTURA_DECIDIDA" | "SOLICITUD_SLA_POR_VENCER" | "SOLICITUD_ESCALADA" | "DELEGACION_ASIGNADA" | "INFORME_PEDIDO" | "PEDIDO_INTERNO" | "PEDIDO_INTERNO_RESPONDIDO" | "CATALOGO_ACTUALIZADO" | "PRECIO_BAJO_COSTO" | "CREDITO_BLOQUEADO" | "ALERTA_CAJERO" | "INFORME_RECIBIDO" | "TURNO_DIFERENCIA" | "CUADRE_DESCUADRE" | "TRASLADO_GRUPO_ENVIADO" | "ENTREGA_ATRASADA" | "INDICADOR_EN_ROJO" | "FUENTE_UNICA";
+            evento?: "PROVEEDOR_PENDIENTE" | "STOCK_BAJO_MINIMO" | "STOCK_SOBRE_MAXIMO" | "VENTA_SIN_EXISTENCIA" | "STOCK_BAJO_SEDE" | "REABASTECIMIENTO_DIARIO" | "SOLICITUD_PENDIENTE_APROBACION" | "SOLICITUD_DECIDIDA" | "SOLICITUD_APROBADA" | "RFQ_INVITACION" | "RFQ_CERRADA" | "RFQ_CANCELADA" | "COTIZACION_RECIBIDA" | "EXTRACCION_REQUIERE_REVISION" | "ADJUDICACION_PENDIENTE_APROBACION" | "ADJUDICACION_DECIDIDA" | "COTIZACION_SELECCIONADA" | "COTIZACION_NO_SELECCIONADA" | "ORDEN_PDF_ENVIADO" | "ORDEN_EMITIDA" | "ORDEN_ACTUALIZADA" | "ORDEN_RESPUESTA_PROVEEDOR" | "ORDEN_DESPACHADA" | "PAGO_REGISTRADO" | "PAGO_ANULADO" | "RECEPCION_REGISTRADA" | "RECEPCION_EXCEDENTE" | "RECEPCION_CERRADA" | "FACTURA_EN_REVISION" | "FACTURA_DECIDIDA" | "SOLICITUD_SLA_POR_VENCER" | "SOLICITUD_ESCALADA" | "DELEGACION_ASIGNADA" | "INFORME_PEDIDO" | "PEDIDO_INTERNO" | "PEDIDO_INTERNO_RESPONDIDO" | "CATALOGO_ACTUALIZADO" | "PRECIO_BAJO_COSTO" | "CREDITO_BLOQUEADO" | "ALERTA_CAJERO" | "INFORME_RECIBIDO" | "TURNO_DIFERENCIA" | "CUADRE_DESCUADRE" | "TRASLADO_GRUPO_ENVIADO" | "ENTREGA_ATRASADA" | "INDICADOR_EN_ROJO" | "FUENTE_UNICA" | "SUSCRIPCION_POR_VENCER" | "SUSCRIPCION_EN_GRACIA" | "SUSCRIPCION_SUSPENDIDA";
             /** @enum {string} */
             medio?: "EMAIL" | "SIN_CORREO" | "CORREO_DESACTIVADO";
             destino?: string;
@@ -9186,6 +9393,35 @@ export interface components {
             requiereAprobacion?: boolean;
             politica?: components["schemas"]["PoliticaAprobacionResponse"];
         };
+        PageResponsePagoSuscripcionResponse: {
+            contenido?: components["schemas"]["PagoSuscripcionResponse"][];
+            /** Format: int32 */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /** Format: int64 */
+            totalElementos?: number;
+            /** Format: int32 */
+            totalPaginas?: number;
+        };
+        VistaPrevia: {
+            /** Format: date */
+            periodoDesde?: string;
+            /** Format: date */
+            periodoHasta?: string;
+            reactiva?: boolean;
+        };
+        ResumenPagos: {
+            totales?: components["schemas"]["TotalEstado"][];
+            totalRecibido?: number;
+        };
+        TotalEstado: {
+            /** @enum {string} */
+            estado?: "PENDIENTE" | "EN_PROCESO" | "RECIBIDO" | "ANULADO";
+            /** Format: int64 */
+            cantidad?: number;
+            total?: number;
+        };
         ModuloRespuesta: {
             codigo?: string;
             nombre?: string;
@@ -9197,7 +9433,7 @@ export interface components {
             /** Format: int64 */
             usuarioPlataformaId?: number;
             /** @enum {string} */
-            accion?: "LOGIN" | "MFA" | "MFA_CONFIGURAR" | "EMPRESA_CREAR" | "EMPRESA_CAMBIAR_PLAN" | "EMPRESA_MODULO" | "EMPRESA_ESTADO" | "PLAN_CREAR" | "PLAN_EDITAR" | "GRUPO_CREAR" | "GRUPO_ASIGNAR_EMPRESA" | "GRUPO_SUPER_ADMIN_CREAR" | "GRUPO_SUPER_ADMIN_ESTADO" | "GRUPO_LOGIN" | "GRUPO_MFA" | "GRUPO_SUPER_ADMIN_REINICIAR_MFA" | "EMPRESA_EDITAR" | "EMPRESA_PRUEBA" | "EMPRESA_ADMIN_CLAVE" | "EMPRESA_SEDE_AGREGAR";
+            accion?: "LOGIN" | "MFA" | "MFA_CONFIGURAR" | "EMPRESA_CREAR" | "EMPRESA_CAMBIAR_PLAN" | "EMPRESA_MODULO" | "EMPRESA_ESTADO" | "PLAN_CREAR" | "PLAN_EDITAR" | "GRUPO_CREAR" | "GRUPO_ASIGNAR_EMPRESA" | "GRUPO_SUPER_ADMIN_CREAR" | "GRUPO_SUPER_ADMIN_ESTADO" | "GRUPO_LOGIN" | "GRUPO_MFA" | "GRUPO_SUPER_ADMIN_REINICIAR_MFA" | "EMPRESA_EDITAR" | "EMPRESA_PRUEBA" | "EMPRESA_ADMIN_CLAVE" | "EMPRESA_SEDE_AGREGAR" | "PAGO_REGISTRAR" | "PAGO_ESTADO" | "PAGO_ANULAR" | "SUSCRIPCION_VENCIMIENTO" | "SUSCRIPCION_AVISO" | "SUSCRIPCION_SUSPENDER_AUTO" | "SUSCRIPCION_REACTIVAR_AUTO";
             /** Format: int64 */
             empresaId?: number;
             resultado?: string;
@@ -9357,6 +9593,17 @@ export interface components {
             estado?: "PRUEBA" | "ACTIVA" | "MOROSA" | "SUSPENDIDA" | "CANCELADA";
             plan?: string;
             modulos?: string[];
+            vencimiento?: components["schemas"]["Vencimiento"];
+        };
+        Vencimiento: {
+            /** Format: date */
+            venceEn?: string;
+            /** @enum {string} */
+            situacion?: "SIN_VENCIMIENTO" | "AL_DIA" | "POR_VENCER" | "EN_GRACIA" | "SUSPENDIDA" | "CANCELADA";
+            /** Format: date */
+            graciaHasta?: string;
+            /** Format: int64 */
+            diasParaVencer?: number;
         };
         DomiciliarioResponse: {
             /** Format: int64 */
@@ -10796,6 +11043,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EmpresaDetalleResponse"];
+                };
+            };
+        };
+    };
+    fijarVencimiento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FijarVencimiento"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuscripcionResponse"];
                 };
             };
         };
@@ -13488,6 +13761,83 @@ export interface operations {
     };
     listar_7: {
         parameters: {
+            query?: {
+                empresaId?: number;
+                estado?: "PENDIENTE" | "EN_PROCESO" | "RECIBIDO" | "ANULADO";
+                desde?: string;
+                hasta?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponsePagoSuscripcionResponse"];
+                };
+            };
+        };
+    };
+    registrar_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PagoNuevo"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagoSuscripcionResponse"];
+                };
+            };
+        };
+    };
+    anular_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnularPago"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagoSuscripcionResponse"];
+                };
+            };
+        };
+    };
+    listar_8: {
+        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -13579,7 +13929,7 @@ export interface operations {
             };
         };
     };
-    listar_8: {
+    listar_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -13794,7 +14144,7 @@ export interface operations {
             };
         };
     };
-    listar_9: {
+    listar_10: {
         parameters: {
             query: {
                 mios?: boolean;
@@ -13897,7 +14247,7 @@ export interface operations {
             };
         };
     };
-    anular_2: {
+    anular_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -13994,7 +14344,7 @@ export interface operations {
             };
         };
     };
-    registrar_1: {
+    registrar_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -14068,7 +14418,7 @@ export interface operations {
             };
         };
     };
-    registrar_2: {
+    registrar_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -14116,7 +14466,7 @@ export interface operations {
             };
         };
     };
-    registrar_3: {
+    registrar_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -14168,7 +14518,7 @@ export interface operations {
             };
         };
     };
-    registrar_4: {
+    registrar_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -14292,7 +14642,7 @@ export interface operations {
             };
         };
     };
-    registrar_5: {
+    registrar_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -14316,7 +14666,7 @@ export interface operations {
             };
         };
     };
-    listar_10: {
+    listar_11: {
         parameters: {
             query: {
                 pageable: components["schemas"]["Pageable"];
@@ -14555,7 +14905,7 @@ export interface operations {
             };
         };
     };
-    anular_3: {
+    anular_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -14756,7 +15106,7 @@ export interface operations {
             };
         };
     };
-    listar_11: {
+    listar_12: {
         parameters: {
             query: {
                 entidad: "PROVEEDOR" | "COTIZACION" | "ORDEN_COMPRA" | "PAGO" | "RECEPCION" | "FACTURA";
@@ -14927,7 +15277,7 @@ export interface operations {
             };
         };
     };
-    anular_4: {
+    anular_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -15160,7 +15510,7 @@ export interface operations {
             };
         };
     };
-    listar_12: {
+    listar_13: {
         parameters: {
             query?: {
                 activo?: boolean;
@@ -15206,7 +15556,7 @@ export interface operations {
             };
         };
     };
-    listar_13: {
+    listar_14: {
         parameters: {
             query?: {
                 activo?: boolean;
@@ -15252,7 +15602,7 @@ export interface operations {
             };
         };
     };
-    listar_14: {
+    listar_15: {
         parameters: {
             query?: {
                 activa?: boolean;
@@ -15298,7 +15648,7 @@ export interface operations {
             };
         };
     };
-    listar_15: {
+    listar_16: {
         parameters: {
             query?: {
                 tipo?: "INGRESO" | "EGRESO";
@@ -15345,7 +15695,7 @@ export interface operations {
             };
         };
     };
-    listar_16: {
+    listar_17: {
         parameters: {
             query?: {
                 activo?: boolean;
@@ -16039,6 +16389,32 @@ export interface operations {
             header?: never;
             path: {
                 id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioEstadoPago"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagoSuscripcionResponse"];
+                };
+            };
+        };
+    };
+    cambiarEstado_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
                 usuario: number;
             };
             cookie?: never;
@@ -16060,7 +16436,7 @@ export interface operations {
             };
         };
     };
-    cambiarEstado_2: {
+    cambiarEstado_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -16229,7 +16605,7 @@ export interface operations {
             };
         };
     };
-    anular_5: {
+    anular_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -16806,7 +17182,7 @@ export interface operations {
             };
         };
     };
-    listar_17: {
+    listar_18: {
         parameters: {
             query?: {
                 activo?: boolean;
@@ -16848,7 +17224,7 @@ export interface operations {
             };
         };
     };
-    listar_18: {
+    listar_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -16870,7 +17246,7 @@ export interface operations {
             };
         };
     };
-    listar_19: {
+    listar_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -16892,7 +17268,7 @@ export interface operations {
             };
         };
     };
-    listar_20: {
+    listar_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -17495,7 +17871,7 @@ export interface operations {
             };
         };
     };
-    listar_21: {
+    listar_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -17819,6 +18195,54 @@ export interface operations {
             };
         };
     };
+    vistaPrevia: {
+        parameters: {
+            query: {
+                empresaId: number;
+                meses: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VistaPrevia"];
+                };
+            };
+        };
+    };
+    resumen: {
+        parameters: {
+            query?: {
+                empresaId?: number;
+                estado?: "PENDIENTE" | "EN_PROCESO" | "RECIBIDO" | "ANULADO";
+                desde?: string;
+                hasta?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResumenPagos"];
+                };
+            };
+        };
+    };
     modulos: {
         parameters: {
             query?: never;
@@ -17835,6 +18259,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ModuloRespuesta"][];
+                };
+            };
+        };
+    };
+    suscripcion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuscripcionResponse"];
+                };
+            };
+        };
+    };
+    pagos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagoSuscripcionResponse"][];
                 };
             };
         };
@@ -18083,7 +18551,7 @@ export interface operations {
             };
         };
     };
-    vistaPrevia: {
+    vistaPrevia_1: {
         parameters: {
             query: {
                 desde: string;
@@ -18465,7 +18933,7 @@ export interface operations {
             };
         };
     };
-    listar_22: {
+    listar_23: {
         parameters: {
             query?: {
                 fecha?: string;
@@ -18921,7 +19389,7 @@ export interface operations {
             };
         };
     };
-    resumen: {
+    resumen_1: {
         parameters: {
             query?: never;
             header?: never;

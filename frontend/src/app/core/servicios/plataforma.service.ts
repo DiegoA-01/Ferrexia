@@ -5,11 +5,20 @@ import { Observable } from 'rxjs';
 import {
   AdminRestablecer, AuditoriaPlataforma, EmpresaCrear, EmpresaEditar, PruebaAjuste, SedeAgregada, SedeNueva, EmpresaDetalle, GrupoPlataforma, SuperAdmin, SuperAdminNuevo,
   EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma, Pagina, Plan,
-  PlanCambios, PlanNuevo,
+  PlanCambios, PlanNuevo, PagoSuscripcion, PagoSuscripcionNuevo, EstadoPagoSuscripcion, VistaPreviaPago, ResumenPagosSuscripcion,
+  SuscripcionEmpresa, VencimientoFijar,
 } from '../api/modelos';
 import { api, parametros } from '../http/api';
 
-/** Consola del dueño: empresas, planes, módulos y estado de la suscripción. No toca datos de negocio. */
+/** Filtros de la lista y del resumen de pagos de suscripción (todos opcionales). */
+export interface FiltroPagos {
+  empresaId?: number | null;
+  estado?: EstadoPagoSuscripcion | null;
+  desde?: string | null;
+  hasta?: string | null;
+}
+
+/** Consola del dueño: empresas, planes, módulos, estado de la suscripción y sus pagos. No toca datos de negocio. */
 @Injectable({ providedIn: 'root' })
 export class PlataformaService {
   private readonly http = inject(HttpClient);
@@ -121,6 +130,77 @@ export class PlataformaService {
   auditoria(empresaId: number | null, pagina: number): Observable<Pagina<AuditoriaPlataforma>> {
     return this.http.get<Pagina<AuditoriaPlataforma>>(api('/api/plataforma/auditoria'),
       { params: parametros({ empresaId, page: pagina, size: 30, sort: 'creadoEn,desc' }) });
+  }
+
+  /**
+   * Pagos de suscripción, de 20 en 20 y del más reciente al más antiguo (spec 061).
+   *
+   * @param filtro filtros opcionales
+   * @param pagina número de página (desde 0)
+   */
+  pagos(filtro: FiltroPagos, pagina: number): Observable<Pagina<PagoSuscripcion>> {
+    return this.http.get<Pagina<PagoSuscripcion>>(api('/api/plataforma/pagos'),
+      { params: parametros({ ...filtro, page: pagina, size: 20 }) });
+  }
+
+  /**
+   * Totales por estado y total recibido, sumados por el servidor con los mismos filtros de la lista.
+   *
+   * @param filtro filtros opcionales
+   */
+  resumenPagos(filtro: FiltroPagos): Observable<ResumenPagosSuscripcion> {
+    return this.http.get<ResumenPagosSuscripcion>(api('/api/plataforma/pagos/resumen'), { params: parametros({ ...filtro }) });
+  }
+
+  /**
+   * Periodo que cubriría un pago recibido de esa empresa y esos meses; lo calcula el servidor.
+   *
+   * @param empresaId empresa
+   * @param meses     meses (1 a 12)
+   */
+  vistaPrevia(empresaId: number, meses: number): Observable<VistaPreviaPago> {
+    return this.http.get<VistaPreviaPago>(api('/api/plataforma/pagos/vista-previa'), { params: parametros({ empresaId, meses }) });
+  }
+
+  /** @param pago pago que se registra (solo registro: no se cobra nada) */
+  registrarPago(pago: PagoSuscripcionNuevo): Observable<PagoSuscripcion> {
+    return this.http.post<PagoSuscripcion>(api('/api/plataforma/pagos'), pago);
+  }
+
+  /**
+   * @param id     pago
+   * @param estado EN_PROCESO o RECIBIDO
+   */
+  cambiarEstadoPago(id: number, estado: EstadoPagoSuscripcion): Observable<PagoSuscripcion> {
+    return this.http.patch<PagoSuscripcion>(api(`/api/plataforma/pagos/${id}/estado`), { estado });
+  }
+
+  /**
+   * @param id     pago
+   * @param motivo motivo de la anulación (obligatorio)
+   */
+  anularPago(id: number, motivo: string): Observable<PagoSuscripcion> {
+    return this.http.post<PagoSuscripcion>(api(`/api/plataforma/pagos/${id}/anular`), { motivo });
+  }
+
+  /** @param id empresa; vencimiento, situación, días y último pago, calculados por el servidor */
+  suscripcion(id: number): Observable<SuscripcionEmpresa> {
+    return this.http.get<SuscripcionEmpresa>(api(`/api/plataforma/empresas/${id}/suscripcion`));
+  }
+
+  /** @param id empresa; todos sus pagos de suscripción */
+  pagosDeEmpresa(id: number): Observable<PagoSuscripcion[]> {
+    return this.http.get<PagoSuscripcion[]>(api(`/api/plataforma/empresas/${id}/pagos`));
+  }
+
+  /**
+   * Fija el vencimiento a mano (no cambia el estado); queda en la auditoría con el motivo.
+   *
+   * @param id    empresa
+   * @param datos nueva fecha y motivo
+   */
+  fijarVencimiento(id: number, datos: VencimientoFijar): Observable<SuscripcionEmpresa> {
+    return this.http.put<SuscripcionEmpresa>(api(`/api/plataforma/empresas/${id}/vencimiento`), datos);
   }
 
   /** Grupos de empresas con sus empresas y sus super administradores (spec 035). */

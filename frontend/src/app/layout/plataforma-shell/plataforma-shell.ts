@@ -23,6 +23,9 @@ import { PlataformaSesionService } from '../../core/sesion/plataforma-sesion.ser
           <span class="material-symbols-outlined">hub</span><span>Grupos</span>
         </a>
         <p class="seccion">Operación</p>
+        <a class="opcion" routerLink="/plataforma/pagos" routerLinkActive="activa">
+          <span class="material-symbols-outlined">payments</span><span>Pagos</span>
+        </a>
         <a class="opcion" routerLink="/plataforma/auditoria" routerLinkActive="activa">
           <span class="material-symbols-outlined">shield</span><span>Auditoría global</span>
         </a>

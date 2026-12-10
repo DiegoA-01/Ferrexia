@@ -162,7 +162,7 @@ public class EmpresaPlataformaService {
                 .collect(Collectors.toMap(Empresa::getId, Function.identity()));
         return suscripcionRepository.findAllByOrderByEmpresaIdDesc().stream()
                 .filter(s -> empresas.containsKey(s.getEmpresaId()))
-                .map(s -> EmpresaPlataformaResponse.of(empresas.get(s.getEmpresaId()), s)).toList();
+                .map(s -> EmpresaPlataformaResponse.of(empresas.get(s.getEmpresaId()), s, LocalDate.now(reloj))).toList();
     }
 
     /**
@@ -408,7 +408,7 @@ public class EmpresaPlataformaService {
      */
     @Transactional
     public EmpresaDetalleResponse cambiarPlan(Long id, String planCodigo) {
-        Suscripcion s = suscripcion(id);
+        Suscripcion s = suscripcionBloqueada(id);
         Plan plan = planRepository.findByCodigoIgnoreCase(planCodigo.trim()).filter(Plan::isActivo)
                 .orElseThrow(() -> new NegocioException("PLAN_INVALIDO",
                         "El plan " + planCodigo + " no existe o no está activo"));
@@ -433,7 +433,7 @@ public class EmpresaPlataformaService {
      */
     @Transactional
     public EmpresaDetalleResponse excepcionDeModulo(Long id, String moduloCodigo, Boolean habilitado) {
-        Suscripcion s = suscripcion(id);
+        Suscripcion s = suscripcionBloqueada(id);
         String codigo = moduloCodigo.trim().toUpperCase();
         if (!moduloRepository.existsById(codigo)) {
             throw new NegocioException("MODULO_INEXISTENTE", "El módulo " + moduloCodigo + " no existe");
@@ -466,12 +466,13 @@ public class EmpresaPlataformaService {
      * @param motivo motivo (obligatorio para MOROSA, SUSPENDIDA y CANCELADA)
      * @return empresa con su situación de módulos
      * @throws ParametroInvalidoException si falta el motivo
-     * @throws NegocioException           si la transición no está permitida
+     * @throws NegocioException           si la transición no está permitida, o 409 {@code SUSCRIPCION_VENCIDA} al
+     *                                    reactivar una vencida sin pago ni vencimiento nuevo
      * @throws NoEncontradoException      si la empresa no existe
      */
     @Transactional
     public EmpresaDetalleResponse cambiarEstado(Long id, EstadoSuscripcion estado, String motivo) {
-        Suscripcion s = suscripcion(id);
+        Suscripcion s = suscripcionBloqueada(id);
         String texto = motivo == null || motivo.isBlank() ? null : motivo.trim();
         if (ESTADOS_QUE_PIDEN_MOTIVO.contains(estado) && texto == null) {
             throw new ParametroInvalidoException("motivo: es obligatorio para pasar a " + estado);
@@ -480,9 +481,14 @@ public class EmpresaPlataformaService {
             throw new NegocioException("TRANSICION_INVALIDA",
                     "Una suscripción " + s.getEstado() + " no puede pasar a " + estado);
         }
+        if (estado == EstadoSuscripcion.ACTIVA && s.getVenceEn() != null && !s.getVenceEn().isAfter(LocalDate.now(reloj))) {
+            throw new NegocioException("SUSCRIPCION_VENCIDA",
+                    "La suscripción está vencida: registre un pago o fije un vencimiento antes de reactivarla");
+        }
         EstadoSuscripcion antes = s.getEstado();
         s.setEstado(estado);
         s.setMotivoEstado(texto);
+        s.setSuspensionAutomatica(false);
         s.setActualizadaEn(LocalDateTime.now());
         if (!estado.permiteAcceso()) {
             refreshTokenRepository.revocarDeEmpresa(id, LocalDateTime.now());
@@ -507,7 +513,7 @@ public class EmpresaPlataformaService {
      */
     @Transactional
     public EmpresaDetalleResponse editar(Long id, EmpresaCambiosRequests.EditarEmpresa req) {
-        Suscripcion s = suscripcion(id);
+        Suscripcion s = suscripcionBloqueada(id);
         Empresa e = empresa(id);
         String nit = req.nit().trim();
         if (!nit.equalsIgnoreCase(e.getNit())) {
@@ -580,7 +586,7 @@ public class EmpresaPlataformaService {
      */
     @Transactional
     public EmpresaDetalleResponse ajustarPrueba(Long id, EmpresaCambiosRequests.AjustarPrueba req) {
-        Suscripcion s = suscripcion(id);
+        Suscripcion s = suscripcionBloqueada(id);
         if (s.getEstado() != EstadoSuscripcion.PRUEBA) {
             throw new NegocioException("NO_ESTA_EN_PRUEBA", "Solo se ajusta la prueba de una empresa en PRUEBA");
         }
@@ -651,6 +657,20 @@ public class EmpresaPlataformaService {
     }
 
     /**
+     * Busca la suscripción de la empresa y la bloquea para escribir (así un pago recibido o el proceso diario
+     * concurrentes no se pisan). Las lecturas usan {@link #suscripcion(Long)}.
+     *
+     * @param id empresa
+     * @return suscripción bloqueada
+     * @throws NoEncontradoException si no existe
+     */
+    private Suscripcion suscripcionBloqueada(Long id) {
+        empresa(id);
+        return suscripcionRepository.bloquearPorEmpresa(id)
+                .orElseThrow(() -> new NoEncontradoException("Suscripción de la empresa", id));
+    }
+
+    /**
      * Arma el detalle con la situación de cada módulo del catálogo.
      *
      * @param e empresa
@@ -669,7 +689,7 @@ public class EmpresaPlataformaService {
                 }).toList();
         List<EmpresaDetalleResponse.Administrador> administradores = usuarioRepository.administradorDe(e.getId()).stream()
                 .map(a -> new EmpresaDetalleResponse.Administrador(a.getNombre(), a.getCorreo())).toList();
-        return new EmpresaDetalleResponse(EmpresaPlataformaResponse.of(e, s), modulos,
+        return new EmpresaDetalleResponse(EmpresaPlataformaResponse.of(e, s, LocalDate.now(reloj)), modulos,
                 administradores.isEmpty() ? null : administradores.get(0), administradores, grupoDe(e));
     }
 

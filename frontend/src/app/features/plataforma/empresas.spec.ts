@@ -53,7 +53,52 @@ describe('Consola: empresas (spec 037 y 060)', () => {
     fixture.detectChanges();
   };
 
-  afterEach(() => backend.verify());
+  /** Spec 061: al abrir una empresa se piden su suscripción y su historial; las pruebas que no los miran los responden vacíos. */
+  const responderSuscripcion = () => {
+    backend.match(r => /\/api\/plataforma\/empresas\/\d+\/suscripcion$/.test(r.url)).forEach(r => r.flush({ estado: 'ACTIVA', situacion: 'AL_DIA' }));
+    backend.match(r => /\/api\/plataforma\/empresas\/\d+\/pagos$/.test(r.url)).forEach(r => r.flush([]));
+  };
+
+  afterEach(() => {
+    responderSuscripcion();
+    backend.verify();
+  });
+
+  describe('suscripción (spec 061)', () => {
+    it('el detalle muestra la suscripción y el historial tal como llegan del servidor', () => {
+      montar(detalleConGrupo);
+      backend.expectOne('/api/plataforma/empresas/1/suscripcion').flush({
+        estado: 'ACTIVA', situacion: 'POR_VENCER', inicioPeriodo: '2026-12-01', venceEn: '2027-01-10', graciaHasta: '2027-01-13',
+        diasParaVencer: 3, ultimoPagoRecibido: '2026-12-10', suspensionAutomatica: false,
+      });
+      backend.expectOne('/api/plataforma/empresas/1/pagos').flush([
+        { id: 5, valor: 150000, metodo: 'TRANSFERENCIA', meses: 1, fechaPago: '2026-12-10', periodoDesde: '2026-12-10', periodoHasta: '2027-01-10', estado: 'RECIBIDO' },
+      ]);
+      fixture.detectChanges();
+      const t = raiz().querySelector('[data-suscripcion]')?.textContent ?? '';
+      expect(t).toContain('10 ene 2027');
+      expect(t).toContain('13 ene 2027');
+      expect(t).toContain('3');
+      expect(raiz().querySelector('[data-historial] tbody')?.textContent).toContain('Transferencia');
+    });
+
+    it('fijar el vencimiento pide el motivo y manda la fecha escrita', () => {
+      montar(detalleConGrupo);
+      responderSuscripcion();
+      c()['abrirVencimiento']();
+      fixture.detectChanges();
+      c()['fijarVencimiento']();
+      backend.expectNone('/api/plataforma/empresas/1/vencimiento');
+      c()['vencimientoForm'].patchValue({ venceEn: '2027-02-01', motivo: 'Acuerdo comercial' });
+      c()['fijarVencimiento']();
+      const p = backend.expectOne('/api/plataforma/empresas/1/vencimiento');
+      expect(p.request.method).toBe('PUT');
+      expect(p.request.body).toEqual({ venceEn: '2027-02-01', motivo: 'Acuerdo comercial' });
+      p.flush({ estado: 'ACTIVA', situacion: 'AL_DIA', venceEn: '2027-02-01' });
+      backend.expectOne('/api/plataforma/empresas').flush([fila]);
+      expect(c()['suscripcion']().venceEn).toBe('2027-02-01');
+    });
+  });
 
   describe('alta', () => {
     beforeEach(() => {

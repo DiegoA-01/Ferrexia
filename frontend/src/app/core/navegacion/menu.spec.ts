@@ -122,6 +122,14 @@ describe('Menú lateral por categorías (spec 011)', () => {
     expect(cajero.find(s => s.titulo === 'Gestión humana')?.opciones.map(o => o.texto)).toEqual(['Delegaciones']);
   });
 
+  it('seccionesVisibles quita las pantallas de módulos apagados y las categorías que quedan vacías (spec 061)', () => {
+    const sinCompras = (m: string | undefined) => m !== 'COMPRAS';
+    const secciones = seccionesVisibles(() => true, sinCompras);
+    expect(secciones.length).toBeGreaterThan(0);
+    expect(secciones.flatMap(s => s.opciones).some(o => o.modulo === 'COMPRAS')).toBe(false);
+    expect(seccionesVisibles(() => true).flatMap(s => s.opciones).some(o => o.modulo === 'COMPRAS')).toBe(true);
+  });
+
   it('seccionDeRuta deduce la categoría de la pantalla, también en subpáginas (spec 014)', () => {
     const todas = seccionesVisibles(() => true);
     const de = (url: string) => seccionDeRuta(todas, url)?.titulo ?? null;

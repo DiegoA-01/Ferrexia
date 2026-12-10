@@ -1,0 +1,8 @@
+.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; .campo { min-width: 160px; } }
+.kpis { margin: 16px 0; }
+.num { text-align: right; }
+.acciones-fila { white-space: nowrap; text-align: right; .boton + .boton { margin-left: 6px; } }
+.paginas { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px; border-top: 1px solid var(--sc-borde); }
+.meses-rapidos { gap: 6px; margin-top: 6px; }
+.vista-previa { align-items: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -1,0 +1,142 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div><h1>Pagos de suscripción</h1><p>Aquí solo se registran los pagos de las empresas: no se cobra nada. Los totales y las fechas las calcula el sistema.</p></div>
+    <div class="acciones">
+      <button type="button" class="boton primario" (click)="abrirRegistro()"><span class="material-symbols-outlined">add</span> Registrar pago</button>
+    </div>
+  </div>
+
+  <section class="tarjeta">
+    <form class="filtros" (ngSubmit)="buscar()">
+      <div class="campo"><label for="f-emp">Empresa</label>
+        <select id="f-emp" class="entrada" name="empresa" [ngModel]="filtroEmpresa()" (ngModelChange)="filtroEmpresa.set($event)">
+          <option [ngValue]="null">Todas</option>
+          @for (e of empresas(); track e.id) { <option [ngValue]="e.id">{{ e.nombreComercial || e.razonSocial }}</option> }
+        </select></div>
+      <div class="campo"><label for="f-est">Estado</label>
+        <select id="f-est" class="entrada" name="estado" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+          <option [ngValue]="null">Todos</option>
+          @for (s of estados; track s) { <option [ngValue]="s">{{ etiqueta(s) }}</option> }
+        </select></div>
+      <div class="campo"><label for="f-des">Pagado desde</label>
+        <input id="f-des" type="date" class="entrada" name="desde" [ngModel]="filtroDesde()" (ngModelChange)="filtroDesde.set($event)"></div>
+      <div class="campo"><label for="f-has">Pagado hasta</label>
+        <input id="f-has" type="date" class="entrada" name="hasta" [ngModel]="filtroHasta()" (ngModelChange)="filtroHasta.set($event)"></div>
+      <button type="submit" class="boton">Buscar</button>
+    </form>
+  </section>
+
+  @if (resumen(); as r) {
+    <div class="rejilla kpis" aria-label="Totales">
+      @for (t of r.totales ?? []; track t.estado) {
+        <div class="tarjeta kpi">
+          <div class="etiqueta">{{ etiqueta(t.estado) }}</div>
+          <div class="valor">{{ t.total | pesos }}</div>
+          <div class="nota">{{ t.cantidad }} {{ t.cantidad === 1 ? 'pago' : 'pagos' }}</div>
+        </div>
+      }
+      <div class="tarjeta kpi total-recibido">
+        <div class="etiqueta">Total recibido</div>
+        <div class="valor">{{ r.totalRecibido | pesos }}</div>
+        <div class="nota">con los filtros de arriba</div>
+      </div>
+    </div>
+  }
+
+  <section class="tarjeta sin-relleno">
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Fecha</th><th>Empresa</th><th class="num">Valor</th><th>Método</th><th class="oculto-movil">Referencia</th>
+          <th class="num">Meses</th><th class="oculto-movil">Periodo</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <tbody>
+          @for (p of pagos() ?? []; track p.id) {
+            <tr>
+              <td>{{ p.fechaPago | fecha }}</td>
+              <td>{{ p.empresaNombre || nombreEmpresa()(p.empresaId) }}</td>
+              <td class="num">{{ p.valor | pesos }}</td>
+              <td>{{ etiqueta(p.metodo) }}</td>
+              <td class="oculto-movil">{{ p.referencia || '—' }}</td>
+              <td class="num">{{ p.meses }}</td>
+              <td class="oculto-movil">@if (p.periodoDesde) { {{ p.periodoDesde | fecha }} al {{ p.periodoHasta | fecha }} } @else { — }</td>
+              <td><sc-estado [valor]="p.estado" />
+                @if (p.estado === 'ANULADO' && p.motivoAnulacion) { <div class="texto-chico texto-2">{{ p.motivoAnulacion }}</div> }</td>
+              <td class="acciones-fila">
+                @if (p.estado === 'PENDIENTE') { <button type="button" class="boton chico" (click)="cambiar(p, 'EN_PROCESO')">En proceso</button> }
+                @if (p.estado === 'PENDIENTE' || p.estado === 'EN_PROCESO') { <button type="button" class="boton chico" (click)="cambiar(p, 'RECIBIDO')">Marcar recibido</button> }
+                @if (p.estado !== 'ANULADO') { <button type="button" class="boton chico peligro" (click)="pedirAnular(p)">Anular</button> }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="9" class="vacio">{{ pagos() ? 'No hay pagos con esos filtros.' : 'Cargando…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (totalPaginas() > 1) {
+      <div class="paginas">
+        <button type="button" class="boton chico" [disabled]="pagina() === 0" (click)="ir(pagina() - 1)">Anterior</button>
+        <span class="texto-chico texto-2">Página {{ pagina() + 1 }} de {{ totalPaginas() }} · {{ totalElementos() }} pagos</span>
+        <button type="button" class="boton chico" [disabled]="pagina() + 1 >= totalPaginas()" (click)="ir(pagina() + 1)">Siguiente</button>
+      </div>
+    }
+  </section>
+
+  @if (registrando()) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-pago" titulo="Registrar pago de suscripción"
+                       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="registrando.set(false)">
+      <form id="form-pago" class="formulario dos" [formGroup]="form" (ngSubmit)="registrar()">
+        <div class="campo ancho"><label for="p-emp">Empresa</label>
+          <select id="p-emp" class="entrada" formControlName="empresaId">
+            <option [ngValue]="null" disabled>Elige una empresa</option>
+            @for (e of empresas(); track e.id) { <option [ngValue]="e.id">{{ e.nombreComercial || e.razonSocial }}</option> }
+          </select></div>
+        <div class="campo"><label for="p-val">Valor pagado (COP)</label>
+          <input scCifra [decimales]="2" id="p-val" class="entrada num" formControlName="valor" placeholder="Ej. 150.000"></div>
+        <div class="campo"><label for="p-met">Método</label>
+          <select id="p-met" class="entrada" formControlName="metodo">
+            @for (m of metodos; track m) { <option [value]="m">{{ etiqueta(m) }}</option> }
+          </select></div>
+        <div class="campo"><label for="p-ref">Referencia</label>
+          <input id="p-ref" class="entrada" formControlName="referencia" maxlength="100" autocomplete="off">
+          @if (problemaReferencia(); as m) { <span class="error">{{ m }}</span> }</div>
+        <div class="campo"><label for="p-est">Estado</label>
+          <select id="p-est" class="entrada" formControlName="estado">
+            @for (s of estadosNuevo; track s) { <option [value]="s">{{ etiqueta(s) }}</option> }
+          </select></div>
+        <div class="campo"><label for="p-mes">Meses que cubre (1 a 12)</label>
+          <input id="p-mes" type="number" min="1" max="12" class="entrada" formControlName="meses">
+          <div class="fila meses-rapidos">
+            @for (m of [1, 3, 6, 12]; track m) { <button type="button" class="boton chico" (click)="fijarMeses(m)">{{ m }}</button> }
+          </div></div>
+        <div class="campo"><label for="p-fec">Fecha del pago</label>
+          <input id="p-fec" type="date" class="entrada" formControlName="fechaPago"></div>
+        <div class="campo ancho"><label for="p-not">Nota (opcional)</label>
+          <input id="p-not" class="entrada" formControlName="nota" maxlength="500"></div>
+        @if (previa(); as v) {
+          <div class="aviso ancho vista-previa" role="status">
+            <span class="material-symbols-outlined">event</span>
+            <div>Cubre del {{ v.periodoDesde | fecha }} al {{ v.periodoHasta | fecha }}.
+              @if (v.reactiva) { <strong>Reactiva la empresa.</strong> }
+              @if (form.controls.estado.value !== 'RECIBIDO') { <span class="texto-2"> Solo cuenta cuando el pago quede recibido.</span> }</div>
+          </div>
+        }
+      </form>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="registrando.set(false)">Cancelar</button>
+      <button pie type="submit" form="form-pago" class="boton primario" [disabled]="trabajando()">Registrar</button>
+    </sc-ventana-vidrio>
+  }
+
+  @if (anulando(); as p) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-anular" titulo="Anular pago" [bloquearCierre]="true" (cerrar)="anulando.set(null)">
+      <form id="form-anular" class="formulario" (ngSubmit)="anular()">
+        <p>Vas a anular el pago de {{ p.valor | pesos }} de {{ p.empresaNombre || nombreEmpresa()(p.empresaId) }}.
+          Si ya estaba recibido, el vencimiento vuelve al que tenía antes;
+          si este pago reactivó la empresa, se suspenderá en la próxima revisión diaria.</p>
+        <div class="campo"><label for="a-mot">Motivo (obligatorio)</label>
+          <textarea id="a-mot" class="entrada" rows="3" maxlength="500" name="motivo" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea></div>
+      </form>
+      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="anulando.set(null)">Cancelar</button>
+      <button pie type="submit" form="form-anular" class="boton peligro" [disabled]="trabajando() || !motivo().trim()">Anular pago</button>
+    </sc-ventana-vidrio>
+  }
+</div>

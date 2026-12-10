@@ -6,6 +6,9 @@ import { GrupoSesionService } from '../sesion/grupo-sesion.service';
 import { PlataformaSesionService } from '../sesion/plataforma-sesion.service';
 import { SesionService } from '../sesion/sesion.service';
 
+/** Códigos 403 que significan que cambió lo contratado: hay que releer los módulos (spec 061). */
+const CODIGOS_CONTRATO = ['MODULO_NO_CONTRATADO', 'SUSCRIPCION_MOROSA', 'SUSCRIPCION_SUSPENDIDA'];
+
 /** Marca una petición que ya se reintentó con un token renovado, para no entrar en un ciclo. */
 const REINTENTO = new HttpContextToken<boolean>(() => false);
 
@@ -16,7 +19,7 @@ const PUBLICAS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/recuperar',
 /**
  * Agrega {@code Authorization: Bearer} a las llamadas al backend: el token del dueño en {@code /api/plataforma} y el
  * de la empresa en el resto. Si un token de empresa venció (401), lo renueva una vez y repite la petición; si no se
- * puede, cierra la sesión.
+ * puede, cierra la sesión. Ante un 403 por módulo o suscripción vuelve a leer los módulos de la empresa (sin reintentar).
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const ruta = req.url.slice(req.url.indexOf('/api/'));
@@ -55,6 +58,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const conToken = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
   return next(conToken).pipe(
     catchError((e: HttpErrorResponse) => {
+      // no se recarga desde la propia lectura de módulos: sería un ciclo
+      if (e.status === 403 && CODIGOS_CONTRATO.includes(e.error?.codigo) && !ruta.startsWith('/api/empresa/modulos')) {
+        sesion.recargarModulos();
+      }
       if (e.status !== 401 || req.context.get(REINTENTO)) {
         return throwError(() => e);
       }

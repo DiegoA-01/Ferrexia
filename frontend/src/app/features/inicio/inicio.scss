@@ -54,8 +54,7 @@ h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   min-height: 180px; padding: 16px; border-radius: 18px; color: inherit; text-decoration: none;
   transition: border-color .15s, box-shadow .15s, transform .15s;
   .flecha { position: absolute; top: 14px; right: 14px; font-size: 20px; color: var(--sc-texto-2); transition: transform .15s, color .15s; }
-  &.bloqueada { cursor: not-allowed; opacity: .65; }
-  .candado { font-size: 18px; } }
+ }
 a.categoria-acceso:hover, a.categoria-acceso:focus-visible { border-color: #f0b9a4; transform: translateY(-2px);
   box-shadow: 0 1px 0 rgb(255 255 255 / 90%) inset, 0 12px 28px rgb(217 58 11 / 14%);
   .flecha { color: var(--sc-primario); transform: translateX(3px); } }

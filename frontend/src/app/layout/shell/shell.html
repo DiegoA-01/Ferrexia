@@ -16,20 +16,13 @@
       <nav class="riel-nav" aria-label="Categorías">
         @for (seccion of secciones(); track seccion.titulo) {
           @let nombre = seccion.titulo || 'Inicio';
-          @if (categoriaBloqueada(seccion)) {
-            <span class="riel-item bloqueada" role="img" [attr.aria-label]="nombre + ': módulo no contratado en tu plan'" tabindex="0">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
-              <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
-            </span>
-          } @else {
-            <a class="riel-item" [class.activa]="categoriaActiva(seccion)" [routerLink]="destinoDe(seccion)"
-               [attr.aria-label]="nombre" [attr.aria-current]="categoriaActiva(seccion) ? 'page' : null">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
-              @if (contadorDe(seccion)) {
-                <span class="riel-insignia">{{ contadorDe(seccion) }}</span>
-              }
-            </a>
-          }
+          <a class="riel-item" [class.activa]="categoriaActiva(seccion)" [routerLink]="destinoDe(seccion)"
+             [attr.aria-label]="nombre" [attr.aria-current]="categoriaActiva(seccion) ? 'page' : null">
+            <span class="material-symbols-outlined" aria-hidden="true">{{ iconoDe(seccion) }}</span>
+            @if (contadorDe(seccion)) {
+              <span class="riel-insignia">{{ contadorDe(seccion) }}</span>
+            }
+          </a>
         }
       </nav>
 
@@ -146,6 +139,17 @@
       </button>
     </header>
 
+    @if (sesion.modulos()?.vencimiento; as v) {
+      <div class="aviso ambar franja" role="status" data-franja-vencimiento>
+        <span class="material-symbols-outlined">schedule</span>
+        @if (v.situacion === 'EN_GRACIA') {
+          <span>Tu suscripción venció. Tienes hasta el {{ v.graciaHasta | fecha }} para pagar.</span>
+        } @else {
+          <span>Tu suscripción vence el {{ v.venceEn | fecha }} ({{ v.diasParaVencer === 0 ? 'hoy' : 'en ' + v.diasParaVencer + (v.diasParaVencer === 1 ? ' día' : ' días') }}).</span>
+        }
+      </div>
+    }
+
     @if (sesion.soloLectura()) {
       <div class="aviso ambar franja">
         <span class="material-symbols-outlined">info</span>
@@ -158,19 +162,11 @@
         <div #anclaPestanas class="ancla-pestanas" aria-hidden="true"></div>
         <nav class="pestanas" [class.compacta]="pestanasCompactas()" [attr.aria-label]="'Pantallas de ' + cat.titulo">
           @for (op of cat.opciones; track op.ruta) {
-            @if (bloqueada(op)) {
-              <span class="pestana bloqueada" title="Módulo no contratado en tu plan">
-                <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
-                <span>{{ op.texto }}</span>
-                <span class="material-symbols-outlined candado" aria-label="Bloqueado">lock</span>
-              </span>
-            } @else {
-              <a class="pestana" [routerLink]="op.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page"
-                 [routerLinkActiveOptions]="{ exact: !!op.exacta }">
-                <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
-                <span>{{ op.texto }}</span>
-              </a>
-            }
+            <a class="pestana" [routerLink]="op.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page"
+               [routerLinkActiveOptions]="{ exact: !!op.exacta }">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+              <span>{{ op.texto }}</span>
+            </a>
           }
         </nav>
       }
@@ -253,22 +249,14 @@
     <div class="cuerpo" [class.abierta]="abierta(seccion)" [id]="pref + '-seccion-' + i">
       <div class="opciones" [class.plana]="!seccion.titulo">
         @for (op of seccion.opciones; track op.ruta) {
-          @if (bloqueada(op)) {
-            <span class="opcion bloqueada" matTooltip="Módulo no contratado en tu plan" matTooltipPosition="right">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
-              <span class="texto">{{ op.texto }}</span>
-              <span class="material-symbols-outlined candado" aria-hidden="true">lock</span>
-            </span>
-          } @else {
-            <a class="opcion" [routerLink]="op.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!op.exacta }"
-               (click)="cerrarPanel()">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
-              <span class="texto">{{ op.texto }}</span>
-              @if (op.contador && contadores()[op.contador]) {
-                <span class="contador">{{ contadores()[op.contador] }}</span>
-              }
-            </a>
-          }
+          <a class="opcion" [routerLink]="op.ruta" routerLinkActive="activa" [routerLinkActiveOptions]="{ exact: !!op.exacta }"
+             (click)="cerrarPanel()">
+            <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+            <span class="texto">{{ op.texto }}</span>
+            @if (op.contador && contadores()[op.contador]) {
+              <span class="contador">{{ contadores()[op.contador] }}</span>
+            }
+          </a>
         }
       </div>
     </div>

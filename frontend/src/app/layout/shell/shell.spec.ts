@@ -12,13 +12,13 @@ const proveedor = (id: number, razonSocial: string) => ({ id, razonSocial, nit: 
 const pagina = (contenido: unknown[]) => ({ contenido, pagina: 0, tamano: 100, totalElementos: contenido.length, totalPaginas: 1 });
 
 /** Sesión mínima: solo lo que lee el marco. */
-const sesionCon = (roles: string[], desdeGrupo = false, volver: () => void = () => undefined) => ({
+const sesionCon = (roles: string[], desdeGrupo = false, volver: () => void = () => undefined, apagados: string[] = []) => ({
   empresa: signal({ razonSocial: 'Ferretería Demo' }),
   modulos: signal({ plan: 'EMPRESARIAL', estado: 'ACTIVA', modulos: ['COMPRAS', 'INVENTARIO', 'PROVEEDORES'] }),
   usuario: signal({ nombre: 'Dueño Ferretería', correo: 'a@x.co', roles }),
   soloLectura: () => false,
   tieneRol: (r?: readonly string[]) => !r?.length || r.some(x => roles.includes(x)),
-  tieneModulo: () => true,
+  tieneModulo: (m?: string) => !m || !apagados.includes(m),
   salir: () => undefined,
   salirDeTodo: () => undefined,
   desdeGrupo: signal(desdeGrupo),
@@ -31,10 +31,10 @@ describe('Marco de la empresa: campana y menú', () => {
   const c = () => fixture.componentInstance as unknown as Record<string, any>;
   const html = () => fixture.nativeElement as HTMLElement;
 
-  const crear = (roles: string[], desdeGrupo = false, volver: () => void = () => undefined) => {
+  const crear = (roles: string[], desdeGrupo = false, volver: () => void = () => undefined, apagados: string[] = []) => {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
-        { provide: SesionService, useValue: sesionCon(roles, desdeGrupo, volver) }],
+        { provide: SesionService, useValue: sesionCon(roles, desdeGrupo, volver, apagados) }],
     });
     backend = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Shell);
@@ -227,14 +227,11 @@ describe('Marco de la empresa: campana y menú', () => {
       expect(items().filter(i => i.classList.contains('activa')).length).toBe(1);
     });
 
-    it('una categoría con todos sus módulos apagados sale con candado y sin enlace', () => {
-      crear(['AUDITOR']);
-      (c()['sesion'] as { tieneModulo: (m?: string) => boolean }).tieneModulo = m => m !== 'REPORTES' && m !== 'VENTAS' && m !== 'COMPRAS';
+    it('una categoría con todos sus módulos apagados desaparece del riel, sin candado (spec 061)', () => {
+      crear(['AUDITOR'], false, () => undefined, ['REPORTES', 'VENTAS', 'COMPRAS']);
       fixture.detectChanges();
-      const rep = items().find(i => i.getAttribute('aria-label')?.startsWith('Reportes'))!;
-      expect(rep.tagName).toBe('SPAN');
-      expect(rep.getAttribute('href')).toBeNull();
-      expect(rep.querySelector('.candado')).not.toBeNull();
+      expect(nombres()).not.toContain('Reportes');
+      expect(html().querySelector('.candado')).toBeNull();
     });
 
     it('la insignia de la categoría suma los contadores de sus pantallas', () => {
@@ -469,14 +466,40 @@ describe('Marco de la empresa: campana y menú', () => {
       ]);
     });
 
-    it('una pantalla de un módulo apagado sale con candado y sin enlace', async () => {
-      crear(['AUDITOR']);
-      (c()['sesion'] as { tieneModulo: (m?: string) => boolean }).tieneModulo = m => m !== 'VENTAS';
+    it('una pantalla de un módulo apagado no sale en las pestañas, sin candado (spec 061)', async () => {
+      crear(['AUDITOR'], false, () => undefined, ['VENTAS']);
       await ir('/app/tablero');
-      const ventas = pestanas().find(p => p.textContent?.includes('Reportes de ventas'))!;
-      expect(ventas.tagName).toBe('SPAN');
-      expect(ventas.getAttribute('href')).toBeNull();
-      expect(ventas.querySelector('.candado')).not.toBeNull();
+      expect(pestanas().length).toBeGreaterThan(0);
+      expect(pestanas().some(p => p.textContent?.includes('Reportes de ventas'))).toBe(false);
+      expect(html().querySelector('.candado')).toBeNull();
+    });
+
+    describe('franja de vencimiento (spec 061)', () => {
+      const franja = () => html().querySelector('[data-franja-vencimiento]');
+      const poner = (vencimiento?: object) => {
+        (c()['sesion'].modulos as { set: (v: unknown) => void }).set({ plan: 'X', estado: 'ACTIVA', modulos: [], vencimiento });
+        fixture.detectChanges();
+      };
+
+      it('con vencimiento por vencer muestra la fecha y los días tal como llegan', () => {
+        crear(['ADMIN_SISTEMA']);
+        poner({ venceEn: '2027-01-10', situacion: 'POR_VENCER', graciaHasta: '2027-01-13', diasParaVencer: 3 });
+        expect(franja()?.getAttribute('role')).toBe('status');
+        expect(franja()?.textContent).toContain('Tu suscripción vence el');
+        expect(franja()?.textContent).toContain('en 3 días');
+      });
+
+      it('en gracia dice hasta cuándo se puede pagar', () => {
+        crear(['ADMIN_SISTEMA']);
+        poner({ venceEn: '2027-01-10', situacion: 'EN_GRACIA', graciaHasta: '2027-01-13', diasParaVencer: -1 });
+        expect(franja()?.textContent).toContain('Tu suscripción venció. Tienes hasta el');
+      });
+
+      it('sin vencimiento no hay franja', () => {
+        crear(['ADMIN_SISTEMA']);
+        poner(undefined);
+        expect(franja()).toBeNull();
+      });
     });
 
     it('al bajar, las pestañas pasan a la versión compacta y al subir vuelven (spec 017)', async () => {
