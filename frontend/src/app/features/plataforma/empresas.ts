@@ -17,12 +17,16 @@ import { coincideCon, EmpresaFormulario, EmpresaFormularioSalida } from './empre
 /** Clave fuerte de quien administra la empresa (la misma regla del backend: 12 a 72, mayúscula, minúscula, número y símbolo). */
 const CLAVE_FUERTE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,72}$/;
 
+/** Pestañas de la ventana de detalle de una empresa. */
+type PestanaEmpresa = 'datos' | 'suscripcion' | 'modulos' | 'grupo';
+
 /**
  * Vista 9 · Consola del dueño: empresas clientes, sus módulos y el estado de la suscripción. Desde la spec 024 no hay
  * planes: al crear la empresa se marcan sus módulos y luego se prenden o apagan uno por uno. Desde la spec 060 el alta
  * y la edición usan el formulario reutilizable, el detalle muestra todos los datos (con "Creada el" y la prueba), se
  * puede restablecer la clave del administrador y agregar una sede (otra empresa del mismo grupo).
- * No muestra datos de compra de ninguna empresa. Las fechas las calcula el servidor; aquí solo se muestran.
+ * La lista ocupa todo el ancho; el detalle se abre en una ventana de vidrio con pestañas (Datos, Suscripción y pagos,
+ * Módulos, Grupo y sedes) y los formularios van dentro de ella. No muestra datos de compra de ninguna empresa. Las fechas las calcula el servidor; aquí solo se muestran.
  */
 @Component({
   selector: 'sc-empresas',
@@ -62,6 +66,15 @@ export class Empresas implements OnInit {
   /** Spec 061: ventana de "Fijar vencimiento" abierta. */
   protected readonly fijando = signal(false);
   protected readonly busqueda = signal('');
+  /** Ventana flotante con el detalle de la empresa abierta. */
+  protected readonly abierta = signal(false);
+  /** Pestañas de la ventana de detalle. */
+  protected readonly pestanas: readonly { id: PestanaEmpresa; titulo: string }[] = [
+    { id: 'datos', titulo: 'Datos' }, { id: 'suscripcion', titulo: 'Suscripción y pagos' },
+    { id: 'modulos', titulo: 'Módulos' }, { id: 'grupo', titulo: 'Grupo y sedes' },
+  ];
+  /** Pestaña a la vista. */
+  protected readonly pestana = signal<PestanaEmpresa>('datos');
 
   protected readonly filtradas = computed(() => {
     const t = this.busqueda().trim().toLowerCase();
@@ -105,6 +118,29 @@ export class Empresas implements OnInit {
   /** @param id empresa que pasa a verse en el detalle (también la usan los enlaces de "Grupo y sedes") */
   protected abrirPorId(id: number): void {
     this.servicio.empresa(id).subscribe({ next: d => this.mostrar(d), error: err => this.avisos.error(err) });
+  }
+
+  /** Cierra la ventana de detalle y descarta lo que quedó a medias. */
+  protected cerrarDetalle(): void {
+    this.abierta.set(false);
+    this.editando.set(false);
+    this.ajustando.set(false);
+    this.agregandoSede.set(false);
+    this.cambios.set({});
+  }
+
+  /** @param e tecla en la lista de pestañas: flechas, Inicio y Fin mueven la selección (patrón WAI-ARIA) */
+  protected teclaPestana(e: KeyboardEvent): void {
+    const ids = this.pestanas.map(p => p.id);
+    const i = ids.indexOf(this.pestana());
+    const destino = e.key === 'ArrowRight' ? (i + 1) % ids.length : e.key === 'ArrowLeft' ? (i - 1 + ids.length) % ids.length
+      : e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1 : -1;
+    if (destino < 0) {
+      return;
+    }
+    e.preventDefault();
+    this.pestana.set(ids[destino]!);
+    document.getElementById('tab-' + ids[destino])?.focus();
   }
 
   /** @param codigo módulo; estado que se verá (con el cambio pendiente, si hay) */
@@ -397,7 +433,12 @@ export class Empresas implements OnInit {
 
   /** @param d detalle que pasa a verse (cierra los formularios abiertos de la empresa anterior) */
   private mostrar(d: EmpresaDetalle): void {
+    if (!this.abierta()) {
+      this.pestana.set('datos');
+    }
+    this.abierta.set(true);
     this.fijando.set(false);
+    this.restableciendo.set(false);
     if (d.empresa?.id) {
       this.cargarSuscripcion(d.empresa.id);
     }
@@ -413,9 +454,6 @@ export class Empresas implements OnInit {
     this.servicio.empresas().subscribe({
       next: l => {
         this.empresas.set(l);
-        if (!this.detalle() && l.length) {
-          this.abrir(l[0]!);
-        }
       },
       error: e => {
         this.empresas.set([]);

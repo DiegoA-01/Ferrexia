@@ -4,17 +4,9 @@
     <div class="acciones">
       <input type="search" class="entrada buscar" placeholder="Buscar por nombre, NIT o subdominio" aria-label="Buscar empresa"
              [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)">
-      <button type="button" class="boton primario" (click)="creando.set(!creando())"><span class="material-symbols-outlined">add</span> Nueva empresa</button>
+      <button type="button" class="boton primario" (click)="creando.set(true)"><span class="material-symbols-outlined">add</span> Nueva empresa</button>
     </div>
   </div>
-
-  @if (creando()) {
-    <section class="tarjeta">
-      <h2>Nueva empresa</h2>
-      <sc-empresa-formulario modo="alta" [catalogo]="catalogo()" [trabajando]="trabajando()"
-                             (enviar)="crear($event)" (cancelar)="creando.set(false)" />
-    </section>
-  }
 
   <div class="rejilla kpis">
     <div class="tarjeta kpi"><div class="etiqueta">Activas</div><div class="valor">{{ conteo().activas }}</div><div class="nota">pagando su suscripción</div></div>
@@ -23,59 +15,99 @@
     <div class="tarjeta kpi"><div class="etiqueta">Suspendidas</div><div class="valor">{{ conteo().suspendidas }}</div><div class="nota">sin acceso, datos conservados</div></div>
   </div>
 
-  <div class="rejilla principal">
-    <section class="tarjeta sin-relleno">
-      <div class="tabla-contenedor">
-        <table class="tabla">
-          <thead><tr><th>Empresa</th><th>Estado</th><th class="oculto-movil">Cliente desde</th></tr></thead>
-          <tbody>
-            @for (e of filtradas(); track e.id) {
-              <tr class="seleccionable" [class.seleccionada]="detalle()?.empresa?.id === e.id" (click)="abrir(e)">
-                <td><strong>{{ e.nombreComercial || e.razonSocial }}</strong>
-                  @if (e.nombreComercial && e.nombreComercial !== e.razonSocial) { <div class="texto-chico texto-2">{{ e.razonSocial }}</div> }</td>
-                <td><sc-estado [valor]="e.estado" />
-                  @if (e.situacion === 'POR_VENCER' || e.situacion === 'EN_GRACIA') { <sc-estado [valor]="e.situacion" /> }</td>
-                <td class="oculto-movil">{{ e.creadoEn | fecha }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="3" class="vacio">{{ empresas() ? 'No hay empresas con esa búsqueda.' : 'Cargando…' }}</td></tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
+  <section class="tarjeta sin-relleno">
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Empresa</th><th class="oculto-movil">NIT</th><th>Estado</th><th class="oculto-movil">Vence</th><th class="oculto-movil">Cliente desde</th></tr></thead>
+        <tbody>
+          @for (e of filtradas(); track e.id) {
+            <tr class="seleccionable" tabindex="0" (click)="abrir(e)" (keydown.enter)="abrir(e)">
+              <td><strong>{{ e.nombreComercial || e.razonSocial }}</strong>
+                @if (e.nombreComercial && e.nombreComercial !== e.razonSocial) { <div class="texto-chico texto-2">{{ e.razonSocial }}</div> }</td>
+              <td class="oculto-movil">{{ e.nit }}</td>
+              <td><sc-estado [valor]="e.estado" />
+                @if (e.situacion === 'POR_VENCER' || e.situacion === 'EN_GRACIA') { <sc-estado [valor]="e.situacion" /> }</td>
+              <td class="oculto-movil">{{ e.venceEn ? (e.venceEn | fecha) : '—' }}</td>
+              <td class="oculto-movil">{{ e.creadoEn | fecha }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="vacio">{{ empresas() ? 'No hay empresas con esa búsqueda.' : 'Cargando…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-    @if (detalle(); as d) {
-      <section class="tarjeta">
-        <div class="fila titulo"><h2>{{ d.empresa?.nombreComercial || d.empresa?.razonSocial }}</h2><sc-estado [valor]="d.empresa?.estado" /></div>
+  @if (creando()) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-nueva-empresa" titulo="Nueva empresa" class="ventana-empresa"
+                       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="creando.set(false)">
+      <sc-empresa-formulario modo="alta" [catalogo]="catalogo()" [trabajando]="trabajando()"
+                             (enviar)="crear($event)" (cancelar)="creando.set(false)" />
+    </sc-ventana-vidrio>
+  }
+
+  @if (abierta() && detalle(); as d) {
+    <sc-ventana-vidrio [abierta]="true" idTitulo="t-empresa" class="ventana-empresa ventana-detalle"
+                       [titulo]="d.empresa?.nombreComercial || d.empresa?.razonSocial || 'Empresa'"
+                       [bloquearCierre]="editando() || agregandoSede() || ajustando() || hayCambios() || fijando() || restableciendo()"
+                       [bloquearEscape]="trabajando() || fijando() || restableciendo()" (cerrar)="cerrarDetalle()">
+      <sc-estado etiqueta [valor]="d.empresa?.estado" />
+      <div class="pestanas" role="tablist" aria-label="Secciones de la empresa" (keydown)="teclaPestana($event)">
+        @for (p of pestanas; track p.id) {
+          <button type="button" role="tab" class="pestana" [id]="'tab-' + p.id" [attr.aria-selected]="pestana() === p.id"
+                  [attr.aria-controls]="'panel-' + p.id" [attr.tabindex]="pestana() === p.id ? 0 : -1"
+                  [class.activa]="pestana() === p.id" (click)="pestana.set(p.id)">{{ p.titulo }}</button>
+        }
+      </div>
+
+      <div class="panel llena" role="tabpanel" id="panel-datos" aria-labelledby="tab-datos" [hidden]="pestana() !== 'datos'">
         @if (editando()) {
           <sc-empresa-formulario modo="editar" [inicial]="datosDeLaEmpresa()" [trabajando]="trabajando()"
                                  (enviar)="editar($event)" (cancelar)="editando.set(false)" />
         } @else {
-          <div class="pares">
-            <div class="par"><span>Nombre comercial</span><span>{{ d.empresa?.nombreComercial }}</span></div>
-            <div class="par"><span>Razón social</span><span>{{ d.empresa?.razonSocial }}</span></div>
-            <div class="par"><span>NIT</span><span>{{ d.empresa?.nit }}</span></div>
-            <div class="par"><span>Correo de la empresa</span><span>{{ d.empresa?.correoEmpresa || '—' }}</span></div>
-            <div class="par"><span>Teléfono del administrador</span><span>{{ d.empresa?.telefonoAdmin || '—' }}</span></div>
-            <div class="par"><span>Correo de emergencia</span><span>{{ d.empresa?.correoEmergencia || '—' }}</span></div>
-            <div class="par"><span>Dirección</span><span>{{ d.empresa?.direccionPrincipal || '—' }}</span></div>
-            <div class="par"><span>Subdominio</span><span>{{ d.empresa?.subdominio ? 'https://' + d.empresa?.subdominio + '.ferrexia.com' : '—' }}</span></div>
-            <div class="par"><span>Creada el</span><span>{{ d.empresa?.creadoEn | fecha }}</span></div>
-            <div class="par"><span>Inicio del periodo</span><span>{{ d.empresa?.inicioPeriodo | fecha }}</span></div>
-            @if (d.empresa?.estado === 'PRUEBA') {
-              <div class="par"><span>Días de prueba</span><span>{{ d.empresa?.diasPrueba ?? '—' }}</span></div>
-              <div class="par"><span>Prueba hasta</span><span>{{ d.empresa?.venceEn | fecha }}</span></div>
-            }
-            @for (a of administradores(); track a.correo) {
-              <div class="par"><span>Administrador</span><span>{{ a.nombre }} · {{ a.correo }}</span></div>
-            }
-            @if (d.empresa?.motivoEstado) { <div class="par"><span>Motivo del estado</span><span>{{ d.empresa?.motivoEstado }}</span></div> }
+          <div class="tarjetas-datos">
+            <section class="subtarjeta">
+              <h3>Empresa</h3>
+              <dl class="datos">
+                <div><dt>Nombre comercial</dt><dd>{{ d.empresa?.nombreComercial || '—' }}</dd></div>
+                <div><dt>Razón social</dt><dd>{{ d.empresa?.razonSocial }}</dd></div>
+                <div><dt>NIT</dt><dd>{{ d.empresa?.nit }}</dd></div>
+                <div><dt>Dirección</dt><dd>{{ d.empresa?.direccionPrincipal || '—' }}</dd></div>
+                <div><dt>Subdominio</dt><dd>{{ d.empresa?.subdominio ? 'https://' + d.empresa?.subdominio + '.ferrexia.com' : '—' }}</dd></div>
+                <div><dt>Creada el</dt><dd>{{ d.empresa?.creadoEn | fecha }}</dd></div>
+                <div><dt>Inicio del periodo</dt><dd>{{ d.empresa?.inicioPeriodo | fecha }}</dd></div>
+                @if (d.empresa?.estado === 'PRUEBA') {
+                  <div><dt>Días de prueba</dt><dd>{{ d.empresa?.diasPrueba ?? '—' }}</dd></div>
+                  <div><dt>Prueba hasta</dt><dd>{{ d.empresa?.venceEn | fecha }}</dd></div>
+                }
+              </dl>
+            </section>
+            <div class="columna-tarjetas">
+              <section class="subtarjeta">
+                <h3>Contacto</h3>
+                <dl class="datos">
+                  <div><dt>Correo de la empresa</dt><dd>{{ d.empresa?.correoEmpresa || '—' }}</dd></div>
+                  <div><dt>Correo de emergencia</dt><dd>{{ d.empresa?.correoEmergencia || '—' }}</dd></div>
+                  <div><dt>Teléfono del administrador</dt><dd>{{ d.empresa?.telefonoAdmin || '—' }}</dd></div>
+                </dl>
+              </section>
+              <section class="subtarjeta crece">
+                <h3>Administrador</h3>
+                <dl class="datos">
+                  @for (a of administradores(); track a.correo) {
+                    <div><dt>{{ a.nombre }}</dt><dd>{{ a.correo }}</dd></div>
+                  }
+                  @if (d.empresa?.motivoEstado) { <div><dt>Motivo del estado</dt><dd>{{ d.empresa?.motivoEstado }}</dd></div> }
+                </dl>
+                <div class="fila margen-arriba">
+                  <button type="button" class="boton" (click)="abrirRestablecer()">Restablecer contraseña del administrador</button>
+                </div>
+              </section>
+            </div>
           </div>
-          <div class="fila margen-arriba">
-            <button type="button" class="boton" (click)="editando.set(true)">Editar datos</button>
+          <div class="fila pie-panel">
+            <button type="button" class="boton primario" (click)="editando.set(true)">Editar datos</button>
             @if (d.empresa?.estado === 'PRUEBA') { <button type="button" class="boton" (click)="abrirAjuste()">Ajustar prueba</button> }
-            <button type="button" class="boton" (click)="abrirRestablecer()">Restablecer contraseña del administrador</button>
           </div>
         }
 
@@ -89,51 +121,89 @@
               <button type="button" class="boton" (click)="ajustando.set(false)">Cancelar</button></div>
           </form>
         }
+      </div>
 
-        <h3>Suscripción</h3>
+      <div class="panel llena" role="tabpanel" id="panel-suscripcion" aria-labelledby="tab-suscripcion" [hidden]="pestana() !== 'suscripcion'">
         @if (suscripcion(); as s) {
-          <div class="pares" data-suscripcion>
-            <div class="par"><span>Estado</span><span><sc-estado [valor]="s.estado" /></span></div>
-            <div class="par"><span>Situación</span><span><sc-estado [valor]="s.situacion" /></span></div>
-            <div class="par"><span>Inicio del periodo</span><span>{{ s.inicioPeriodo | fecha }}</span></div>
-            <div class="par"><span>{{ s.estado === 'PRUEBA' ? 'Prueba hasta' : 'Vence' }}</span><span>{{ s.venceEn | fecha }}</span></div>
-            @if (s.situacion === 'POR_VENCER' || s.situacion === 'EN_GRACIA') {
-              <div class="par"><span>Último día para pagar</span><span>{{ s.graciaHasta | fecha }}</span></div>
-              @if (s.situacion === 'POR_VENCER') { <div class="par"><span>Días para vencer</span><span>{{ s.diasParaVencer }}</span></div> }
-            }
-            <div class="par"><span>Último pago recibido</span><span>{{ s.ultimoPagoRecibido | fecha }}</span></div>
-            @if (s.suspensionAutomatica) { <div class="par"><span>Suspensión</span><span>Automática por falta de pago</span></div> }
-          </div>
-          <div class="fila margen-arriba">
-            <button type="button" class="boton" (click)="abrirVencimiento()">Fijar vencimiento</button>
-            <a class="boton" routerLink="/plataforma/pagos">Registrar pago</a>
+          <div data-suscripcion>
+            <div class="indicadores">
+              <div class="indicador"><span class="etiqueta">Estado</span><strong><sc-estado [valor]="s.estado" /></strong></div>
+              <div class="indicador"><span class="etiqueta">Situación</span><strong><sc-estado [valor]="s.situacion" /></strong>
+                @if (s.suspensionAutomatica) { <span class="texto-chico texto-2">Suspensión automática por falta de pago</span> }</div>
+              <div class="indicador"><span class="etiqueta">{{ s.estado === 'PRUEBA' ? 'Prueba hasta' : 'Vence' }}</span><strong>{{ s.venceEn | fecha }}</strong>
+                <span class="texto-chico texto-2">Inicio del periodo: {{ s.inicioPeriodo | fecha }}</span></div>
+              <div class="indicador"><span class="etiqueta">Último pago</span><strong>{{ s.ultimoPagoRecibido | fecha }}</strong>
+                @if (s.situacion === 'POR_VENCER' || s.situacion === 'EN_GRACIA') {
+                  <span class="texto-chico texto-2">Último día para pagar: {{ s.graciaHasta | fecha }}</span>
+                  @if (s.situacion === 'POR_VENCER') { <span class="texto-chico texto-2">Días para vencer: {{ s.diasParaVencer }}</span> }
+                }</div>
+            </div>
           </div>
         } @else {
           <p class="texto-2">Cargando suscripción…</p>
         }
-        <h4>Historial de pagos</h4>
-        @if (historial().length) {
-          <div class="tabla-contenedor">
-            <table class="tabla" data-historial>
-              <thead><tr><th>Fecha</th><th>Valor</th><th>Método</th><th>Meses</th><th>Periodo</th><th>Estado</th></tr></thead>
-              <tbody>
-                @for (p of historial(); track p.id) {
-                  <tr>
-                    <td>{{ p.fechaPago | fecha }}</td><td>{{ p.valor | pesos }}</td><td>{{ etiqueta(p.metodo) }}</td><td>{{ p.meses }}</td>
-                    <td>@if (p.periodoDesde) { {{ p.periodoDesde | fecha }} al {{ p.periodoHasta | fecha }} } @else { — }</td>
-                    <td><sc-estado [valor]="p.estado" /></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+        <section class="subtarjeta crece historial">
+          <div class="fila titulo-historial">
+            <h3>Historial de pagos</h3>
+            <div class="fila">
+              <button type="button" class="boton" (click)="abrirVencimiento()">Fijar vencimiento</button>
+              <a class="boton primario" routerLink="/plataforma/pagos">Registrar pago</a>
+            </div>
           </div>
-        } @else {
-          <p class="texto-2">Todavía no tiene pagos registrados.</p>
-        }
+          @if (historial().length) {
+            <div class="tabla-contenedor">
+              <table class="tabla" data-historial>
+                <thead><tr><th>Fecha</th><th>Valor</th><th>Método</th><th>Meses</th><th>Periodo</th><th>Estado</th></tr></thead>
+                <tbody>
+                  @for (p of historial(); track p.id) {
+                    <tr>
+                      <td>{{ p.fechaPago | fecha }}</td><td>{{ p.valor | pesos }}</td><td>{{ etiqueta(p.metodo) }}</td><td>{{ p.meses }}</td>
+                      <td>@if (p.periodoDesde) { {{ p.periodoDesde | fecha }} al {{ p.periodoHasta | fecha }} } @else { — }</td>
+                      <td><sc-estado [valor]="p.estado" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="vacio-historial">
+              <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+              <p class="texto-2">Todavía no tiene pagos registrados.</p>
+            </div>
+          }
+        </section>
+      </div>
 
-        <h3>Grupo y sedes</h3>
+      <div class="panel" role="tabpanel" id="panel-modulos" aria-labelledby="tab-modulos" [hidden]="pestana() !== 'modulos'">
+        <div class="rejilla-modulos">
+        @for (m of d.modulos ?? []; track m.codigo) {
+          <div class="modulo">
+            <div><strong>{{ m.nombre }}</strong>
+              <span class="texto-chico texto-2">{{ m.activo ? 'Habilitado' : 'Apagado' }}</span></div>
+            <button type="button" class="interruptor" role="switch" [attr.aria-checked]="activo(m.codigo!, m.activo)"
+                    [attr.aria-label]="m.nombre" [class.encendido]="activo(m.codigo!, m.activo)" (click)="alternar(m.codigo!, m.activo)">
+              <span></span>
+            </button>
+          </div>
+        }
+        </div>
+        <div class="fila barra-modulos">
+          <button type="button" class="boton primario" [disabled]="!hayCambios() || trabajando()" (click)="guardarModulos()">Guardar módulos</button>
+          @if (d.empresa?.estado === 'SUSPENDIDA') {
+            <button type="button" class="boton" (click)="cambiarEstado('ACTIVA')">Reactivar</button>
+          } @else {
+            <button type="button" class="boton peligro" (click)="cambiarEstado('SUSPENDIDA')">Suspender</button>
+          }
+        </div>
+        <div class="aviso margen-arriba">
+          <span class="material-symbols-outlined">shield</span>
+          Los usuarios y roles de esta empresa los maneja su administrador. Cada cambio queda en la auditoría global.
+        </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-grupo" aria-labelledby="tab-grupo" [hidden]="pestana() !== 'grupo'">
         @if (d.grupo; as g) {
-          <div class="pares">
+          <div class="pares dos-col">
             <div class="par"><span>Grupo</span><span>{{ g.nombre }}</span></div>
             <div class="par"><span>Super administradores</span><span>{{ g.superAdmins?.length ? g.superAdmins!.join(', ') : 'ninguno activo' }}</span></div>
           </div>
@@ -165,32 +235,9 @@
           </div>
         }
 
-        <h3>Módulos</h3>
-        @for (m of d.modulos ?? []; track m.codigo) {
-          <div class="modulo">
-            <div><strong>{{ m.nombre }}</strong>
-              <span class="texto-chico texto-2">{{ m.activo ? 'Habilitado' : 'Apagado' }}</span></div>
-            <button type="button" class="interruptor" role="switch" [attr.aria-checked]="activo(m.codigo!, m.activo)"
-                    [attr.aria-label]="m.nombre" [class.encendido]="activo(m.codigo!, m.activo)" (click)="alternar(m.codigo!, m.activo)">
-              <span></span>
-            </button>
-          </div>
-        }
-        <div class="fila margen-arriba">
-          <button type="button" class="boton primario" [disabled]="!hayCambios() || trabajando()" (click)="guardarModulos()">Guardar módulos</button>
-          @if (d.empresa?.estado === 'SUSPENDIDA') {
-            <button type="button" class="boton" (click)="cambiarEstado('ACTIVA')">Reactivar</button>
-          } @else {
-            <button type="button" class="boton peligro" (click)="cambiarEstado('SUSPENDIDA')">Suspender</button>
-          }
-        </div>
-        <div class="aviso margen-arriba">
-          <span class="material-symbols-outlined">shield</span>
-          Los usuarios y roles de esta empresa los maneja su administrador. Cada cambio queda en la auditoría global.
-        </div>
-      </section>
-    }
-  </div>
+      </div>
+    </sc-ventana-vidrio>
+  }
 
   @if (fijando()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-vence" titulo="Fijar vencimiento"

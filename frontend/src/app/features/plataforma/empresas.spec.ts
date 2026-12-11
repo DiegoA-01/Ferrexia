@@ -48,6 +48,7 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       { codigo: 'INVENTARIO', nombre: 'Inventario' }, { codigo: 'VENTAS', nombre: 'Ventas' },
     ]);
     if (detalle) {
+      c()['abrir'](fila);   // la ventana de detalle solo se abre al elegir la empresa
       backend.expectOne('/api/plataforma/empresas/1').flush(detalle);
     }
     fixture.detectChanges();
@@ -97,6 +98,55 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       p.flush({ estado: 'ACTIVA', situacion: 'AL_DIA', venceEn: '2027-02-01' });
       backend.expectOne('/api/plataforma/empresas').flush([fila]);
       expect(c()['suscripcion']().venceEn).toBe('2027-02-01');
+    });
+  });
+
+  describe('distribución en ventana con pestañas', () => {
+    it('sin elegir empresa no hay ventana de detalle; la lista trae NIT y vencimiento', () => {
+      montar(null);
+      expect(raiz().querySelector('[role=dialog]')).toBeNull();
+      expect(raiz().querySelector('.principal')).toBeNull();
+    });
+
+    it('al elegir una empresa abre una ventana con cuatro pestañas y Datos activa', () => {
+      montar(detalleConGrupo);
+      const dialogo = raiz().querySelector('[role=dialog]');
+      expect(dialogo).not.toBeNull();
+      const tabs = Array.from(raiz().querySelectorAll<HTMLElement>('[role=tab]'));
+      expect(tabs.map(t => t.textContent?.trim())).toEqual(['Datos', 'Suscripción y pagos', 'Módulos', 'Grupo y sedes']);
+      expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
+      expect(raiz().querySelector<HTMLElement>('#panel-datos')!.hidden).toBe(false);
+      expect(raiz().querySelector<HTMLElement>('#panel-modulos')!.hidden).toBe(true);
+    });
+
+    it('cambiar de pestaña muestra su panel; las flechas mueven la selección', () => {
+      montar(detalleConGrupo);
+      raiz().querySelectorAll<HTMLElement>('[role=tab]')[2]!.click();
+      fixture.detectChanges();
+      expect(raiz().querySelector<HTMLElement>('#panel-modulos')!.hidden).toBe(false);
+      expect(raiz().querySelector<HTMLElement>('#panel-datos')!.hidden).toBe(true);
+      raiz().querySelector('[role=tablist]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      fixture.detectChanges();
+      expect(c()['pestana']()).toBe('grupo');
+    });
+
+    it('Escape cierra la ventana; con un formulario a medias el fondo no la cierra', () => {
+      montar(detalleConGrupo);
+      c()['editando'].set(true);
+      fixture.detectChanges();
+      raiz().querySelector<HTMLElement>('.velo-vidrio')!.click();
+      expect(c()['abierta']()).toBe(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(c()['abierta']()).toBe(false);
+      expect(raiz().querySelector('[role=dialog]')).toBeNull();
+    });
+
+    it('"Nueva empresa" abre su propia ventana', () => {
+      montar(null);
+      raiz().querySelector<HTMLElement>('.encabezado .primario')!.click();
+      fixture.detectChanges();
+      expect(raiz().querySelector('[role=dialog] sc-empresa-formulario')).not.toBeNull();
     });
   });
 
