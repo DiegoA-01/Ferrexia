@@ -31,7 +31,9 @@ import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.catalogo.entity.CategoriaProducto;
 import com.proyecto.supply_core.catalogo.entity.UnidadMedida;
+import com.proyecto.supply_core.common.exception.AccesoDenegadoException;
 import com.proyecto.supply_core.common.exception.NegocioException;
+import com.proyecto.supply_core.compra.solicitud.enums.ModoProveedor;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.util.ConsecutivoGenerator;
 import com.proyecto.supply_core.compra.rfq.dto.EspecificacionRequest;
@@ -66,8 +68,9 @@ class RfqServiceTest {
     private final ConsecutivoGenerator consecutivos = mock(ConsecutivoGenerator.class);
     private final AuditoriaService auditoria = mock(AuditoriaService.class);
     private final NotificacionService notificaciones = mock(NotificacionService.class);
+    private final NegociacionService negociacion = mock(NegociacionService.class);
     private final RfqService service = new RfqService(rfqs, solicitudes, proveedores, proveedorService, usuarios,
-            consecutivos, auditoria, notificaciones, mock(EnlaceCotizacionService.class));
+            consecutivos, auditoria, notificaciones, mock(EnlaceCotizacionService.class), negociacion);
 
     private MockHttpServletRequest request;
     private SolicitudCompra solicitud;
@@ -297,6 +300,12 @@ class RfqServiceTest {
         return p;
     }
 
+    private static RfqDatosRequest datos(Set<Long> invitados, List<EspecificacionRequest> especificaciones,
+            String justificacion) {
+        return new RfqDatosRequest(LocalDateTime.now().plusDays(3), "Entrega en bodega principal", invitados,
+                especificaciones, justificacion);
+    }
+
     private static RfqDatosRequest datos(Set<Long> invitados, List<EspecificacionRequest> especificaciones) {
         return new RfqDatosRequest(LocalDateTime.now().plusDays(3), "Entrega en bodega principal", invitados,
                 especificaciones);
@@ -308,5 +317,121 @@ class RfqServiceTest {
 
     private void sesion(UsuarioAutenticado u) {
         request.setAttribute(SesionActual.ATRIBUTO, u);
+    }
+
+    // ----------------------------------------------------------------- spec 059: proveedores en observación
+
+    private static Proveedor observado(Proveedor p) {
+        p.setEnObservacionDesde(LocalDateTime.now().minusDays(5));
+        p.setEnObservacionMotivo("Dos periodos seguidos bajo el mínimo");
+        return p;
+    }
+
+    private void conPermisoDeAutorizar() {
+        sesion(new UsuarioAutenticado(31L, "j@x.com", "Jefe", Set.of("ADMIN_COMPRAS"), null, 1L));
+    }
+
+    @Test
+    void laInvitacionAutomaticaNoIncluyeALosObservados() {
+        Proveedor enObservacion = observado(proveedor(41L, EstadoProveedor.HABILITADO, papeleria));
+        when(proveedorService.habilitadosDeCategoria(1L)).thenReturn(List.of(habilitado, enObservacion));
+
+        var r = service.crear(crear(datos(null, null)));
+
+        assertEquals(List.of(40L), r.invitados().stream().map(i -> i.proveedorId()).toList());
+    }
+
+    @Test
+    void siTodosLosHabilitadosDeLaCategoriaEstanEnObservacionHayAlerta() {
+        Proveedor enObservacion = observado(proveedor(41L, EstadoProveedor.HABILITADO, papeleria));
+        when(proveedorService.habilitadosDeCategoria(1L)).thenReturn(List.of(enObservacion));
+
+        var r = service.crear(crear(datos(null, null)));
+
+        assertTrue(r.invitados().isEmpty());
+        assertTrue(r.alertas().contains("Los proveedores habilitados de Papelería están en observación"));
+    }
+
+    @Test
+    void elElegidoPorElSolicitanteEnObservacionQuedaFueraConAlerta() {
+        Proveedor enObservacion = observado(proveedor(41L, EstadoProveedor.HABILITADO, papeleria));
+        solicitud.setModoProveedor(ModoProveedor.ESPECIFICA);
+        solicitud.getProveedorIds().add(41L);
+        when(proveedores.findAllById(any())).thenReturn(List.of(enObservacion));
+
+        var r = service.crear(crear(datos(null, null)));
+
+        assertTrue(r.invitados().isEmpty());
+        assertTrue(r.alertas().contains("Proveedor 41 está en observación: invítalo a mano con justificación"));
+    }
+
+    @Test
+    void invitarAUnObservadoSinElPermisoEs403() {
+        observado(proveedor(41L, EstadoProveedor.HABILITADO, papeleria));
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.crear(crear(datos(Set.of(41L), null, "Es el único con stock hoy"))));
+    }
+
+    @Test
+    void invitarAUnObservadoSinJustificacionOCortaFalla() {
+        conPermisoDeAutorizar();
+        observado(proveedor(41L, EstadoProveedor.HABILITADO, papeleria));
+
+        assertEquals("JUSTIFICACION_REQUERIDA", assertThrows(NegocioException.class,
+                () -> service.crear(crear(datos(Set.of(41L), null, null)))).getCodigo());
+        assertEquals("JUSTIFICACION_REQUERIDA", assertThrows(NegocioException.class,
+                () -> service.crear(crear(datos(Set.of(41L), null, "corta")))).getCodigo());
+    }
+
+    @Test
+    void invitarAUnObservadoConPermisoYJustificacionQuedaGuardadoYAuditado() {
+        conPermisoDeAutorizar();
+        observado(proveedor(41L, EstadoProveedor.HABILITADO, papeleria));
+
+        var r = service.crear(crear(datos(Set.of(41L), null, "  Es el único con stock hoy  ")));
+
+        assertEquals(1, r.invitados().size());
+        assertTrue(r.invitados().get(0).enObservacion());
+        assertEquals("Es el único con stock hoy", r.invitados().get(0).justificacionObservacion());
+        var invitacion = guardada.invitacionDe(41L).orElseThrow();
+        assertEquals(31L, invitacion.getAutorizadoPorUsuarioId());
+        verify(auditoria).exito(eq(AccionAuditoria.RFQ_INVITAR_OBSERVADO), eq(EntidadAuditada.RFQ), eq(9L),
+                org.mockito.ArgumentMatchers.argThat((String d) -> d.contains("proveedor=41")
+                        && d.contains("Es el único con stock hoy")));
+    }
+
+    @Test
+    void volverAGuardarConElObservadoYaAutorizadoNoPideNadaDeNuevo() {
+        conPermisoDeAutorizar();
+        observado(proveedor(41L, EstadoProveedor.HABILITADO, papeleria));
+        service.crear(crear(datos(Set.of(41L), null, "Es el único con stock hoy")));
+
+        // otra persona sin el permiso edita la fecha y deja al mismo invitado
+        sesion(new UsuarioAutenticado(30L, "c@x.com", "Comprador", Set.of("COMPRADOR"), null, 1L));
+        var r = service.actualizar(9L, datos(Set.of(41L), null));
+
+        assertEquals(1, r.invitados().size());
+        assertEquals("Es el único con stock hoy", r.invitados().get(0).justificacionObservacion());
+    }
+
+    @Test
+    void abrirConUnObservadoSinAutorizarFalla() {
+        service.crear(crear(datos(null, null)));
+        observado(habilitado); // lo marcaron en observación después de invitarlo
+
+        var ex = assertThrows(NegocioException.class, () -> service.abrir(9L));
+
+        assertEquals("INVITADO_EN_OBSERVACION", ex.getCodigo());
+        assertTrue(ex.getMessage().contains("Proveedor 40"));
+    }
+
+    @Test
+    void abrirCopiaElChecklistDeNegociacion() {
+        service.crear(crear(datos(null, null)));
+
+        service.abrir(9L);
+
+        verify(negociacion).crearChecklist(guardada);
     }
 }

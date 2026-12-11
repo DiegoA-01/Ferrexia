@@ -5,6 +5,8 @@ import java.math.RoundingMode;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+import com.proyecto.supply_core.proveedor.calificacion.dto.PesosIndicadores;
+
 /**
  * Indicadores de una evaluación (UC-14), cada uno de 0 a 100 (más alto = mejor) o {@code null}
  * si no hay datos. Los calcula la recepción (paso 17); no llegan por la API.
@@ -55,6 +57,34 @@ public record IndicadoresEvaluacion(
         }
         return conDatos.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                 .divide(BigDecimal.valueOf(conDatos.size()), 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Score ponderado por los pesos de un cuadrante (spec 059): suma {@code peso × valor} solo de los indicadores con
+     * datos y divide por la suma de <b>esos</b> pesos, así el peso de un indicador sin datos se reparte en proporción
+     * entre los demás (2 decimales, HALF_UP).
+     *
+     * @param pesos pesos del cuadrante
+     * @return score de 0 a 100, o {@code null} si ningún indicador tiene datos o los pesos de los que tienen datos
+     *         suman 0 (quien llama usa entonces {@link #score()})
+     */
+    public BigDecimal scorePonderado(PesosIndicadores pesos) {
+        BigDecimal suma = BigDecimal.ZERO;
+        BigDecimal pesoTotal = BigDecimal.ZERO;
+        BigDecimal[][] pares = {
+            { puntualidad, pesos.puntualidad() }, { cumplimientoCantidad, pesos.cantidad() },
+            { calidad, pesos.calidad() }, { precio, pesos.precio() }, { respuesta, pesos.respuesta() },
+            { incidencias, pesos.incidencias() } };
+        for (BigDecimal[] par : pares) {
+            if (par[0] != null) {
+                suma = suma.add(par[0].multiply(par[1]));
+                pesoTotal = pesoTotal.add(par[1]);
+            }
+        }
+        if (pesoTotal.signum() == 0) {
+            return null;
+        }
+        return suma.divide(pesoTotal, 2, RoundingMode.HALF_UP);
     }
 
     /**

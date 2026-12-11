@@ -16,7 +16,7 @@ Rama `feature/reunion-4` (compartida con 053 y 054). Se construye después de to
    `docker-compose.yml` y `DOCKER.md`. El backend en Docker ya sale a internet solo para lo que lo necesite.
 2. **WhatsApp:** interfaz `WhatsappClient` con `LogWhatsappClient` (simulado) y `CloudApiWhatsappClient` (Meta), activo
    si hay `WHATSAPP_TOKEN` y `WHATSAPP_PHONE_ID`. Plantillas con parámetros (proveedor, consecutivo, fecha, enlace).
-3. **V78 o la siguiente libre (D50; la V69 no sirve):** `aviso_proveedor.medio` suma `WHATSAPP` y una columna de error; `config_notificacion.canal` suma `WHATSAPP`.
+3. **V79 o la siguiente libre (D50; la V78 es de la 059 y la V69 no sirve):** `aviso_proveedor.medio` suma `WHATSAPP` y una columna de error; `config_notificacion.canal` suma `WHATSAPP`.
 4. Teléfono del proveedor en formato internacional (+57…) al guardarlo; validación en el formulario.
 5. `AvisoProveedorService.avisar` envía por los canales activos del evento y registra cada uno.
 6. Configuración → Avisos y correos muestra la columna WhatsApp.

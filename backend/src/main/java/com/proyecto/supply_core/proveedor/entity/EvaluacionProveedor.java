@@ -69,6 +69,19 @@ public class EvaluacionProveedor {
     @Column(precision = 5, scale = 2, updatable = false)
     private BigDecimal score;
 
+    /** Cuadrante más crítico de los productos de la orden (spec 059); {@code null} si no estaban clasificados. */
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(updatable = false)
+    private com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante cuadrante;
+
+    /** Versión de los pesos con que se calculó el score (spec 059); {@code null} si fue el promedio simple. */
+    @Column(name = "pesos_calificacion_id", updatable = false)
+    private Long pesosCalificacionId;
+
+    /** Regla con que se calculó el score: 1 = promedio simple (antes de la 059), 2 = ponderado por cuadrante. */
+    @Column(name = "version_calculo", nullable = false, updatable = false)
+    private int versionCalculo = 1;
+
     @Column(name = "creado_en", nullable = false, updatable = false)
     private LocalDateTime creadoEn;
 
@@ -90,6 +103,24 @@ public class EvaluacionProveedor {
         this.precio = i.precio();
         this.respuesta = i.respuesta();
         this.score = score;
+    }
+
+    /**
+     * Crea una evaluación calculada con la regla de la spec 059 (versión de cálculo 2).
+     *
+     * @param proveedorId         proveedor evaluado
+     * @param ordenCompraId       orden que se evalúa
+     * @param i                   indicadores (0–100 o {@code null})
+     * @param score               score calculado (ponderado o promedio simple)
+     * @param cuadrante           cuadrante más crítico de la orden o {@code null}
+     * @param pesosCalificacionId versión de pesos usada o {@code null} si fue el promedio simple
+     */
+    public EvaluacionProveedor(Long proveedorId, Long ordenCompraId, IndicadoresEvaluacion i, BigDecimal score,
+            com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante cuadrante, Long pesosCalificacionId) {
+        this(proveedorId, ordenCompraId, i, score);
+        this.cuadrante = cuadrante;
+        this.pesosCalificacionId = pesosCalificacionId;
+        this.versionCalculo = 2;
     }
 
     /** Fija la fecha de creación al insertar. */

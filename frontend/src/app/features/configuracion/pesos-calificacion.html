@@ -1,0 +1,132 @@
+<div class="pagina">
+  <div>
+    <p class="migas"><a routerLink="/app/inicio">Inicio</a> / <a routerLink="/app/configuracion">Configuración</a> / Pesos para calificar proveedores</p>
+    <div class="encabezado">
+      <div><h1>Pesos para calificar proveedores</h1>
+        <p>Cuánto cuenta cada indicador en el puntaje de un proveedor, según el cuadrante de lo que se le compra. Un cambio aplica a las calificaciones nuevas; las que ya se guardaron no cambian.</p></div>
+    </div>
+  </div>
+
+  @if (!puedeEditar()) {
+    <div class="aviso"><span class="material-symbols-outlined">visibility</span>Solo consulta: los pesos los administra el jefe de compras.</div>
+  }
+
+  <section class="tarjeta">
+    <h2>Pesos vigentes</h2>
+    @if (vigentes()) {
+      <div class="cuadrantes">
+        @for (c of cuadrantes; track c) {
+          <article class="cuadrante" [attr.aria-label]="'Pesos de ' + nombres[c]">
+            <h3>{{ nombres[c] }}</h3>
+            @if (de(c); as v) {
+              <p class="texto-chico texto-2">Vigentes desde el {{ v.vigenteDesde | fecha }}.</p>
+              @for (i of indicadores; track i.clave) {
+                <div class="criterio">
+                  <label [for]="'peso-' + c + '-' + i.clave">{{ i.texto }}</label>
+                  @if (editando() === c) {
+                    <div class="entrada-peso">
+                      <input scCifra [id]="'peso-' + c + '-' + i.clave" class="entrada num" [ngModel]="valores()[i.clave]" (ngModelChange)="cambiar(i.clave, $event)">
+                      <span>%</span>
+                    </div>
+                  } @else {
+                    <strong class="valor">{{ v.pesos?.[i.clave] | numero }} %</strong>
+                  }
+                </div>
+              }
+              @if (editando() === c) {
+                <div class="fila">
+                  <button type="button" class="boton primario chico" [disabled]="trabajando()" (click)="guardar()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
+                  <button type="button" class="boton chico" [disabled]="trabajando()" (click)="editando.set(null)">Cancelar</button>
+                </div>
+              } @else if (puedeEditar()) {
+                <button type="button" class="boton chico" [disabled]="!!editando()" (click)="editar(c)">Cambiar pesos</button>
+              }
+            } @else {
+              <p class="texto-2">Sin pesos sembrados para este cuadrante.</p>
+            }
+          </article>
+        }
+      </div>
+      <p class="texto-chico texto-2">Los seis pesos de cada cuadrante deben sumar 100: el servidor lo revisa al guardar.</p>
+    } @else {
+      <p class="texto-2">Cargando…</p>
+    }
+  </section>
+
+  <section class="tarjeta">
+    <h2>Puntaje mínimo</h2>
+    <p class="texto-2">Un proveedor cuyo puntaje del mes queda por debajo abre un plan de mejora; dos meses seguidos lo ponen en observación.</p>
+    <div class="fila">
+      <input scCifra id="minimo" class="entrada num corto" aria-label="Puntaje mínimo" [disabled]="!puedeEditar()" [ngModel]="minimo()" (ngModelChange)="minimo.set($event)">
+      @if (puedeEditar()) {
+        <button type="button" class="boton primario chico" [disabled]="trabajando()" (click)="guardarMinimo()">Guardar mínimo</button>
+      }
+    </div>
+  </section>
+
+  @if (plantillaDisponible()) {
+    <section class="tarjeta">
+      <h2>Checklist de negociación</h2>
+      <p class="texto-2">Ítems que se copian a cada RFQ al abrirla: los generales y los del cuadrante más crítico de sus productos.</p>
+      @if (plantilla(); as items) {
+        @for (it of items; track $index) {
+          <div class="item-plantilla">
+            <select class="entrada" [attr.aria-label]="'Cuadrante del ítem ' + ($index + 1)" [disabled]="!puedeEditar()"
+                    [ngModel]="it.cuadrante ?? ''" (ngModelChange)="cambiarItem($index, { cuadrante: $event || undefined })">
+              <option value="">General</option>
+              @for (c of cuadrantes; track c) { <option [value]="c">{{ nombres[c] }}</option> }
+            </select>
+            <input class="entrada" maxlength="200" [attr.aria-label]="'Texto del ítem ' + ($index + 1)" [disabled]="!puedeEditar()"
+                   [ngModel]="it.item" (ngModelChange)="cambiarItem($index, { item: $event })">
+            @if (puedeEditar()) {
+              <button type="button" class="boton chico peligro" (click)="quitarItem($index)">Quitar</button>
+            }
+          </div>
+        } @empty {
+          <p class="texto-2">La plantilla está vacía.</p>
+        }
+        @if (puedeEditar()) {
+          <div class="fila">
+            <button type="button" class="boton chico" (click)="agregarItem()">Agregar ítem</button>
+            <button type="button" class="boton primario chico" [disabled]="trabajando()" (click)="guardarPlantilla()">Guardar plantilla</button>
+          </div>
+        }
+      } @else {
+        <p class="texto-2">Cargando…</p>
+      }
+    </section>
+  }
+
+  <section class="tarjeta sin-relleno">
+    <div class="titulo-tabla separado">
+      <strong>Historial de pesos</strong>
+      <select class="entrada corto" aria-label="Filtrar por cuadrante" [ngModel]="filtroHistorial()" (ngModelChange)="filtrarHistorial($event)">
+        <option [ngValue]="null">Todos los cuadrantes</option>
+        @for (c of cuadrantes; track c) { <option [ngValue]="c">{{ nombres[c] }}</option> }
+      </select>
+    </div>
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Cuadrante</th><th>Desde</th><th>Hasta</th>
+          @for (i of indicadores; track i.clave) { <th class="num">{{ i.texto }}</th> }</tr></thead>
+        <tbody>
+          @for (h of historial()?.contenido ?? []; track h.id) {
+            <tr>
+              <td>{{ nombres[h.cuadrante!] }}</td><td class="nowrap">{{ h.vigenteDesde | fecha }}</td><td class="nowrap">{{ h.vigenteHasta ? (h.vigenteHasta | fecha) : 'Vigente' }}</td>
+              @for (i of indicadores; track i.clave) { <td class="num">{{ h.pesos?.[i.clave] | numero }}</td> }
+            </tr>
+          } @empty {
+            <tr><td colspan="9" class="vacio">{{ historial() ? 'Todavía no hay versiones.' : 'Cargando…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if ((historial()?.totalPaginas ?? 0) > 1) {
+      <div class="fila paginacion">
+        <button type="button" class="boton chico" [disabled]="paginaHistorial() === 0" (click)="cargarHistorial(paginaHistorial() - 1)">Anterior</button>
+        <span class="texto-chico texto-2">Página {{ paginaHistorial() + 1 }} de {{ historial()?.totalPaginas }}</span>
+        <button type="button" class="boton chico" [disabled]="paginaHistorial() + 1 >= (historial()?.totalPaginas ?? 0)" (click)="cargarHistorial(paginaHistorial() + 1)">Siguiente</button>
+      </div>
+    }
+  </section>
+</div>

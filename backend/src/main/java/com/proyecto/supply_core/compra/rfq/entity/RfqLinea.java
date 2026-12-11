@@ -60,4 +60,15 @@ public class RfqLinea {
     /** Unidades del producto que traía la presentación al momento de elegirla (foto). */
     @Column(name = "presentacion_unidades", precision = 18, scale = 4, updatable = false)
     private BigDecimal presentacionUnidades;
+
+    /**
+     * Precio objetivo interno por unidad del producto, sin impuesto y con descuento (spec 059); {@code null} si no se
+     * fijó. Nunca sale por el enlace público ni por el portal: solo por la negociación interna.
+     */
+    @Column(name = "precio_objetivo", precision = 18, scale = 4)
+    private BigDecimal precioObjetivo;
+
+    /** Precio máximo interno (misma base que el objetivo, spec 059); {@code null} si no se fijó. Solo interno. */
+    @Column(name = "precio_maximo", precision = 18, scale = 4)
+    private BigDecimal precioMaximo;
 }

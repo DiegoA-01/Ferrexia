@@ -155,6 +155,10 @@ public class Empresa {
     @Column(name = "min_prov_rutinario", nullable = false)
     private int minProvRutinario = 1;
 
+    /** Puntaje mínimo de un proveedor en un periodo, de 0 a 100 (spec 059, V78). */
+    @Column(name = "puntaje_minimo_proveedor", nullable = false, precision = 5, scale = 2)
+    private java.math.BigDecimal puntajeMinimoProveedor = new java.math.BigDecimal("70.00");
+
     /** Clave del logo en el almacenamiento (spec 062, V77); {@code null} = sin logo. Nunca sale por la API. */
     @Column(name = "logo_clave", length = 500)
     private String logoClave;

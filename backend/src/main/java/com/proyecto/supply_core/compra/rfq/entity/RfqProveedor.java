@@ -42,6 +42,14 @@ public class RfqProveedor {
     @JoinColumn(name = "proveedor_id", insertable = false, updatable = false)
     private Proveedor proveedor;
 
+    /** Por qué se invitó a un proveedor en observación (spec 059); {@code null} si no lo estaba. */
+    @Column(name = "justificacion_observacion", length = 500)
+    private String justificacionObservacion;
+
+    /** Quien autorizó invitar a un proveedor en observación (spec 059); {@code null} si no hizo falta. */
+    @Column(name = "autorizado_por_usuario_id")
+    private Long autorizadoPorUsuarioId;
+
     @Column(name = "invitado_en", nullable = false, updatable = false)
     private LocalDateTime invitadoEn;
 
@@ -55,6 +63,17 @@ public class RfqProveedor {
         this.rfq = rfq;
         this.proveedor = proveedor;
         this.id = new Id(rfq.getId(), proveedor.getId());
+    }
+
+    /**
+     * Deja constancia de quién autorizó invitar a este proveedor en observación y por qué (spec 059).
+     *
+     * @param justificacion motivo de la invitación
+     * @param usuarioId     quien la autorizó
+     */
+    public void autorizar(String justificacion, Long usuarioId) {
+        this.justificacionObservacion = justificacion;
+        this.autorizadoPorUsuarioId = usuarioId;
     }
 
     /** Fija la fecha de invitación al insertar. */

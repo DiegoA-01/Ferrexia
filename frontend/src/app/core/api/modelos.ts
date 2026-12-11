@@ -399,3 +399,26 @@ export interface ProveedorRiesgo {
   proveedorId: number; razonSocial: string; ordenes: number; promedioEvaluacion?: number | null;
   probabilidad: number; impacto: number; riesgo: number; nivel: string;
 }
+
+// ------------------------------------------------------------ proveedores por cuadrante (spec 059, V78)
+/** Percepción del proveedor en la revisión (solo estratégicos y cuellos de botella). */
+export type PercepcionProveedor = 'NUCLEO' | 'DESARROLLO' | 'EXPLOTAR' | 'MOLESTIA';
+/** Estado de un plan de mejora. */
+export type EstadoPlanMejora = 'ABIERTO' | 'EN_CURSO' | 'CUMPLIDO' | 'INCUMPLIDO';
+export type PesosIndicadores = S['PesosIndicadores'];
+export type PesosCalificacion = S['PesosCalificacionResponse'];
+export type PesosVigentes = S['PesosVigentesResponse'];
+export type PeriodoProveedor = S['PeriodoProveedorResponse'];
+export type PlanMejora = S['PlanMejoraResponse'];
+/** Reemplazo total: el responsable en {@code null} lo quita. */
+export type PlanMejoraCambios = Omit<S['PlanMejoraActualizarRequest'], 'responsableUsuarioId'> & { responsableUsuarioId?: number | null };
+export type RevisionProveedor = S['RevisionResponse'];
+export type ProcesoPeriodo = S['ProcesoPeriodoResponse'];
+/** Una fila del calendario de evaluaciones (la fecha de la próxima revisión la calcula el servidor). */
+export type EvaluacionPendiente = S['CalendarioEvaluacionResponse'];
+export type Negociacion = S['NegociacionResponse'];
+export type LineaNegociacion = S['LineaNegociacion'];
+export type ItemChecklist = S['ItemChecklist'];
+export type ItemPlantilla = S['PlantillaItemResponse'];
+export type ItemPlantillaNuevo = S['PlantillaItemRequest'];
+export type PrecioLineaNuevo = S['PrecioLineaRequest'];

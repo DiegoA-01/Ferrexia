@@ -11,7 +11,7 @@ import { Avisos } from '../../core/ui/avisos';
 import { Cifra } from '../../core/ui/cifra';
 import { conPermiso } from '../../core/sesion/acceso';
 /**
- * Pesos de evaluación: qué tanto cuenta cada criterio (precio, plazo, garantía…) en el puntaje de una cotización. Deben
+ * Pesos para comparar cotizaciones: qué tanto cuenta cada criterio (precio, plazo, garantía…) en el puntaje de una cotización. Deben
  * estar todos y sumar 100. Cada cambio crea una versión nueva y cierra la anterior; los análisis ya hechos guardan los
  * pesos con que se calcularon y no cambian. El puntaje lo calcula el backend.
  */

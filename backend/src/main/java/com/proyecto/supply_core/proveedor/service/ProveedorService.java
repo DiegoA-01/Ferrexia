@@ -269,7 +269,7 @@ public class ProveedorService {
         if (!u.esProveedor()) {
             throw new AccesoDenegadoException("Su usuario no pertenece a un proveedor");
         }
-        return aplicarCambios(buscarEntidad(u.proveedorId()), req);
+        return aplicarCambios(buscarEntidad(u.proveedorId()), req).sinDatosInternos();
     }
 
     /**
@@ -296,7 +296,7 @@ public class ProveedorService {
         if (!u.esProveedor()) {
             throw new AccesoDenegadoException("Su usuario no pertenece a un proveedor");
         }
-        return obtener(u.proveedorId());
+        return obtener(u.proveedorId()).sinDatosInternos();
     }
 
     /**

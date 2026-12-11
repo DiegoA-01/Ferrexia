@@ -47,6 +47,7 @@ import com.proyecto.supply_core.notificacion.service.NotificacionService;
 import com.proyecto.supply_core.proveedor.entity.Proveedor;
 import com.proyecto.supply_core.proveedor.repository.ProveedorRepository;
 import com.proyecto.supply_core.proveedor.service.ProveedorService;
+import com.proyecto.supply_core.security.context.Permisos;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.usuario.entity.Usuario;
@@ -91,6 +92,9 @@ public class RfqService {
         this.avisoProveedor = avisoProveedor;
     }
 
+    /** Spec 059: checklist de negociación que se copia al abrir. */
+    private final NegociacionService negociacionService;
+
     /**
      * @param rfqRepository       RFQ
      * @param solicitudRepository solicitudes de origen
@@ -101,12 +105,14 @@ public class RfqService {
      * @param auditoriaService    registro de acciones
      * @param notificacionService avisos a invitados y comprador
      * @param enlaceService       enlaces para cotizar sin cuenta (spec 031)
+     * @param negociacionService  precios internos y checklist de negociación (spec 059)
      */
     public RfqService(RfqRepository rfqRepository, SolicitudCompraRepository solicitudRepository,
             ProveedorRepository proveedorRepository, ProveedorService proveedorService,
             UsuarioRepository usuarioRepository, ConsecutivoGenerator consecutivos,
             AuditoriaService auditoriaService, NotificacionService notificacionService,
-            EnlaceCotizacionService enlaceService) {
+            EnlaceCotizacionService enlaceService, NegociacionService negociacionService) {
+        this.negociacionService = negociacionService;
         this.rfqRepository = rfqRepository;
         this.solicitudRepository = solicitudRepository;
         this.proveedorRepository = proveedorRepository;
@@ -203,11 +209,18 @@ public class RfqService {
         if (!rfq.getFechaLimite().isAfter(LocalDateTime.now())) {
             throw new NegocioException("FECHA_LIMITE_VENCIDA", "La fecha límite ya pasó; actualícela antes de abrir");
         }
+        for (RfqProveedor invitado : rfq.getInvitados()) {
+            if (invitado.getProveedor().estaEnObservacion() && invitado.getAutorizadoPorUsuarioId() == null) {
+                throw new NegocioException("INVITADO_EN_OBSERVACION", invitado.getProveedor().getRazonSocial()
+                        + " quedó en observación después de invitarlo: quítelo o autorice su invitación con una justificación");
+            }
+        }
         SolicitudCompra solicitud = solicitudBloqueada(rfq.getSolicitud().getId());
         if (solicitud.getEstado() != EstadoSolicitud.APROBADA) {
             throw new NegocioException("SOLICITUD_NO_APROBADA",
                     "La solicitud " + solicitud.getConsecutivo() + " está " + solicitud.getEstado());
         }
+        negociacionService.crearChecklist(rfq); // spec 059: generales y los del cuadrante más crítico
         solicitud.setEstado(EstadoSolicitud.EN_RFQ);
         rfq.setEstado(EstadoRfq.ABIERTA);
         rfq.setAbiertaEn(LocalDateTime.now());
@@ -364,13 +377,22 @@ public class RfqService {
 
         Set<Long> pedidos = datos.proveedorIds();
         SolicitudCompra solicitud = rfq.getSolicitud();
+        boolean salenDeLaSolicitud = false;
         if ((pedidos == null || pedidos.isEmpty()) && solicitud.getModoProveedor() == ModoProveedor.ESPECIFICA) {
             pedidos = solicitud.getProveedorIds(); // spec 033: los que eligió el solicitante
+            salenDeLaSolicitud = true;
         }
-        Set<Proveedor> destino = pedidos == null || pedidos.isEmpty() ? sugeridos(rfq) : validarInvitados(rfq, pedidos);
+        Map<Long, String> autorizaciones = new LinkedHashMap<>();
+        Set<Proveedor> destino = pedidos == null || pedidos.isEmpty() ? sugeridos(rfq)
+                : validarInvitados(rfq, pedidos, datos.justificacionObservacion(), salenDeLaSolicitud, autorizaciones);
         Set<Long> idsDestino = destino.stream().map(Proveedor::getId).collect(Collectors.toSet());
         rfq.getInvitados().removeIf(i -> !idsDestino.contains(i.getProveedor().getId()));
         destino.forEach(rfq::invitar);
+        autorizaciones.forEach((proveedorId, justificacion) -> {
+            rfq.invitacionDe(proveedorId).ifPresent(i -> i.autorizar(justificacion, SesionActual.usuario().id()));
+            auditoriaService.exito(AccionAuditoria.RFQ_INVITAR_OBSERVADO, EntidadAuditada.RFQ, rfq.getId(),
+                    rfq.getConsecutivo() + "; proveedor=" + proveedorId + "; justificación: " + justificacion);
+        });
     }
 
     /**
@@ -398,27 +420,38 @@ public class RfqService {
     }
 
     /**
-     * Todos los proveedores HABILITADOS de las categorías de las líneas.
+     * Todos los proveedores HABILITADOS de las categorías de las líneas, sin los que están en observación (spec 059):
+     * a esos solo se les invita a mano, con autorización y justificación.
      *
      * @param rfq RFQ con líneas
      * @return proveedores sugeridos
      */
     private Set<Proveedor> sugeridos(Rfq rfq) {
         Set<Proveedor> todos = new LinkedHashSet<>();
-        categorias(rfq).keySet().forEach(c -> todos.addAll(proveedorService.habilitadosDeCategoria(c)));
+        categorias(rfq).keySet().forEach(c -> proveedorService.habilitadosDeCategoria(c).stream()
+                .filter(p -> !p.estaEnObservacion()).forEach(todos::add));
         return todos;
     }
 
     /**
-     * Verifica cada invitado explícito: debe existir, estar HABILITADO y cotizar alguna categoría de la RFQ.
+     * Verifica cada invitado explícito: debe existir, estar HABILITADO y cotizar alguna categoría de la RFQ. Un
+     * proveedor en observación (spec 059) solo entra si ya estaba invitado con autorización; si no, exige el permiso
+     * {@code PROVEEDOR_OBSERVACION_AUTORIZAR} y una justificación. Si los invitados salen de la solicitud, los
+     * observados se dejan fuera sin error.
      *
-     * @param rfq RFQ con líneas
-     * @param ids ids recibidos
+     * @param rfq               RFQ con líneas
+     * @param ids               ids recibidos
+     * @param justificacion     justificación para invitar a observados
+     * @param omitirObservados  {@code true} si los ids salen de la solicitud: los observados se dejan fuera
+     * @param autorizaciones    sale: proveedor en observación → justificación, por cada uno que se autoriza ahora
      * @return proveedores válidos
-     * @throws NoEncontradoException si alguno no existe
-     * @throws NegocioException      si alguno no está habilitado o no cotiza esas categorías
+     * @throws NoEncontradoException   si alguno no existe
+     * @throws NegocioException        si alguno no está habilitado, no cotiza esas categorías o falta la justificación
+     *                                 ({@code JUSTIFICACION_REQUERIDA})
+     * @throws AccesoDenegadoException si invita a un observado sin el permiso de autorizarlo
      */
-    private Set<Proveedor> validarInvitados(Rfq rfq, Set<Long> ids) {
+    private Set<Proveedor> validarInvitados(Rfq rfq, Set<Long> ids, String justificacion, boolean omitirObservados,
+            Map<Long, String> autorizaciones) {
         Set<Long> categorias = categorias(rfq).keySet();
         Set<Proveedor> validos = new LinkedHashSet<>();
         for (Long id : ids) {
@@ -432,9 +465,39 @@ public class RfqService {
                 throw new NegocioException("PROVEEDOR_SIN_CATEGORIA",
                         p.getRazonSocial() + " no cotiza ninguna categoría de esta RFQ");
             }
+            if (p.estaEnObservacion()) {
+                boolean yaAutorizado = rfq.invitacionDe(id).filter(i -> i.getAutorizadoPorUsuarioId() != null)
+                        .isPresent();
+                if (!yaAutorizado) {
+                    if (omitirObservados) {
+                        continue;
+                    }
+                    exigirAutorizacionDeObservado(p, justificacion);
+                    autorizaciones.put(id, justificacion.trim());
+                }
+            }
             validos.add(p);
         }
         return validos;
+    }
+
+    /**
+     * Invitar a un proveedor en observación exige el permiso de autorizar y una justificación de al menos 10 caracteres.
+     *
+     * @param p             proveedor en observación
+     * @param justificacion justificación recibida
+     * @throws AccesoDenegadoException si la persona no puede autorizarlo
+     * @throws NegocioException        ({@code JUSTIFICACION_REQUERIDA}) si falta la justificación
+     */
+    private static void exigirAutorizacionDeObservado(Proveedor p, String justificacion) {
+        if (!SesionActual.usuario().tienePermiso(Permisos.PROVEEDOR_OBSERVACION_AUTORIZAR)) {
+            throw new AccesoDenegadoException(p.getRazonSocial() + " está en observación: invitarlo exige el permiso "
+                    + "para autorizar proveedores en observación");
+        }
+        if (justificacion == null || justificacion.trim().length() < 10) {
+            throw new NegocioException("JUSTIFICACION_REQUERIDA", p.getRazonSocial()
+                    + " está en observación: escriba una justificación de al menos 10 caracteres para invitarlo");
+        }
     }
 
     /**
@@ -464,10 +527,22 @@ public class RfqService {
             return alertas;
         }
         categorias(rfq).forEach((id, nombre) -> {
-            if (proveedorService.habilitadosDeCategoria(id).isEmpty()) {
+            List<Proveedor> habilitados = proveedorService.habilitadosDeCategoria(id);
+            if (habilitados.isEmpty()) {
                 alertas.add("No hay proveedores habilitados para la categoría " + nombre);
+            } else if (habilitados.stream().allMatch(Proveedor::estaEnObservacion)) {
+                alertas.add("Los proveedores habilitados de " + nombre + " están en observación");
             }
         });
+        SolicitudCompra solicitud = rfq.getSolicitud();
+        if (solicitud.getModoProveedor() == ModoProveedor.ESPECIFICA && !solicitud.getProveedorIds().isEmpty()) {
+            // spec 059: los que eligió el solicitante y no se invitaron solos por estar en observación
+            proveedorRepository.findAllById(solicitud.getProveedorIds()).stream()
+                    .filter(p -> p.estaEnObservacion() && !rfq.estaInvitado(p.getId()))
+                    .sorted(java.util.Comparator.comparing(Proveedor::getRazonSocial))
+                    .forEach(p -> alertas.add(p.getRazonSocial()
+                            + " está en observación: invítalo a mano con justificación"));
+        }
         if (rfq.getInvitados().isEmpty()) {
             alertas.add("La RFQ no tiene proveedores invitados; no se podrá abrir");
         }

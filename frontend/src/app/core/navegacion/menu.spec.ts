@@ -27,6 +27,9 @@ const PERMISOS: Record<string, { roles?: string[]; modulo?: string }> = {
   // spec 044: categorías de producto (todo interno la ve; escribir pide CATALOGO_BASE_GESTIONAR)
   '/app/inventario/categorias': { roles: undefined, modulo: 'INVENTARIO' },
   '/app/proveedores': { roles: ['ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR'], modulo: 'PROVEEDORES' },
+  // spec 059: calendario de evaluaciones y planes de mejora (PROVEEDOR_VER, como Proveedores)
+  '/app/proveedores/calendario': { roles: ['ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR'], modulo: 'PROVEEDORES' },
+  '/app/proveedores/planes-mejora': { roles: ['ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR'], modulo: 'PROVEEDORES' },
   '/app/catalogos': { roles: ['ADMIN_COMPRAS', 'COMPRADOR', 'AUDITOR', 'ADMIN_SISTEMA'], modulo: 'PROVEEDORES' },
   '/app/pos': { roles: ['CAJERO', 'SUPERVISOR_VENTAS', 'VENDEDOR'], modulo: 'VENTAS' },
   '/app/caja/mi-turno': { roles: ['CAJERO', 'SUPERVISOR_VENTAS'], modulo: 'CAJA' },
@@ -62,10 +65,10 @@ describe('Menú lateral por categorías (spec 011)', () => {
     expect(MENU[0].opciones.map(o => o.ruta)).toEqual(['/app/inicio']);
   });
 
-  it('conserva las 39 opciones sin repetir rutas (34 + Bodegas de la spec 062 + Categorías de la spec 044 + Anulaciones de la spec 049 + Indicadores de compras de la spec 057 + Clasificación de productos de la spec 058)', () => {
+  it('conserva las 41 opciones sin repetir rutas (34 + Calendario de evaluaciones y Planes de mejora de la spec 059 + Bodegas de la spec 062 + Categorías de la spec 044 + Anulaciones de la spec 049 + Indicadores de compras de la spec 057 + Clasificación de productos de la spec 058)', () => {
     const rutas = opciones().map(o => o.ruta);
-    expect(rutas.length).toBe(39);
-    expect(new Set(rutas).size).toBe(39);
+    expect(rutas.length).toBe(41);
+    expect(new Set(rutas).size).toBe(41);
     expect([...rutas].sort()).toEqual(Object.keys(PERMISOS).sort());
   });
 

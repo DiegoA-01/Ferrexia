@@ -37,6 +37,7 @@ describe('AnalisisRfq: autoaprobación del Dueño', () => {
     backend.expectOne('/api/rfqs/7/adjudicacion').flush(adj);
     backend.expectOne('/api/config-pesos').flush({});
     fixture.detectChanges();
+    backend.expectOne('/api/rfqs/7/negociacion').flush({ rfqId: 7, estado: 'CERRADA', editable: false, lineas: [], checklist: [] });
     backend.match('/api/rfqs/7/avisos').forEach(a => a.flush([]));
     fixture.detectChanges();
   };

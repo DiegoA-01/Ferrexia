@@ -137,6 +137,8 @@ export const MENU: SeccionMenu[] = [
       { texto: 'Pagos', icono: 'payments', ruta: '/app/pagos', roles: ROLES_PAGOS, modulo: 'ORDENES_PAGOS' },
       { texto: 'Recepción', icono: 'local_shipping', ruta: '/app/recepcion', roles: ROLES_RECEPCION, modulo: 'RECEPCION' },
       { texto: 'Proveedores', icono: 'group', ruta: '/app/proveedores', roles: ROLES_PROVEEDORES, modulo: 'PROVEEDORES' },
+      { texto: 'Calendario de evaluaciones', icono: 'event_available', ruta: '/app/proveedores/calendario', roles: ROLES_PROVEEDORES, modulo: 'PROVEEDORES' },
+      { texto: 'Planes de mejora', icono: 'assignment_late', ruta: '/app/proveedores/planes-mejora', roles: ROLES_PROVEEDORES, modulo: 'PROVEEDORES' },
       { texto: 'Catálogos de proveedores', icono: 'storefront', ruta: '/app/catalogos', roles: ROLES_CATALOGOS, modulo: 'PROVEEDORES' },
     ],
   },

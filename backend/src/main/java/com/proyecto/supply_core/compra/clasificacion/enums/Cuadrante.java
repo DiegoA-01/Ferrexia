@@ -1,5 +1,10 @@
 package com.proyecto.supply_core.compra.clasificacion.enums;
 
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Objects;
+import java.util.Optional;
+
 /**
  * Cuadrante de la matriz de Kraljic (ENUM de {@code clasificacion_producto.cuadrante_*}, spec 058): impacto en el
  * gasto contra riesgo de suministro. Cada cuadrante trae el texto que muestra la pantalla.
@@ -63,5 +68,30 @@ public enum Cuadrante {
     /** @return {@code true} si el producto es crítico para la operación (estratégico o cuello de botella) */
     public boolean critico() {
         return this == ESTRATEGICO || this == CUELLO_BOTELLA;
+    }
+
+    /**
+     * Qué tan crítico es el cuadrante para compras (spec 059): estratégico 4, cuello de botella 3, apalancado 2 y
+     * rutinario 1.
+     *
+     * @return criticidad, de 1 (menos crítico) a 4
+     */
+    public int criticidad() {
+        return switch (this) {
+            case ESTRATEGICO -> 4;
+            case CUELLO_BOTELLA -> 3;
+            case APALANCADO -> 2;
+            case RUTINARIO -> 1;
+        };
+    }
+
+    /**
+     * El cuadrante más crítico de un conjunto (los {@code null} no cuentan).
+     *
+     * @param cuadrantes cuadrantes de varios productos
+     * @return el de mayor criticidad, o vacío si no hay ninguno
+     */
+    public static Optional<Cuadrante> masCritico(Collection<Cuadrante> cuadrantes) {
+        return cuadrantes.stream().filter(Objects::nonNull).max(Comparator.comparingInt(Cuadrante::criticidad));
     }
 }

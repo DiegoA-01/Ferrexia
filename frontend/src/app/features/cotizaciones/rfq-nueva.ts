@@ -7,7 +7,11 @@ import { CantidadLineaPipe, FechaPipe, PesosPipe } from '../../core/formato/form
 import { ComprasService } from '../../core/servicios/compras.service';
 import { CotizacionesService } from '../../core/servicios/cotizaciones.service';
 import { ReportesService, iso } from '../../core/servicios/reportes.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+
+/** Mínimo de caracteres de la justificación para invitar a un proveedor en observación (igual que el backend). */
+export const MIN_JUSTIFICACION_OBSERVACION = 10;
 
 /**
  * Crear una RFQ (UC-06) a partir de una solicitud aprobada. Se guarda en borrador para revisar a quién se invita;
@@ -25,6 +29,7 @@ export class RfqNueva implements OnInit {
   private readonly reportes = inject(ReportesService);
   private readonly avisos = inject(Avisos);
   private readonly router = inject(Router);
+  private readonly sesion = inject(SesionService);
 
   /** Solicitud de origen (query param {@code ?solicitud=}). */
   readonly solicitud = input<string>();
@@ -40,6 +45,15 @@ export class RfqNueva implements OnInit {
   protected readonly trabajando = signal(false);
   /** Mínimo del campo de fecha: ahora, en hora local. */
   protected readonly ahora = `${iso(new Date())}T${`${new Date().getHours()}`.padStart(2, '0')}:${`${new Date().getMinutes()}`.padStart(2, '0')}`;
+
+  /** Spec 059: justificación para invitar a proveedores en observación. */
+  protected readonly justificacion = signal('');
+  /** Spec 059 y 053: solo quien tiene este permiso puede invitar a un proveedor en observación. */
+  protected readonly puedeAutorizar = computed(() => this.sesion.tienePermiso('PROVEEDOR_OBSERVACION_AUTORIZAR') && !this.sesion.soloLectura());
+  /** Proveedores habilitados que están en observación (los marca el servidor). */
+  protected readonly observados = computed(() => this.proveedores().filter(p => !!p.enObservacionDesde));
+  /** Los observados que hoy están marcados como invitados. */
+  protected readonly observadosMarcados = computed(() => this.observados().filter(p => this.invitados().has(p.id!)));
 
   protected readonly automatico = computed(() => this.invitados().size === 0);
   /** Spec 033: proveedores que eligió el solicitante. */
@@ -112,9 +126,23 @@ export class RfqNueva implements OnInit {
     }
   }
 
+  /** @param p proveedor de la lista; {@code true} si no se puede marcar: está en observación y la persona no puede autorizarlo */
+  protected bloqueado(p: Proveedor): boolean {
+    return !!p.enObservacionDesde && !this.puedeAutorizar() && !this.invitados().has(p.id!);
+  }
+
   protected crear(): void {
     const s = this.elegida();
     if (!s?.id || !this.fechaLimite()) {
+      return;
+    }
+    const observados = this.observadosMarcados();
+    if (observados.length && !this.puedeAutorizar()) {
+      this.avisos.ok('Hay proveedores en observación marcados y no tienes permiso para invitarlos: quítalos.');
+      return;
+    }
+    if (observados.length && this.justificacion().trim().length < MIN_JUSTIFICACION_OBSERVACION) {
+      this.avisos.ok(`Escribe la justificación para invitar a un proveedor en observación (mínimo ${MIN_JUSTIFICACION_OBSERVACION} caracteres).`);
       return;
     }
     if (new Date(this.fechaLimite()) <= new Date()) {
@@ -129,6 +157,7 @@ export class RfqNueva implements OnInit {
       fechaLimite: `${this.fechaLimite()}:00`,
       condiciones: this.condiciones().trim() || undefined,
       proveedorIds: this.automatico() ? undefined : [...this.invitados()],
+      justificacionObservacion: observados.length ? this.justificacion().trim() : undefined,
       especificaciones: especificaciones.length ? especificaciones : undefined,
     }).subscribe({
       next: r => {

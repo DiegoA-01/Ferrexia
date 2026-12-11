@@ -43,6 +43,7 @@ spring:
 
 app:
   # app.compras.clasificacion-cron: "0 30 2 1 * *"   # recálculo mensual de la clasificación de productos (spec 058); "-" lo apaga
+  # app.proveedores.periodo-cron: "0 15 3 * * *"      # puntaje por periodo, planes de mejora y observación de proveedores (spec 059); "-" lo apaga
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:4200}
   jwt:

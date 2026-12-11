@@ -121,6 +121,16 @@ public class Rfq {
         return invitados.stream().anyMatch(i -> i.getProveedor().getId().equals(proveedorId));
     }
 
+    /**
+     * La invitación de un proveedor, si está invitado.
+     *
+     * @param proveedorId proveedor
+     * @return la invitación o vacío
+     */
+    public java.util.Optional<RfqProveedor> invitacionDe(Long proveedorId) {
+        return invitados.stream().filter(i -> i.getProveedor().getId().equals(proveedorId)).findFirst();
+    }
+
     /** Fija la fecha de creación al insertar. */
     @PrePersist
     void alCrear() {

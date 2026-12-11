@@ -135,7 +135,7 @@ class SolicitudControllerTest extends WebTestBase {
                         .contentType(MediaType.APPLICATION_JSON).content(sinProveedores))
                 .andExpect(status().isBadRequest());
 
-        when(solicitudService.proveedoresElegibles()).thenReturn(List.of(
+        when(solicitudService.proveedoresElegibles(any())).thenReturn(List.of(
                 new com.proyecto.supply_core.compra.solicitud.dto.ProveedorElegidoResponse(7L, "Ferro Andes")));
         mvc.perform(get("/api/solicitudes/proveedores").header(HttpHeaders.AUTHORIZATION, bearer("SOLICITANTE")))
                 .andExpect(status().isOk())

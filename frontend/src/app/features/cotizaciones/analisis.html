@@ -30,6 +30,10 @@
       <sc-avisos-rfq [rfqId]="r.id!" />
     }
 
+    @if (sesion.tienePermiso('RFQ_VER')) {
+      <sc-negociacion [rfqId]="r.id!" (cargada)="negociacion.set($event)" />
+    }
+
     @if (analisis()?.pendientes?.length) {
       <div class="aviso ambar">
         <span class="material-symbols-outlined">warning</span>
@@ -76,6 +80,9 @@
               </div>
               <strong class="score">{{ res.scoreFinal | puntaje }}</strong>
               <div class="monto"><strong>{{ res.costoTotal | pesos }}</strong><span class="texto-chico texto-2">total con IVA</span></div>
+              @for (s of sobreMaximo(res); track s.producto) {
+                <span class="chip rojo">Sobre el máximo: {{ s.producto }} +{{ s.diferenciaPct | numero }} %</span>
+              }
               @if (res.cotizacionId === recomendada()) {
                 <span class="chip verde">Recomendada</span>
               } @else if (res.anomalias?.length) {

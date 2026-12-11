@@ -966,7 +966,7 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 - Rama de Martin `feature/indicadores-compras-cierre` (057 T9 y T10, `1315d7e`): está en el remoto, **sin PR todavía**.
 - Ramas ya mezcladas que se pueden borrar: `feature/clasificacion-productos`, `feature/clasificacion-productos-b`,
   `spec/plataforma-empresas-pagos-bodegas`, `feature/plataforma-empresas`, `feature/suscripcion-pagos`,
-  `feature/presentaciones-compra` y las de las tandas de los PR #76 a #90. `spec/compras-estrategicas` sigue viva para la 059.
+  `feature/presentaciones-compra` y las de las tandas de los PR #76 a #90. `spec/compras-estrategicas` ya no hace falta para la 059 (se construye en `feature/proveedores-por-cuadrante`).
 
 ### Hecho del 2026-12-04 al 2026-12-10 (PR #93 a #99)
 | Cambio | Qué quedó | Migración | PR |
@@ -980,8 +980,8 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 | 062 | Bodegas con sus productos (anexar en lote, todo o nada) y perfil comercial en tiquete y PDF, con T10-bis; interruptor `MFA_ADMIN_OBLIGATORIO`; Javadoc para doclint. Falta **T11 (Docker)** | V77 | #99 (abierto) |
 
 `npm run api:tipos` ya se regeneró en la 060 a la 062 (`esquema.ts` y `modelos.ts` dejan de estar editados a mano).
-Decisiones tomadas en el periodo: **D51 a D53** (058-B) y **D54 a D59** (reunión 5). Siguen abiertas **D34** (055) y
-**D41 a D44** (059).
+Decisiones tomadas en el periodo: **D51 a D53** (058-B) y **D54 a D59** (reunión 5). Sigue abierta **D34** (055).
+El 2026-12-11 se tomaron D42, D43, D44 y D60 a D62 (059; D41 no aplica en esta entrega).
 
 ### Estado de las specs abiertas
 | Spec | Estado |
@@ -989,11 +989,11 @@ Decisiones tomadas en el periodo: **D51 a D53** (058-B) y **D54 a D59** (reunió
 | 035 sedes y super administrador | Hecha (V57); **falta revisión en Docker** (requisito de las pruebas manuales de la 060) |
 | 045 presentaciones | Mezclada (V67 y V73); falta Docker (orden con presentación y recepción en cajas) y marcar criterios |
 | 051 cotizaciones y avisos, 052 léxico | Hechas; falta revisión en Docker |
-| 055 correo y WhatsApp | Por aprobar (D34). Va **de última** y toma la **V78 o mayor** (la V69 no sirve, D50; spec, plan y tasks ya corregidos) |
+| 055 correo y WhatsApp | Por aprobar (D34). Va **de última** y toma la **V79 o la siguiente libre** (la V69 no sirve, D50; spec, plan y tasks ya corregidos) |
 | 056 Dueño aprueba su adjudicación | Mezclada (#90); falta T7 en Docker (emitir la orden y registrar el pago) |
 | 057 indicadores de compras | De Martin. V70 mezclada (#91); T9 y T10 en `feature/indicadores-compras-cierre`, sin PR |
 | 058 clasificación de productos | A y B mezcladas (#93, #94); falta solo T14 |
-| 059 proveedores por cuadrante | De Martin. Propuesta (D41 a D44 abiertas); migración V78 o mayor al empezar |
+| 059 proveedores por cuadrante | **Ahora de DiegoA-01** (2026-12-11), rama `feature/proveedores-por-cuadrante`. Reescrita con alcance recortado (partes B, C y D; la parte A de pesos de cotizaciones por cuadrante sale porque choca con la matriz única de `PesosService`, D41 no aplica). **Aprobada (2026-12-11)**, D43, D44 y D60 a D62 tomadas (todas la a); **V78 reservada** |
 | 060, 061 | Hechas y mezcladas (#97, #98); falta Docker (T12 y T10) |
 | 062 | Hecha, PR #99 abierto; falta Docker (T11) y mezclar |
 
@@ -1023,8 +1023,8 @@ Decisiones tomadas en el periodo: **D51 a D53** (058-B) y **D54 a D59** (reunió
    (alertas de errores del servidor al dueño del software), punto 15 (integraciones: WhatsApp en la 055, DIAN fase
    futura, OCR, impresión directa, página web) y punto 16 (canal de novedades a las empresas). El punto 12
    (paginación de la auditoría global) ya está hecho. Cada uno necesita su spec antes de construir.
-5. **Specs de Martin y la 055:** 059 y cierre de la 057 son de Martin (Advilmar24); que abra el PR de
-   `feature/indicadores-compras-cierre`. La **055 va de última**, con la V78 o la siguiente libre.
+5. **059 (nuestra desde el 2026-12-11) y la 055:** la 059 está aprobada (2026-12-11): construirla con la V78. El cierre de la 057 sigue siendo de Martin (Advilmar24): que abra el PR de
+   `feature/indicadores-compras-cierre`. La **055 va de última**, con la V79 o la siguiente libre.
 6. **Siguen abiertos:** paso 19 del backend (SMTP real, archivos por empresa, `permisos.sql`, OWASP, HTTPS, copias de
    seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y anthropic-java 3, mezclar `develop` en
    `main`, error 429 de Maven Central en el CI (ver trampas). Los tipos (`npm run api:tipos`) ya están regenerados.

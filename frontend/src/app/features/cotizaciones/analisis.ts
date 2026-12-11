@@ -7,7 +7,8 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { AvisosRfq } from './avisos-rfq';
 import { EnlacesRfq } from './enlaces-rfq';
 import { Extraccion } from './extraccion';
-import { Adjudicacion, Analisis, Bodega, Cotizacion, Pesos, ResultadoAnalisis, Rfq } from '../../core/api/modelos';
+import { NegociacionRfq } from './negociacion';
+import { Adjudicacion, Analisis, Bodega, Cotizacion, Negociacion, Pesos, ResultadoAnalisis, Rfq } from '../../core/api/modelos';
 import { Estado, EtiquetaPipe, etiqueta } from '../../core/formato/etiquetas';
 import { FechaPipe, NumeroPipe, PesosPipe, PuntajePipe } from '../../core/formato/formato';
 import { AdjudicacionesService } from '../../core/servicios/adjudicaciones.service';
@@ -23,7 +24,7 @@ import { conPermiso } from '../../core/sesion/acceso';
  */
 @Component({
   selector: 'sc-analisis',
-  imports: [FormsModule, RouterLink, AvisosRfq, EnlacesRfq, Extraccion, Estado, EtiquetaPipe, PesosPipe, PuntajePipe, NumeroPipe, FechaPipe],
+  imports: [FormsModule, RouterLink, AvisosRfq, EnlacesRfq, Extraccion, NegociacionRfq, Estado, EtiquetaPipe, PesosPipe, PuntajePipe, NumeroPipe, FechaPipe],
   templateUrl: './analisis.html',
   styleUrl: './analisis.scss',
 })
@@ -45,6 +46,8 @@ export class AnalisisRfq implements OnInit {
   protected readonly adjudicacion = signal<Adjudicacion | null>(null);
   protected readonly bodegas = signal<Bodega[]>([]);
   protected readonly trabajando = signal(false);
+  /** Spec 059: negociación de la RFQ; de ahí salen las marcas "Sobre el máximo" (las calcula el servidor). */
+  protected readonly negociacion = signal<Negociacion | null>(null);
 
   protected readonly elegida = signal<number | null>(null);
   protected readonly justificacion = signal('');
@@ -86,6 +89,17 @@ export class AnalisisRfq implements OnInit {
   ngOnInit(): void {
     this.cargar();
     this.servicio.pesos().subscribe({ next: p => this.pesos.set(p), error: () => undefined });
+  }
+
+  /**
+   * @param r resultado del análisis
+   * @returns las líneas en que la oferta de ese proveedor quedó sobre el precio máximo, con la diferencia que calculó el servidor
+   */
+  protected sobreMaximo(r: ResultadoAnalisis): { producto: string; diferenciaPct: number }[] {
+    const proveedorId = this.cotizacion(r)?.proveedorId;
+    return (this.negociacion()?.lineas ?? []).flatMap(l => (l.ofertasSobreMaximo ?? [])
+      .filter(o => o.proveedorId === proveedorId)
+      .map(o => ({ producto: l.productoNombre ?? '', diferenciaPct: o.diferenciaPct ?? 0 })));
   }
 
   /** @param r resultado; cotización con plazo, pago y origen */

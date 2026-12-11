@@ -99,6 +99,19 @@ public class Proveedor {
     @JoinColumn(name = "eliminado_por")
     private com.proyecto.supply_core.usuario.entity.Usuario eliminadoPor;
 
+    /** Desde cuándo está en observación (spec 059, D43); {@code null} si no lo está. Interno, no sale al proveedor. */
+    @Column(name = "en_observacion_desde")
+    private LocalDateTime enObservacionDesde;
+
+    /** Por qué quedó en observación (spec 059). */
+    @Column(name = "en_observacion_motivo", length = 300)
+    private String enObservacionMotivo;
+
+    /** Percepción de la empresa sobre el proveedor (spec 059); solo en proveedores críticos. Interna. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "percepcion")
+    private com.proyecto.supply_core.proveedor.enums.PercepcionProveedor percepcion;
+
     /** Categorías que el proveedor puede cotizar (UC-06: solo se invitan proveedores habilitados en la categoría). */
     @ManyToMany
     @JoinTable(name = "proveedor_categoria",
@@ -111,6 +124,15 @@ public class Proveedor {
      */
     public boolean estaEliminado() {
         return eliminadoEn != null;
+    }
+
+    /**
+     * Un proveedor en observación (spec 059) sigue habilitado: solo cambia cómo se le invita a una RFQ.
+     *
+     * @return {@code true} si tiene la marca "en observación"
+     */
+    public boolean estaEnObservacion() {
+        return enObservacionDesde != null;
     }
 
     /**

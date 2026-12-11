@@ -134,7 +134,10 @@
                    [ngModel]="filtroProveedor()" (ngModelChange)="filtroProveedor.set($event)">
             <div class="lista-proveedores">
               @for (p of proveedoresFiltrados(); track p.id) {
-                <label class="opcion-proveedor"><input type="checkbox" [checked]="elegidos().includes(p.id!)" (change)="alternarProveedor(p.id!)"> {{ p.razonSocial }}</label>
+                <label class="opcion-proveedor" [class.deshabilitado]="noElegible(p)"><input type="checkbox" [checked]="elegidos().includes(p.id!)"
+                  [disabled]="noElegible(p) && !elegidos().includes(p.id!)" (change)="alternarProveedor(p.id!)"> {{ p.razonSocial }}
+                  @if (p.razonNoInvitable === 'SIN_CATEGORIA') { <span class="chip ambar">Sin la categoría de estos productos: no se puede invitar</span> }
+                  @if (p.razonNoInvitable === 'EN_OBSERVACION') { <span class="chip ambar">En observación: compras decide si lo invita</span> }</label>
               } @empty {
                 <p class="texto-chico texto-2">{{ proveedores().length ? 'Ningún proveedor coincide.' : 'No hay proveedores habilitados.' }}</p>
               }

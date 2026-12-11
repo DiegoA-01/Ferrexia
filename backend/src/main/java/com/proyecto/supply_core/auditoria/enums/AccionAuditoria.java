@@ -316,5 +316,29 @@ public enum AccionAuditoria {
     /** Se quitó la corrección manual de un producto (spec 058). */
     CLASIFICACION_QUITAR_CORRECCION,
     /** Cambio de los umbrales de la clasificación de la empresa (spec 058). */
-    CLASIFICACION_UMBRALES
+    CLASIFICACION_UMBRALES,
+    /** Cambio de los pesos para calificar proveedores de un cuadrante (spec 059). */
+    PESOS_CALIFICACION_CAMBIAR,
+    /** Cambio del puntaje mínimo de un proveedor (spec 059). */
+    PUNTAJE_MINIMO_CAMBIAR,
+    /** Se abrió un plan de mejora de un proveedor (spec 059). */
+    PLAN_MEJORA_ABRIR,
+    /** Se actualizó un plan de mejora (spec 059). */
+    PLAN_MEJORA_ACTUALIZAR,
+    /** Se comunicó un plan de mejora al proveedor (spec 059). */
+    PLAN_MEJORA_COMUNICAR,
+    /** Se cerró un plan de mejora (spec 059). */
+    PLAN_MEJORA_CERRAR,
+    /** Un proveedor quedó en observación (spec 059). */
+    PROVEEDOR_OBSERVACION_MARCAR,
+    /** Se quitó la marca en observación de un proveedor (spec 059). */
+    PROVEEDOR_OBSERVACION_QUITAR,
+    /** Se invitó a una RFQ a un proveedor en observación, con justificación (spec 059). */
+    RFQ_INVITAR_OBSERVADO,
+    /** Revisión de un proveedor del calendario de evaluaciones (spec 059). */
+    PROVEEDOR_REVISION,
+    /** Cambio de los precios objetivo y máximo de las líneas de una RFQ (spec 059). */
+    RFQ_PRECIOS_INTERNOS,
+    /** Cambio de la plantilla del checklist de negociación (spec 059). */
+    CHECKLIST_PLANTILLA_CAMBIAR
 }

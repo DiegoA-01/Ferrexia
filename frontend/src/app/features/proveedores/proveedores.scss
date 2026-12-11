@@ -35,3 +35,6 @@
   p { margin: 0; } }
 .acceso-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 14px; }
 .acceso-valor { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; code { overflow-wrap: anywhere; } }
+
+.observacion { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; div { flex: 1; min-width: 0; } .sub { margin-top: 2px; } }
+.fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
