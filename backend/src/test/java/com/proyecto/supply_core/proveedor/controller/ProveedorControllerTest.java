@@ -237,16 +237,23 @@ class ProveedorControllerTest extends WebTestBase {
     @Test
     void evaluacionesParaInternosYParaElPropioProveedor() throws Exception {
         PageResponse<EvaluacionResponse> pagina = new PageResponse<>(List.of(new EvaluacionResponse(1L, 7L,
+                new BigDecimal("90.00"), null, null, null, null, null, new BigDecimal("90.00"), null,
+                com.proyecto.supply_core.compra.clasificacion.enums.Cuadrante.ESTRATEGICO, true)), 0, 20, 1, 1);
+        PageResponse<com.proyecto.supply_core.proveedor.dto.EvaluacionPortalResponse> paginaPortal = new PageResponse<>(
+                List.of(new com.proyecto.supply_core.proveedor.dto.EvaluacionPortalResponse(1L, 7L,
                 new BigDecimal("90.00"), null, null, null, null, null, new BigDecimal("90.00"), null)), 0, 20, 1, 1);
         when(evaluacionService.listar(eq(40L), any())).thenReturn(pagina);
-        when(evaluacionService.mias(any())).thenReturn(pagina);
+        when(evaluacionService.mias(any())).thenReturn(paginaPortal);
 
         mvc.perform(get("/api/proveedores/40/evaluaciones").header(HttpHeaders.AUTHORIZATION, bearer("AUDITOR")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.contenido[0].score").value(90.0))
-                .andExpect(jsonPath("$.contenido[0].calidad").doesNotExist());
+                .andExpect(jsonPath("$.contenido[0].calidad").doesNotExist())
+                .andExpect(jsonPath("$.contenido[0].cuadrante").value("ESTRATEGICO"));
         mvc.perform(get("/api/portal/proveedor/evaluaciones").header(HttpHeaders.AUTHORIZATION, bearerProveedor(40L)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[0].score").value(90.0))
+                .andExpect(jsonPath("$.contenido[0].cuadrante").doesNotExist())
+                .andExpect(jsonPath("$.contenido[0].ponderada").doesNotExist());
         mvc.perform(get("/api/proveedores/40/evaluaciones").header(HttpHeaders.AUTHORIZATION, bearerProveedor(40L)))
                 .andExpect(status().isForbidden());
     }

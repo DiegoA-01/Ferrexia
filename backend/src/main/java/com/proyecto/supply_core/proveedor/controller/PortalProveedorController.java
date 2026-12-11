@@ -17,7 +17,7 @@ import com.proyecto.supply_core.security.context.Permisos;
 import com.proyecto.supply_core.catalogo.dto.CategoriaResponse;
 import com.proyecto.supply_core.common.dto.PageResponse;
 import com.proyecto.supply_core.proveedor.dto.ActualizarProveedorRequest;
-import com.proyecto.supply_core.proveedor.dto.EvaluacionResponse;
+import com.proyecto.supply_core.proveedor.dto.EvaluacionPortalResponse;
 import com.proyecto.supply_core.proveedor.dto.ProveedorResponse;
 import com.proyecto.supply_core.proveedor.service.EvaluacionProveedorService;
 import com.proyecto.supply_core.proveedor.service.ProveedorService;
@@ -65,7 +65,7 @@ public class PortalProveedorController {
      * @return página de evaluaciones
      */
     @GetMapping("/proveedor/evaluaciones")
-    public PageResponse<EvaluacionResponse> misEvaluaciones(
+    public PageResponse<EvaluacionPortalResponse> misEvaluaciones(
             @PageableDefault(size = 20, sort = "creadoEn", direction = Sort.Direction.DESC) Pageable pageable) {
         return evaluacionService.mias(pageable);
     }

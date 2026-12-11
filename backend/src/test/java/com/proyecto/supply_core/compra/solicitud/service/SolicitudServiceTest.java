@@ -32,6 +32,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
+import com.proyecto.supply_core.catalogo.entity.CategoriaProducto;
 import com.proyecto.supply_core.catalogo.entity.UnidadMedida;
 import com.proyecto.supply_core.catalogo.repository.UnidadMedidaRepository;
 import com.proyecto.supply_core.catalogo.service.UnidadMedidaService;
@@ -111,6 +112,7 @@ class SolicitudServiceTest {
         lapiz.setNombre("Lápiz");
         lapiz.setUnidadMedida(und);
         lapiz.setCostoReferencia(new BigDecimal("500"));
+        lapiz.setCategoria(categoria(3L));
         when(productos.findWithRelacionesById(100L)).thenReturn(Optional.of(lapiz));
         // UND → UND = igual; CAJA24 → UND = x24
         when(unidadService.convertir(any(), eq(1L), eq(1L))).thenAnswer(i -> i.getArgument(0));
@@ -446,7 +448,7 @@ class SolicitudServiceTest {
 
     @Test
     void aProveedoresEspecificosGuardaLosElegidosSiEstanHabilitados() {
-        when(proveedores.findById(7L)).thenReturn(Optional.of(proveedor(7L, EstadoProveedor.HABILITADO)));
+        when(proveedores.findById(7L)).thenReturn(Optional.of(proveedorEn(7L, 3L)));
         when(proveedores.findAllById(any())).thenReturn(List.of(proveedor(7L, EstadoProveedor.HABILITADO)));
 
         var r = service.crear(new SolicitudRequest("Cemento", LocalDate.now().plusDays(3), List.of(linea(100L, 1L, "2")),
@@ -455,6 +457,55 @@ class SolicitudServiceTest {
         assertEquals(ModoProveedor.ESPECIFICA, r.modoProveedor());
         assertEquals(List.of(7L), r.proveedores().stream().map(x -> x.id()).toList());
         assertEquals("Proveedor 7", r.proveedores().get(0).razonSocial());
+    }
+
+    @Test
+    void unProveedorSinLaCategoriaDeLosProductosSeRechazaYUnoEnObservacionSeAcepta() {
+        when(proveedores.findById(7L)).thenReturn(Optional.of(proveedorEn(7L, 4L)));
+        var ex = assertThrows(NegocioException.class, () -> service.crear(new SolicitudRequest("Cemento",
+                LocalDate.now().plusDays(3), List.of(linea(100L, 1L, "2")), ModoProveedor.ESPECIFICA, Set.of(7L))));
+        assertEquals("PROVEEDOR_SIN_CATEGORIA", ex.getCodigo());
+        assertEquals("Proveedor 7 no cotiza ninguna categoría de esta RFQ", ex.getMessage());
+
+        Proveedor observado = proveedorEn(8L, 3L);
+        observado.setEnObservacionDesde(java.time.LocalDateTime.now());
+        when(proveedores.findById(8L)).thenReturn(Optional.of(observado));
+        when(proveedores.findAllById(any())).thenReturn(List.of(observado));
+        var r = service.crear(new SolicitudRequest("Cemento", LocalDate.now().plusDays(3), List.of(linea(100L, 1L, "2")),
+                ModoProveedor.ESPECIFICA, Set.of(8L)));
+        assertTrue(r.proveedores().get(0).enObservacion());
+    }
+
+    @Test
+    void losElegiblesDicenPorQueNoSePodrianInvitar() {
+        Proveedor conCategoria = proveedorEn(1L, 3L);
+        Proveedor otraCategoria = proveedorEn(2L, 9L);
+        Proveedor observado = proveedorEn(3L, 3L);
+        observado.setEnObservacionDesde(java.time.LocalDateTime.now());
+        Proveedor observadoSinCategoria = proveedorEn(4L, 9L);
+        observadoSinCategoria.setEnObservacionDesde(java.time.LocalDateTime.now());
+        when(productos.categoriaIdsDe(any())).thenReturn(List.of(3L));
+        when(proveedores.findConCategoriasByEstado(EstadoProveedor.HABILITADO))
+                .thenReturn(List.of(conCategoria, otraCategoria, observado, observadoSinCategoria));
+
+        var r = service.proveedoresElegibles(Set.of(100L));
+
+        assertNull(r.get(0).razonNoInvitable());
+        assertEquals("SIN_CATEGORIA", r.get(1).razonNoInvitable());
+        assertEquals("EN_OBSERVACION", r.get(2).razonNoInvitable());
+        assertTrue(r.get(2).enObservacion());
+        assertEquals("SIN_CATEGORIA", r.get(3).razonNoInvitable()); // lo que no se puede elegir pesa más
+    }
+
+    @Test
+    void sinProductosOConProductosAjenosNoSeJuzgaLaCategoria() {
+        when(proveedores.findByEstadoOrderByRazonSocialAsc(EstadoProveedor.HABILITADO))
+                .thenReturn(List.of(proveedorEn(1L, 9L)));
+        assertNull(service.proveedoresElegibles(null).get(0).razonNoInvitable());
+        // productos de otra empresa: la consulta filtrada por empresa no devuelve categorías
+        when(productos.categoriaIdsDe(any())).thenReturn(List.of());
+        assertNull(service.proveedoresElegibles(Set.of(555L)).get(0).razonNoInvitable());
+        verify(proveedores, never()).findConCategoriasByEstado(any());
     }
 
     @Test
@@ -579,6 +630,19 @@ class SolicitudServiceTest {
 
     private static SolicitudRequest req(LineaSolicitudRequest... lineas) {
         return new SolicitudRequest("Reposición de papelería", LocalDate.now().plusDays(5), List.of(lineas));
+    }
+
+    private static CategoriaProducto categoria(Long id) {
+        CategoriaProducto c = new CategoriaProducto();
+        c.setId(id);
+        c.setNombre("Categoría " + id);
+        return c;
+    }
+
+    private static Proveedor proveedorEn(Long id, Long categoriaId) {
+        Proveedor p = proveedor(id, EstadoProveedor.HABILITADO);
+        p.getCategorias().add(categoria(categoriaId));
+        return p;
     }
 
     private static Proveedor proveedor(Long id, EstadoProveedor estado) {

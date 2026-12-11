@@ -6,6 +6,7 @@ import { Categoria, Evaluacion, Pagina, Proveedor } from '../../core/api/modelos
 import { Estado } from '../../core/formato/etiquetas';
 import { mensajeError } from '../../core/http/api';
 import { FechaPipe, NumeroPipe, PuntajePipe } from '../../core/formato/formato';
+import { CalificacionProveedorService } from '../../core/servicios/calificacion-proveedor.service';
 import { ConfiguracionService } from '../../core/servicios/configuracion.service';
 import { InventarioService } from '../../core/servicios/inventario.service';
 import { ReportesService } from '../../core/servicios/reportes.service';
@@ -13,6 +14,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { conPermiso } from '../../core/sesion/acceso';
+import { CalificacionProveedor } from './calificacion-proveedor';
 import { ProveedoresRiesgo } from './proveedores-riesgo';
 
 /**
@@ -23,7 +25,7 @@ import { ProveedoresRiesgo } from './proveedores-riesgo';
  */
 @Component({
   selector: 'sc-proveedores',
-  imports: [FormsModule, RouterLink, VentanaVidrio, Estado, FechaPipe, NumeroPipe, PuntajePipe, ProveedoresRiesgo],
+  imports: [FormsModule, RouterLink, VentanaVidrio, Estado, FechaPipe, NumeroPipe, PuntajePipe, ProveedoresRiesgo, CalificacionProveedor],
   templateUrl: './proveedores.html',
   styleUrl: './proveedores.scss',
 })
@@ -31,6 +33,7 @@ export class Proveedores implements OnInit {
   private readonly reportes = inject(ReportesService);
   private readonly servicio = inject(ConfiguracionService);
   private readonly inventario = inject(InventarioService);
+  private readonly calificacion = inject(CalificacionProveedorService);
   private readonly avisos = inject(Avisos);
   private readonly sesion = inject(SesionService);
   private readonly ruta = inject(ActivatedRoute, { optional: true });
@@ -78,6 +81,15 @@ export class Proveedores implements OnInit {
   protected readonly errorEliminar = signal('');
 
   protected readonly puedeDecidir = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_COMPRAS'], 'PROVEEDOR_GESTIONAR')) && !this.sesion.soloLectura());
+
+  // Spec 059: pestaña Calificación y marca "en observación"
+  protected readonly pestana = signal<'datos' | 'calificacion'>('datos');
+  protected readonly quitandoObservacion = signal(false);
+  protected readonly motivoObservacion = signal('');
+  /** Quitar la marca "en observación" va por permiso (spec 053), no por rol. */
+  protected readonly puedeQuitarObservacion = computed(() => this.sesion.tienePermiso('PLAN_MEJORA_GESTIONAR') && !this.sesion.soloLectura());
+  /** Ver la calificación (periodos, planes, revisiones) exige poder ver proveedores. */
+  protected readonly puedeVerCalificacion = computed(() => this.sesion.tienePermiso('PROVEEDOR_VER'));
 
   ngOnInit(): void {
     this.inventario.categorias().subscribe({ next: l => this.categorias.set(l), error: () => undefined });
@@ -198,9 +210,45 @@ export class Proveedores implements OnInit {
     });
   }
 
+  /** Quita la marca "en observación" con el motivo escrito (el servidor exige de 10 a 300 caracteres). */
+  protected quitarObservacion(): void {
+    const p = this.detalle();
+    const motivo = this.motivoObservacion().trim();
+    if (!p?.id) {
+      return;
+    }
+    if (motivo.length < 10) {
+      this.avisos.ok('Escribe el motivo (mínimo 10 caracteres).');
+      return;
+    }
+    this.trabajando.set(true);
+    this.calificacion.quitarObservacion(p.id, motivo).subscribe({
+      next: () => {
+        this.quitandoObservacion.set(false);
+        this.motivoObservacion.set('');
+        this.avisos.ok(`${p.razonSocial} ya no está en observación.`);
+        this.refrescarDetalle();
+        this.cargar();
+        this.trabajando.set(false);
+      },
+      error: e => this.fallo(e),
+    });
+  }
+
+  /** Vuelve a pedir la ficha abierta (tras cambiar su observación o su percepción). */
+  protected refrescarDetalle(): void {
+    const id = this.detalle()?.id;
+    if (id) {
+      this.servicio.proveedor(id).subscribe({ next: d => this.detalle.set(d), error: e => this.avisos.error(e) });
+    }
+  }
+
   /** @param p proveedor de la lista; abre su ficha y sus calificaciones */
   protected abrir(p: Proveedor): void {
     this.editando.set(false);
+    this.pestana.set('datos');
+    this.quitandoObservacion.set(false);
+    this.motivoObservacion.set('');
     this.cancelarMotivo();
     this.evaluaciones.set(null);
     this.servicio.proveedor(p.id!).subscribe({ next: d => this.detalle.set(d), error: e => this.avisos.error(e) });

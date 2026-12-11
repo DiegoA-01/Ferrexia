@@ -433,7 +433,7 @@ public class SolicitudService {
     private void copiar(SolicitudCompra s, SolicitudRequest req) {
         s.setMotivo(req.motivo().trim());
         s.setFechaRequerida(req.fechaRequerida());
-        aplicarProveedores(s, req);
+        List<Proveedor> elegidos = aplicarProveedores(s, req);
         for (LineaSolicitudRequest l : req.lineas()) {
             Producto producto = productoRepository.findWithRelacionesById(l.productoId())
                     .filter(Producto::isActivo)
@@ -453,6 +453,30 @@ public class SolicitudService {
                 aplicarPresentacion(linea, l, producto, unidad);
             }
             s.agregarLinea(linea);
+        }
+        exigirCategoriasDeProveedores(s, elegidos);
+    }
+
+    /**
+     * Spec 059 (cierra la tarea 6 de la 054): cada proveedor elegido debe cotizar alguna categoría de los productos de
+     * la solicitud, con el mismo criterio y texto que la RFQ. Uno en observación sí se acepta: la autorización para
+     * invitarlo se da en la RFQ. Las solicitudes ya guardadas no se revalidan.
+     *
+     * @param s        solicitud con sus líneas ya armadas
+     * @param elegidos proveedores elegidos (modo ESPECIFICA)
+     * @throws NegocioException ({@code PROVEEDOR_SIN_CATEGORIA}) si alguno no cotiza ninguna categoría de los productos
+     */
+    private void exigirCategoriasDeProveedores(SolicitudCompra s, List<Proveedor> elegidos) {
+        if (elegidos.isEmpty()) {
+            return;
+        }
+        Set<Long> categorias = s.getLineas().stream().map(l -> l.getProducto().getCategoria().getId())
+                .collect(java.util.stream.Collectors.toSet());
+        for (Proveedor p : elegidos) {
+            if (p.getCategorias().stream().noneMatch(c -> categorias.contains(c.getId()))) {
+                throw new NegocioException("PROVEEDOR_SIN_CATEGORIA",
+                        p.getRazonSocial() + " no cotiza ninguna categoría de esta RFQ");
+            }
         }
     }
 
@@ -493,13 +517,15 @@ public class SolicitudService {
      *
      * @param s   solicitud destino
      * @param req datos validados
+     * @return los proveedores elegidos (vacío si la solicitud es abierta)
      * @throws NoEncontradoException si un proveedor no existe en la empresa
      * @throws NegocioException      si un proveedor no está habilitado
      */
-    private void aplicarProveedores(SolicitudCompra s, SolicitudRequest req) {
+    private List<Proveedor> aplicarProveedores(SolicitudCompra s, SolicitudRequest req) {
         ModoProveedor modo = req.modoProveedor() == null ? ModoProveedor.ABIERTA : req.modoProveedor();
         s.setModoProveedor(modo);
         Set<Long> ids = new LinkedHashSet<>();
+        List<Proveedor> elegidos = new java.util.ArrayList<>();
         if (modo == ModoProveedor.ESPECIFICA) {
             for (Long id : req.proveedorIds()) {
                 Proveedor p = proveedorRepository.findById(id).orElseThrow(() -> new NoEncontradoException("Proveedor", id));
@@ -508,21 +534,39 @@ public class SolicitudService {
                             p.getRazonSocial() + " está " + p.estadoParaMensaje() + " y no se le puede pedir");
                 }
                 ids.add(id);
+                elegidos.add(p);
             }
         }
         s.getProveedorIds().clear();
         s.getProveedorIds().addAll(ids);
+        return elegidos;
     }
 
     /**
-     * Proveedores habilitados que el solicitante puede elegir (spec 033).
+     * Proveedores habilitados que el solicitante puede elegir (spec 033). Con los productos de las líneas (spec 059,
+     * cierra la tarea 6 de la 054) cada proveedor dice si se podría invitar a la RFQ: {@code SIN_CATEGORIA} si no
+     * cotiza ninguna categoría de esos productos (no se puede elegir) o {@code EN_OBSERVACION} (se puede elegir, pero
+     * invitarlo exige autorización en la RFQ). Los productos de otra empresa no se encuentran y no aportan categorías.
      *
+     * @param productoIds productos de las líneas de la solicitud; vacío o {@code null} = sin juzgar categorías
      * @return proveedores ordenados por razón social
      */
     @Transactional(readOnly = true)
-    public List<ProveedorElegidoResponse> proveedoresElegibles() {
-        return proveedorRepository.findByEstadoOrderByRazonSocialAsc(EstadoProveedor.HABILITADO).stream()
-                .map(ProveedorElegidoResponse::of).toList();
+    public List<ProveedorElegidoResponse> proveedoresElegibles(Set<Long> productoIds) {
+        Set<Long> categorias = productoIds == null || productoIds.isEmpty() ? Set.of()
+                : new java.util.HashSet<>(productoRepository.categoriaIdsDe(productoIds));
+        List<Proveedor> habilitados = categorias.isEmpty()
+                ? proveedorRepository.findByEstadoOrderByRazonSocialAsc(EstadoProveedor.HABILITADO)
+                : proveedorRepository.findConCategoriasByEstado(EstadoProveedor.HABILITADO);
+        return habilitados.stream().map(p -> {
+            String razon = null;
+            if (!categorias.isEmpty() && p.getCategorias().stream().noneMatch(c -> categorias.contains(c.getId()))) {
+                razon = ProveedorElegidoResponse.SIN_CATEGORIA;
+            } else if (p.estaEnObservacion()) {
+                razon = ProveedorElegidoResponse.EN_OBSERVACION;
+            }
+            return ProveedorElegidoResponse.de(p, razon);
+        }).toList();
     }
 
     /**

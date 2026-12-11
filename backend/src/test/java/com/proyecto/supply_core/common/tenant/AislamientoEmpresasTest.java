@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -367,7 +368,7 @@ class AislamientoEmpresasTest {
             }
         });
         assertEquals(List.of(), diferencias);
-        assertEquals(124, jdbc.queryForObject("SELECT COUNT(*) FROM permiso", Integer.class)); // 107 + 3 (V47) + 2 (V51) + 1 (V52) + 2 (V53) + 1 (V55) + 1 (V56) + 2 (V57) + 1 (V65) + 2 (V70) + 2 (V74)
+        assertEquals(127, jdbc.queryForObject("SELECT COUNT(*) FROM permiso", Integer.class)); // 107 + 3 (V47) + 2 (V51) + 1 (V52) + 2 (V53) + 1 (V55) + 1 (V56) + 2 (V57) + 1 (V65) + 2 (V70) + 2 (V74) + 3 (V78)
         assertEquals(13, jdbc.queryForObject("SELECT COUNT(*) FROM rol WHERE es_plantilla AND empresa_id IS NULL", Integer.class));
     }
 
@@ -6069,6 +6070,8 @@ class AislamientoEmpresasTest {
         jdbc.update("DELETE FROM categoria_producto WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM sede WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM categoria_movimiento_caja WHERE empresa_id = ?", id);
+        jdbc.update("DELETE FROM pesos_calificacion_proveedor WHERE empresa_id = ?", id);
+        jdbc.update("DELETE FROM checklist_negociacion WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM suscripcion WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM empresa WHERE id = ?", id);
     }
@@ -8670,5 +8673,205 @@ class AislamientoEmpresasTest {
         } finally {
             limpiarLote(List.of(p1, p2, p3), List.of(bodegaVacia));
         }
+    }
+
+    // ------------------------------------------------------------------ spec 059: proveedores por cuadrante
+
+    /** Siembra los pesos iniciales (todos los cuadrantes) y el mínimo de una empresa insertada por SQL. */
+    private void sembrarPesos059(Long empresa) {
+        jdbc.update("DELETE FROM pesos_calificacion_proveedor WHERE empresa_id = ?", empresa);
+        for (String c : List.of("ESTRATEGICO", "APALANCADO", "CUELLO_BOTELLA", "RUTINARIO")) {
+            jdbc.update("INSERT INTO pesos_calificacion_proveedor (empresa_id, cuadrante, puntualidad, cantidad, calidad, "
+                    + "precio, respuesta, incidencias) VALUES (?, ?, 20, 20, 20, 20, 10, 10)", empresa, c);
+        }
+    }
+
+    @Test
+    void losPesosYElMinimoDeProveedoresSonDeCadaEmpresa() throws Exception {
+        sembrarPesos059(empresaA);
+        sembrarPesos059(empresaB);
+        String ta = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        String tb = token(empresaB, usuarioB, "ADMIN_COMPRAS");
+        BigDecimal minimoA = jdbc.queryForObject("SELECT puntaje_minimo_proveedor FROM empresa WHERE id = ?",
+                BigDecimal.class, empresaA);
+        try {
+            mvc.perform(put("/api/proveedores/calificacion/pesos/ESTRATEGICO").header(HttpHeaders.AUTHORIZATION, tb)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"puntualidad\":40,\"cantidad\":10,\"calidad\":30,\"precio\":10,\"respuesta\":5,\"incidencias\":5}"))
+                    .andExpect(status().isOk());
+            mvc.perform(put("/api/proveedores/calificacion/minimo").header(HttpHeaders.AUTHORIZATION, tb)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"puntajeMinimo\":85}"))
+                    .andExpect(status().isOk());
+
+            assertEquals(0, new BigDecimal("40").compareTo(jdbc.queryForObject(
+                    "SELECT puntualidad FROM pesos_calificacion_proveedor WHERE empresa_id = ? AND cuadrante = "
+                            + "'ESTRATEGICO' AND activo = 1", BigDecimal.class, empresaB)));
+            assertEquals(0, new BigDecimal("20").compareTo(jdbc.queryForObject(
+                    "SELECT puntualidad FROM pesos_calificacion_proveedor WHERE empresa_id = ? AND cuadrante = "
+                            + "'ESTRATEGICO' AND activo = 1", BigDecimal.class, empresaA)));
+            assertEquals(0, minimoA.compareTo(jdbc.queryForObject(
+                    "SELECT puntaje_minimo_proveedor FROM empresa WHERE id = ?", BigDecimal.class, empresaA)));
+            mvc.perform(get("/api/proveedores/calificacion/pesos").header(HttpHeaders.AUTHORIZATION, ta))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.puntajeMinimo").value(minimoA.doubleValue()))
+                    .andExpect(jsonPath("$.pesos.length()").value(4));
+            mvc.perform(get("/api/proveedores/calificacion/pesos/historial").header(HttpHeaders.AUTHORIZATION, ta))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(4));
+        } finally {
+            jdbc.update("UPDATE empresa SET puntaje_minimo_proveedor = 70 WHERE id = ?", empresaB);
+            jdbc.update("DELETE FROM pesos_calificacion_proveedor WHERE empresa_id = ?", empresaB);
+        }
+    }
+
+    @Test
+    void periodosPlanesYRevisionesDeOtraEmpresaDanNotFound() throws Exception {
+        sembrarPesos059(empresaA);
+        sembrarPesos059(empresaB);
+        String ta = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        String tb = token(empresaB, usuarioB, "ADMIN_COMPRAS");
+        try {
+            // A abre un plan de mejora a su proveedor
+            mvc.perform(post("/api/proveedores/" + proveedorA + "/planes-mejora").header(HttpHeaders.AUTHORIZATION, ta)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"hallazgo\":\"Entregas tardías\"}"))
+                    .andExpect(status().isCreated());
+            Long plan = jdbc.queryForObject("SELECT id FROM plan_mejora_proveedor WHERE proveedor_id = ?", Long.class,
+                    proveedorA);
+
+            // B no ve ni toca nada del proveedor ni del plan de A
+            mvc.perform(get("/api/proveedores/" + proveedorA + "/periodos").header(HttpHeaders.AUTHORIZATION, tb))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/proveedores/" + proveedorA + "/planes-mejora").header(HttpHeaders.AUTHORIZATION, tb))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/proveedores/" + proveedorA + "/planes-mejora").header(HttpHeaders.AUTHORIZATION, tb)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"hallazgo\":\"Otro\"}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(put("/api/proveedores/" + proveedorA + "/planes-mejora/" + plan)
+                    .header(HttpHeaders.AUTHORIZATION, tb).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"accion\":\"x\"}")).andExpect(status().isNotFound());
+            mvc.perform(post("/api/proveedores/" + proveedorA + "/planes-mejora/" + plan + "/comunicar")
+                    .header(HttpHeaders.AUTHORIZATION, tb)).andExpect(status().isNotFound());
+            mvc.perform(post("/api/proveedores/" + proveedorA + "/planes-mejora/" + plan + "/cerrar")
+                    .header(HttpHeaders.AUTHORIZATION, tb).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"resultado\":\"CUMPLIDO\",\"observacion\":\"listo\"}")).andExpect(status().isNotFound());
+            mvc.perform(post("/api/proveedores/" + proveedorA + "/observacion/quitar")
+                    .header(HttpHeaders.AUTHORIZATION, tb).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"motivo\":\"Motivo suficiente\"}")).andExpect(status().isNotFound());
+            mvc.perform(get("/api/proveedores/" + proveedorA + "/revisiones").header(HttpHeaders.AUTHORIZATION, tb))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/proveedores/" + proveedorA + "/revisiones").header(HttpHeaders.AUTHORIZATION, tb)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"nota\":\"Revisado\"}"))
+                    .andExpect(status().isNotFound());
+
+            // la bandeja de planes de B no trae el plan de A
+            mvc.perform(get("/api/proveedores/calificacion/planes").header(HttpHeaders.AUTHORIZATION, tb))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[?(@.id==" + plan + ")]").isEmpty());
+            mvc.perform(get("/api/proveedores/calificacion/planes").header(HttpHeaders.AUTHORIZATION, ta))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[?(@.id==" + plan + ")]").isNotEmpty());
+        } finally {
+            jdbc.update("DELETE FROM plan_mejora_proveedor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM pesos_calificacion_proveedor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    @Test
+    void procesarElPeriodoDeUnaEmpresaNoCreaFilasEnOtra() throws Exception {
+        sembrarPesos059(empresaA);
+        sembrarPesos059(empresaB);
+        String ta = token(empresaA, usuarioA, "ADMIN_COMPRAS");
+        try {
+            int antesB = jdbc.queryForObject("SELECT COUNT(*) FROM periodo_proveedor WHERE empresa_id = ?",
+                    Integer.class, empresaB);
+            mvc.perform(post("/api/proveedores/calificacion/periodos/procesar").header(HttpHeaders.AUTHORIZATION, ta))
+                    .andExpect(status().isOk());
+            assertEquals(antesB, jdbc.queryForObject("SELECT COUNT(*) FROM periodo_proveedor WHERE empresa_id = ?",
+                    Integer.class, empresaB));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM periodo_proveedor p JOIN proveedor v ON "
+                    + "v.id = p.proveedor_id WHERE p.empresa_id <> v.empresa_id", Integer.class));
+        } finally {
+            jdbc.update("DELETE FROM periodo_proveedor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM pesos_calificacion_proveedor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    @Test
+    void laNegociacionDeUnaRfqNoSeVeNiSeTocaDesdeOtraEmpresaYNoSaleAlProveedor() throws Exception {
+        Long[] a = sembrarRfqConEnlace(empresaA, proveedorA, productoA, "RFQ-NEG-A", 5);
+        Long[] b = sembrarRfqConEnlace(empresaB, proveedorB, productoB, "RFQ-NEG-B", 5);
+        jdbc.update("INSERT INTO rfq_checklist (rfq_id, empresa_id, item, orden) VALUES (?, ?, 'Fijar el precio objetivo', 1)",
+                b[0], empresaB);
+        Long itemB = jdbc.queryForObject("SELECT id FROM rfq_checklist WHERE rfq_id = ?", Long.class, b[0]);
+        String ta = token(empresaA, usuarioA, "COMPRADOR");
+        String compradorA = token(empresaA, usuarioA, "COMPRADOR");
+        try {
+            // A fija sus precios internos
+            mvc.perform(put("/api/rfqs/" + a[0] + "/negociacion/precios").header(HttpHeaders.AUTHORIZATION, ta)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"lineas\":[{\"rfqLineaId\":" + a[1] + ",\"precioObjetivo\":900,\"precioMaximo\":1100}]}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.lineas[0].precioMaximo").value(1100));
+
+            // B no ve la negociación de A ni sus líneas, ni toca el checklist de A
+            String tb = token(empresaB, usuarioB, "COMPRADOR");
+            mvc.perform(get("/api/rfqs/" + a[0] + "/negociacion").header(HttpHeaders.AUTHORIZATION, tb))
+                    .andExpect(status().isNotFound());
+            mvc.perform(put("/api/rfqs/" + a[0] + "/negociacion/precios").header(HttpHeaders.AUTHORIZATION, tb)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"lineas\":[{\"rfqLineaId\":" + a[1] + ",\"precioObjetivo\":1,\"precioMaximo\":2}]}"))
+                    .andExpect(status().isNotFound());
+            // una línea de B con la RFQ de A es 404
+            mvc.perform(put("/api/rfqs/" + a[0] + "/negociacion/precios").header(HttpHeaders.AUTHORIZATION, ta)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"lineas\":[{\"rfqLineaId\":" + b[1] + ",\"precioObjetivo\":1,\"precioMaximo\":2}]}"))
+                    .andExpect(status().isNotFound());
+            // el ítem del checklist de B no se marca desde A, ni con la RFQ de A ni con la de B
+            mvc.perform(put("/api/rfqs/" + a[0] + "/negociacion/checklist/" + itemB).header(HttpHeaders.AUTHORIZATION, ta)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"cumplido\":true}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(put("/api/rfqs/" + b[0] + "/negociacion/checklist/" + itemB).header(HttpHeaders.AUTHORIZATION, ta)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"cumplido\":true}"))
+                    .andExpect(status().isNotFound());
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM rfq_checklist WHERE cumplido = 1 AND rfq_id = ?",
+                    Integer.class, b[0]));
+
+            // sobre cerrado: ni el enlace público ni el portal del proveedor traen los precios internos
+            String enlaceA = firmaEnlace.token(a[2], empresaA, 1);
+            String publico = mvc.perform(get("/api/publico/cotizar/" + enlaceA)).andExpect(status().isOk()).andReturn()
+                    .getResponse().getContentAsString();
+            assertFalse(publico.contains("precioObjetivo") || publico.contains("precioMaximo"), publico);
+            assertFalse(publico.contains("900") && publico.contains("1100"), publico);
+            String portal = mvc.perform(get("/api/portal/rfqs/" + a[0])
+                    .header(HttpHeaders.AUTHORIZATION, tokenProveedor(empresaA, usuarioA, proveedorA)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertFalse(portal.contains("precioObjetivo") || portal.contains("precioMaximo"), portal);
+            // la vista interna de compras sí los trae
+            mvc.perform(get("/api/rfqs/" + a[0] + "/negociacion").header(HttpHeaders.AUTHORIZATION, compradorA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.lineas[0].precioObjetivo").value(900));
+        } finally {
+            jdbc.update("DELETE FROM rfq_checklist WHERE rfq_id = ?", b[0]);
+        }
+    }
+
+    @Test
+    void laPlantillaDelChecklistEsDeCadaEmpresa() throws Exception {
+        jdbc.update("DELETE FROM checklist_negociacion WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        jdbc.update("INSERT INTO checklist_negociacion (empresa_id, cuadrante, item, orden) VALUES (?, NULL, "
+                + "'Solo de B', 1)", empresaB);
+        try {
+            mvc.perform(get("/api/rfqs/checklist-plantilla")
+                    .header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ADMIN_COMPRAS")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            mvc.perform(get("/api/rfqs/checklist-plantilla")
+                    .header(HttpHeaders.AUTHORIZATION, token(empresaB, usuarioB, "ADMIN_COMPRAS")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].item").value("Solo de B"));
+        } finally {
+            jdbc.update("DELETE FROM checklist_negociacion WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
+    @Test
+    void loQueElSolicitanteVeDeProveedoresNoCruzaEmpresas() throws Exception {
+        String ta = token(empresaA, usuarioA, "SOLICITANTE");
+        mvc.perform(get("/api/solicitudes/proveedores?productoIds=" + productoB).header(HttpHeaders.AUTHORIZATION, ta))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + proveedorB + ")]").isEmpty());
     }
 }

@@ -34,3 +34,5 @@
 .lista-proveedores { display: grid; gap: 6px; max-height: 220px; overflow-y: auto; margin: 10px 0; padding: 4px 2px; }
 .opcion-proveedor { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .rojo { color: var(--sc-rojo); }
+.opcion-proveedor.deshabilitado { opacity: .7; cursor: not-allowed; }
+.opcion-proveedor .chip { margin-left: 6px; }

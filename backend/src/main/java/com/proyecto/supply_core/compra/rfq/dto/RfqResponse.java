@@ -44,7 +44,8 @@ public record RfqResponse(Long id, String consecutivo, EstadoRfq estado, Long so
                 r.getLineas().stream().map(RfqLineaResponse::of).toList(),
                 r.getInvitados().stream()
                         .map(i -> new InvitadoResponse(i.getProveedor().getId(), i.getProveedor().getRazonSocial(),
-                                i.getInvitadoEn()))
+                                i.getInvitadoEn(), i.getProveedor().estaEnObservacion(),
+                                i.getJustificacionObservacion()))
                         .sorted(Comparator.comparing(InvitadoResponse::razonSocial)).toList(),
                 alertas);
     }
@@ -55,7 +56,10 @@ public record RfqResponse(Long id, String consecutivo, EstadoRfq estado, Long so
      * @param proveedorId proveedor
      * @param razonSocial razón social
      * @param invitadoEn  fecha de invitación
+     * @param enObservacion {@code true} si el proveedor está en observación (spec 059; interno)
+     * @param justificacionObservacion por qué se le invitó estando en observación, o {@code null}
      */
-    public record InvitadoResponse(Long proveedorId, String razonSocial, LocalDateTime invitadoEn) {
+    public record InvitadoResponse(Long proveedorId, String razonSocial, LocalDateTime invitadoEn,
+            boolean enObservacion, String justificacionObservacion) {
     }
 }

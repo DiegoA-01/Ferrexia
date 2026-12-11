@@ -1,0 +1,120 @@
+<h3 class="sin-margen">Puntaje por mes</h3>
+@if (periodos(); as ps) {
+  <div class="tabla-contenedor">
+    <table class="tabla">
+      <thead><tr><th>Mes</th><th class="num">Puntaje</th><th class="num">Mínimo</th><th class="num">Evaluaciones</th><th>Resultado</th></tr></thead>
+      <tbody>
+        @for (p of ps; track p.id) {
+          <tr>
+            <td>{{ mes(p.periodo) }}</td><td class="num"><strong>{{ p.puntaje | puntaje }}</strong></td><td class="num">{{ p.minimo | puntaje }}</td>
+            <td class="num">{{ p.evaluaciones }}</td>
+            <td>@if (p.bajoMinimo) { <span class="chip ambar">Bajo el mínimo</span> } @else { <span class="chip verde">Cumple</span> }</td>
+          </tr>
+        } @empty { <tr><td colspan="5" class="vacio">Todavía no hay meses procesados.</td></tr> }
+      </tbody>
+    </table>
+  </div>
+} @else { <p class="texto-2 sin-margen">Cargando…</p> }
+
+<h3 class="sin-margen">Planes de mejora</h3>
+@for (p of planes()?.contenido ?? []; track p.id) {
+  <article class="bloque-plan">
+    <div class="fila"><span class="chip" [class.ambar]="p.estado === 'ABIERTO' || p.estado === 'EN_CURSO'" [class.verde]="p.estado === 'CUMPLIDO'" [class.rojo]="p.estado === 'INCUMPLIDO'">{{ nombresEstado[p.estado!] }}</span>
+      <span class="texto-chico texto-2">Abierto el {{ p.creadoEn | fecha }}</span></div>
+    <p><strong>Hallazgo:</strong> {{ p.hallazgo }}</p>
+    @if (p.aMejorar) { <p><strong>Qué mejorar:</strong> {{ p.aMejorar }}</p> }
+    @if (editando() === p.id) {
+      <div class="campos">
+        <div class="campo ancho"><label [for]="'accion-' + p.id">Acción acordada</label>
+          <textarea [id]="'accion-' + p.id" class="entrada" maxlength="1000" [ngModel]="accion()" (ngModelChange)="accion.set($event)"></textarea></div>
+        <div class="campo"><label [for]="'fecha-' + p.id">Fecha compromiso</label>
+          <input [id]="'fecha-' + p.id" type="date" class="entrada" [min]="hoy" [ngModel]="fecha()" (ngModelChange)="fecha.set($event)"></div>
+        @if (usuarios().length) {
+          <div class="campo"><label [for]="'resp-' + p.id">Responsable</label>
+            <select [id]="'resp-' + p.id" class="entrada" [ngModel]="responsable()" (ngModelChange)="responsable.set($event)">
+              <option [ngValue]="null">Sin responsable</option>
+              @for (u of usuarios(); track u.id) { <option [ngValue]="u.id">{{ u.nombreCompleto }}</option> }
+            </select></div>
+        }
+      </div>
+      <div class="fila">
+        <button type="button" class="boton primario chico" [disabled]="trabajando()" (click)="guardarPlan(p)">Guardar plan</button>
+        <button type="button" class="boton chico" (click)="editando.set(null)">Cancelar</button>
+      </div>
+    } @else {
+      <p><strong>Acción:</strong> {{ p.accion ?? 'Sin definir' }}</p>
+      <p><strong>Fecha compromiso:</strong> {{ p.fechaCompromiso | fecha }} · <strong>Responsable:</strong> {{ nombreUsuario(p.responsableUsuarioId) }}</p>
+      @if (p.comunicadoEn) { <p class="texto-chico texto-2">Comunicado al proveedor el {{ p.comunicadoEn | fecha: 'hora' }}.</p> }
+      @if (p.observacionCierre) { <p class="texto-chico"><strong>Cierre:</strong> {{ p.observacionCierre }}</p> }
+      @if (puedeGestionar() && (p.estado === 'ABIERTO' || p.estado === 'EN_CURSO')) {
+        <div class="fila">
+          <button type="button" class="boton chico" (click)="editar(p)">Editar</button>
+          <button type="button" class="boton chico" [disabled]="!p.accion || !p.fechaCompromiso" (click)="comunicando.set(p)">Comunicar al proveedor</button>
+          <button type="button" class="boton chico" (click)="cerrando.set({ plan: p, resultado: 'CUMPLIDO' })">Cerrar como cumplido</button>
+          <button type="button" class="boton chico peligro" (click)="cerrando.set({ plan: p, resultado: 'INCUMPLIDO' })">Cerrar como incumplido</button>
+        </div>
+      }
+    }
+
+    @if (comunicando()?.id === p.id) {
+      <div class="aviso azul" role="note">
+        <span class="material-symbols-outlined">mail</span>
+        <div><strong>Esto es lo que recibirá el proveedor</strong>
+          <span class="sub">Qué mejorar: {{ p.aMejorar ?? 'lo indicado en el hallazgo' }}</span>
+          <span class="sub">Acción: {{ p.accion }}</span>
+          <span class="sub">Fecha compromiso: {{ p.fechaCompromiso | fecha }}</span>
+          <span class="sub">No se envía el puntaje mínimo ni el cuadrante.</span></div>
+      </div>
+      <div class="fila">
+        <button type="button" class="boton primario chico" [disabled]="trabajando()" (click)="comunicar()">Enviar al proveedor</button>
+        <button type="button" class="boton chico" (click)="comunicando.set(null)">Cancelar</button>
+      </div>
+    }
+    @if (cerrando(); as c) {
+      @if (c.plan.id === p.id) {
+        <div class="campo"><label [for]="'obs-' + p.id">Observación del cierre (obligatoria)</label>
+          <textarea [id]="'obs-' + p.id" class="entrada" maxlength="500" [ngModel]="observacion()" (ngModelChange)="observacion.set($event)"></textarea></div>
+        <div class="fila">
+          <button type="button" class="boton primario chico" [disabled]="trabajando() || !observacion().trim()" (click)="cerrar()">Cerrar plan como {{ nombresEstado[c.resultado].toLowerCase() }}</button>
+          <button type="button" class="boton chico" (click)="cerrando.set(null)">Cancelar</button>
+        </div>
+      }
+    }
+  </article>
+} @empty {
+  <p class="texto-2 sin-margen">{{ planes() ? 'No tiene planes de mejora.' : 'Cargando…' }}</p>
+}
+@if (puedeGestionar()) {
+  <div class="campo"><label for="hallazgo">Abrir un plan de mejora a mano</label>
+    <textarea id="hallazgo" class="entrada" maxlength="1000" placeholder="Qué se encontró y qué debe mejorar" [ngModel]="hallazgo()" (ngModelChange)="hallazgo.set($event)"></textarea></div>
+  <div class="fila"><button type="button" class="boton chico" [disabled]="trabajando() || !hallazgo().trim()" (click)="abrirPlan()">Abrir plan</button></div>
+}
+
+<h3 class="sin-margen">Revisiones</h3>
+@if (fila(); as f) {
+  <p class="texto-chico texto-2 sin-margen">Cuadrante: <strong>{{ nombresCuadrante[f.cuadrante!] }}</strong> · se revisa cada {{ f.frecuenciaMeses }} {{ f.frecuenciaMeses === 1 ? 'mes' : 'meses' }}
+    · próxima: {{ f.proxima | fecha }}@if (f.pendiente) { <span class="chip ambar">Pendiente</span> }
+    @if (f.percepcion) { · percepción: <strong>{{ nombresPercepcion[f.percepcion] }}</strong> }</p>
+}
+@for (r of revisiones()?.contenido ?? []; track r.id) {
+  <div class="bloque-plan">
+    <span class="texto-chico texto-2">{{ r.creadoEn | fecha: 'hora' }}@if (r.percepcion) { · {{ nombresPercepcion[r.percepcion] }} }</span>
+    <p>{{ r.nota }}</p>
+  </div>
+} @empty {
+  <p class="texto-2 sin-margen">{{ revisiones() ? 'Todavía no hay revisiones.' : 'Cargando…' }}</p>
+}
+@if (puedeGestionar()) {
+  <div class="campos">
+    <div class="campo ancho"><label for="nota-rev">Nota de la revisión</label>
+      <textarea id="nota-rev" class="entrada" maxlength="1000" [ngModel]="nota()" (ngModelChange)="nota.set($event)"></textarea></div>
+    @if (admitePercepcion()) {
+      <div class="campo"><label for="percepcion">Percepción del proveedor</label>
+        <select id="percepcion" class="entrada" [ngModel]="percepcion()" (ngModelChange)="percepcion.set($event)">
+          <option [ngValue]="null">Sin cambiar</option>
+          @for (x of percepciones; track x) { <option [ngValue]="x">{{ nombresPercepcion[x] }}</option> }
+        </select></div>
+    }
+  </div>
+  <div class="fila"><button type="button" class="boton chico" [disabled]="trabajando() || !nota().trim()" (click)="revisar()">Registrar revisión</button></div>
+}

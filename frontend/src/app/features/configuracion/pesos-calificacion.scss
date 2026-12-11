@@ -1,0 +1,12 @@
+.cuadrantes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+.cuadrante { border: 1px solid var(--sc-borde); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; h3 { margin: 0; } p { margin: 0; } }
+.criterio { display: flex; align-items: center; justify-content: space-between; gap: 8px; label { font-weight: 600; } }
+.entrada-peso { display: flex; align-items: center; gap: 4px; .entrada { width: 80px; } }
+.valor { text-align: right; }
+.fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.corto { max-width: 220px; }
+.item-plantilla { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 8px; margin-bottom: 8px; }
+.nowrap { white-space: nowrap; }
+.paginacion { justify-content: center; padding: 10px; }
+@media (max-width: 1100px) { .cuadrantes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cuadrantes { grid-template-columns: 1fr; } .item-plantilla { grid-template-columns: 1fr; } }

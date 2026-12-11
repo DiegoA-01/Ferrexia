@@ -39,9 +39,13 @@ export class ComprasService {
     return this.http.get<PasoRecorrido[]>(api(`/api/solicitudes/${id}/recorrido`));
   }
 
-  /** @returns proveedores habilitados que se pueden elegir en una solicitud (spec 033) */
-  proveedoresElegibles(): Observable<ProveedorElegido[]> {
-    return this.http.get<ProveedorElegido[]>(api('/api/solicitudes/proveedores'));
+  /**
+   * @param productoIds productos de las líneas (spec 059): con ellos el servidor marca quién no se puede invitar y por qué
+   * @returns proveedores habilitados que se pueden elegir en una solicitud (spec 033)
+   */
+  proveedoresElegibles(productoIds: readonly number[] = []): Observable<ProveedorElegido[]> {
+    return this.http.get<ProveedorElegido[]>(api('/api/solicitudes/proveedores'),
+      { params: parametros({ productoIds: productoIds.join(',') }) });
   }
 
   /**

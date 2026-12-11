@@ -85,7 +85,7 @@
                 <tr class="seleccionable" [class.seleccionada]="detalle()?.id === p.id" (click)="abrir(p)">
                   <td><strong>{{ p.razonSocial }}</strong><span class="sub">{{ p.nit ? 'NIT ' + p.nit : 'Sin NIT' }}</span></td>
                   <td class="contacto">{{ p.correoContacto }}<span class="sub">{{ p.telefono }}</span></td>
-                  <td class="estado-celda"><sc-estado [valor]="p.estado" /><span class="sub">Score {{ p.scoreActual | puntaje }}</span></td>
+                  <td class="estado-celda"><sc-estado [valor]="p.estado" />@if (p.enObservacionDesde) { <span class="chip ambar">En observación</span> }<span class="sub">Score {{ p.scoreActual | puntaje }}</span></td>
                 </tr>
               }
             } @empty {
@@ -101,6 +101,27 @@
     <sc-ventana-vidrio [abierta]="true" [titulo]="d.razonSocial ?? 'Proveedor'" idTitulo="t-proveedor-detalle"
       [bloquearCierre]="editando() || !!motivoPara() || trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
       <sc-estado etiqueta [valor]="d.estado" />
+      @if (d.enObservacionDesde) {
+        <div class="aviso ambar observacion" role="status">
+          <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+          <div><strong>En observación desde el {{ d.enObservacionDesde | fecha }}</strong>
+            <span class="sub">{{ d.enObservacionMotivo }}</span>
+            <span class="sub">No se invita solo a las RFQ: hay que invitarlo a mano con justificación.</span></div>
+          @if (puedeQuitarObservacion() && !editando()) {
+            <button type="button" class="boton chico" (click)="quitandoObservacion.set(!quitandoObservacion())">Quitar</button>
+          }
+        </div>
+        @if (quitandoObservacion() && puedeQuitarObservacion()) {
+          <form id="form-observacion" class="bloque" (ngSubmit)="quitarObservacion()">
+            <label for="mo-obs">Motivo para quitar la observación (mínimo 10 caracteres)</label>
+            <input id="mo-obs" name="mo-obs" class="entrada" maxlength="300" [ngModel]="motivoObservacion()" (ngModelChange)="motivoObservacion.set($event)">
+            <div class="fila">
+              <button type="submit" class="boton primario chico" [disabled]="trabajando()">Quitar observación</button>
+              <button type="button" class="boton chico" (click)="quitandoObservacion.set(false)">Cancelar</button>
+            </div>
+          </form>
+        }
+      }
 
       @if (editando()) {
         <form id="form-proveedor-editar" class="form-vidrio" (ngSubmit)="guardar()">
@@ -124,6 +145,15 @@
           </fieldset>
         </form>
       } @else {
+        @if (puedeVerCalificacion()) {
+          <div class="pastillas" role="tablist" aria-label="Secciones de la ficha">
+            <button type="button" role="tab" class="pastilla" [class.activa]="pestana() === 'datos'" [attr.aria-selected]="pestana() === 'datos'" (click)="pestana.set('datos')">Datos</button>
+            <button type="button" role="tab" class="pastilla" [class.activa]="pestana() === 'calificacion'" [attr.aria-selected]="pestana() === 'calificacion'" (click)="pestana.set('calificacion')">Calificación</button>
+          </div>
+        }
+        @if (pestana() === 'calificacion' && puedeVerCalificacion()) {
+          <sc-calificacion-proveedor [proveedor]="d" (cambio)="refrescarDetalle()" />
+        } @else {
         <p class="texto-chico texto-2 sin-margen">No tiene cuenta: cotiza desde el enlace que se le envía al abrir cada RFQ.</p>
         <div class="pares">
           <div class="par"><span>NIT</span><span>{{ d.nit ?? '—' }}</span></div>
@@ -171,6 +201,7 @@
             </div>
           }
         } @else { <p class="texto-2 sin-margen">Cargando…</p> }
+        }
       }
 
       <ng-container pie>

@@ -26,7 +26,7 @@ public final class PermisosDeMigraciones {
         "/db/migration/V61__solicitudes_compras_dueno.sql",
         "/db/migration/V64__dueno_todos_los_permisos.sql",
         "/db/migration/V65__turno_operar_ajeno.sql", "/db/migration/V70__indicadores_compras.sql",
-        "/db/migration/V74__clasificacion_productos.sql" };
+        "/db/migration/V74__clasificacion_productos.sql", "/db/migration/V78__proveedores_por_cuadrante.sql" };
     private static final Pattern PAR = Pattern.compile("\\('([A-Z_]+)', '([A-Z_]+)'\\)");
     private static final Pattern CODIGO_PERMISO = Pattern.compile("\\('([A-Z_]+)', '");
     private static Map<String, Set<String>> porRol;

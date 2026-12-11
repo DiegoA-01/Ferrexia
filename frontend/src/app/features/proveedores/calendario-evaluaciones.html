@@ -1,0 +1,31 @@
+<div class="pagina">
+  <div>
+    <p class="migas"><a routerLink="/app/inicio">Inicio</a> / <a routerLink="/app/proveedores">Proveedores</a> / Calendario de evaluaciones</p>
+    <div class="encabezado">
+      <div><h1>Calendario de evaluaciones</h1>
+        <p>Cuándo toca revisar a cada proveedor según el cuadrante de lo que se le compra. La revisión se registra en la pestaña "Calificación" de su ficha.</p></div>
+    </div>
+  </div>
+
+  <section class="tarjeta sin-relleno">
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Proveedor</th><th>Cuadrante</th><th class="num">Se revisa cada</th><th>Última revisión</th><th>Próxima</th><th>Percepción</th></tr></thead>
+        <tbody>
+          @for (f of filas() ?? []; track f.proveedorId) {
+            <tr>
+              <td><strong>{{ f.razonSocial }}</strong></td>
+              <td>{{ f.cuadrante ? cuadrantes[f.cuadrante] : '—' }}</td>
+              <td class="num">{{ f.frecuenciaMeses }} {{ f.frecuenciaMeses === 1 ? 'mes' : 'meses' }}</td>
+              <td>{{ f.ultimaRevision | fecha }}</td>
+              <td>{{ f.proxima | fecha }} @if (f.pendiente) { <span class="chip ambar">Pendiente</span> }</td>
+              <td>{{ f.percepcion ? percepciones[f.percepcion] : '—' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="vacio">{{ filas() ? 'Todavía no hay proveedores con calificaciones del último año.' : 'Cargando…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

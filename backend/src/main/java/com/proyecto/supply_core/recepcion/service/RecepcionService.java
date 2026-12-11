@@ -272,7 +272,8 @@ public class RecepcionService {
         List<Recepcion> recepciones = recepcionRepository.findByOrden_IdOrderByRecibidoEnAscIdAsc(ordenId);
         IndicadoresEvaluacion indicadores = CalculadoraRecepcion.indicadores(totales(o, ordenId), o.getFechaEntregaEsperada(),
                 recepciones.stream().map(rc -> rc.getRecibidoEn().toLocalDate()).max(LocalDate::compareTo).orElse(null));
-        evaluacionService.registrar(o.getProveedor().getId(), o.getId(), indicadores);
+        evaluacionService.registrar(o.getProveedor().getId(), o.getId(),
+                o.getLineas().stream().map(l -> l.getProducto().getId()).toList(), indicadores);
 
         avisar(o, EventoNotificacion.RECEPCION_CERRADA, "Se cerró la recepción de la orden " + o.getConsecutivo()
                 + (conFaltante ? " con faltante: " + motivo.trim() : "") + "; el proveedor fue evaluado");

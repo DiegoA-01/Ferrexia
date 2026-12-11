@@ -43,9 +43,23 @@ un indicador nuevo, se anota aquí con su nombre y qué mide.
 | Productos sin rotación | Productos sin salidas en el periodo; nota: "capital inmovilizado" | Tablero |
 | Productos por reabastecer | Productos que hay que pedir ya o pronto según el plan de reabastecimiento | Tablero |
 
+## Proveedores (spec 059)
+| Nombre | Qué mide | Dónde |
+|---|---|---|
+| Pesos para comparar cotizaciones | Qué tanto cuenta cada criterio (precio, plazo, garantía) al comparar las cotizaciones de una RFQ | Configuración |
+| Pesos para calificar proveedores | Qué tanto cuenta cada indicador (puntualidad, cantidad, calidad, precio, respuesta, incidencias) en el puntaje de un proveedor, según su cuadrante | Configuración |
+| Puntaje mínimo | Puntaje del mes por debajo del cual un proveedor abre un plan de mejora (por defecto 70) | Configuración |
+| En observación | Proveedor con dos meses seguidos bajo el mínimo: no se invita solo a las RFQ, solo a mano con justificación | Proveedores, RFQ |
+| Plan de mejora | Qué debe mejorar un proveedor, la acción acordada, el responsable y la fecha compromiso | Proveedores |
+| Calendario de evaluaciones | Cuándo toca revisar a cada proveedor según el cuadrante (estratégico y cuello de botella 1 mes, apalancado 3, rutinario 6) | Proveedores |
+| Percepción | Cómo ve compras al proveedor: núcleo, desarrollo, explotar o molestia (solo estratégicos y cuellos de botella) | Proveedores |
+| Precio objetivo / Precio máximo | Precios internos por producto de una RFQ; el proveedor nunca los ve | RFQ › Negociación |
+| Sobre el máximo | Oferta cuyo precio por unidad supera el precio máximo; muestra la diferencia en % | RFQ › Análisis |
+| Checklist de negociación | Pasos a cumplir antes de adjudicar, según el cuadrante de los productos | RFQ › Negociación |
+
 ## Términos que ya no se usan
 "Lo que más sale", "Más vendidos" (solo), "Lo que no se mueve", "dinero parado", "Cómo se mueve tu inventario", "Cómo está
 tu inventario", "Dinero en inventario", "En qué se va la plata", "A quién le compras más", "Hay que pedir", "Qué hay que
 pedir", "Compras de 12 meses", "Compras por mes", "Por pagar a proveedores", "ya pagaste", "Margen del mes", "Lo que
 debería haber ahora", "Libro de caja", "Conteo del efectivo", "lo que se le debe hoy", "Retiros, gastos, anulaciones y
-descuentos", "Qué se pidió", "Qué se cotizó", "Qué se adjudicó".
+descuentos", "Qué se pidió", "Qué se cotizó", "Qué se adjudicó", "Cronograma de evaluaciones" (ahora "Calendario de evaluaciones"), "Pesos de evaluación" (ahora "Pesos para comparar cotizaciones").

@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.proyecto.supply_core.caja.service.CategoriaMovimientoCajaService;
 import com.proyecto.supply_core.compra.analisis.service.PesosService;
+import com.proyecto.supply_core.compra.rfq.service.ChecklistNegociacionService;
 import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.entity.Sede;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
@@ -20,6 +21,7 @@ import com.proyecto.supply_core.plataforma.entity.Plan;
 import com.proyecto.supply_core.plataforma.entity.Suscripcion;
 import com.proyecto.supply_core.plataforma.enums.EstadoSuscripcion;
 import com.proyecto.supply_core.plataforma.repository.SuscripcionRepository;
+import com.proyecto.supply_core.proveedor.calificacion.service.PesosCalificacionService;
 import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.usuario.entity.Usuario;
 import com.proyecto.supply_core.usuario.repository.RolRepository;
@@ -46,6 +48,8 @@ public class EmpresaAltaService {
     private final PesosService pesosService;
     private final CategoriaMovimientoCajaService categoriaCajaService;
     private final SedeRepository sedeRepository;
+    private final PesosCalificacionService pesosCalificacionService;
+    private final ChecklistNegociacionService checklistNegociacionService;
 
     /**
      * @param empresaRepository     empresas
@@ -56,11 +60,14 @@ public class EmpresaAltaService {
      * @param pesosService          matriz de pesos inicial
      * @param categoriaCajaService  categorías de ingresos y egresos de caja por defecto (spec 021)
      * @param sedeRepository        sede principal de la empresa nueva (spec 060)
+     * @param pesosCalificacionService pesos para calificar proveedores y puntaje mínimo iniciales (spec 059)
+     * @param checklistNegociacionService plantilla inicial del checklist de negociación (spec 059)
      */
     public EmpresaAltaService(EmpresaRepository empresaRepository, SuscripcionRepository suscripcionRepository,
             UsuarioRepository usuarioRepository, RolRepository rolRepository, PasswordEncoder passwordEncoder,
             PesosService pesosService, CategoriaMovimientoCajaService categoriaCajaService,
-            SedeRepository sedeRepository) {
+            SedeRepository sedeRepository, PesosCalificacionService pesosCalificacionService,
+            ChecklistNegociacionService checklistNegociacionService) {
         this.empresaRepository = empresaRepository;
         this.suscripcionRepository = suscripcionRepository;
         this.usuarioRepository = usuarioRepository;
@@ -69,6 +76,8 @@ public class EmpresaAltaService {
         this.pesosService = pesosService;
         this.categoriaCajaService = categoriaCajaService;
         this.sedeRepository = sedeRepository;
+        this.pesosCalificacionService = pesosCalificacionService;
+        this.checklistNegociacionService = checklistNegociacionService;
     }
 
     /**
@@ -144,6 +153,8 @@ public class EmpresaAltaService {
                 .orElseThrow(() -> new IllegalStateException("Falta el rol ADMIN_SISTEMA (V2)")));
         usuarioRepository.save(admin);
         pesosService.cambiar(PESOS_INICIALES);
+        pesosCalificacionService.sembrarIniciales();
+        checklistNegociacionService.sembrarPorDefecto();
         categoriaCajaService.sembrarPorDefecto();
         Sede principal = new Sede();
         principal.setNombre(SEDE_PRINCIPAL);

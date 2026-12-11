@@ -62,6 +62,13 @@ export const ACCIONES: Record<string, string> = {
   PAGO_REGISTRAR: 'Registró un pago', PAGO_COMPROBANTE: 'Adjuntó el comprobante de un pago', PAGO_ANULAR: 'Anuló un pago',
   // Exportaciones
   EXPORTAR_ARCHIVO: 'Descargó un archivo', EXPORTAR_CORREO: 'Se envió un archivo por correo',
+  // Calificación de proveedores y negociación (spec 059)
+  PESOS_CALIFICACION_CAMBIAR: 'Cambió los pesos para calificar proveedores', PUNTAJE_MINIMO_CAMBIAR: 'Cambió el puntaje mínimo de proveedores',
+  PLAN_MEJORA_ABRIR: 'Abrió un plan de mejora', PLAN_MEJORA_ACTUALIZAR: 'Actualizó un plan de mejora',
+  PLAN_MEJORA_COMUNICAR: 'Comunicó un plan de mejora al proveedor', PLAN_MEJORA_CERRAR: 'Cerró un plan de mejora',
+  PROVEEDOR_OBSERVACION_MARCAR: 'Puso a un proveedor en observación', PROVEEDOR_OBSERVACION_QUITAR: 'Quitó a un proveedor de observación',
+  RFQ_INVITAR_OBSERVADO: 'Invitó a una RFQ a un proveedor en observación', PROVEEDOR_REVISION: 'Registró una revisión de un proveedor',
+  RFQ_PRECIOS_INTERNOS: 'Fijó los precios objetivo y máximo de una RFQ', CHECKLIST_PLANTILLA_CAMBIAR: 'Cambió la plantilla del checklist de negociación',
 };
 
 export const ENTIDADES: Record<string, string> = {
@@ -74,6 +81,7 @@ export const ENTIDADES: Record<string, string> = {
   PEDIDO_INTERNO: 'Pedido interno', TARIFA_IMPUESTO: 'Impuesto de venta', LISTA_PRECIO: 'Lista de precios',
   PRECIO_PRODUCTO: 'Precio de venta', CATALOGO_ITEM: 'Artículo de catálogo', CLIENTE: 'Cliente',
   CAJA: 'Caja', TURNO_CAJA: 'Turno de caja', AUTORIZACION: 'Autorización de supervisor',
+  PESOS_CALIFICACION: 'Pesos para calificar proveedores', PLAN_MEJORA: 'Plan de mejora', CHECKLIST_NEGOCIACION: 'Checklist de negociación',
 };
 
 /** Pantalla donde se ve cada entidad, cuando existe una dirección por id. */

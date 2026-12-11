@@ -358,7 +358,7 @@ class RecepcionServiceTest {
 
         assertEquals(EstadoOrden.CERRADA, orden.getEstado());
         ArgumentCaptor<IndicadoresEvaluacion> ind = ArgumentCaptor.forClass(IndicadoresEvaluacion.class);
-        verify(evaluacion).registrar(eq(40L), eq(50L), ind.capture());
+        verify(evaluacion).registrar(eq(40L), eq(50L), any(), ind.capture());
         assertEquals(0, new BigDecimal("100").compareTo(ind.getValue().cumplimientoCantidad()));
         assertEquals(0, new BigDecimal("100").compareTo(ind.getValue().calidad()));
         verify(auditoria).exito(eq(AccionAuditoria.RECEPCION_CERRAR), eq(EntidadAuditada.ORDEN_COMPRA), eq(50L), anyString());
@@ -371,7 +371,7 @@ class RecepcionServiceTest {
         when(lineas.hayEnRevision(50L)).thenReturn(false);
 
         assertThrows(ParametroInvalidoException.class, () -> service.cerrar(50L, "  "));
-        verify(evaluacion, never()).registrar(anyLong(), anyLong(), any());
+        verify(evaluacion, never()).registrar(anyLong(), anyLong(), any(), any());
 
         service.cerrar(50L, "El proveedor no tiene más cinta");
         assertEquals(EstadoOrden.CERRADA, orden.getEstado());

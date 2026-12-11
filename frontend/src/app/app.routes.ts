@@ -320,6 +320,20 @@ export const routes: Routes = [
         loadComponent: () => import('./features/proveedores/proveedores').then(m => m.Proveedores),
       },
       {
+        path: 'proveedores/calendario',
+        title: 'Calendario de evaluaciones · Supply-Core',
+        canActivate: [permisoGuard],
+        data: { roles: ROLES_PROVEEDORES, modulo: 'PROVEEDORES' },
+        loadComponent: () => import('./features/proveedores/calendario-evaluaciones').then(m => m.CalendarioEvaluaciones),
+      },
+      {
+        path: 'proveedores/planes-mejora',
+        title: 'Planes de mejora · Supply-Core',
+        canActivate: [permisoGuard],
+        data: { roles: ROLES_PROVEEDORES, modulo: 'PROVEEDORES' },
+        loadComponent: () => import('./features/proveedores/planes-mejora').then(m => m.PlanesMejora),
+      },
+      {
         path: 'reportes',
         title: 'Reportes · Supply-Core',
         canActivate: [permisoGuard],
@@ -379,10 +393,17 @@ export const routes: Routes = [
       },
       {
         path: 'configuracion/pesos',
-        title: 'Pesos de evaluación · Supply-Core',
+        title: 'Pesos para comparar cotizaciones · Supply-Core',
         canActivate: [permisoGuard],
         data: { roles: ROLES_CONFIGURACION, modulo: 'RFQ_COTIZACIONES' },
         loadComponent: () => import('./features/configuracion/pesos').then(m => m.PesosConfig),
+      },
+      {
+        path: 'configuracion/pesos-calificacion',
+        title: 'Pesos para calificar proveedores · Supply-Core',
+        canActivate: [permisoGuard],
+        data: { roles: ROLES_PROVEEDORES, modulo: 'PROVEEDORES' },
+        loadComponent: () => import('./features/configuracion/pesos-calificacion').then(m => m.PesosCalificacionConfig),
       },
       {
         path: 'configuracion/presupuestos',

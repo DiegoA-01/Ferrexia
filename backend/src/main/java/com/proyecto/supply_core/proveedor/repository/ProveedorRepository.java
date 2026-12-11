@@ -90,4 +90,14 @@ public interface ProveedorRepository extends JpaRepository<Proveedor, Long> {
      */
     @Query("select p from Proveedor p where p.estado = :estado and p.eliminadoEn is null order by p.razonSocial asc")
     List<Proveedor> findByEstadoOrderByRazonSocialAsc(@Param("estado") EstadoProveedor estado);
+
+    /**
+     * Proveedores vigentes en un estado con sus categorías cargadas en la misma consulta (sin N+1), por razón social.
+     *
+     * @param estado estado
+     * @return proveedores con categorías
+     */
+    @Query("select distinct p from Proveedor p left join fetch p.categorias where p.estado = :estado "
+            + "and p.eliminadoEn is null order by p.razonSocial asc")
+    List<Proveedor> findConCategoriasByEstado(@Param("estado") EstadoProveedor estado);
 }

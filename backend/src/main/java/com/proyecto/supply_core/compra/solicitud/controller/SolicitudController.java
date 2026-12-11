@@ -1,6 +1,7 @@
 package com.proyecto.supply_core.compra.solicitud.controller;
 
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -65,14 +66,16 @@ public class SolicitudController {
     }
 
     /**
-     * Proveedores habilitados que se pueden elegir al pedir a proveedores específicos (spec 033).
+     * Proveedores habilitados que se pueden elegir al pedir a proveedores específicos (spec 033). Con los productos de
+     * las líneas ({@code ?productoIds=1,2}, spec 059) cada proveedor dice si se podría invitar y por qué no.
      *
+     * @param productoIds productos de las líneas de la solicitud, opcional
      * @return proveedores ordenados por nombre
      */
     @GetMapping("/proveedores")
     @RequierePermiso(Permisos.SOLICITUD_GESTIONAR)
-    public List<ProveedorElegidoResponse> proveedores() {
-        return solicitudService.proveedoresElegibles();
+    public List<ProveedorElegidoResponse> proveedores(@RequestParam(required = false) Set<Long> productoIds) {
+        return solicitudService.proveedoresElegibles(productoIds);
     }
 
     /**

@@ -153,6 +153,10 @@ describe('Nueva solicitud: elegir productos', () => {
     backend.expectOne('/api/productos/1/presentaciones').flush([]);
     c()['motivo'].set('Obra del cliente');
     c()['cambiarModo']('ESPECIFICA');
+    // spec 059: al pasar a específicos pide la lista con los productos de las líneas
+    const lista = backend.expectOne(r => r.url === '/api/solicitudes/proveedores');
+    expect(lista.request.params.get('productoIds')).toBe('1');
+    lista.flush([{ id: 7, razonSocial: 'Ferro Andes' }, { id: 8, razonSocial: 'Eléctricos Sur' }]);
     c()['guardar']();
     backend.expectNone('/api/solicitudes');
 
@@ -163,6 +167,25 @@ describe('Nueva solicitud: elegir productos', () => {
     const r = backend.expectOne('/api/solicitudes');
     expect(r.request.body).toMatchObject({ modoProveedor: 'ESPECIFICA', proveedorIds: [8] });
     r.flush({ id: 3, consecutivo: 'SOL-000003', estado: 'BORRADOR', modoProveedor: 'ESPECIFICA', proveedores: [{ id: 8, razonSocial: 'Eléctricos Sur' }], lineas: [] });
+  });
+
+  it('spec 059: con la lista del servidor, un proveedor sin la categoría queda deshabilitado y uno en observación avisa', () => {
+    crear(['SOLICITANTE']);
+    c()['agregar'](producto(1, 'Cemento gris 50 kg'));
+    backend.expectOne('/api/productos/1/presentaciones').flush([]);
+    c()['cambiarModo']('ESPECIFICA');
+    backend.expectOne(r => r.url === '/api/solicitudes/proveedores').flush([
+      { id: 7, razonSocial: 'Ferro Andes', enObservacion: false, razonNoInvitable: 'SIN_CATEGORIA' },
+      { id: 8, razonSocial: 'Eléctricos Sur', enObservacion: true, razonNoInvitable: 'EN_OBSERVACION' },
+      { id: 9, razonSocial: 'Laureles', enObservacion: false },
+    ]);
+    fixture.detectChanges();
+
+    const casillas = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.opcion-proveedor input')];
+    expect(casillas.map(x => x.disabled)).toEqual([true, false, false]);
+    const t = fixture.nativeElement.textContent as string;
+    expect(t).toContain('Sin la categoría de estos productos: no se puede invitar');
+    expect(t).toContain('En observación: compras decide si lo invita');
   });
 
   const conAlerta = () => {

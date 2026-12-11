@@ -69,12 +69,31 @@
               }
             </div>
           }
+          @if (observadosMarcados().length && !puedeAutorizar()) {
+            @for (p of observadosMarcados(); track p.id) {
+              <div class="aviso ambar texto-chico no-disponible">
+                <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                <span><strong>{{ p.razonSocial }}</strong> está en observación y no tienes permiso para invitarlo.</span>
+                @if (!creada()) { <button type="button" class="boton chico" (click)="alternar(p.id)" [attr.aria-label]="'Quitar a ' + p.razonSocial + ' de los invitados'">Quitar</button> }
+              </div>
+            }
+          }
+          @if (observadosMarcados().length && puedeAutorizar() && !creada()) {
+            <div class="aviso ambar texto-chico">
+              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+              <div><strong>En observación:</strong> {{ observadosMarcados().length }} de los invitados. Explica por qué se les invita; queda en la auditoría.
+                <textarea id="justificacion-obs" class="entrada" maxlength="500" aria-label="Justificación para invitar proveedores en observación"
+                          [ngModel]="justificacion()" (ngModelChange)="justificacion.set($event)"></textarea></div>
+            </div>
+          }
           <p class="texto-2">Si no marcas ninguno, el sistema invita a todos los habilitados de las categorías de estos productos y te avisa si alguna categoría no tiene proveedores.</p>
           <div class="proveedores">
             @for (p of proveedores(); track p.id) {
               <label class="proveedor" [class.marcado]="invitados().has(p.id!)">
-                <input type="checkbox" [disabled]="!!creada()" [checked]="invitados().has(p.id!)" (change)="alternar(p.id)">
+                <input type="checkbox" [disabled]="!!creada() || bloqueado(p)" [checked]="invitados().has(p.id!)" (change)="alternar(p.id)">
                 <span><strong>{{ p.razonSocial }}</strong>
+                  @if (p.enObservacionDesde) { <span class="chip ambar" [title]="p.enObservacionMotivo ?? ''">En observación</span> }
+                  @if (bloqueado(p)) { <span class="texto-chico texto-2">Necesitas el permiso para invitar a proveedores en observación.</span> }
                   <span class="texto-chico texto-2">@for (c of p.categorias ?? []; track c.id; let ultimo = $last) { {{ c.nombre }}{{ ultimo ? '' : ', ' }} } @if (!p.categorias?.length) { Sin categorías }</span></span>
               </label>
             } @empty {
@@ -103,7 +122,7 @@
           @if (creada(); as r) {
             <div class="pares margen">
               <div class="par"><span>Invitados</span><span>{{ r.invitados?.length ?? 0 }}</span></div>
-              @for (i of r.invitados ?? []; track i.proveedorId) { <div class="par"><span></span><span class="texto-chico">{{ i.razonSocial }}</span></div> }
+              @for (i of r.invitados ?? []; track i.proveedorId) { <div class="par"><span></span><span class="texto-chico">{{ i.razonSocial }} @if (i.enObservacion) { <span class="chip ambar" [title]="i.justificacionObservacion ?? ''">En observación</span> }</span></div> }
             </div>
             @for (a of r.alertas ?? []; track a) {
               <div class="aviso ambar margen"><span class="material-symbols-outlined">warning</span>{{ a }}</div>

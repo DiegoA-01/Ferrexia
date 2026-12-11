@@ -236,6 +236,7 @@ export class SolicitudForm implements OnInit {
       this.lineas.update(l => [...l, { producto: p, cantidad: 1, presentacionId: null, presentaciones: [] }]);
       this.sinGuardar.set(true);
       this.traerPresentaciones(p.id!);
+      this.recargarProveedores();
     }
     this.busqueda.set('');
     this.resultados.set([]);
@@ -344,6 +345,23 @@ export class SolicitudForm implements OnInit {
   protected cambiarModo(modo: 'ABIERTA' | 'ESPECIFICA'): void {
     this.modo.set(modo);
     this.sinGuardar.set(true);
+    this.recargarProveedores();
+  }
+
+  /**
+   * Spec 059: con proveedores específicos pide la lista con los productos de las líneas, para que el servidor diga quién
+   * no se puede invitar (sin categoría del producto o en observación). Sin líneas la lista no cambia.
+   */
+  private recargarProveedores(): void {
+    const ids = this.lineas().map(l => l.producto.id).filter((i): i is number => i != null);
+    if (this.modo() === 'ESPECIFICA' && ids.length) {
+      this.compras.proveedoresElegibles(ids).subscribe({ next: l => this.proveedores.set(l), error: () => undefined });
+    }
+  }
+
+  /** @param p proveedor de la lista; {@code true} si el servidor dice que no se puede elegir (sin categoría del producto) */
+  protected noElegible(p: ProveedorElegido): boolean {
+    return p.razonNoInvitable === 'SIN_CATEGORIA';
   }
 
   /** @param id proveedor que se marca o desmarca */
@@ -356,6 +374,7 @@ export class SolicitudForm implements OnInit {
   protected quitar(i: number): void {
     this.lineas.update(l => l.filter((_, j) => j !== i));
     this.sinGuardar.set(true);
+    this.recargarProveedores();
   }
 
   /** Guarda el borrador; si {@code luegoEnviar}, lo manda a aprobación. */
@@ -476,5 +495,6 @@ export class SolicitudForm implements OnInit {
       presentaciones: [],
     })));
     (s.lineas ?? []).forEach(l => this.traerPresentaciones(l.productoId!));
+    this.recargarProveedores();
   }
 }

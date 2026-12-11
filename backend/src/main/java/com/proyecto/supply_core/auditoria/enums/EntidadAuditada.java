@@ -100,5 +100,11 @@ public enum EntidadAuditada {
     /** Tabla {@code abono_cliente}. */
     ABONO_CLIENTE,
     /** Tabla {@code traslado_grupo} (spec 035). */
-    TRASLADO_GRUPO
+    TRASLADO_GRUPO,
+    /** Tabla {@code pesos_calificacion_proveedor} (spec 059). */
+    PESOS_CALIFICACION,
+    /** Tabla {@code plan_mejora_proveedor} (spec 059). */
+    PLAN_MEJORA,
+    /** Tabla {@code checklist_negociacion} (spec 059). */
+    CHECKLIST_NEGOCIACION
 }

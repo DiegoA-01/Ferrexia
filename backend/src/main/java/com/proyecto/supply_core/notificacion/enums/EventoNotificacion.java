@@ -103,6 +103,13 @@ public enum EventoNotificacion {
     INDICADOR_EN_ROJO("Indicador de compras por debajo de la meta"),
     /** Un producto crítico quedó con un solo proveedor activo (destino: quien gestiona la clasificación, spec 058). */
     FUENTE_UNICA("Producto crítico con un solo proveedor activo", false),
+    /** Un proveedor quedó bajo el puntaje mínimo en un periodo y se abrió su plan de mejora (destino: ADMIN_SISTEMA,
+     *  ADMINISTRADOR y ADMIN_COMPRAS, spec 059). */
+    PLAN_MEJORA_ABIERTO("Plan de mejora de un proveedor abierto"),
+    /** Un proveedor quedó en observación por dos periodos seguidos bajo el mínimo (destino: compras, spec 059). */
+    PROVEEDOR_EN_OBSERVACION("Proveedor en observación"),
+    /** Compras comunicó al proveedor su plan de mejora (spec 059; destino: correo del proveedor). */
+    PLAN_MEJORA_COMUNICADO("Plan de mejora acordado"),
     /** Spec 061: la suscripción vence en 3 días o menos (destino: ADMIN_SISTEMA; obligatorio, la empresa no lo apaga). */
     SUSCRIPCION_POR_VENCER("Tu suscripción está por vencer", true),
     /** Spec 061: la suscripción venció y está en sus días de gracia (destino: ADMIN_SISTEMA; obligatorio). */

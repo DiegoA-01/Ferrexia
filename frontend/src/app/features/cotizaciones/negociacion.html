@@ -1,0 +1,54 @@
+@if (datos(); as d) {
+  <section class="tarjeta" aria-labelledby="t-negociacion">
+    <h2 id="t-negociacion">Negociación</h2>
+    <p class="texto-chico texto-2">Los precios objetivo y máximo son internos: el proveedor nunca los ve.</p>
+
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio objetivo</th><th class="num">Precio máximo</th></tr></thead>
+        <tbody>
+          @for (l of d.lineas ?? []; track l.rfqLineaId) {
+            <tr>
+              <td><strong>{{ l.productoNombre }}</strong><span class="sub">{{ l.productoCodigo }}</span></td>
+              <td class="num">{{ l.cantidad | numero }} {{ l.unidadCodigo }}</td>
+              @if (editable()) {
+                <td class="num"><input scCifra class="entrada num precio" [attr.aria-label]="'Precio objetivo de ' + l.productoNombre"
+                  [ngModel]="precios()[l.rfqLineaId!]?.objetivo" (ngModelChange)="cambiar(l.rfqLineaId!, 'objetivo', $event)"></td>
+                <td class="num"><input scCifra class="entrada num precio" [attr.aria-label]="'Precio máximo de ' + l.productoNombre"
+                  [ngModel]="precios()[l.rfqLineaId!]?.maximo" (ngModelChange)="cambiar(l.rfqLineaId!, 'maximo', $event)"></td>
+              } @else {
+                <td class="num">{{ l.precioObjetivo != null ? (l.precioObjetivo | pesos) : '—' }}</td>
+                <td class="num">{{ l.precioMaximo != null ? (l.precioMaximo | pesos) : '—' }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (editable()) {
+      <div class="fila"><button type="button" class="boton primario chico" [disabled]="trabajando()" (click)="guardar()">{{ trabajando() ? 'Guardando…' : 'Guardar precios' }}</button></div>
+    } @else if (d.editable === false && puedeGestionar()) {
+      <p class="texto-chico texto-2">Con la RFQ cerrada los precios ya no se cambian.</p>
+    }
+
+    @if (hayOfertasSobreMaximo()) {
+      <h3>Sobre el máximo</h3>
+      @for (l of d.lineas ?? []; track l.rfqLineaId) {
+        @for (o of l.ofertasSobreMaximo ?? []; track o.proveedorId) {
+          <p class="texto-chico sin-margen"><span class="chip rojo">Sobre el máximo</span> <strong>{{ o.proveedor }}</strong> en {{ l.productoNombre }}:
+            {{ o.precioNormalizado | pesos }} por unidad (+{{ o.diferenciaPct | numero }} %)</p>
+        }
+      }
+    }
+
+    <h3>Checklist de negociación</h3>
+    @for (i of d.checklist ?? []; track i.id) {
+      <label class="item">
+        <input type="checkbox" [checked]="i.cumplido" [disabled]="!checklistEditable()" (change)="marcar(i.id!, !i.cumplido)">
+        <span>{{ i.item }}</span>
+      </label>
+    } @empty {
+      <p class="texto-chico texto-2">Esta RFQ no tiene checklist: se copia al abrirla.</p>
+    }
+  </section>
+}

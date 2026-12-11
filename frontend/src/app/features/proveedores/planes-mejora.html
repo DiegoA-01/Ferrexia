@@ -1,0 +1,53 @@
+<div class="pagina">
+  <div>
+    <p class="migas"><a routerLink="/app/inicio">Inicio</a> / <a routerLink="/app/proveedores">Proveedores</a> / Planes de mejora</p>
+    <div class="encabezado">
+      <div><h1>Planes de mejora</h1>
+        <p>Se abren solos cuando el puntaje de un proveedor en el mes queda por debajo del mínimo. Se trabajan en la pestaña "Calificación" de su ficha.</p></div>
+      @if (puedeProcesar()) {
+        <button type="button" class="boton primario chico" [disabled]="trabajando()" (click)="procesar()">
+          <span class="material-symbols-outlined" aria-hidden="true">event_repeat</span> Procesar el mes anterior</button>
+      }
+      <div class="acciones pastillas">
+        @for (e of estados; track e.texto) {
+          <button type="button" class="pastilla" [class.activa]="estado() === e.valor" (click)="filtrar(e.valor)">{{ e.texto }}</button>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (resultado(); as r) {
+    <div class="aviso verde" role="status"><span class="material-symbols-outlined">check_circle</span>
+      <div><strong>Periodo {{ r.periodo }} procesado</strong>
+        {{ r.proveedores }} proveedores · {{ r.bajoMinimo }} bajo el mínimo · {{ r.planesAbiertos }} planes abiertos ·
+        {{ r.marcadosEnObservacion }} puestos en observación · {{ r.observacionesQuitadas }} observaciones quitadas</div></div>
+  }
+
+  <section class="tarjeta sin-relleno">
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th>Proveedor</th><th>Qué mejorar</th><th>Estado</th><th>Fecha compromiso</th><th>Abierto</th></tr></thead>
+        <tbody>
+          @for (p of planes()?.contenido ?? []; track p.id) {
+            <tr>
+              <td><strong>{{ p.proveedorRazonSocial }}</strong></td>
+              <td>{{ p.aMejorar ?? p.hallazgo }}</td>
+              <td><span class="chip" [class.ambar]="p.estado === 'ABIERTO' || p.estado === 'EN_CURSO'" [class.verde]="p.estado === 'CUMPLIDO'" [class.rojo]="p.estado === 'INCUMPLIDO'">{{ nombres[p.estado!] }}</span></td>
+              <td>{{ p.fechaCompromiso | fecha }}</td>
+              <td class="nowrap">{{ p.creadoEn | fecha }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="vacio">{{ planes() ? 'No hay planes de mejora con este filtro.' : 'Cargando…' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if ((planes()?.totalPaginas ?? 0) > 1) {
+      <div class="fila paginacion">
+        <button type="button" class="boton chico" [disabled]="pagina() === 0" (click)="cargar(pagina() - 1)">Anterior</button>
+        <span class="texto-chico texto-2">Página {{ pagina() + 1 }} de {{ planes()?.totalPaginas }}</span>
+        <button type="button" class="boton chico" [disabled]="pagina() + 1 >= (planes()?.totalPaginas ?? 0)" (click)="cargar(pagina() + 1)">Siguiente</button>
+      </div>
+    }
+  </section>
+</div>

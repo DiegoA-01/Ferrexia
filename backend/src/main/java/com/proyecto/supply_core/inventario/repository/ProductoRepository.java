@@ -201,4 +201,14 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             order by p.codigo
             """)
     List<Producto> sobreStockMaximo();
+
+    /**
+     * Categorías de varios productos (spec 059, elegibles de la solicitud): una consulta, sin cargar cada producto. Los
+     * productos de otra empresa no se encuentran y no aportan categorías.
+     *
+     * @param ids productos
+     * @return ids de categoría, sin repetir
+     */
+    @Query("select distinct p.categoria.id from Producto p where p.id in :ids")
+    List<Long> categoriaIdsDe(@Param("ids") java.util.Collection<Long> ids);
 }

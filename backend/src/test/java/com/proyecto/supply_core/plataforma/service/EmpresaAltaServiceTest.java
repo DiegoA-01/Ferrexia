@@ -41,8 +41,12 @@ class EmpresaAltaServiceTest {
     private final PesosService pesos = mock(PesosService.class);
     private final CategoriaMovimientoCajaService categorias = mock(CategoriaMovimientoCajaService.class);
     private final SedeRepository sedes = mock(SedeRepository.class);
+    private final com.proyecto.supply_core.proveedor.calificacion.service.PesosCalificacionService pesosCalificacion =
+            mock(com.proyecto.supply_core.proveedor.calificacion.service.PesosCalificacionService.class);
+    private final com.proyecto.supply_core.compra.rfq.service.ChecklistNegociacionService checklist =
+            mock(com.proyecto.supply_core.compra.rfq.service.ChecklistNegociacionService.class);
     private final EmpresaAltaService alta = new EmpresaAltaService(empresas, suscripciones, usuarios, roles, encoder,
-            pesos, categorias, sedes);
+            pesos, categorias, sedes, pesosCalificacion, checklist);
 
     private static EmpresaCrearRequest solicitud() {
         return new EmpresaCrearRequest("Ferrecentro S.A.S.", "Ferrecentro", "901223114-5", "info@ferrecentro.co",
@@ -105,5 +109,7 @@ class EmpresaAltaServiceTest {
         assertTrue(sede.getValue().isActivo());
         verify(pesos).cambiar(any());
         verify(categorias).sembrarPorDefecto();
+        verify(pesosCalificacion).sembrarIniciales();
+        verify(checklist).sembrarPorDefecto();
     }
 }

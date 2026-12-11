@@ -269,6 +269,13 @@ public final class Permisos {
     /** Repartir domicilios: ver los asignados y marcarlos en camino y entregados (spec 032). */
     public static final String DOMICILIO_REPARTIR = "DOMICILIO_REPARTIR";
 
+    /** Cambiar los pesos para calificar proveedores, el puntaje mínimo y la plantilla del checklist (spec 059). */
+    public static final String PESOS_PROVEEDOR_GESTIONAR = "PESOS_PROVEEDOR_GESTIONAR";
+    /** Gestionar planes de mejora, revisiones, percepción y la marca en observación de proveedores (spec 059). */
+    public static final String PLAN_MEJORA_GESTIONAR = "PLAN_MEJORA_GESTIONAR";
+    /** Invitar a una RFQ a un proveedor en observación, con justificación (spec 059). */
+    public static final String PROVEEDOR_OBSERVACION_AUTORIZAR = "PROVEEDOR_OBSERVACION_AUTORIZAR";
+
     /** Clase de constantes: no se instancia. */
     private Permisos() {
     }

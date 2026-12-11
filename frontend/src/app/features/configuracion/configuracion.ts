@@ -58,7 +58,8 @@ export class Configuracion {
       titulo: 'Reglas de compra',
       entradas: [
         { titulo: 'Políticas de aprobación', descripcion: 'Qué rol aprueba una solicitud o una adjudicación según el monto.', icono: 'rule', ruta: '/app/configuracion/politicas', edita: ['ADMIN_COMPRAS'], modulo: 'COMPRAS' },
-        { titulo: 'Pesos de evaluación', descripcion: 'Qué tanto cuenta el precio, el plazo y la garantía al comparar cotizaciones.', icono: 'tune', ruta: '/app/configuracion/pesos', edita: ['ADMIN_COMPRAS'], modulo: 'RFQ_COTIZACIONES' },
+        { titulo: 'Pesos para comparar cotizaciones', descripcion: 'Qué tanto cuenta el precio, el plazo y la garantía al comparar cotizaciones.', icono: 'tune', ruta: '/app/configuracion/pesos', edita: ['ADMIN_COMPRAS'], modulo: 'RFQ_COTIZACIONES' },
+        { titulo: 'Pesos para calificar proveedores', descripcion: 'Qué tanto cuenta cada indicador en el puntaje de un proveedor según el cuadrante, el puntaje mínimo y el checklist de negociación.', icono: 'balance', ruta: '/app/configuracion/pesos-calificacion', edita: ['ADMIN_COMPRAS'], modulo: 'PROVEEDORES' },
         { titulo: 'Presupuestos', descripcion: 'Cuánto puede gastar cada centro de costo cada mes.', icono: 'savings', ruta: '/app/configuracion/presupuestos', edita: ['ADMIN_COMPRAS'], modulo: 'COMPRAS' },
         { titulo: 'Contratos', descripcion: 'Precios pactados con proveedores para emitir órdenes directas sin cotizar.', icono: 'handshake', ruta: '/app/configuracion/contratos', edita: ['ADMIN_COMPRAS'], modulo: 'COMPRAS' },
         { titulo: 'Delegaciones', descripcion: 'Deja a otra persona aprobar por ti durante unas fechas.', icono: 'group_add', ruta: '/app/delegaciones', edita: ['ADMIN_COMPRAS', 'APROBADOR'], modulo: 'COMPRAS' },
