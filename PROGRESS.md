@@ -1,11 +1,12 @@
 # Ferrexia (antes Supply-Core) — Progreso
 
-> **Última actualización: 2026-12-10.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
-> como histórico). Estado: **specs 000 a 041, 043 a 054, 056, 058 (A y B, falta T14), 060 y 061 mezcladas en
-> `develop`** (`7e94888`, PR #98); la 057 está a medias (V70, cierre de Martin sin PR). **PR #99 abierto:** 062 (V77).
-> Falta la revisión en Docker de la 035, 060, 061 y 062. **Por aprobar: 055** (D34, va de última con la V78 o mayor).
-> Migraciones: 74 archivos (V1 a V77 sin V69, V71 ni V72, inservibles por D50); V77 solo en la rama de la 062;
-> **próxima libre V78**. Pruebas (062, 2026-12-10): backend 1463 y frontend 657, todas en verde.
+> **Última actualización: 2026-12-15.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
+> como histórico). Estado: **specs 000 a 041, 043 a 054, 056, 058 (A y B, falta T14), 059 y 060 a 062 mezcladas en
+> `develop`** (`acab180`, PR #104); la 057 está a medias (V70, cierre de Martin sin PR). **PR abiertos:** #102 y #103
+> (Dependabot). Falta la revisión en Docker de la 035, 059, 060, 061 y 062. **Por aprobar: 055** (D34, va de última
+> con la V79 o la siguiente libre). Migraciones: V1 a V78 sin V69, V71 ni V72 (inservibles por D50); **próxima libre
+> V79**. Pruebas: frontend 695 en verde (PR #101); backend en verde con `verify` y doclint tras la 059 (último conteo
+> anotado: 1463, de la 062).
 > **Manda la sección 11.** Las secciones 0 a 10 se dejan como historia.
 
 > Estado al 2026-11-19 (historia): **Ventas y Caja en construcción por specs: hechas la 000 (CI), 001 (catálogo de venta), 002 (clientes) y 003 (cajas y turnos); sigue la 004, la venta (ver sección 7)**. Antes: frontend completo (fases 0 a 8), stack de Docker e informe de compras para el dueño (V25). Antes: **pasos 0 a 18, 18-a a 18-d, SaaS fase 2 y SaaS fase 3 completos + 11-bis (despachos) + giro a SaaS multiempresa: seguridad de sesión (V16), aislamiento por empresa (V17), recepción con calidad (V18), factura con cruce de tres vías (V19) y presupuesto por centro de costo (V20), contratos con orden directa (V21), delegación con SLA de aprobación (V22), reorden sugerida con carga masiva por Excel (sin migración), consola de plataforma con planes y módulos (V23), seguridad restante de SaaS 3: sesiones que se cortan, recuperación de clave y MFA de administradores (V24), exportación a Excel y PDF con archivos legibles, y cruce de totales de la IA con Gemini como proveedor de lectura (sin migración)**.
@@ -956,19 +957,23 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 
 ---
 
-## 11. Ferrexia: estado al 2026-12-10 y lo que falta (esta sección manda sobre las anteriores)
+## 11. Ferrexia: estado al 2026-12-15 y lo que falta (esta sección manda sobre las anteriores)
 
 ### Repositorio
-- `develop` en `7e94888` (PR #98). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
-- **PR #99 abierto:** `feature/bodegas-perfil-comercial` (062, V77). Trae además el interruptor `MFA_ADMIN_OBLIGATORIO`
-  en `docker-compose.yml` y `.env.example` (`4cfa6fb`) y el Javadoc de `subirLogo` y `EmpresaResponse` (`11b0b1d`) que
-  hacía fallar doclint en el CI.
-- Rama de Martin `feature/indicadores-compras-cierre` (057 T9 y T10, `1315d7e`): está en el remoto, **sin PR todavía**.
+- `develop` en `acab180` (PR #104). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
+- **PR abiertos (Dependabot, CI 5/5, sin conflictos, por mezclar):** #102 POI 6.0.0 → 6.0.1 (`pom.xml`) y #103 Maven
+  wrapper 3.10.2 → 3.10.3.
+- El #99 (062, V77) ya está mezclado; trajo el interruptor `MFA_ADMIN_OBLIGATORIO` en `docker-compose.yml` y
+  `.env.example` (`4cfa6fb`) y el Javadoc de `subirLogo` y `EmpresaResponse` (`11b0b1d`).
+- Rama de Martin `feature/indicadores-compras-cierre` (057 T9 y T10, `1315d7e`, 2026-12-04: exportación de
+  indicadores, glosario y demo): está en el remoto, **sin PR todavía**. Hay que avisarle que la 059 la tomamos nosotros.
 - Ramas ya mezcladas que se pueden borrar: `feature/clasificacion-productos`, `feature/clasificacion-productos-b`,
   `spec/plataforma-empresas-pagos-bodegas`, `feature/plataforma-empresas`, `feature/suscripcion-pagos`,
-  `feature/presentaciones-compra` y las de las tandas de los PR #76 a #90. `spec/compras-estrategicas` ya no hace falta para la 059 (se construye en `feature/proveedores-por-cuadrante`).
+  `feature/presentaciones-compra`, `feature/bodegas-perfil-comercial`, `feature/proveedores-por-cuadrante` y las de las
+  tandas de los PR #76 a #90. `spec/compras-estrategicas` ya no hace falta (la 059 se construyó en
+  `feature/proveedores-por-cuadrante`).
 
-### Hecho del 2026-12-04 al 2026-12-10 (PR #93 a #99)
+### Hecho del 2026-12-04 al 2026-12-15 (PR #93 a #101 y #104)
 | Cambio | Qué quedó | Migración | PR |
 |---|---|---|---|
 | 058-A | Clasificación Kraljic y ABC-XYZ, proveedores en riesgo, fuente única, exportación; revisada en Docker (T10) | V74 | #93 |
@@ -977,11 +982,20 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 | Specs 060, 061, 062 | Reunión 5 aprobada; D54 a D59 tomadas (D54 = c: sede = empresa del grupo de la 035; NIT repetido solo dentro del grupo, anotado en `CLAUDE.md`) | — | #96 |
 | 060 | Empresas y sedes desde la consola de plataforma ("Agregar sede", datos de contacto, restablecer clave y MFA del administrador), con T11-bis de la revisión. Falta **T12 (Docker)** | V75 | #97 |
 | 061 | Pagos de la suscripción (solo registro), vencimiento calculado en Java, gracia de 4 días, suspensión automática, con T9-bis. Falta **T10 (Docker)** | V76 | #98 |
-| 062 | Bodegas con sus productos (anexar en lote, todo o nada) y perfil comercial en tiquete y PDF, con T10-bis; interruptor `MFA_ADMIN_OBLIGATORIO`; Javadoc para doclint. Falta **T11 (Docker)** | V77 | #99 (abierto) |
+| 062 | Bodegas con sus productos (anexar en lote, todo o nada) y perfil comercial en tiquete y PDF, con T10-bis; interruptor `MFA_ADMIN_OBLIGATORIO`; Javadoc para doclint. Falta **T11 (Docker)** | V77 | #99 |
+| 059 | Proveedores por cuadrante (tomada por DiegoA-01, antes de Martin), alcance recortado: calificación ponderada por cuadrante, puntaje mínimo, plan de mejora, en observación, calendario y percepción, precios internos y checklist de negociación. Los pesos por cuadrante para comparar cotizaciones (parte A, D41) quedan para una fase siguiente. Falta **T10 (Docker)** | V78 | #100 (`ccf26ce`) |
+| Consola de Empresas (`style(plataforma)`, nivel S, sin spec) | Lista a todo el ancho con columnas NIT y Vence; el detalle en una ventana con pestañas (Datos, Suscripción y pagos, Módulos, Grupo y sedes). Solo frontend | — | #101 |
+| Flujo de agentes (`chore(agentes)`) | Flujo por nivel S/M/L: `explore` opcional, `arquitecto` en trabajo L con `tasks.md` como entrega al programador, y puerta de verificación antes de cada commit (`./mvnw -q verify`, el doclint exacto del CI, `npm test` + `ng build`, prueba de fuga por tabla nueva, Docker solo con evidencia) | — | #104 |
 
 `npm run api:tipos` ya se regeneró en la 060 a la 062 (`esquema.ts` y `modelos.ts` dejan de estar editados a mano).
-Decisiones tomadas en el periodo: **D51 a D53** (058-B) y **D54 a D59** (reunión 5). Sigue abierta **D34** (055).
-El 2026-12-11 se tomaron D42, D43, D44 y D60 a D62 (059; D41 no aplica en esta entrega).
+Decisiones tomadas en el periodo: **D51 a D53** (058-B), **D54 a D59** (reunión 5) y, el 2026-12-11, **D42, D43, D44
+y D60 a D62** (059; D41 no aplica en esta entrega). Sigue abierta **D34** (055).
+
+Pruebas: frontend **695** en verde (consola, PR #101); backend en verde con `verify` y doclint tras la 059 (sin conteo
+nuevo anotado; el último es 1463, de la 062).
+
+Hallazgo del análisis del backend: `AccionAuditoria.SEDE_CREAR` y `SEDE_CAMBIAR_ESTADO` ya no las usa nadie desde la
+060; se conservan para no romper la lectura del historial de auditoría.
 
 ### Estado de las specs abiertas
 | Spec | Estado |
@@ -993,20 +1007,23 @@ El 2026-12-11 se tomaron D42, D43, D44 y D60 a D62 (059; D41 no aplica en esta e
 | 056 Dueño aprueba su adjudicación | Mezclada (#90); falta T7 en Docker (emitir la orden y registrar el pago) |
 | 057 indicadores de compras | De Martin. V70 mezclada (#91); T9 y T10 en `feature/indicadores-compras-cierre`, sin PR |
 | 058 clasificación de productos | A y B mezcladas (#93, #94); falta solo T14 |
-| 059 proveedores por cuadrante | **Ahora de DiegoA-01** (2026-12-11), rama `feature/proveedores-por-cuadrante`. Reescrita con alcance recortado (partes B, C y D; la parte A de pesos de cotizaciones por cuadrante sale porque choca con la matriz única de `PesosService`, D41 no aplica). **Aprobada (2026-12-11)**, D43, D44 y D60 a D62 tomadas (todas la a); **V78 reservada** |
+| 059 proveedores por cuadrante | **De DiegoA-01** (antes de Martin). Hecha con alcance recortado (V78) y mezclada (#100, `ccf26ce`); D42, D43, D44 y D60 a D62 tomadas (2026-12-11); la parte A (pesos de cotizaciones por cuadrante, D41) queda para una fase siguiente. Falta **T10 (Docker)** |
 | 060, 061 | Hechas y mezcladas (#97, #98); falta Docker (T12 y T10) |
-| 062 | Hecha, PR #99 abierto; falta Docker (T11) y mezclar |
+| 062 | Hecha y mezclada (#99); falta Docker (T11) |
 
 ### Qué falta, en orden
-1. **Cerrar la reunión 5 en Docker** (todo desde la rama de la 062, que contiene la 060 y la 061; ver trampa de la V77):
-   1. Revisión en Docker de la **035** (grupo y super administrador): es la base de "Agregar sede".
+1. **Mezclar los PR de Dependabot** #102 (POI 6.0.1) y #103 (Maven wrapper 3.10.3): CI 5/5 y sin conflictos.
+2. **Revisión en Docker de la reunión 5 y la 059** (desde `develop` actualizado y reconstruido):
+   1. **035** (grupo y super administrador): es la base de "Agregar sede".
    2. **T12 de la 060** (alta, editar, restablecer clave y MFA, "Agregar sede" con y sin grupo, NIT repetido solo en
       el grupo).
    3. **T10 de la 061** (registrar pago, vencimiento, aviso y gracia, suspensión automática, módulo apagado fuera del
       menú).
    4. **T11 de la 062** (anexar productos a una bodega en lote, perfil comercial en tiquete y PDF).
-   5. Marcar criterios e índice y **mezclar el PR #99**.
-2. **Lo que ya venía:**
+   5. **T10 de la 059** (calificación por cuadrante, puntaje mínimo, en observación, plan de mejora, precios internos y
+      checklist de negociación).
+   6. Marcar criterios e índice de cada una, solo con evidencia (filas en la base o peticiones en los registros).
+3. **Lo que ya venía:**
    1. 045 en Docker (orden con presentación y recepción en cajas).
    2. T7 de la 056 en Docker.
    3. 051 y 052 en Docker.
@@ -1016,16 +1033,17 @@ El 2026-12-11 se tomaron D42, D43, D44 y D60 a D62 (059; D41 no aplica en esta e
       traslados entre empresas con `datalist` en vez de `sc-buscador-producto` (y destinos vacíos sin `grupo_id`);
       prueba NG0919 que falla solo al correr juntas `caja.spec.ts` y `turno-formularios.spec.ts`.
    5. Heredado: 023 a 027 y la revisión en Docker de 028 a 032 y 034 a 041.
-3. **058 T14:** `scripts/sembrar_demo.py --historia` (D52, D53). Requiere instalar Python en el equipo y reiniciar la
+4. **058 T14:** `scripts/sembrar_demo.py --historia` (D52, D53). Requiere instalar Python en el equipo y reiniciar la
    base de Docker con `docker compose down -v` (borra los datos de prueba): hacerlo **después** de las revisiones en
-   Docker del punto 1 y 2.
-4. **Fase siguiente de la reunión 5 (sin spec):** punto 11 (almacenamiento por empresa, va con el paso 19), punto 13
+   Docker de los puntos 2 y 3.
+5. **Fase siguiente de la reunión 5 (sin spec):** punto 11 (almacenamiento por empresa, va con el paso 19), punto 13
    (alertas de errores del servidor al dueño del software), punto 15 (integraciones: WhatsApp en la 055, DIAN fase
    futura, OCR, impresión directa, página web) y punto 16 (canal de novedades a las empresas). El punto 12
    (paginación de la auditoría global) ya está hecho. Cada uno necesita su spec antes de construir.
-5. **059 (nuestra desde el 2026-12-11) y la 055:** la 059 está aprobada (2026-12-11): construirla con la V78. El cierre de la 057 sigue siendo de Martin (Advilmar24): que abra el PR de
-   `feature/indicadores-compras-cierre`. La **055 va de última**, con la V79 o la siguiente libre.
-6. **Siguen abiertos:** paso 19 del backend (SMTP real, archivos por empresa, `permisos.sql`, OWASP, HTTPS, copias de
+6. **Martin y la 055:** el cierre de la 057 sigue siendo de Martin (Advilmar24): que abra el PR de
+   `feature/indicadores-compras-cierre`, y avisarle que la 059 la tomamos nosotros (ya mezclada, #100). La **055 va de
+   última**, con la **V79** o la siguiente libre.
+7. **Siguen abiertos:** paso 19 del backend (SMTP real, archivos por empresa, `permisos.sql`, OWASP, HTTPS, copias de
    seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y anthropic-java 3, mezclar `develop` en
    `main`, error 429 de Maven Central en el CI (ver trampas). Los tipos (`npm run api:tipos`) ya están regenerados.
 
@@ -1035,9 +1053,11 @@ aprobada → "Abrir y enviar invitaciones". Con la RFQ **ABIERTA** aparece la ta
 `RFQ_GESTIONAR`) con Copiar, WhatsApp y Regenerar por proveedor. En Docker, enviar la cotización exige las claves de
 Turnstile en el `.env`.
 
-### Entorno local de DiegoA-01 (2026-12-10)
-- Copia local en `feature/bodegas-perfil-comercial` (062). La base local `supply_core` y la de Docker ya tienen la
-  **V77**: hasta que se mezcle el #99, `develop` (V76) no arranca contra ellas (ver trampa).
+### Entorno local de DiegoA-01 (2026-12-15)
+- Copia local en `docs/progress-2026-12-15`, sacada de `develop` (`acab180`). Con el #99 y el #100 mezclados,
+  `develop` ya trae la V77 y la V78.
+- `graphify-out/` (grafos de conocimiento del backend, frontend y agents, hechos con graphify) está en la copia local,
+  sin commit y sin entrada en `.gitignore`: no subirlo por error.
 - `MFA_ADMIN_OBLIGATORIO`: en `docker-compose.yml` y `.env.example` vale `true` por defecto; en el `.env` local está en
   `false` para pruebas (dueños y administradores de empresa entran sin segundo factor). La consola de plataforma
   siempre exige MFA y el super administrador de grupo (035) sigue con MFA fijo.
@@ -1048,16 +1068,18 @@ Turnstile en el `.env`.
 ### Trampas nuevas
 - **Docker Desktop sin DNS:** a veces no resuelve nombres y la construcción falla al bajar imágenes o dependencias.
   Reiniciar Docker Desktop o hacer `docker pull` de la imagen base antes de `docker compose up -d --build`.
-- **Base adelantada (V77):** Flyway valida que toda migración aplicada exista en el código; con la base en V77, una
-  rama sin la V77 (hoy `develop`) falla al arrancar y en `contextLoads`. Construir Docker desde la rama de la 062
-  hasta mezclar el #99.
+- **Base adelantada:** Flyway valida que toda migración aplicada exista en el código; con la base en una versión que
+  la rama no tiene, la rama falla al arrancar y en `contextLoads`. Con el #99 y el #100 mezclados, `develop` (V78) ya
+  arranca contra una base en V77 o V78; la trampa vuelve con cada rama que agregue migración.
+- **CI con fallas de red:** el job `e2e` falla a veces en "Instalar Playwright" (no baja los navegadores tras 3
+  intentos) y el del backend a veces en "Levantar MySQL" (exit 125). No son del código: "Re-run failed jobs".
 - **CI con 429 de Maven Central:** los jobs `docker` y `e2e` fallan cuando Maven Central responde 429. Arreglo
   propuesto, **no aplicado**: reintentos en `MAVEN_ARGS` de `backend/Dockerfile` y, opcional, caché `type=gha` de
   buildx en el workflow. Mientras tanto, volver a correr el job.
 - **Doclint en el CI:** un método o record sin Javadoc tumba el build (pasó en la 062, `11b0b1d`); correr el
   `verify` con doclint antes de subir.
 - **Migraciones fuera de orden (D50):** Flyway corre sin `outOfOrder`; un número menor que el último aplicado ya no
-  entra (por eso V69, V71 y V72 no se usan). Toda spec nueva toma un número mayor que cualquiera ya aplicado (hoy V78).
+  entra (por eso V69, V71 y V72 no se usan). Toda spec nueva toma un número mayor que cualquiera ya aplicado (hoy V79).
 - **Docker no se actualiza solo al mezclar un PR:** hay que traer la rama y reconstruir (`docker compose up -d --build
   web`). Si se construyó desde otra rama, la web muestra lo de esa rama.
 - **Ancho de pantalla:** bajo 1024 px la app usa el menú de celular (botón ☰), no el riel.
