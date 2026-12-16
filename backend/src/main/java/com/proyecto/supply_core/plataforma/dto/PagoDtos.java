@@ -41,7 +41,7 @@ public final class PagoDtos {
      * @param metodo    método de pago
      * @param referencia referencia del pago (obligatoria salvo en efectivo)
      * @param estado    PENDIENTE, EN_PROCESO o RECIBIDO
-     * @param meses     meses que cubre (1 a 12)
+     * @param meses     meses que cubre (1 a 120, hasta 10 años)
      * @param fechaPago fecha del pago (no futura)
      * @param nota      nota libre
      */
@@ -63,7 +63,7 @@ public final class PagoDtos {
             EstadoPagoSuscripcion estado,
 
             @NotNull(message = "es obligatorio") @Min(value = 1, message = "mínimo 1 mes")
-            @Max(value = 12, message = "máximo 12 meses")
+            @Max(value = 120, message = "máximo 120 meses (10 años)")
             Integer meses,
 
             @NotNull(message = "es obligatorio") @PastOrPresent(message = "no puede ser futura")

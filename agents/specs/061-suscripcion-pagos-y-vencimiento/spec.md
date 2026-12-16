@@ -41,7 +41,7 @@ el **10-ene-2027**:
 ### Pagos (consola, sección "Pagos")
 1. **Registrar un pago:** empresa, **valor** (pesos, COP), **método** (transferencia, efectivo, tarjeta débito,
    tarjeta crédito u otro), **referencia** (obligatoria salvo en efectivo), **estado** (pendiente / no recibido, en
-   proceso o recibido), **meses que cubre** (1 a 12), **fecha del pago** (no futura) y una nota.
+   proceso o recibido), **meses que cubre** (1 a 120: hasta 10 años por adelantado; ajustado el 2026-12-16), **fecha del pago** (no futura) y una nota.
 2. Antes de guardar, la pantalla muestra **qué periodo cubriría** ("del 10-ene-2027 al 10-abr-2027"): lo calcula el
    servidor (vista previa); la pantalla no calcula fechas ni dinero.
 3. **Solo un pago recibido extiende el vencimiento.** Uno pendiente o en proceso se marca recibido después (y en ese
@@ -143,4 +143,4 @@ suscripción, su precio, sus pagos y su vencimiento**. Esta spec no cambia por e
 - Precios por plan o por módulo y cálculo del valor a cobrar: el dueño escribe el valor que recibió.
 - Que la empresa vea su historial de pagos dentro de la app (solo la franja y la fecha).
 - Avisar al correo de emergencia (la persona pidió "solo al administrador"; queda guardado por la 060).
-- Prorratear meses parciales: se paga por meses enteros (1 a 12).
+- Prorratear meses parciales: se paga por meses enteros (1 a 120).

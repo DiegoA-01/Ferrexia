@@ -269,7 +269,7 @@ método con sus códigos de error.
   resumen; tabla (fecha del pago, empresa, valor, método, referencia, meses, periodo, estado) paginada de 20; acciones
   por fila según estado (En proceso, Marcar recibido, Anular con motivo).
 - "Registrar pago" (`sc-ventana-vidrio`): empresa (buscador de la lista de empresas), valor (`scCifra`), método,
-  referencia (obligatoria si no es efectivo), estado, meses (1 a 12; botones 1, 3, 6, 12), fecha del pago, nota. Al
+  referencia (obligatoria si no es efectivo), estado, meses (1 a 120; botones 1, 3, 6, 12, 24, 36, 60; ajustado el 2026-12-16, V79), fecha del pago, nota. Al
   cambiar empresa o meses pide `vista-previa` y muestra "Cubre del ... al ..." y "Reactiva la empresa" si aplica.
 - `features/plataforma/empresas.html` (detalle): tarjeta **Suscripción** (estado, situación, inicio, vence, gracia
   hasta, botón **Fijar vencimiento**) y su **historial de pagos**; la lista de empresas muestra la situación ("Por

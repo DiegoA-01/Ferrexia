@@ -156,7 +156,7 @@ export class PlataformaService {
    * Periodo que cubriría un pago recibido de esa empresa y esos meses; lo calcula el servidor.
    *
    * @param empresaId empresa
-   * @param meses     meses (1 a 12)
+   * @param meses     meses (1 a 120)
    */
   vistaPrevia(empresaId: number, meses: number): Observable<VistaPreviaPago> {
     return this.http.get<VistaPreviaPago>(api('/api/plataforma/pagos/vista-previa'), { params: parametros({ empresaId, meses }) });

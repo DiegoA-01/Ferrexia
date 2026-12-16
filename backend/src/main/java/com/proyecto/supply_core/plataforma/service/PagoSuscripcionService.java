@@ -236,15 +236,15 @@ public class PagoSuscripcionService {
      * {@code aplicar}, así lo que se ve antes de guardar coincide con lo que queda guardado.
      *
      * @param empresaId empresa
-     * @param meses     meses que cubriría (1 a 12)
+     * @param meses     meses que cubriría (1 a 120)
      * @return periodo y si reactivaría la empresa
      * @throws NoEncontradoException      404 si la empresa o su suscripción no existen
-     * @throws ParametroInvalidoException 400 si los meses no están entre 1 y 12
+     * @throws ParametroInvalidoException 400 si los meses no están entre 1 y 120
      */
     @Transactional(readOnly = true)
     public VistaPrevia vistaPrevia(Long empresaId, int meses) {
-        if (meses < 1 || meses > 12) {
-            throw new ParametroInvalidoException("meses: debe estar entre 1 y 12");
+        if (meses < 1 || meses > 120) {
+            throw new ParametroInvalidoException("meses: debe estar entre 1 y 120 (máximo 10 años)");
         }
         empresaRepository.findById(empresaId).orElseThrow(() -> new NoEncontradoException("Empresa", empresaId));
         Suscripcion s = suscripcionRepository.findByEmpresaId(empresaId)

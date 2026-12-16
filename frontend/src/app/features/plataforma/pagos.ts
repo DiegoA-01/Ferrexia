@@ -6,6 +6,7 @@ import {
   EmpresaPlataforma, EstadoPagoSuscripcion, MetodoPagoSuscripcion, PagoSuscripcion, PagoSuscripcionNuevo, ResumenPagosSuscripcion,
   VistaPreviaPago,
 } from '../../core/api/modelos';
+import { mensajeError } from '../../core/http/api';
 import { Cifra } from '../../core/ui/cifra';
 import { Estado, etiqueta } from '../../core/formato/etiquetas';
 import { FechaPipe, PesosPipe } from '../../core/formato/formato';
@@ -19,6 +20,31 @@ const METODOS: MetodoPagoSuscripcion[] = ['TRANSFERENCIA', 'EFECTIVO', 'TARJETA_
 const ESTADOS_NUEVO: EstadoPagoSuscripcion[] = ['PENDIENTE', 'EN_PROCESO', 'RECIBIDO'];
 /** Todos los estados, para el filtro. */
 const ESTADOS: EstadoPagoSuscripcion[] = ['PENDIENTE', 'EN_PROCESO', 'RECIBIDO', 'ANULADO'];
+
+/** Máximo de meses que cubre un pago (10 años, para pagos adelantados); el servidor valida lo mismo. */
+const MAX_MESES = 120;
+/** Meses de los botones rápidos del formulario. */
+const MESES_RAPIDOS = [1, 3, 6, 12, 24, 36, 60];
+/** Etiqueta de cada campo del formulario del pago, para el aviso general. */
+const ETIQUETAS_CAMPO: Record<string, string> = {
+  empresaId: 'Empresa', valor: 'Valor pagado', metodo: 'Método', referencia: 'Referencia', estado: 'Estado',
+  meses: 'Meses que cubre', fechaPago: 'Fecha del pago', nota: 'Nota',
+};
+/** Orden de los campos en pantalla, para llevar el foco al primero con error. */
+const ID_CAMPO: Record<string, string> = {
+  empresaId: 'p-emp', valor: 'p-val', metodo: 'p-met', referencia: 'p-ref', estado: 'p-est', meses: 'p-mes', fechaPago: 'p-fec',
+  nota: 'p-not',
+};
+
+/**
+ * La fecha del pago no puede ser futura (misma regla del backend).
+ *
+ * @param control campo de la fecha del pago
+ */
+export function fechaNoFutura(control: AbstractControl): ValidationErrors | null {
+  const v = `${control.value ?? ''}`;
+  return v && v > hoyLocal() ? { futura: true } : null;
+}
 
 /**
  * La referencia es obligatoria salvo que el método sea efectivo (misma regla del backend, {@code REFERENCIA_OBLIGATORIA}).
@@ -51,6 +77,10 @@ export class Pagos implements OnInit {
   protected readonly estadosNuevo = ESTADOS_NUEVO;
   protected readonly estados = ESTADOS;
   protected readonly etiqueta = etiqueta;
+  protected readonly mesesRapidos = MESES_RAPIDOS;
+  protected readonly maxMeses = MAX_MESES;
+  /** Aviso general del formulario del pago (campos con error o respuesta de error del servidor); vacío si no hay. */
+  protected readonly avisoForm = signal('');
 
   protected readonly empresas = signal<EmpresaPlataforma[]>([]);
   protected readonly pagos = signal<PagoSuscripcion[] | null>(null);
@@ -85,8 +115,8 @@ export class Pagos implements OnInit {
     metodo: ['TRANSFERENCIA' as MetodoPagoSuscripcion, Validators.required],
     referencia: ['', [referenciaObligatoria, Validators.maxLength(100)]],
     estado: ['RECIBIDO' as EstadoPagoSuscripcion, Validators.required],
-    meses: [1, [Validators.required, Validators.min(1), Validators.max(12)]],
-    fechaPago: [hoyLocal(), Validators.required],
+    meses: [1 as number | null, [Validators.required, Validators.min(1), Validators.max(MAX_MESES)]],
+    fechaPago: [hoyLocal(), [Validators.required, fechaNoFutura]],
     nota: ['', Validators.maxLength(500)],
   });
 
@@ -119,8 +149,31 @@ export class Pagos implements OnInit {
       fechaPago: hoyLocal(), nota: '',
     });
     this.previa.set(null);
+    this.avisoForm.set('');
     this.registrando.set(true);
     this.pedirPrevia();
+  }
+
+  /**
+   * @param campo nombre del campo del formulario del pago
+   * @returns el mensaje de por qué el campo es inválido ({@code null} si está bien o aún no se ha tocado)
+   */
+  protected problema(campo: 'empresaId' | 'valor' | 'metodo' | 'estado' | 'meses' | 'fechaPago'): string | null {
+    const c = this.form.controls[campo];
+    if (c.valid || !(c.touched || c.dirty)) {
+      return null;
+    }
+    switch (campo) {
+      case 'empresaId': return 'Elige la empresa que pagó.';
+      case 'valor': return 'El valor es obligatorio y debe ser mayor que 0.';
+      case 'metodo': return 'El método de pago es obligatorio.';
+      case 'estado': return 'El estado es obligatorio.';
+      case 'meses':
+        return c.hasError('max') ? `Máximo ${MAX_MESES} meses (10 años).`
+          : c.hasError('min') ? 'Mínimo 1 mes.' : 'Los meses son obligatorios (de 1 a 120).';
+      case 'fechaPago':
+        return c.hasError('futura') ? 'La fecha del pago no puede ser futura.' : 'La fecha del pago es obligatoria.';
+    }
   }
 
   /** @param meses meses que cubre el pago (botones rápidos) */
@@ -138,12 +191,16 @@ export class Pagos implements OnInit {
   protected registrar(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      const malos = Object.keys(this.form.controls).filter(k => this.form.get(k)?.invalid);
+      this.avisoForm.set(`Revisa los campos marcados: ${malos.map(k => ETIQUETAS_CAMPO[k] ?? k).join(', ')}.`);
+      setTimeout(() => document.getElementById(ID_CAMPO[malos[0]])?.focus());
       return;
     }
+    this.avisoForm.set('');
     const v = this.form.getRawValue();
     const pago: PagoSuscripcionNuevo = {
       empresaId: v.empresaId!, valor: v.valor!, metodo: v.metodo, referencia: v.referencia.trim() || undefined,
-      estado: v.estado, meses: v.meses, fechaPago: v.fechaPago, nota: v.nota.trim() || undefined,
+      estado: v.estado, meses: v.meses!, fechaPago: v.fechaPago, nota: v.nota.trim() || undefined,
     };
     this.trabajando.set(true);
     this.servicio.registrarPago(pago).subscribe({
@@ -155,6 +212,7 @@ export class Pagos implements OnInit {
       },
       error: e => {
         this.trabajando.set(false);
+        this.avisoForm.set(mensajeError(e)); // dentro de la ventana, que tapa el aviso del pie
         this.avisos.error(e);
       },
     });
@@ -185,7 +243,7 @@ export class Pagos implements OnInit {
     const p = this.anulando();
     const motivo = this.motivo().trim();
     if (!p || !motivo) {
-      return;
+      return; // el botón ya está deshabilitado sin motivo
     }
     this.trabajando.set(true);
     this.servicio.anularPago(p.id!, motivo).subscribe({
@@ -229,7 +287,7 @@ export class Pagos implements OnInit {
   private pedirPrevia(): void {
     this.previaEnCurso?.unsubscribe();
     const { empresaId, meses } = this.form.getRawValue();
-    if (!empresaId || !meses || meses < 1 || meses > 12) {
+    if (!empresaId || !meses || meses < 1 || meses > MAX_MESES) {
       this.previa.set(null);
       return;
     }
