@@ -1,11 +1,12 @@
 # Ferrexia (antes Supply-Core) — Progreso
 
-> **Última actualización: 2026-12-15.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
+> **Última actualización: 2026-12-16.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
 > como histórico). Estado: **specs 000 a 041, 043 a 054, 056, 058 (A y B, falta T14), 059 y 060 a 062 mezcladas en
-> `develop`** (`acab180`, PR #104); la 057 está a medias (V70, cierre de Martin sin PR). **PR abiertos:** #102 y #103
-> (Dependabot). Falta la revisión en Docker de la 035, 059, 060, 061 y 062. **Por aprobar: 055** (D34, va de última
-> con la V79 o la siguiente libre). Migraciones: V1 a V78 sin V69, V71 ni V72 (inservibles por D50); **próxima libre
-> V79**. Pruebas: frontend 695 en verde (PR #101); backend en verde con `verify` y doclint tras la 059 (último conteo
+> `develop`** (`b13ebea`, PR #106: pagos de suscripción de hasta 120 meses, V79); la 057 está a medias (V70, cierre de Martin sin PR). **PR abiertos:** #102 y #103
+> (Dependabot). **En curso: spec 063, centro de costo "General" por defecto (aprobada 2026-12-16, V80 reservada, sin
+> construir).** Falta la revisión en Docker de la 035, 059, 060, 061 y 062. **Por aprobar: 055** (D34, va de última
+> con la V81 o la siguiente libre). Migraciones: V1 a V79 sin V69, V71 ni V72 (inservibles por D50); V80 reservada
+> para la 063; **próxima libre V81**. Pruebas: frontend 695 en verde (PR #101); backend en verde con `verify` y doclint tras la 059 (último conteo
 > anotado: 1463, de la 062).
 > **Manda la sección 11.** Las secciones 0 a 10 se dejan como historia.
 
@@ -957,10 +958,10 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 
 ---
 
-## 11. Ferrexia: estado al 2026-12-15 y lo que falta (esta sección manda sobre las anteriores)
+## 11. Ferrexia: estado al 2026-12-16 y lo que falta (esta sección manda sobre las anteriores)
 
 ### Repositorio
-- `develop` en `acab180` (PR #104). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
+- `develop` en `b13ebea` (PR #106). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
 - **PR abiertos (Dependabot, CI 5/5, sin conflictos, por mezclar):** #102 POI 6.0.0 → 6.0.1 (`pom.xml`) y #103 Maven
   wrapper 3.10.2 → 3.10.3.
 - El #99 (062, V77) ya está mezclado; trajo el interruptor `MFA_ADMIN_OBLIGATORIO` en `docker-compose.yml` y
@@ -997,21 +998,54 @@ nuevo anotado; el último es 1463, de la 062).
 Hallazgo del análisis del backend: `AccionAuditoria.SEDE_CREAR` y `SEDE_CAMBIAR_ESTADO` ya no las usa nadie desde la
 060; se conservan para no romper la lectura del historial de auditoría.
 
+### Hecho el 2026-12-15 y 2026-12-16 (PR #105 y #106)
+| Cambio | Qué quedó | Migración | PR |
+|---|---|---|---|
+| PROGRESS e índice al 2026-12-15 (`docs:`) | Estado de los PR #93 a #104 y orden de lo que falta | — | #105 |
+| Pagos de suscripción (`fix(061)`) | Un pago cubre de 1 a **120 meses** (pagos adelantados de hasta 10 años; antes 1 a 12); botones rápidos 1, 3, 6, 12, 24, 36 y 60; el formulario muestra un aviso general y el motivo bajo cada campo inválido, lleva el foco al primero y muestra el error del servidor dentro de la ventana. Spec y plan de la 061 ajustados. `verify` 1544 pruebas y frontend 699 en verde | V79 | #106 |
+
+Aclarado con la persona (2026-12-16): la **referencia** del pago es un texto (número de la transferencia, consignación o
+aprobación del datáfono), obligatoria salvo en efectivo; hoy no se adjunta la imagen del comprobante (sería una spec
+aparte). El **centro de costo** no tiene nada que ver con la caja: solo lo usan las solicitudes de compra (presupuesto
+por área, D21, y duplicadas), informes y exportaciones; la solicitud toma el centro del usuario.
+
+### Spec en curso: 063 centro de costo "General" por defecto (aprobada 2026-12-16)
+- Carpeta `agents/specs/063-centro-costo-general/` (spec, plan y tasks). **V80 reservada.** Decisiones **D63 a D67
+  tomadas en (a)**. Rama de documentos `spec/centro-costo-general` (sin commit al escribir esto); la construcción va en
+  `feature/centro-costo-general`, sacada de `develop` (`b13ebea`, ya trae la V79), con la spec en el mismo PR.
+- **Por qué:** hoy solo se le exige centro al rol SOLICITANTE, pero el Dueño, ADMINISTRADOR, ADMIN_COMPRAS y COMPRADOR
+  también pueden solicitar (permiso `SOLICITUD_GESTIONAR`) y les sale el error `SIN_CENTRO_COSTO`.
+- **Qué hace:** cada empresa tiene el centro "General" (`GEN`), marcado como del sistema (columna `centro_costo.sistema`,
+  D63): no se desactiva, no se borra ni cambia su código. Se crea en el alta de empresa y en "Agregar sede"
+  (`EmpresaAltaService.sembrarAdministrador`) y la V80 lo crea en las empresas existentes; si ya había un `GEN`, ese
+  pasa a ser el General (D64). La V80 lo asigna solo a usuarios internos sin centro que pueden solicitar (D65).
+  "General" se asigna al recibir el permiso de solicitar por cualquier vía: rol, rol propio, permiso suelto o
+  super administrador del grupo (`GrupoVinculoService.vincular`) (D67); a quien no puede solicitar se le quita el centro
+  al guardarlo en Usuarios, con auditoría (D66). En Usuarios el campo solo se ve si el usuario puede solicitar.
+  Presupuesto, duplicadas, informes y exportaciones no cambian.
+- **Avisos:** con mucha gente en "General" habrá más alertas de solicitudes duplicadas entre personas distintas (pasan
+  con justificación) y un presupuesto de "General" lo comparten todos.
+- **Siguiente paso:** construir T1 a T9 (programador), puerta de verificación en el hilo principal y revisión en Docker
+  (T9) con las consultas del plan.
+
 ### Estado de las specs abiertas
 | Spec | Estado |
 |---|---|
 | 035 sedes y super administrador | Hecha (V57); **falta revisión en Docker** (requisito de las pruebas manuales de la 060) |
 | 045 presentaciones | Mezclada (V67 y V73); falta Docker (orden con presentación y recepción en cajas) y marcar criterios |
 | 051 cotizaciones y avisos, 052 léxico | Hechas; falta revisión en Docker |
-| 055 correo y WhatsApp | Por aprobar (D34). Va **de última** y toma la **V79 o la siguiente libre** (la V69 no sirve, D50; spec, plan y tasks ya corregidos) |
+| 055 correo y WhatsApp | Por aprobar (D34). Va **de última** y toma la **V81 o la siguiente libre** (la V69 no sirve, D50; spec, plan y tasks ya corregidos) |
 | 056 Dueño aprueba su adjudicación | Mezclada (#90); falta T7 en Docker (emitir la orden y registrar el pago) |
 | 057 indicadores de compras | De Martin. V70 mezclada (#91); T9 y T10 en `feature/indicadores-compras-cierre`, sin PR |
 | 058 clasificación de productos | A y B mezcladas (#93, #94); falta solo T14 |
 | 059 proveedores por cuadrante | **De DiegoA-01** (antes de Martin). Hecha con alcance recortado (V78) y mezclada (#100, `ccf26ce`); D42, D43, D44 y D60 a D62 tomadas (2026-12-11); la parte A (pesos de cotizaciones por cuadrante, D41) queda para una fase siguiente. Falta **T10 (Docker)** |
 | 060, 061 | Hechas y mezcladas (#97, #98); falta Docker (T12 y T10) |
 | 062 | Hecha y mezclada (#99); falta Docker (T11) |
+| 061 (ajuste) | Pagos de hasta 120 meses mezclados (#106, V79); probar en Docker un pago de 24 meses y el aviso con 200 |
+| 063 centro de costo General | **Aprobada (2026-12-16)**, V80 reservada, D63 a D67 tomadas; **siguiente en construir** |
 
 ### Qué falta, en orden
+0. **Construir la spec 063** (centro de costo "General", V80) en `feature/centro-costo-general`.
 1. **Mezclar los PR de Dependabot** #102 (POI 6.0.1) y #103 (Maven wrapper 3.10.3): CI 5/5 y sin conflictos.
 2. **Revisión en Docker de la reunión 5 y la 059** (desde `develop` actualizado y reconstruido):
    1. **035** (grupo y super administrador): es la base de "Agregar sede".
@@ -1042,7 +1076,7 @@ Hallazgo del análisis del backend: `AccionAuditoria.SEDE_CREAR` y `SEDE_CAMBIAR
    (paginación de la auditoría global) ya está hecho. Cada uno necesita su spec antes de construir.
 6. **Martin y la 055:** el cierre de la 057 sigue siendo de Martin (Advilmar24): que abra el PR de
    `feature/indicadores-compras-cierre`, y avisarle que la 059 la tomamos nosotros (ya mezclada, #100). La **055 va de
-   última**, con la **V79** o la siguiente libre.
+   última**, con la **V81** o la siguiente libre.
 7. **Siguen abiertos:** paso 19 del backend (SMTP real, archivos por empresa, `permisos.sql`, OWASP, HTTPS, copias de
    seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y anthropic-java 3, mezclar `develop` en
    `main`, error 429 de Maven Central en el CI (ver trampas). Los tipos (`npm run api:tipos`) ya están regenerados.
@@ -1053,9 +1087,9 @@ aprobada → "Abrir y enviar invitaciones". Con la RFQ **ABIERTA** aparece la ta
 `RFQ_GESTIONAR`) con Copiar, WhatsApp y Regenerar por proveedor. En Docker, enviar la cotización exige las claves de
 Turnstile en el `.env`.
 
-### Entorno local de DiegoA-01 (2026-12-15)
-- Copia local en `docs/progress-2026-12-15`, sacada de `develop` (`acab180`). Con el #99 y el #100 mezclados,
-  `develop` ya trae la V77 y la V78.
+### Entorno local de DiegoA-01 (2026-12-16)
+- Copia local en `spec/centro-costo-general` con la spec 063 y este PROGRESS sin commit. `develop` en `b13ebea` ya trae
+  la V79; la base local y la de Docker ya están en la V79.
 - `graphify-out/` (grafos de conocimiento del backend, frontend y agents, hechos con graphify) está en la copia local,
   sin commit y sin entrada en `.gitignore`: no subirlo por error.
 - `MFA_ADMIN_OBLIGATORIO`: en `docker-compose.yml` y `.env.example` vale `true` por defecto; en el `.env` local está en
@@ -1079,7 +1113,7 @@ Turnstile en el `.env`.
 - **Doclint en el CI:** un método o record sin Javadoc tumba el build (pasó en la 062, `11b0b1d`); correr el
   `verify` con doclint antes de subir.
 - **Migraciones fuera de orden (D50):** Flyway corre sin `outOfOrder`; un número menor que el último aplicado ya no
-  entra (por eso V69, V71 y V72 no se usan). Toda spec nueva toma un número mayor que cualquiera ya aplicado (hoy V79).
+  entra (por eso V69, V71 y V72 no se usan). Toda spec nueva toma un número mayor que cualquiera ya aplicado (hoy V81; la V80 está reservada para la 063).
 - **Docker no se actualiza solo al mezclar un PR:** hay que traer la rama y reconstruir (`docker compose up -d --build
   web`). Si se construyó desde otra rama, la web muestra lo de esa rama.
 - **Ancho de pantalla:** bajo 1024 px la app usa el menú de celular (botón ☰), no el riel.
