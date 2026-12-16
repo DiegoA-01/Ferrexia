@@ -16,6 +16,7 @@ import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.entity.Sede;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
 import com.proyecto.supply_core.empresa.repository.SedeRepository;
+import com.proyecto.supply_core.empresa.service.CentroCostoGeneral;
 import com.proyecto.supply_core.plataforma.dto.EmpresaCrearRequest;
 import com.proyecto.supply_core.plataforma.entity.Plan;
 import com.proyecto.supply_core.plataforma.entity.Suscripcion;
@@ -50,6 +51,7 @@ public class EmpresaAltaService {
     private final SedeRepository sedeRepository;
     private final PesosCalificacionService pesosCalificacionService;
     private final ChecklistNegociacionService checklistNegociacionService;
+    private final CentroCostoGeneral centroCostoGeneral;
 
     /**
      * @param empresaRepository     empresas
@@ -62,12 +64,14 @@ public class EmpresaAltaService {
      * @param sedeRepository        sede principal de la empresa nueva (spec 060)
      * @param pesosCalificacionService pesos para calificar proveedores y puntaje mínimo iniciales (spec 059)
      * @param checklistNegociacionService plantilla inicial del checklist de negociación (spec 059)
+     * @param centroCostoGeneral  centro de costo General de la empresa nueva (spec 063)
      */
     public EmpresaAltaService(EmpresaRepository empresaRepository, SuscripcionRepository suscripcionRepository,
             UsuarioRepository usuarioRepository, RolRepository rolRepository, PasswordEncoder passwordEncoder,
             PesosService pesosService, CategoriaMovimientoCajaService categoriaCajaService,
             SedeRepository sedeRepository, PesosCalificacionService pesosCalificacionService,
-            ChecklistNegociacionService checklistNegociacionService) {
+            ChecklistNegociacionService checklistNegociacionService, CentroCostoGeneral centroCostoGeneral) {
+        this.centroCostoGeneral = centroCostoGeneral;
         this.empresaRepository = empresaRepository;
         this.suscripcionRepository = suscripcionRepository;
         this.usuarioRepository = usuarioRepository;
@@ -133,7 +137,8 @@ public class EmpresaAltaService {
     }
 
     /**
-     * Paso 2: crea el administrador de la empresa, su matriz de pesos inicial, las categorías de caja por defecto y la
+     * Paso 2: crea el centro de costo General (spec 063), el administrador de la empresa (en ese centro), su matriz
+     * de pesos inicial, las categorías de caja por defecto y la
      * "Sede principal" (spec 060) con la dirección de la empresa. Todo en la misma transacción: si algo falla, no queda
      * nada (ni la sede). Debe llamarse con el contexto de la empresa nueva ya fijado ({@code EmpresaContexto.como}),
      * para que la transacción se abra dentro de ella.
@@ -149,6 +154,7 @@ public class EmpresaAltaService {
         admin.setNombreCompleto(nombre.trim());
         admin.setCorreo(correo.trim().toLowerCase(Locale.ROOT));
         admin.setHashPassword(passwordEncoder.encode(password));
+        admin.setCentroCostoId(centroCostoGeneral.asegurar());
         admin.getRoles().add(rolRepository.findByCodigo(Roles.ADMIN_SISTEMA)
                 .orElseThrow(() -> new IllegalStateException("Falta el rol ADMIN_SISTEMA (V2)")));
         usuarioRepository.save(admin);

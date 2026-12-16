@@ -145,8 +145,8 @@ describe('Usuarios: ventana de permisos con interruptores', () => {
   });
 });
 
-/** Aviso de centro de costo para quien puede hacer solicitudes de compra (permiso SOLICITUD_GESTIONAR). */
-describe('Usuarios: aviso de centro de costo', () => {
+/** Centro de costo solo para quien puede hacer solicitudes (SOLICITUD_GESTIONAR), con General por defecto (spec 063). */
+describe('Usuarios: centro de costo', () => {
   let backend: HttpTestingController;
   let fixture: ComponentFixture<Usuarios>;
 
@@ -155,7 +155,11 @@ describe('Usuarios: aviso de centro de costo', () => {
     { codigo: 'COMPRADOR', nombre: 'Comprador', permisos: ['SOLICITUD_GESTIONAR', 'RFQ_GESTIONAR'] },
     { codigo: 'CAJERO', nombre: 'Cajero', permisos: ['CAJA_VER'] },
   ];
-  const AVISO = 'Este usuario puede hacer solicitudes de compra';
+  const CENTROS = [
+    { id: 1, codigo: 'GEN', nombre: 'General', activo: true, sistema: true },
+    { id: 3, codigo: 'OBR', nombre: 'Obras', activo: true, sistema: false },
+  ];
+  const campoCentro = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#cc');
 
   /** @param lista usuarios que devuelve la tabla */
   const montar = (lista: object[] = []) => {
@@ -169,7 +173,7 @@ describe('Usuarios: aviso de centro de costo', () => {
     fixture.detectChanges();
     backend.match(() => true).forEach(r => {
       const u = r.request.url;
-      r.flush(u.endsWith('/api/roles') ? ROLES : u.includes('/api/usuarios') ? { contenido: lista } : []);
+      r.flush(u.endsWith('/api/roles') ? ROLES : u.includes('/api/centros-costo') ? CENTROS : u.includes('/api/usuarios') ? { contenido: lista } : []);
     });
     fixture.detectChanges();
   };
@@ -186,24 +190,58 @@ describe('Usuarios: aviso de centro de costo', () => {
 
   afterEach(() => backend.verify());
 
-  it('avisa con un rol que trae SOLICITUD_GESTIONAR sin ser Solicitante, y no si tiene centro', () => {
-    montar();
-    editar({ id: 5, nombreCompleto: 'Ana', correo: 'a@x.co', roles: ['COMPRADOR'] });
-    expect(texto()).toContain(AVISO);
-
-    comp()['form'].controls.centroCostoId.setValue(3);
-    fixture.detectChanges();
-    expect(texto()).not.toContain(AVISO);
-  });
-
-  it('no avisa con un rol sin ese permiso, salvo que se lo hayan sumado a mano', () => {
+  it('el campo no aparece con solo Cajero y aparece con Comprador trayendo General elegido, sin "Sin centro de costo"', () => {
     montar();
     editar({ id: 6, nombreCompleto: 'Luis', correo: 'l@x.co', roles: ['CAJERO'] });
-    expect(texto()).not.toContain(AVISO);
+    expect(campoCentro()).toBeNull();
 
+    editar({ id: 5, nombreCompleto: 'Ana', correo: 'a@x.co', roles: ['COMPRADOR'] });
+    expect(campoCentro()).not.toBeNull();
+    expect(comp()['form'].controls.centroCostoId.value).toBe(1);
+    expect(texto()).not.toContain('Sin centro de costo');
+  });
+
+  it('con el permiso sumado a mano aparece aunque el rol no lo dé, y quitado a mano no aparece', () => {
+    montar();
     editar({ id: 7, nombreCompleto: 'Eva', correo: 'e@x.co', roles: ['CAJERO'] },
       [{ codigo: 'SOLICITUD_GESTIONAR', ajuste: 'SUMADO' }]);
-    expect(texto()).toContain(AVISO);
+    expect(campoCentro()).not.toBeNull();
+    expect(comp()['form'].controls.centroCostoId.value).toBe(1);
+
+    editar({ id: 8, nombreCompleto: 'Rui', correo: 'r@x.co', roles: ['COMPRADOR'] },
+      [{ codigo: 'SOLICITUD_GESTIONAR', ajuste: 'QUITADO' }]);
+    expect(campoCentro()).toBeNull();
+  });
+
+  it('conserva el centro que ya tenía y guardar un Cajero manda el centro vacío', () => {
+    montar();
+    editar({ id: 5, nombreCompleto: 'Ana', correo: 'a@x.co', roles: ['COMPRADOR'], centroCostoId: 3 });
+    expect(comp()['form'].controls.centroCostoId.value).toBe(3);
+
+    editar({ id: 6, nombreCompleto: 'Luis', correo: 'l@x.co', roles: ['CAJERO'], centroCostoId: 3 });
+    comp()['guardar']();
+    const peticion = backend.expectOne(r => r.method === 'PUT' && r.url.endsWith('/api/usuarios/6'));
+    expect(peticion.request.body.centroCostoId).toBeUndefined();
+    peticion.flush({ nombreCompleto: 'Luis' });
+    backend.match(() => true).forEach(r => r.flush([]));
+  });
+
+  it('un centro que ya no está activo se cambia por General al editar', () => {
+    montar();
+    editar({ id: 5, nombreCompleto: 'Ana', correo: 'a@x.co', roles: ['COMPRADOR'], centroCostoId: 9 });
+    expect(comp()['form'].controls.centroCostoId.value).toBe(1);
+  });
+
+  it('al elegir el rol Comprador en un usuario nuevo el centro queda en General', () => {
+    montar();
+    comp()['nuevo']();
+    fixture.detectChanges();
+    expect(campoCentro()).toBeNull();
+    const casillas = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.rol-opcion input')];
+    casillas.find(i => i.closest('label')?.textContent?.includes('Comprador'))!.click();
+    fixture.detectChanges();
+    expect(campoCentro()).not.toBeNull();
+    expect(comp()['form'].controls.centroCostoId.value).toBe(1);
   });
 
   const dialogo = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="dialog"]');

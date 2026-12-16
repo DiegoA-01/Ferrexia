@@ -49,7 +49,8 @@
                   <input [id]="'campo-' + k.clave" [name]="k.clave" class="entrada" [attr.maxlength]="k.max ?? null" [disabled]="!editable(k)" [ngModel]="valores()[k.clave] ?? ''" (ngModelChange)="escribir(k, $event)">
                 }
               }
-              @if (k.ayuda && editable(k)) { <span class="ayuda">{{ k.ayuda }}</span> }
+              @if (fijoProtegido(k)) { <span class="ayuda">{{ c.protegida?.motivo }}</span> }
+              @else if (k.ayuda && editable(k)) { <span class="ayuda">{{ k.ayuda }}</span> }
             </div>
           }
         </form>
@@ -85,14 +86,14 @@
                       <a class="boton chico" [href]="url" target="_blank" rel="noopener noreferrer"><span class="material-symbols-outlined">map</span> Ver en el mapa</a>
                     } @else { — }</td>
                   } @else {
-                    <td [class.num]="k.tipo === 'numero'">{{ celda(f, k) }}</td>
+                    <td [class.num]="k.tipo === 'numero'">{{ celda(f, k) }}@if (k.clave === 'nombre' && protegida(f)) { <span class="chip chico" [title]="c.protegida?.motivo ?? ''">{{ c.protegida?.etiqueta }}</span> }</td>
                   }
                 }
                 <td><span class="chip" [class.verde]="f.activo !== false">{{ f.activo === false ? 'Inactivo' : 'Activo' }}</span></td>
                 @if (puedeEditar()) {
                   <td class="num"><div class="fila fin">
                     <button type="button" class="boton chico" (click)="editar(f)">Editar</button>
-                    @if (!c.sinEstado) {
+                    @if (!c.sinEstado && !protegida(f)) {
                       <button type="button" class="boton chico" [class.peligro]="f.activo !== false" (click)="alternar(f)">{{ f.activo === false ? 'Activar' : 'Desactivar' }}</button>
                     }
                   </div></td>

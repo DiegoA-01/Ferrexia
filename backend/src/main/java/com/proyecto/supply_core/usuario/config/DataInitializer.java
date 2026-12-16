@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import com.proyecto.supply_core.common.tenant.EmpresaContexto;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
+import com.proyecto.supply_core.empresa.service.CentroCostoGeneral;
 import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.usuario.entity.Usuario;
 import com.proyecto.supply_core.usuario.repository.RolRepository;
@@ -32,6 +33,7 @@ public class DataInitializer implements CommandLineRunner {
     private final EmpresaRepository empresaRepository;
     private final RolRepository rolRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CentroCostoGeneral centroCostoGeneral;
     private final String adminEmail;
     private final String adminPassword;
 
@@ -40,17 +42,19 @@ public class DataInitializer implements CommandLineRunner {
      * @param empresaRepository acceso a empresas (el admin inicial es de la primera)
      * @param rolRepository     acceso a roles
      * @param passwordEncoder   hash BCrypt
+     * @param centroCostoGeneral centro de costo General en el que queda el admin (spec 063)
      * @param adminEmail        {@code app.admin.email}
      * @param adminPassword     {@code app.admin.password} (vacío = no crear)
      */
     public DataInitializer(UsuarioRepository usuarioRepository, EmpresaRepository empresaRepository,
-            RolRepository rolRepository, PasswordEncoder passwordEncoder,
+            RolRepository rolRepository, PasswordEncoder passwordEncoder, CentroCostoGeneral centroCostoGeneral,
             @Value("${app.admin.email}") String adminEmail,
             @Value("${app.admin.password}") String adminPassword) {
         this.usuarioRepository = usuarioRepository;
         this.empresaRepository = empresaRepository;
         this.rolRepository = rolRepository;
         this.passwordEncoder = passwordEncoder;
+        this.centroCostoGeneral = centroCostoGeneral;
         this.adminEmail = adminEmail.trim().toLowerCase(Locale.ROOT);
         this.adminPassword = adminPassword;
     }
@@ -90,6 +94,7 @@ public class DataInitializer implements CommandLineRunner {
         admin.setNombreCompleto("Administrador del sistema");
         admin.setCorreo(adminEmail);
         admin.setHashPassword(passwordEncoder.encode(adminPassword));
+        admin.setCentroCostoId(centroCostoGeneral.id());
         admin.getRoles().add(rolRepository.findByCodigo(Roles.ADMIN_SISTEMA)
                 .orElseThrow(() -> new IllegalStateException("Falta el rol ADMIN_SISTEMA (V2)")));
         usuarioRepository.save(admin);

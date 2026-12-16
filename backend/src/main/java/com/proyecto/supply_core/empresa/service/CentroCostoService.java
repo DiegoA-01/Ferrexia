@@ -20,6 +20,7 @@ import com.proyecto.supply_core.empresa.repository.CentroCostoRepository;
 
 /**
  * Administración de centros de costo. Código único en mayúsculas; nunca se borran.
+ * El centro General (spec 063, {@code sistema}) no se desactiva ni cambia su código: 409 {@code CENTRO_GENERAL_PROTEGIDO}.
  * Un centro inactivo no se puede asignar a usuarios nuevos ni usar en solicitudes nuevas
  * ({@code @CentroCostoActivo}); los registros históricos lo conservan.
  */
@@ -88,12 +89,15 @@ public class CentroCostoService {
      * @param req datos validados
      * @return centro actualizado
      * @throws NoEncontradoException si no existe
-     * @throws NegocioException      si otro centro ya usa el código
+     * @throws NegocioException      si otro centro ya usa el código, o es el General y se le cambia el código
      */
     @Transactional
     public CentroCostoResponse actualizar(Long id, CentroCostoUpdateRequest req) {
         CentroCosto c = buscar(id);
         String codigo = normalizarCodigo(req.codigo());
+        if (c.isSistema() && !CentroCostoGeneral.CODIGO.equals(codigo)) {
+            throw new NegocioException("CENTRO_GENERAL_PROTEGIDO", "El centro General es del sistema: su código no se cambia");
+        }
         if (centroCostoRepository.existsByCodigoIgnoreCaseAndIdNot(codigo, id)) {
             throw new NegocioException("CODIGO_DUPLICADO", "Ya existe un centro de costo con el código " + codigo);
         }
@@ -112,10 +116,15 @@ public class CentroCostoService {
      * @param activo nuevo estado
      * @return centro actualizado
      * @throws NoEncontradoException si no existe
+     * @throws NegocioException      si se intenta desactivar el centro General
      */
     @Transactional
     public CentroCostoResponse cambiarEstado(Long id, boolean activo) {
         CentroCosto c = buscar(id);
+        if (c.isSistema() && !activo) {
+            throw new NegocioException("CENTRO_GENERAL_PROTEGIDO",
+                    "El centro General no se puede desactivar: es el centro por defecto de quien hace solicitudes");
+        }
         c.setActivo(activo);
         auditoriaService.exito(AccionAuditoria.CENTRO_COSTO_CAMBIAR_ESTADO, EntidadAuditada.CENTRO_COSTO, id,
                 "codigo=" + c.getCodigo() + ", activo=" + activo);

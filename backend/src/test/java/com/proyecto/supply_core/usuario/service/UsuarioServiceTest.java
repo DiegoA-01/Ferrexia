@@ -22,6 +22,8 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -32,6 +34,9 @@ import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.common.exception.NegocioException;
+import com.proyecto.supply_core.common.tenant.EmpresaDePrueba;
+import com.proyecto.supply_core.empresa.service.CentroCostoGeneral;
+import com.proyecto.supply_core.security.context.Permisos;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.security.service.MfaUsuarioService;
@@ -40,14 +45,17 @@ import com.proyecto.supply_core.usuario.dto.CambioPasswordRequest;
 import com.proyecto.supply_core.usuario.dto.RestablecerPasswordRequest;
 import com.proyecto.supply_core.usuario.dto.UsuarioRequest;
 import com.proyecto.supply_core.usuario.dto.UsuarioUpdateRequest;
+import com.proyecto.supply_core.usuario.entity.Permiso;
 import com.proyecto.supply_core.usuario.entity.Rol;
 import com.proyecto.supply_core.usuario.entity.Usuario;
 import com.proyecto.supply_core.usuario.repository.RolRepository;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 
+@ExtendWith(EmpresaDePrueba.class)
 class UsuarioServiceTest {
 
     private static final long ADMIN_ID = 1L;
+    private static final long GENERAL_ID = 100L;
 
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final RolRepository roles = mock(RolRepository.class);
@@ -56,11 +64,15 @@ class UsuarioServiceTest {
     private final SesionUsuarioService sesiones = mock(SesionUsuarioService.class);
     private final MfaUsuarioService mfa = mock(MfaUsuarioService.class);
     private final CorreoGlobal correoGlobal = mock(CorreoGlobal.class);
-    private final UsuarioService service = new UsuarioService(usuarios, roles, encoder, auditoria, sesiones, mfa, correoGlobal);
+    private final CentroCostoGeneral general = mock(CentroCostoGeneral.class);
+    private final CentroCostoUsuario centroCostoUsuario = new CentroCostoUsuario(general, mock(JdbcTemplate.class));
+    private final UsuarioService service = new UsuarioService(usuarios, roles, encoder, auditoria, sesiones, mfa, correoGlobal,
+            centroCostoUsuario);
     private Usuario admin;
 
     @BeforeEach
     void setUp() {
+        when(general.id()).thenReturn(GENERAL_ID);
         MockHttpServletRequest req = new MockHttpServletRequest();
         req.setAttribute(SesionActual.ATRIBUTO,
                 new UsuarioAutenticado(ADMIN_ID, "admin@x.com", "Admin", Set.of("ADMIN_SISTEMA"), null, 1L));
@@ -91,15 +103,62 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void elSolicitanteNecesitaCentroDeCosto() {
-        when(roles.findByCodigoIn(anyCollection())).thenReturn(List.of(rol("SOLICITANTE")));
+    void elCompradorSinCentroQuedaEnGeneral() {
+        when(roles.findByCodigoIn(anyCollection())).thenReturn(List.of(rolQueSolicita("COMPRADOR")));
 
-        var ex = assertThrows(NegocioException.class, () -> service.crear(new UsuarioRequest("Ana", "ana@demo.com",
-                "Secreta123", Set.of("SOLICITANTE"), null, null)));
-        assertEquals("CENTRO_COSTO_REQUERIDO", ex.getCodigo());
-        var ex2 = assertThrows(NegocioException.class, () -> service.actualizar(ADMIN_ID,
-                new UsuarioUpdateRequest("Admin", "admin@demo.com", Set.of("SOLICITANTE"), null, null)));
-        assertEquals("CENTRO_COSTO_REQUERIDO", ex2.getCodigo());
+        var r = service.crear(new UsuarioRequest("Ana", "ana@demo.com", "Secreta123", Set.of("COMPRADOR"), null, null));
+
+        assertEquals(GENERAL_ID, r.centroCostoId());
+    }
+
+    @Test
+    void elCompradorConOtroCentroLoConserva() {
+        when(roles.findByCodigoIn(anyCollection())).thenReturn(List.of(rolQueSolicita("COMPRADOR")));
+
+        var r = service.crear(new UsuarioRequest("Ana", "ana@demo.com", "Secreta123", Set.of("COMPRADOR"), 9L, null));
+
+        assertEquals(9L, r.centroCostoId());
+    }
+
+    @Test
+    void elCajeroQuedaSinCentroAunqueSeleccioneUno() {
+        when(roles.findByCodigoIn(anyCollection())).thenReturn(List.of(rol("CAJERO")));
+
+        var r = service.crear(new UsuarioRequest("Ana", "ana@demo.com", "Secreta123", Set.of("CAJERO"), 9L, null));
+
+        assertEquals(null, r.centroCostoId());
+    }
+
+    @Test
+    void elSolicitanteSinCentroYaNoDaError() {
+        when(roles.findByCodigoIn(anyCollection())).thenReturn(List.of(rolQueSolicita("SOLICITANTE")));
+
+        var r = service.crear(new UsuarioRequest("Ana", "ana@demo.com", "Secreta123", Set.of("SOLICITANTE"), null, null));
+
+        assertEquals(GENERAL_ID, r.centroCostoId());
+    }
+
+    @Test
+    void editarQuitandoElUltimoRolQueSolicitaDejaSinCentroYLoAudita() {
+        Usuario ana = usuario(5L, "ana@demo.com", rolQueSolicita("COMPRADOR"));
+        ana.setCentroCostoId(GENERAL_ID);
+        when(usuarios.findWithRolesById(5L)).thenReturn(Optional.of(ana));
+        when(roles.findByCodigoIn(anyCollection())).thenReturn(List.of(rol("CAJERO")));
+
+        var r = service.actualizar(5L, new UsuarioUpdateRequest("Ana", "ana@demo.com", Set.of("CAJERO"), GENERAL_ID, null));
+
+        assertEquals(null, r.centroCostoId());
+        verify(auditoria).exito(eq(AccionAuditoria.USUARIO_EDITAR), eq(EntidadAuditada.USUARIO), eq(5L),
+                argThat(d -> d.contains("centroCostoId=" + GENERAL_ID + ",") && d.contains("centroCostoId=null")));
+    }
+
+    /** Rol de prueba que da el permiso de solicitar (spec 063). */
+    private static Rol rolQueSolicita(String codigo) {
+        Rol r = rol(codigo);
+        Permiso p = new Permiso();
+        p.setCodigo(Permisos.SOLICITUD_GESTIONAR);
+        r.getPermisos().add(p);
+        return r;
     }
 
     @Test

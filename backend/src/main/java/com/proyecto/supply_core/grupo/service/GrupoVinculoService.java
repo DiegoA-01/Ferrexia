@@ -17,6 +17,7 @@ import com.proyecto.supply_core.security.service.SesionUsuarioService;
 import com.proyecto.supply_core.usuario.entity.Usuario;
 import com.proyecto.supply_core.usuario.repository.RolRepository;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
+import com.proyecto.supply_core.usuario.service.CentroCostoUsuario;
 
 /**
  * Crea, reactiva y desactiva, dentro de una empresa, el usuario Dueño (rol ADMIN_SISTEMA) con el que un super
@@ -35,6 +36,7 @@ public class GrupoVinculoService {
     private final PasswordEncoder passwordEncoder;
     private final UsuarioGrupoEmpresaRepository vinculoRepository;
     private final SesionUsuarioService sesiones;
+    private final CentroCostoUsuario centroCostoUsuario;
 
     /**
      * @param usuarioRepository usuarios de la empresa del contexto
@@ -42,10 +44,12 @@ public class GrupoVinculoService {
      * @param passwordEncoder   hash BCrypt de la clave aleatoria
      * @param vinculoRepository vínculos entre super administradores y empresas
      * @param sesiones          corte de sesiones al desactivar al usuario
+     * @param centroCostoUsuario centro de costo General para quien puede solicitar (spec 063)
      */
     public GrupoVinculoService(UsuarioRepository usuarioRepository, RolRepository rolRepository,
             PasswordEncoder passwordEncoder, UsuarioGrupoEmpresaRepository vinculoRepository,
-            SesionUsuarioService sesiones) {
+            SesionUsuarioService sesiones, CentroCostoUsuario centroCostoUsuario) {
+        this.centroCostoUsuario = centroCostoUsuario;
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.passwordEncoder = passwordEncoder;
@@ -102,6 +106,7 @@ public class GrupoVinculoService {
                 u.getRoles().add(rolRepository.findByCodigo(Roles.ADMIN_SISTEMA)
                         .orElseThrow(() -> new IllegalStateException("Falta el rol ADMIN_SISTEMA (V2)")));
             }
+            centroCostoUsuario.completar(u);
             return u.getId();
         }
         exigirCorreoLibre(usuarioGrupoId, empresaId, correo);
@@ -112,6 +117,7 @@ public class GrupoVinculoService {
         u.setHashPassword(passwordEncoder.encode(claveAleatoria()));
         u.getRoles().add(rolRepository.findByCodigo(Roles.ADMIN_SISTEMA)
                 .orElseThrow(() -> new IllegalStateException("Falta el rol ADMIN_SISTEMA (V2)")));
+        centroCostoUsuario.completar(u);
         Usuario guardado = usuarioRepository.saveAndFlush(u);
         vinculoRepository.save(new UsuarioGrupoEmpresa(usuarioGrupoId, empresaId, guardado.getId()));
         return guardado.getId();

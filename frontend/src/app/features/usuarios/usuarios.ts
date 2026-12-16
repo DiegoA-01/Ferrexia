@@ -91,23 +91,31 @@ export class Usuarios implements OnInit {
     return codigos.some(c => (this.roles().find(r => r.codigo === c)?.permisos ?? []).includes(Usuarios.PERMISO_SOLICITAR));
   }
 
-  /** {@code true} si el formulario da el rol Solicitante sin centro de costo (el backend lo rechaza). */
-  protected faltaCentro(): boolean {
-    const v = this.form.getRawValue();
-    return (v.roles ?? []).includes('SOLICITANTE') && v.centroCostoId == null;
+  /**
+   * {@code true} si, con los roles elegidos y su permiso suelto (sumado o quitado a mano), la persona puede hacer
+   * solicitudes de compra: solo entonces se muestra el centro de costo, donde se cargan sus solicitudes (spec 063).
+   */
+  protected muestraCentro(): boolean {
+    const ajuste = this.ajusteSolicitar();
+    return ajuste === 'SUMADO' || (ajuste !== 'QUITADO' && this.rolesDanSolicitar(this.form.getRawValue().roles ?? []));
+  }
+
+  /** @returns id del centro General de la empresa (el marcado como del sistema), o null si aún no llegó la lista */
+  private general(): number | null {
+    return this.centros().find(c => c.sistema)?.id ?? null;
   }
 
   /**
-   * {@code true} si, con los roles elegidos y su permiso suelto, la persona puede hacer solicitudes de compra y no
-   * tiene centro de costo (aviso que no bloquea: el backend solo exige centro al rol Solicitante).
+   * Si el centro de costo se muestra y está vacío (o es uno que ya no está activo y no sale en la lista), lo deja en
+   * General (el servidor hace lo mismo al guardar y rechaza un centro inactivo).
    */
-  protected avisoCentroSolicitudes(): boolean {
-    const v = this.form.getRawValue();
-    if (v.centroCostoId != null) {
-      return false;
+  private asegurarGeneral(): void {
+    const general = this.general();
+    const actual = this.form.controls.centroCostoId.value;
+    const sinCentroValido = actual == null || !this.centros().some(c => c.id === actual);
+    if (this.muestraCentro() && sinCentroValido && general != null) {
+      this.form.controls.centroCostoId.setValue(general);
     }
-    const ajuste = this.ajusteSolicitar();
-    return ajuste === 'SUMADO' || (ajuste !== 'QUITADO' && this.rolesDanSolicitar(v.roles ?? []));
   }
 
   /** @param u usuario de la tabla; @returns si por sus roles puede hacer solicitudes y no tiene centro de costo */
@@ -130,7 +138,7 @@ export class Usuarios implements OnInit {
 
   ngOnInit(): void {
     this.servicio.roles().subscribe({ next: l => this.roles.set(l), error: () => undefined });
-    this.compras.centros().subscribe({ next: l => this.centros.set(l.filter(c => c.activo)), error: () => undefined });
+    this.compras.centros().subscribe({ next: l => { this.centros.set(l.filter(c => c.activo)); this.asegurarGeneral(); }, error: () => undefined });
     this.cargar();
   }
 
@@ -162,6 +170,7 @@ export class Usuarios implements OnInit {
     this.form.controls.password.updateValueAndValidity();
     this.verClave.set(false);
     this.panel.set({ tipo: 'nuevo' });
+    this.asegurarGeneral();
   }
 
   /** @param u usuario a editar */
@@ -173,11 +182,15 @@ export class Usuarios implements OnInit {
     this.form.controls.password.setValidators([Validators.minLength(LARGO_MINIMO), Validators.maxLength(72)]);
     this.form.controls.password.updateValueAndValidity();
     this.panel.set({ tipo: 'editar', usuario: u });
-    // su permiso suelto de solicitar (sumado o quitado a mano) cuenta para el aviso del centro de costo
+    // su permiso suelto de solicitar (sumado o quitado a mano) decide si se muestra el centro de costo
     this.ajusteSolicitar.set(null);
+    this.asegurarGeneral();
     if (u.id) {
       this.servicio.permisosDe(u.id).subscribe({
-        next: l => this.ajusteSolicitar.set(l.find(x => x.codigo === Usuarios.PERMISO_SOLICITAR)?.ajuste ?? null),
+        next: l => {
+          this.ajusteSolicitar.set(l.find(x => x.codigo === Usuarios.PERMISO_SOLICITAR)?.ajuste ?? null);
+          this.asegurarGeneral();
+        },
         error: () => undefined,
       });
     }
@@ -202,6 +215,7 @@ export class Usuarios implements OnInit {
   protected alternarRol(codigo: string): void {
     const actuales = this.form.controls.roles.value;
     this.form.controls.roles.setValue(actuales.includes(codigo) ? actuales.filter(r => r !== codigo) : [...actuales, codigo]);
+    this.asegurarGeneral();
   }
 
   protected guardar(): void {
@@ -213,7 +227,7 @@ export class Usuarios implements OnInit {
       return;
     }
     const v = this.form.getRawValue();
-    const base = { nombreCompleto: v.nombreCompleto.trim(), correo: v.correo.trim(), roles: v.roles, centroCostoId: v.centroCostoId ?? undefined };
+    const base = { nombreCompleto: v.nombreCompleto.trim(), correo: v.correo.trim(), roles: v.roles, centroCostoId: this.muestraCentro() ? (v.centroCostoId ?? undefined) : undefined };
     const u = this.editando();
     const peticion = u?.id
       ? this.servicio.actualizar(u.id, { ...base, proveedorId: u.proveedorId })

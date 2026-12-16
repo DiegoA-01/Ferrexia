@@ -1,6 +1,7 @@
 package com.proyecto.supply_core.empresa.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -50,4 +51,19 @@ public interface CentroCostoRepository extends JpaRepository<CentroCosto, Long> 
      * @return {@code true} si existe y está activo
      */
     boolean existsByIdAndActivoTrue(Long id);
+
+    /**
+     * Centro General de la empresa del contexto (filtra {@code @TenantId}).
+     *
+     * @return el centro marcado como del sistema, si existe
+     */
+    Optional<CentroCosto> findFirstBySistemaTrue();
+
+    /**
+     * Busca un centro por código sin distinguir mayúsculas en la empresa del contexto (filtra {@code @TenantId}).
+     *
+     * @param codigo código a buscar
+     * @return el centro, si existe
+     */
+    Optional<CentroCosto> findByCodigoIgnoreCase(String codigo);
 }

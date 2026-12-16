@@ -40,4 +40,11 @@ public class CentroCosto {
 
     @Column(nullable = false)
     private boolean activo = true;
+
+    /**
+     * Centro General de la empresa (spec 063): no se desactiva ni cambia su código.
+     * Solo lo marca {@code CentroCostoGeneral}.
+     */
+    @Column(nullable = false)
+    private boolean sistema;
 }

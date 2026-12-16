@@ -60,6 +60,7 @@ public class UsuarioService {
     private final SesionUsuarioService sesiones;
     private final MfaUsuarioService mfa;
     private final CorreoGlobal correoGlobal;
+    private final CentroCostoUsuario centroCostoUsuario;
 
     /**
      * @param usuarioRepository acceso a usuarios
@@ -69,10 +70,12 @@ public class UsuarioService {
      * @param sesiones          corta las sesiones al cambiar la clave o desactivar la cuenta
      * @param mfa               segundo factor (reinicio por un administrador)
      * @param correoGlobal      correo único en todas las empresas (spec 037)
+     * @param centroCostoUsuario centro de costo por defecto de quien puede solicitar (spec 063)
      */
     public UsuarioService(UsuarioRepository usuarioRepository, RolRepository rolRepository,
             PasswordEncoder passwordEncoder, AuditoriaService auditoriaService, SesionUsuarioService sesiones,
-            MfaUsuarioService mfa, CorreoGlobal correoGlobal) {
+            MfaUsuarioService mfa, CorreoGlobal correoGlobal, CentroCostoUsuario centroCostoUsuario) {
+        this.centroCostoUsuario = centroCostoUsuario;
         this.correoGlobal = correoGlobal;
         this.sesiones = sesiones;
         this.mfa = mfa;
@@ -130,8 +133,7 @@ public class UsuarioService {
         Set<Rol> rolesNuevos = resolverRoles(req.roles());
         u.setTipoCredencial(ReglasCredencial.validar(codigos(rolesNuevos), null, u.getEmpresaId(), req.password()));
         u.setHashPassword(passwordEncoder.encode(req.password()));
-        validarCentroDelSolicitante(rolesNuevos, req.centroCostoId());
-        u.setCentroCostoId(req.centroCostoId());
+        u.setCentroCostoId(centroCostoUsuario.resolver(rolesNuevos, null, req.centroCostoId()));
         u.setProveedorId(req.proveedorId());
         u.setRoles(rolesNuevos);
         Usuario guardado = usuarioRepository.save(u);
@@ -159,7 +161,6 @@ public class UsuarioService {
             throw new NegocioException("CORREO_DUPLICADO", "Ese correo ya está registrado");
         }
         Set<Rol> roles = resolverRoles(req.roles());
-        validarCentroDelSolicitante(roles, req.centroCostoId());
 
         boolean pierdeAdmin = u.codigosRoles().contains(Roles.ADMIN_SISTEMA)
                 && roles.stream().noneMatch(r -> Roles.ADMIN_SISTEMA.equals(r.getCodigo()));
@@ -174,27 +175,13 @@ public class UsuarioService {
         String antes = describir(u);
         u.setNombreCompleto(req.nombreCompleto().trim());
         u.setCorreo(correo);
-        u.setCentroCostoId(req.centroCostoId());
+        u.setCentroCostoId(centroCostoUsuario.resolver(roles, id, req.centroCostoId()));
         u.setProveedorId(req.proveedorId());
         u.getRoles().clear();
         u.getRoles().addAll(roles);
         auditoriaService.exito(AccionAuditoria.USUARIO_EDITAR, EntidadAuditada.USUARIO, id,
                 "antes: " + antes + " | después: " + describir(u));
         return UsuarioResponse.of(u);
-    }
-
-    /**
-     * Quien pide compras carga sus solicitudes a un centro de costo: sin él no podría crear ninguna.
-     *
-     * @param roles         roles que tendrá el usuario
-     * @param centroCostoId centro de costo elegido
-     * @throws NegocioException si tendrá el rol SOLICITANTE y no tiene centro de costo
-     */
-    private static void validarCentroDelSolicitante(Set<Rol> roles, Long centroCostoId) {
-        if (centroCostoId == null && roles.stream().anyMatch(r -> Roles.SOLICITANTE.equals(r.getCodigo()))) {
-            throw new NegocioException("CENTRO_COSTO_REQUERIDO",
-                    "El rol Solicitante necesita un centro de costo: ahí se cargan sus solicitudes");
-        }
     }
 
     /**

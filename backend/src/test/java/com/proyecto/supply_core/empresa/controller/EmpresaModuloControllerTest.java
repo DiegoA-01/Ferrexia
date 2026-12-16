@@ -195,7 +195,7 @@ class EmpresaModuloControllerTest extends WebTestBase {
 
     @Test
     void centroCostoValidoDevuelve201() throws Exception {
-        when(centroCostoService.crear(any())).thenReturn(new CentroCostoResponse(1L, "ADM-01", "Administración", true));
+        when(centroCostoService.crear(any())).thenReturn(new CentroCostoResponse(1L, "ADM-01", "Administración", true, false));
 
         mvc.perform(post("/api/centros-costo").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
                         .contentType(MediaType.APPLICATION_JSON).content("""

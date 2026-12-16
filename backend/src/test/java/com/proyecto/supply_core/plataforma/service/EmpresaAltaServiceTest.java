@@ -45,8 +45,10 @@ class EmpresaAltaServiceTest {
             mock(com.proyecto.supply_core.proveedor.calificacion.service.PesosCalificacionService.class);
     private final com.proyecto.supply_core.compra.rfq.service.ChecklistNegociacionService checklist =
             mock(com.proyecto.supply_core.compra.rfq.service.ChecklistNegociacionService.class);
+    private final com.proyecto.supply_core.empresa.service.CentroCostoGeneral general =
+            mock(com.proyecto.supply_core.empresa.service.CentroCostoGeneral.class);
     private final EmpresaAltaService alta = new EmpresaAltaService(empresas, suscripciones, usuarios, roles, encoder,
-            pesos, categorias, sedes, pesosCalificacion, checklist);
+            pesos, categorias, sedes, pesosCalificacion, checklist, general);
 
     private static EmpresaCrearRequest solicitud() {
         return new EmpresaCrearRequest("Ferrecentro S.A.S.", "Ferrecentro", "901223114-5", "info@ferrecentro.co",
@@ -99,6 +101,7 @@ class EmpresaAltaServiceTest {
     void sembrarAdministradorCreaLaSedePrincipal() {
         when(roles.findByCodigo("ADMIN_SISTEMA")).thenReturn(Optional.of(new Rol()));
         when(encoder.encode("Clave12345")).thenReturn("hash");
+        when(general.asegurar()).thenReturn(42L);
 
         alta.sembrarAdministrador("Laura Gómez", "Laura@Ferrecentro.co", "Clave12345", " Calle 1 # 2-3 ");
 
@@ -111,5 +114,10 @@ class EmpresaAltaServiceTest {
         verify(categorias).sembrarPorDefecto();
         verify(pesosCalificacion).sembrarIniciales();
         verify(checklist).sembrarPorDefecto();
+        ArgumentCaptor<com.proyecto.supply_core.usuario.entity.Usuario> admin =
+                ArgumentCaptor.forClass(com.proyecto.supply_core.usuario.entity.Usuario.class);
+        verify(usuarios).save(admin.capture());
+        verify(general).asegurar();
+        assertEquals(42L, admin.getValue().getCentroCostoId());   // spec 063: el admin queda en General
     }
 }

@@ -211,6 +211,32 @@ describe('Catálogo simple', () => {
     expect(texto()).not.toContain('Nueva sede');
   });
 
+  it('el centro General sale "Del sistema", sin Desactivar y con el código bloqueado al editar; los demás siguen igual', async () => {
+    crear('centros-costo', ['ADMIN_SISTEMA'], [
+      { id: 1, codigo: 'GEN', nombre: 'General', activo: true, sistema: true },
+      { id: 2, codigo: 'OBR', nombre: 'Obras', activo: true, sistema: false },
+    ]);
+    const filas = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')];
+    expect(filas[0].textContent).toContain('Del sistema');
+    expect(filas[0].textContent).not.toContain('Desactivar');
+    expect(filas[1].textContent).not.toContain('Del sistema');
+    expect(filas[1].textContent).toContain('Desactivar');
+
+    const codigo = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#campo-codigo')!;
+    c()['editar'](c()['filas']()[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(codigo().disabled).toBe(true);
+    c()['abierto'].set(false);
+    fixture.detectChanges();
+    c()['editar'](c()['filas']()[1]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(codigo().disabled).toBe(false);
+  });
+
   it('un catálogo que no existe lo dice y no pide nada', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
     backend = TestBed.inject(HttpTestingController);

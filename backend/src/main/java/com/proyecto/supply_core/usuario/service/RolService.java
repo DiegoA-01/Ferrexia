@@ -26,8 +26,10 @@ import com.proyecto.supply_core.usuario.dto.RolRequest;
 import com.proyecto.supply_core.usuario.dto.RolResponse;
 import com.proyecto.supply_core.usuario.entity.Permiso;
 import com.proyecto.supply_core.usuario.entity.Rol;
+import com.proyecto.supply_core.usuario.entity.Usuario;
 import com.proyecto.supply_core.usuario.repository.PermisoRepository;
 import com.proyecto.supply_core.usuario.repository.RolRepository;
+import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 
 /**
  * Roles de la empresa (spec 022): las plantillas del sistema (solo lectura) y los roles propios, que la empresa crea a
@@ -42,6 +44,8 @@ public class RolService {
     private final PermisosService permisosService;
     private final AuditoriaService auditoriaService;
     private final JdbcTemplate jdbc;
+    private final UsuarioRepository usuarioRepository;
+    private final CentroCostoUsuario centroCostoUsuario;
 
     /**
      * @param rolRepository     roles
@@ -49,9 +53,14 @@ public class RolService {
      * @param permisosService   se limpia al cambiar permisos de un rol
      * @param auditoriaService  registro de cada cambio
      * @param jdbc              cuántas personas tienen un rol (de la empresa)
+     * @param usuarioRepository personas de la empresa que tienen un rol (spec 063)
+     * @param centroCostoUsuario centro de costo General para quien gana el permiso de solicitar (spec 063)
      */
     public RolService(RolRepository rolRepository, PermisoRepository permisoRepository, PermisosService permisosService,
-            AuditoriaService auditoriaService, JdbcTemplate jdbc) {
+            AuditoriaService auditoriaService, JdbcTemplate jdbc, UsuarioRepository usuarioRepository,
+            CentroCostoUsuario centroCostoUsuario) {
+        this.usuarioRepository = usuarioRepository;
+        this.centroCostoUsuario = centroCostoUsuario;
         this.rolRepository = rolRepository;
         this.permisoRepository = permisoRepository;
         this.permisosService = permisosService;
@@ -112,14 +121,24 @@ public class RolService {
         String nombre = limpiar(req.nombre());
         validarNombre(nombre, id, empresa);
         String antes = r.getNombre() + " " + codigos(r);
+        boolean daba = codigos(r).contains(Permisos.SOLICITUD_GESTIONAR);
         r.setNombre(nombre);
         r.setDescripcion(req.descripcion() == null || req.descripcion().isBlank() ? null : req.descripcion().trim());
         r.getPermisos().clear();
         r.getPermisos().addAll(permisos(req.permisos()));
         rolRepository.flush();
         permisosService.limpiar();
+        int conGeneral = 0;
+        if (!daba && codigos(r).contains(Permisos.SOLICITUD_GESTIONAR)) {
+            for (Usuario u : usuarioRepository.findByRoles_Id(id)) {
+                if (centroCostoUsuario.completar(u)) {
+                    conGeneral++;
+                }
+            }
+        }
         auditoriaService.exito(AccionAuditoria.ROL_EDITAR, EntidadAuditada.ROL, id,
-                "antes: " + antes + " | después: " + nombre + " " + codigos(r));
+                "antes: " + antes + " | después: " + nombre + " " + codigos(r)
+                        + (conGeneral > 0 ? "; centroGeneral=" + conGeneral : ""));
         return RolResponse.of(r);
     }
 

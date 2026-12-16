@@ -118,20 +118,15 @@
               <span class="ayuda" [class.error]="form.controls.password.invalid && form.controls.password.touched">Personal: PIN de 6 dígitos (no lo puede cambiar). Quien administra usuarios: 12 a 72 caracteres con mayúscula, minúscula, número y símbolo.</span>
             </div>
           }
-          <div class="campo ancho">
-            <label for="cc">Centro de costo</label>
-            <select id="cc" class="entrada" formControlName="centroCostoId">
-              <option [ngValue]="null">Sin centro de costo</option>
-              @for (c of centros(); track c.id) { <option [ngValue]="c.id">{{ c.codigo }} · {{ c.nombre }}</option> }
-            </select>
-            @if (faltaCentro()) {
-              <span class="error" role="alert">El rol Solicitante necesita un centro de costo: ahí se cargan sus solicitudes.</span>
-            } @else if (avisoCentroSolicitudes()) {
-              <span class="aviso ambar" role="status">Este usuario puede hacer solicitudes de compra: asígnale un centro de costo, ahí se cargan.</span>
-            } @else {
-              <span class="ayuda">Obligatorio para quien hace solicitudes: el gasto se carga a ese centro.</span>
-            }
-          </div>
+          @if (muestraCentro()) {
+            <div class="campo ancho">
+              <label for="cc">Centro de costo</label>
+              <select id="cc" class="entrada" formControlName="centroCostoId">
+                @for (c of centros(); track c.id) { <option [ngValue]="c.id">{{ c.codigo }} · {{ c.nombre }}</option> }
+              </select>
+              <span class="ayuda">Sus solicitudes de compra se cargan a este centro. Por defecto, General.</span>
+            </div>
+          }
         </div>
         <fieldset class="campo grupo-roles">
           <legend>Roles</legend>

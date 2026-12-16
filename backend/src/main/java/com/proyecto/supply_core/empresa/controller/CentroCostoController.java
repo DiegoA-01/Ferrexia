@@ -76,7 +76,8 @@ public class CentroCostoController {
     }
 
     /**
-     * Edita un centro de costo.
+     * Edita un centro de costo. Responde 409 {@code CENTRO_GENERAL_PROTEGIDO} si se le cambia el código al
+     * centro General (spec 063).
      *
      * @param id      id positivo
      * @param request datos validados
@@ -102,7 +103,8 @@ public class CentroCostoController {
     }
 
     /**
-     * Desactiva un centro de costo.
+     * Desactiva un centro de costo. Responde 409 {@code CENTRO_GENERAL_PROTEGIDO} si es el centro General
+     * (spec 063).
      *
      * @param id id positivo
      * @return centro inactivo

@@ -41,6 +41,7 @@ public class UsuarioPermisoService {
     private final PermisosService permisosService;
     private final AuditoriaService auditoriaService;
     private final JdbcTemplate jdbc;
+    private final CentroCostoUsuario centroCostoUsuario;
 
     /**
      * @param usuarioRepository personas de la empresa
@@ -48,9 +49,12 @@ public class UsuarioPermisoService {
      * @param permisosService   se limpia al cambiar ajustes
      * @param auditoriaService  registro de cada cambio
      * @param jdbc              ajustes por persona
+     * @param centroCostoUsuario centro de costo General para quien queda pudiendo solicitar (spec 063)
      */
     public UsuarioPermisoService(UsuarioRepository usuarioRepository, PermisoRepository permisoRepository,
-            PermisosService permisosService, AuditoriaService auditoriaService, JdbcTemplate jdbc) {
+            PermisosService permisosService, AuditoriaService auditoriaService, JdbcTemplate jdbc,
+            CentroCostoUsuario centroCostoUsuario) {
+        this.centroCostoUsuario = centroCostoUsuario;
         this.usuarioRepository = usuarioRepository;
         this.permisoRepository = permisoRepository;
         this.permisosService = permisosService;
@@ -125,8 +129,9 @@ public class UsuarioPermisoService {
             }
         });
         permisosService.limpiar();
+        boolean asignado = centroCostoUsuario.completar(u);
         auditoriaService.exito(AccionAuditoria.USUARIO_PERMISOS_CAMBIAR, EntidadAuditada.USUARIO, u.getId(),
-                "antes: " + new TreeMap<>(antes) + " | después: " + guardados);
+                "antes: " + new TreeMap<>(antes) + " | después: " + guardados + (asignado ? "; centro=GEN" : ""));
         return ver(usuarioId);
     }
 

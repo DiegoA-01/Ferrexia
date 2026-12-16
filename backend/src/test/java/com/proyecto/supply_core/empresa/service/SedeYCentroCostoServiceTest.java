@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -84,5 +86,61 @@ class SedeYCentroCostoServiceTest {
 
         assertEquals("CODIGO_DUPLICADO", assertThrows(NegocioException.class,
                 () -> centroService.actualizar(1L, new CentroCostoUpdateRequest("ven-01", "Ventas"))).getCodigo());
+    }
+
+    /** Centro General de prueba (spec 063). */
+    private CentroCosto general() {
+        CentroCosto c = new CentroCosto();
+        c.setId(1L);
+        c.setCodigo("GEN");
+        c.setNombre("General");
+        c.setSistema(true);
+        when(centros.findById(1L)).thenReturn(Optional.of(c));
+        return c;
+    }
+
+    @Test
+    void desactivarElGeneralDa409YSigueActivo() {
+        CentroCosto c = general();
+        assertEquals("CENTRO_GENERAL_PROTEGIDO",
+                assertThrows(NegocioException.class, () -> centroService.cambiarEstado(1L, false)).getCodigo());
+        assertTrue(c.isActivo());
+    }
+
+    @Test
+    void activarElGeneralSePermite() {
+        general();
+        assertTrue(centroService.cambiarEstado(1L, true).activo());
+    }
+
+    @Test
+    void cambiarElCodigoDelGeneralDa409() {
+        CentroCosto c = general();
+        assertEquals("CENTRO_GENERAL_PROTEGIDO", assertThrows(NegocioException.class,
+                () -> centroService.actualizar(1L, new CentroCostoUpdateRequest("otro", "General"))).getCodigo());
+        assertEquals("GEN", c.getCodigo());
+    }
+
+    @Test
+    void cambiarElNombreDelGeneralSeGuardaYSeAudita() {
+        CentroCosto c = general();
+        var r = centroService.actualizar(1L, new CentroCostoUpdateRequest("gen", " General / Administración "));
+        assertEquals("General / Administración", c.getNombre());
+        assertTrue(r.sistema());
+        verify(auditoria).exito(any(), any(), eq(1L), any());
+    }
+
+    @Test
+    void desactivarUnCentroNormalSePermite() {
+        CentroCosto c = new CentroCosto();
+        c.setId(2L);
+        c.setCodigo("ADM-01");
+        when(centros.findById(2L)).thenReturn(Optional.of(c));
+        assertEquals(false, centroService.cambiarEstado(2L, false).activo());
+    }
+
+    @Test
+    void laRespuestaTraeSistema() {
+        assertTrue(com.proyecto.supply_core.empresa.dto.CentroCostoResponse.of(general()).sistema());
     }
 }
