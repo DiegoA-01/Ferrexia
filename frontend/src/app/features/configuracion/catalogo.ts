@@ -159,7 +159,18 @@ export class Catalogo {
 
   /** @param k campo; si se puede cambiar en este momento (al editar, los que son fijos quedan bloqueados) */
   protected editable(k: CampoCatalogo): boolean {
-    return !this.editando() || k.editable !== false;
+    return !this.editando() || (k.editable !== false && !this.fijoProtegido(k));
+  }
+
+  /** @param f fila; @returns si es una fila protegida del catálogo (spec 063: el centro General, "Del sistema") */
+  protected protegida(f: FilaCatalogo | null): boolean {
+    const p = this.config()?.protegida;
+    return !!p && !!f && f[p.campo] === true;
+  }
+
+  /** @param k campo; @returns si se está editando una fila protegida y este campo es de los que no se cambian */
+  protected fijoProtegido(k: CampoCatalogo): boolean {
+    return this.protegida(this.editando()) && !!this.config()?.protegida?.fijos.includes(k.clave);
   }
 
   protected guardar(): void {

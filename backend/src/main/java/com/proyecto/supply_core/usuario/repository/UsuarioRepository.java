@@ -152,4 +152,13 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
             """)
     Page<Usuario> buscar(@Param("texto") String texto, @Param("activo") Boolean activo,
             @Param("rol") String rol, Pageable pageable);
+
+    /**
+     * Usuarios de la empresa del contexto que tienen un rol (filtra {@code @TenantId}), con sus roles cargados.
+     *
+     * @param rolId rol
+     * @return personas con ese rol
+     */
+    @EntityGraph(attributePaths = "roles")
+    List<Usuario> findByRoles_Id(Long rolId);
 }

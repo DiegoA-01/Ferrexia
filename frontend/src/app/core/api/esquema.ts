@@ -6892,6 +6892,7 @@ export interface components {
             codigo?: string;
             nombre?: string;
             activo?: boolean;
+            sistema?: boolean;
         };
         CategoriaUpdateRequest: {
             nombre: string;

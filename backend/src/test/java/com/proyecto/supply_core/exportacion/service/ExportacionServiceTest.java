@@ -109,7 +109,7 @@ class ExportacionServiceTest {
         when(empresas.obtener()).thenReturn(new EmpresaResponse(1L, "Ferretería El Tornillo", "900123456-7",
                 "Calle 10 # 5-20", "COP", null, null, null, 24, null, "tornillo", 5, 2, 30, false, null, "Tornillo", null, null, null, null, false));
         when(usuarios.obtener(3L)).thenReturn(usuario(3L, "Ana Compras"));
-        when(centros.listar(null)).thenReturn(List.of(new CentroCostoResponse(2L, "CC-02", "Obras", true)));
+        when(centros.listar(null)).thenReturn(List.of(new CentroCostoResponse(2L, "CC-02", "Obras", true, false)));
         when(proveedores.obtener(11L)).thenReturn(new ProveedorResponse(11L, "Eléctricos del Norte", "901555444-1",
                 "ventas@norte.com", "3001234567", "Cra 7 # 12-30", null, EstadoProveedor.HABILITADO, null, List.of(),
                 null, null, null, null));

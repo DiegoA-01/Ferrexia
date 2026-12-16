@@ -35,7 +35,10 @@ class GrupoVinculoServiceTest {
     private final UsuarioGrupoEmpresaRepository vinculos = mock(UsuarioGrupoEmpresaRepository.class);
     private final SesionUsuarioService sesiones = mock(SesionUsuarioService.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
-    private final GrupoVinculoService service = new GrupoVinculoService(usuarios, roles, encoder, vinculos, sesiones);
+    private final com.proyecto.supply_core.usuario.service.CentroCostoUsuario centroCostoUsuario =
+            mock(com.proyecto.supply_core.usuario.service.CentroCostoUsuario.class);
+    private final GrupoVinculoService service =
+            new GrupoVinculoService(usuarios, roles, encoder, vinculos, sesiones, centroCostoUsuario);
 
     @BeforeEach
     void setUp() {
@@ -64,6 +67,7 @@ class GrupoVinculoServiceTest {
         assertFalse(encoder.matches("", u.getHashPassword()));
         assertFalse(encoder.matches("ana@grupo.com", u.getHashPassword()));
         verify(vinculos).save(any(UsuarioGrupoEmpresa.class));
+        verify(centroCostoUsuario).completar(u);   // spec 063: el Dueño recibe General
     }
 
     @Test
@@ -103,6 +107,7 @@ class GrupoVinculoServiceTest {
         assertTrue(existente.isActivo());
         assertEquals(0, existente.getIntentosFallidos());
         assertTrue(existente.codigosRoles().contains("ADMIN_SISTEMA"));
+        verify(centroCostoUsuario).completar(existente);   // spec 063
         verify(usuarios, never()).saveAndFlush(any());
     }
 

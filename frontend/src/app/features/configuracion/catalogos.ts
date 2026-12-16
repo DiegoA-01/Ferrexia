@@ -41,6 +41,11 @@ export interface ConfigCatalogo {
   nota?: string;
   /** Texto que explica qué pasa al desactivar. */
   aviso?: string;
+  /**
+   * Spec 063: filas protegidas. Si la fila trae `campo` en verdadero (p. ej. `sistema`) muestra la `etiqueta`, no se
+   * puede desactivar y, al editarla, los campos `fijos` quedan bloqueados (con el `motivo` como ayuda).
+   */
+  protegida?: { campo: string; etiqueta: string; fijos: string[]; motivo: string };
 }
 
 /** Los cinco catálogos simples de la empresa, con los mismos roles que exige el backend. */
@@ -61,6 +66,8 @@ export const CATALOGOS: ConfigCatalogo[] = [
   {
     clave: 'centros-costo', titulo: 'Centros de costo', singular: 'centro de costo', icono: 'account_tree', ruta: '/api/centros-costo', roles: ['ADMIN_SISTEMA'],
     descripcion: 'Las áreas a las que se cargan las compras. El presupuesto se define por centro de costo.',
+    protegida: { campo: 'sistema', etiqueta: 'Del sistema', fijos: ['codigo'],
+      motivo: 'General es el centro por defecto de quien hace solicitudes: no se desactiva ni cambia su código.' },
     campos: [
       { clave: 'codigo', etiqueta: 'Código', tipo: 'texto', requerido: true, max: 30 },
       { clave: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, max: 150 },

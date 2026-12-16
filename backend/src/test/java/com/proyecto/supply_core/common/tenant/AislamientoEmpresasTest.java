@@ -6066,6 +6066,7 @@ class AislamientoEmpresasTest {
                 + "(SELECT id FROM config_pesos_evaluacion WHERE empresa_id = ?)", id);
         jdbc.update("DELETE FROM config_pesos_evaluacion WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM empresa_modulo WHERE empresa_id = ?", id);
+        jdbc.update("DELETE FROM centro_costo WHERE empresa_id = ?", id);   // spec 063: el alta crea el General
         jdbc.update("DELETE FROM producto WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM categoria_producto WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM sede WHERE empresa_id = ?", id);
@@ -8873,5 +8874,75 @@ class AislamientoEmpresasTest {
         mvc.perform(get("/api/solicitudes/proveedores?productoIds=" + productoB).header(HttpHeaders.AUTHORIZATION, ta))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id==" + proveedorB + ")]").isEmpty());
+    }
+
+    // ------------------------------------------------------------------ centro de costo General (spec 063)
+
+    @Autowired private com.proyecto.supply_core.empresa.service.CentroCostoGeneral centroGeneral;
+    @Autowired private com.proyecto.supply_core.usuario.service.CentroCostoUsuario centroCostoUsuario;
+
+    @Test
+    void cadaEmpresaVeSoloSuGeneral() throws Exception {
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        Long generalA = jdbc.queryForObject("SELECT id FROM centro_costo WHERE empresa_id = ? AND sistema = 1", Long.class,
+                empresaA);
+        Long generalB = EmpresaContexto.como(empresaB, () -> centroGeneral.asegurar());
+        assertNotEquals(generalA, generalB);
+        String duenoA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+
+        // A ve un solo General y es el suyo
+        mvc.perform(get("/api/centros-costo").header(HttpHeaders.AUTHORIZATION, duenoA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.sistema==true)].id").value(generalA.intValue()))
+                .andExpect(jsonPath("$[?(@.id==" + generalB + ")]").isEmpty());
+        // el General de B no existe para A: 404 (antes que el 409 de la protección)
+        mvc.perform(get("/api/centros-costo/" + generalB).header(HttpHeaders.AUTHORIZATION, duenoA))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/centros-costo/" + generalB).header(HttpHeaders.AUTHORIZATION, duenoA).contentType(json)
+                        .content("{\"codigo\":\"OTRO\",\"nombre\":\"Intento\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch("/api/centros-costo/" + generalB + "/desactivar").header(HttpHeaders.AUTHORIZATION, duenoA))
+                .andExpect(status().isNotFound());
+        assertEquals(1, jdbc.queryForObject("SELECT activo FROM centro_costo WHERE id = ?", Integer.class, generalB));
+    }
+
+    @Test
+    void elUsuarioNuevoRecibeElGeneralDeSuEmpresa() throws Exception {
+        Long generalA = jdbc.queryForObject("SELECT id FROM centro_costo WHERE empresa_id = ? AND sistema = 1", Long.class,
+                empresaA);
+        Long generalB = EmpresaContexto.como(empresaB, () -> centroGeneral.asegurar());
+        String duenoA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        Long nuevo = null;
+        try {
+            String alta = mvc.perform(post("/api/usuarios").header(HttpHeaders.AUTHORIZATION, duenoA)
+                            .contentType(MediaType.APPLICATION_JSON_VALUE)
+                            .content("{\"nombreCompleto\":\"Comprador General\",\"correo\":\"general063@a.com\","
+                                    + "\"password\":\"Secreta123\",\"roles\":[\"COMPRADOR\"]}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.centroCostoId").value(generalA.intValue()))
+                    .andReturn().getResponse().getContentAsString();
+            nuevo = new com.fasterxml.jackson.databind.ObjectMapper().readTree(alta).get("id").asLong();
+            assertEquals(generalA, jdbc.queryForObject("SELECT centro_costo_id FROM usuario WHERE id = ?", Long.class, nuevo));
+            assertNotEquals(generalB, jdbc.queryForObject("SELECT centro_costo_id FROM usuario WHERE id = ?", Long.class, nuevo));
+        } finally {
+            if (nuevo != null) {
+                borrarUsuarioDePrueba(nuevo);
+            }
+        }
+    }
+
+    @Test
+    void elAjusteDeSolicitarLeeSoloSuEmpresa() {
+        Long permiso = jdbc.queryForObject("SELECT id FROM permiso WHERE codigo = 'SOLICITUD_GESTIONAR'", Long.class);
+        jdbc.update("DELETE FROM usuario_permiso WHERE usuario_id = ? AND permiso_id = ?", usuarioB, permiso);
+        jdbc.update("INSERT INTO usuario_permiso (usuario_id, permiso_id, empresa_id, concedido) VALUES (?, ?, ?, 0)",
+                usuarioB, permiso, empresaB);
+        try {
+            // en B se lee el ajuste; en A, con el mismo id de usuario, la fila de B no cuenta
+            assertEquals(Boolean.FALSE, EmpresaContexto.como(empresaB, () -> centroCostoUsuario.ajusteSolicitar(usuarioB)));
+            assertNull(EmpresaContexto.como(empresaA, () -> centroCostoUsuario.ajusteSolicitar(usuarioB)));
+        } finally {
+            jdbc.update("DELETE FROM usuario_permiso WHERE usuario_id = ? AND permiso_id = ?", usuarioB, permiso);
+        }
     }
 }
