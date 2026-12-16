@@ -240,7 +240,7 @@ class PlataformaConsolaControllerTest extends WebTestBase {
         verify(pagoService).registrar(any());
 
         String[] malos = { PAGO.replace("150000.50", "0"), PAGO.replace("150000.50", "10.123"),
-                PAGO.replace("\"meses\":3", "\"meses\":13"), PAGO.replace("\"meses\":3", "\"meses\":0"),
+                PAGO.replace("\"meses\":3", "\"meses\":121"), PAGO.replace("\"meses\":3", "\"meses\":0"),
                 PAGO.replace("2026-12-01", "2999-01-01"), PAGO.replace("\"metodo\":\"TRANSFERENCIA\",", "") };
         for (String malo : malos) {
             mvc.perform(post("/api/plataforma/pagos").contentType(MediaType.APPLICATION_JSON).content(malo)
@@ -263,7 +263,7 @@ class PlataformaConsolaControllerTest extends WebTestBase {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.tamano").value(20));
         verify(pagoService).buscar(eq(8L), eq(com.proyecto.supply_core.plataforma.enums.EstadoPagoSuscripcion.RECIBIDO),
                 eq(java.time.LocalDate.of(2026, 12, 1)), isNull(), eq(PageRequest.of(0, 20)));
-        mvc.perform(get("/api/plataforma/pagos/vista-previa?empresaId=8&meses=13")
+        mvc.perform(get("/api/plataforma/pagos/vista-previa?empresaId=8&meses=121")
                         .header(HttpHeaders.AUTHORIZATION, auth))
                 .andExpect(status().isBadRequest());
     }

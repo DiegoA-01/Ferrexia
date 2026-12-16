@@ -111,6 +111,52 @@ describe('Consola: pagos de suscripción (spec 061)', () => {
       vp.flush({ periodoDesde: '2026-12-10', periodoHasta: '2027-06-10', reactiva: false });
     });
 
+    it('con 24 meses (pago adelantado) sí envía el pago', () => {
+      c()['form'].patchValue({ empresaId: 1, valor: 3600000, metodo: 'EFECTIVO', referencia: '', estado: 'RECIBIDO', meses: 24, fechaPago: '2026-12-10' });
+      backend.match(r => r.url === '/api/plataforma/pagos/vista-previa').filter(t => !t.cancelled).forEach(r => r.flush({}));
+      c()['registrar']();
+      const p = backend.expectOne(r => r.method === 'POST' && r.url === '/api/plataforma/pagos');
+      expect(p.request.body.meses).toBe(24);
+      p.flush(pagoRecibido);
+      backend.expectOne(r => r.method === 'GET' && r.url === '/api/plataforma/pagos').flush({ contenido: [], pagina: 0, tamano: 20, totalElementos: 0, totalPaginas: 0 });
+      backend.expectOne(r => r.url === '/api/plataforma/pagos/resumen').flush({ totales: [], totalRecibido: 0 });
+    });
+
+    it('con 121 meses no envía nada y muestra el porqué', () => {
+      c()['form'].patchValue({ empresaId: 1, valor: 150000, metodo: 'EFECTIVO', referencia: '', estado: 'RECIBIDO', meses: 121, fechaPago: '2026-12-10' });
+      backend.match(r => r.url === '/api/plataforma/pagos/vista-previa').filter(t => !t.cancelled);
+      c()['registrar']();
+      fixture.detectChanges();
+      backend.expectNone(r => r.method === 'POST');
+      expect(document.body.textContent).toContain('Máximo 120 meses (10 años).');
+      expect(document.querySelector('.aviso-form')?.textContent).toContain('Meses que cubre');
+    });
+
+    it('con el formulario vacío sale el aviso con los campos a revisar', () => {
+      c()['form'].patchValue({ empresaId: null, valor: null, meses: null, fechaPago: '' });
+      backend.match(r => r.url === '/api/plataforma/pagos/vista-previa').filter(t => !t.cancelled);
+      c()['registrar']();
+      fixture.detectChanges();
+      backend.expectNone(r => r.method === 'POST');
+      const aviso = document.querySelector('.aviso-form')?.textContent ?? '';
+      expect(aviso).toContain('Revisa los campos marcados');
+      expect(aviso).toContain('Empresa');
+      expect(aviso).toContain('Valor pagado');
+      expect(aviso).toContain('Meses que cubre');
+      expect(aviso).toContain('Fecha del pago');
+      expect(document.body.textContent).toContain('Elige la empresa que pagó.');
+    });
+
+    it('muestra en la ventana el mensaje de error del servidor', () => {
+      c()['form'].patchValue({ empresaId: 1, valor: 150000, metodo: 'EFECTIVO', referencia: '', estado: 'RECIBIDO', meses: 3, fechaPago: '2026-12-10' });
+      backend.match(r => r.url === '/api/plataforma/pagos/vista-previa').filter(t => !t.cancelled);
+      c()['registrar']();
+      backend.expectOne(r => r.method === 'POST' && r.url === '/api/plataforma/pagos')
+        .flush({ mensaje: 'Datos inválidos', detalles: ['meses: máximo 120 meses (10 años)'] }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+      expect(document.querySelector('.aviso-form')?.textContent).toContain('meses: máximo 120 meses (10 años)');
+    });
+
     it('registra el pago con lo escrito y recarga la lista', () => {
       c()['form'].patchValue({ empresaId: 1, valor: 150000, metodo: 'EFECTIVO', referencia: '', estado: 'RECIBIDO', meses: 3, fechaPago: '2026-12-10' });
       backend.match(r => r.url === '/api/plataforma/pagos/vista-previa').filter(t => !t.cancelled).forEach(r => r.flush({}));

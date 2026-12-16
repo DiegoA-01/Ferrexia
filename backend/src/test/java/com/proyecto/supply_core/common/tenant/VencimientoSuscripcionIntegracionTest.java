@@ -183,5 +183,16 @@ class VencimientoSuscripcionIntegracionTest {
         var resumen = pagos.resumen(empresa, null, hoy.minusDays(1), hoy);
         assertEquals(new BigDecimal("150000.50"), resumen.totalRecibido());
         assertFalse(pagos.historialDe(empresa).isEmpty());
+
+        // pago adelantado de 24 meses: el CHECK de la base (hasta 120) lo acepta y el periodo sigue el vencimiento vigente
+        LocalDate venceAntes = hoy.plusMonths(1);
+        var adelantado = pagos.registrar(new PagoNuevo(empresa, new BigDecimal("3600000"), MetodoPagoSuscripcion.TRANSFERENCIA,
+                "REF-24", EstadoPagoSuscripcion.RECIBIDO, 24, hoy, null));
+        assertEquals(24, adelantado.meses());
+        assertEquals(venceAntes, adelantado.periodoDesde());
+        assertEquals(venceAntes.plusMonths(24), adelantado.periodoHasta());
+        assertEquals(24, cuenta("SELECT meses FROM pago_suscripcion WHERE empresa_id = ? AND referencia = 'REF-24'", empresa));
+        assertEquals(venceAntes.plusMonths(24).toString(),
+                jdbc.queryForObject("SELECT vence_en FROM suscripcion WHERE empresa_id = ?", String.class, empresa));
     }
 }

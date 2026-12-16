@@ -89,7 +89,7 @@ public class PlataformaPagoController {
 
     /**
      * Qué periodo cubriría un pago de {@code meses} (lo calcula el servidor). Errores: 400 si los meses no están
-     * entre 1 y 12; 404 si la empresa no existe.
+     * entre 1 y 120; 404 si la empresa no existe.
      *
      * @param empresaId empresa
      * @param meses     meses que cubriría
@@ -97,7 +97,7 @@ public class PlataformaPagoController {
      */
     @GetMapping("/vista-previa")
     public VistaPrevia vistaPrevia(@RequestParam @Positive(message = "debe ser un id válido") Long empresaId,
-            @RequestParam @Min(1) @Max(12) int meses) {
+            @RequestParam @Min(1) @Max(value = 120, message = "máximo 120 meses (10 años)") int meses) {
         return pagoService.vistaPrevia(empresaId, meses);
     }
 

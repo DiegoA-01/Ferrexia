@@ -316,6 +316,37 @@ class PagoSuscripcionServiceTest {
     }
 
     @Test
+    void pagoAdelantadoDe24MesesCalculaElPeriodoYElVencimiento() {
+        var r = service.registrar(nuevo(EstadoPagoSuscripcion.RECIBIDO, 24, MetodoPagoSuscripcion.TRANSFERENCIA, "T-24"));
+
+        assertEquals(LocalDate.of(2027, 1, 10), r.periodoDesde());
+        assertEquals(LocalDate.of(2029, 1, 10), r.periodoHasta());
+        assertEquals(LocalDate.of(2029, 1, 10), suscripcion.getVenceEn());
+    }
+
+    @Test
+    void laVistaPreviaAcepta120MesesYRechaza121() {
+        assertEquals(LocalDate.of(2037, 1, 10), service.vistaPrevia(8L, 120).periodoHasta());
+        var e = assertThrows(ParametroInvalidoException.class, () -> service.vistaPrevia(8L, 121));
+        assertTrue(e.getMessage().contains("120"));
+        assertThrows(ParametroInvalidoException.class, () -> service.vistaPrevia(8L, 0));
+    }
+
+    @Test
+    void elDtoAcepta120MesesYRechaza121() {
+        try (var fabrica = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var validador = fabrica.getValidator();
+            var hoy = LocalDate.now(); // la fecha del pago no puede ser futura (HOY del resto de pruebas es 2027)
+            assertTrue(validador.validate(new PagoNuevo(8L, new BigDecimal("150000.50"), MetodoPagoSuscripcion.EFECTIVO, null,
+                    EstadoPagoSuscripcion.RECIBIDO, 120, hoy, null)).isEmpty());
+            var errores = validador.validate(new PagoNuevo(8L, new BigDecimal("150000.50"), MetodoPagoSuscripcion.EFECTIVO, null,
+                    EstadoPagoSuscripcion.RECIBIDO, 121, hoy, null));
+            assertEquals(1, errores.size());
+            assertEquals("máximo 120 meses (10 años)", errores.iterator().next().getMessage());
+        }
+    }
+
+    @Test
     void laVistaPreviaNoCambiaNada() {
         var previa = service.vistaPrevia(8L, 3);
 
