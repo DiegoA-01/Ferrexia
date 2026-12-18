@@ -7,6 +7,7 @@ import { FechaPipe, NumeroPipe } from '../../core/formato/formato';
 import { VentaService } from '../../core/servicios/venta.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { Avisos } from '../../core/ui/avisos';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { ROLES_COBRAR } from './pos';
 
 /** Texto del estado, texto del filtro y color. "Descartado" se muestra como eliminado (spec 016). */
@@ -22,7 +23,7 @@ const ESTADOS: Record<EstadoPedidoVenta, { texto: string; filtro: string; tono: 
  */
 @Component({
   selector: 'sc-pedidos-venta',
-  imports: [FormsModule, RouterLink, FechaPipe, NumeroPipe],
+  imports: [FormsModule, RouterLink, FechaPipe, NumeroPipe, VentanaVidrio],
   template: `
     <div class="pagina">
       <div class="encabezado"><div><h1>Pedidos de venta</h1>
@@ -37,17 +38,19 @@ const ESTADOS: Record<EstadoPedidoVenta, { texto: string; filtro: string; tono: 
           </select>
         </div>
         @if (descartando(); as d) {
-          <div class="descarte" role="dialog" aria-labelledby="pv-descarte-titulo">
-            <strong id="pv-descarte-titulo">Descartar el pedido {{ d.consecutivo }}</strong>
-            <label for="pv-motivo">¿Por qué se descarta? Queda en "Eliminados" con tu nombre y la hora.</label>
-            <textarea id="pv-motivo" class="entrada" rows="2" maxlength="300" placeholder="El cliente desistió"
-              [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea>
-            <div class="fila fin">
-              <button type="button" class="boton chico" (click)="descartando.set(null)">Volver</button>
-              <button type="button" class="boton chico primario" [disabled]="motivo().trim().length < 3 || enviando()"
-                (click)="confirmarDescarte()">Descartar pedido</button>
-            </div>
-          </div>
+          <sc-ventana-vidrio [abierta]="true" idTitulo="pv-descarte-titulo" [titulo]="'Descartar el pedido ' + d.consecutivo"
+            [bloquearCierre]="enviando()" [bloquearEscape]="enviando()" (cerrar)="descartando.set(null)">
+            <span subtitulo>Queda en "Eliminados" con tu nombre y la hora.</span>
+            <section class="seccion-vidrio">
+              <h3>Motivo</h3>
+              <div class="campo"><label for="pv-motivo">¿Por qué se descarta?</label>
+                <textarea id="pv-motivo" class="entrada" rows="2" maxlength="300" placeholder="El cliente desistió"
+                  [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea></div>
+            </section>
+            <button pie type="button" class="boton" (click)="descartando.set(null)">Volver</button>
+            <button pie type="button" class="boton primario" [disabled]="motivo().trim().length < 3 || enviando()"
+              (click)="confirmarDescarte()">Descartar pedido</button>
+          </sc-ventana-vidrio>
         }
         <div class="tabla-contenedor"><table class="tabla">
           <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Productos</th>
@@ -88,8 +91,6 @@ const ESTADOS: Record<EstadoPedidoVenta, { texto: string; filtro: string; tono: 
     .sub { display: block; font-size: 12px; color: var(--sc-texto-2); }
     .fin { justify-content: flex-end; gap: 6px; }
     .chip.gris { background: #efefef; color: var(--sc-texto-2); }
-    .descarte { display: flex; flex-direction: column; gap: 8px; margin: 14px 20px; padding: 14px 16px;
-      border: 1px solid #fed7aa; border-radius: 12px; background: #fff7ed; }
   `,
 })
 export class PedidosVenta implements OnInit {

@@ -206,11 +206,24 @@
     @if (itemAbierto(); as i) {
       <sc-ventana-vidrio [abierta]="true" [titulo]="i.nombre ?? ''" idTitulo="t-detalle-plan" (cerrar)="cerrarDetalle()">
         <span etiqueta class="chip {{ tono(i.estado) }}">{{ etiqueta(i.estado) }}</span>
-        <p class="sub sin-margen">{{ i.codigo }} · {{ i.categoria }}</p>
+        <span subtitulo>{{ i.codigo }} · {{ i.categoria }}</span>
+        <div cifra><span>Cantidad sugerida</span><strong>{{ +(i.cantidadSugerida ?? 0) > 0 ? (i.cantidadSugerida | numero) : '—' }} {{ i.unidad }}</strong></div>
+
+        <div franja class="franja-datos">
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span><span class="etq">Stock actual</span><strong>{{ i.stock | numero }} {{ i.unidad }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">flag</span><span class="etq">Punto de pedido</span><strong>{{ i.puntoPedido | numero }} {{ i.unidad }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">local_shipping</span><span class="etq">En camino</span><strong>{{ i.porRecibir | numero }} {{ i.unidad }}</strong></div>
+        </div>
+
         <div class="detalle-contenido">
-                  <p class="sin-margen"><strong>{{ i.motivo }}</strong></p>
-                  <a class="boton chico necesito" [routerLink]="['/app/pedidos']" [queryParams]="{ productoId: i.productoId }">
-                    <span class="material-symbols-outlined">campaign</span> Necesito este producto</a>
+                  <section class="seccion-vidrio">
+                    <h3>Por qué</h3>
+                    <p class="nota-vidrio"><strong>{{ i.motivo }}</strong></p>
+                    <div><a class="boton chico necesito" [routerLink]="['/app/pedidos']" [queryParams]="{ productoId: i.productoId }">
+                      <span class="material-symbols-outlined">campaign</span> Necesito este producto</a></div>
+                  </section>
+                  <section class="seccion-vidrio">
+                  <h3>Cuentas del plan</h3>
                   <ul class="cuentas">
                     <li>Punto de pedido: {{ i.puntoPedido | numero }} {{ i.unidad }} (consumo durante el plazo y la seguridad; nunca menos que el mínimo de {{ i.stockMinimo | numero }}).</li>
                     <li>En camino: {{ i.porRecibir | numero }} en órdenes y {{ i.enSolicitudes | numero }} en solicitudes.</li>
@@ -220,13 +233,19 @@
                       <li [class.ambar]="historicoDistinto(i)">Las últimas {{ i.entregasHistoricas }} entregas tardaron en promedio {{ i.plazoHistorico | numero }} días hábiles@if (historicoDistinto(i)) { : conviene revisar el plazo del producto }.</li>
                     }
                   </ul>
+                  </section>
                   @if (ofertas().length) {
-                    <div class="ofertas"><strong>Ofertas en catálogos de proveedores</strong>
+                    <section class="seccion-vidrio">
+                    <h3>Ofertas en catálogos de proveedores</h3>
+                    <div class="ofertas">
                       <ul class="cuentas">@for (o of ofertas(); track o.id) {
                         <li>{{ o.proveedor }}: {{ o.precio | pesos }} {{ o.incluyeIva ? 'con IVA' : 'sin IVA' }} («{{ o.descripcion }}»)@if (o.vigenteHasta) { · vigente hasta {{ o.vigenteHasta | fecha }} }</li>
                       }</ul></div>
+                    </section>
                   }
                   @if (puedeAjustar()) {
+                    <section class="seccion-vidrio">
+                    <h3>Ajustes</h3>
                     @if (edicion()?.id === i.productoId) {
                       <div class="fila plazo">
                         <div class="campo"><label for="pz-{{ i.productoId }}">Días hábiles de entrega</label>
@@ -260,8 +279,10 @@
                         <p class="texto-chico texto-2 sin-margen">Con mínimo 0 la sede se guía solo por su consumo. Al bajar del mínimo se avisa en el momento a compras y bodega.</p>
                       }
                     }
+                    </section>
                   }
                 </div>
+        <button pie type="button" class="boton" (click)="cerrarDetalle()">Cerrar</button>
       </sc-ventana-vidrio>
     }
 

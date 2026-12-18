@@ -153,13 +153,29 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
 .menu-usuario-cabecera { display: flex; flex-direction: column; padding: 8px 16px 10px; border-bottom: 1px solid #f0f0f0;
   span { font-size: 13px; color: var(--sc-texto-2); } }
 
-// Pestañas con las pantallas de la categoría actual (spec 014): deslizables de lado en pantallas angostas.
+// Pestañas con las pantallas de la categoría actual (spec 014): una sola línea; si no caben, se deslizan de lado con
+// flechas, la rueda del mouse o el dedo, y un desvanecido avisa que hay más.
 .ancla-pestanas { height: 0; }
 .pestanas {
   position: sticky; top: 10px; z-index: 20;
-  display: flex; gap: 6px; margin-bottom: 20px; padding: 8px;
+  display: flex; align-items: center; gap: 4px; margin-bottom: 20px; padding: 8px;
   border: 1px solid var(--sc-borde-tinta); border-radius: 24px; background: rgb(255 255 255 / 80%); backdrop-filter: blur(14px);
-  overflow-x: auto;
+}
+.pista-pestanas {
+  display: flex; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth;
+  &::-webkit-scrollbar { display: none; }
+}
+.pestanas.hay-der .pista-pestanas { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.pestanas.hay-izq .pista-pestanas { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.pestanas.hay-izq.hay-der .pista-pestanas {
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+.flecha-pestanas {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; cursor: pointer;
+  border: 1px solid var(--sc-borde-tinta); border-radius: 50%; background: #fff; color: var(--sc-texto-2);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 8%); transition: background .15s, color .15s;
+  .material-symbols-outlined { font-size: 22px; }
+  &:hover, &:focus-visible { background: var(--sc-primario-suave); color: var(--sc-primario); }
 }
 .pestana {
   display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
@@ -176,6 +192,7 @@ a.notif { color: inherit; text-decoration: none; &:not(.sin-enlace):hover { back
   padding: 4px; box-shadow: 0 8px 22px rgb(0 0 0 / 10%);
   .pestana { padding: 5px 12px; font-size: 13px; }
   .pestana .material-symbols-outlined { font-size: 17px; }
+  .flecha-pestanas { width: 28px; height: 28px; }
 }
 // Solo se anima la sombra: animar el relleno movería el contenido durante el cambio
 .pestanas { transition: box-shadow .15s; }

@@ -180,6 +180,19 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       expect(c()['pestana']()).toBe('grupo');
     });
 
+    it('las acciones de cada pestaña van en el pie, a la izquierda de Cerrar', () => {
+      montar(detalleConGrupo);
+      const pie = () => Array.from(raiz().querySelectorAll<HTMLElement>('.pie-vidrio > button')).map(b => b.textContent?.trim());
+      expect(pie()[0]).toBe('Editar datos');
+      expect(pie().at(-1)).toBe('Cerrar');
+      raiz().querySelectorAll<HTMLElement>('[role=tab]')[2]!.click();
+      fixture.detectChanges();
+      expect(pie()[0]).toBe('Guardar módulos');
+      expect(pie()).not.toContain('Editar datos');
+      expect(pie().at(-1)).toBe('Cerrar');
+      expect(raiz().querySelector('#panel-modulos button.primario')).toBeNull();
+    });
+
     it('Escape cierra la ventana; con un formulario a medias el fondo no la cierra', () => {
       montar(detalleConGrupo);
       c()['editando'].set(true);

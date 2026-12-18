@@ -55,26 +55,31 @@
     <sc-ventana-vidrio [abierta]="true" [titulo]="s.consecutivo ?? ''" idTitulo="t-detalle-solicitud"
                        [bloquearEscape]="enviando()" [bloquearCierre]="enviando()" (cerrar)="cerrarDetalle()">
       <sc-estado etiqueta [valor]="s.estado" />
-      <div class="detalle">
-        <div class="datos">
-          <div><span>Solicitante</span><strong>{{ solicitante() ?? (esMia() ? sesion.usuario()?.nombre + ' (tú)' : 'Usuario #' + s.usuarioSolicitanteId) }}</strong></div>
-          <div><span>Centro de costo</span><strong>{{ centro()?.nombre ?? '#' + s.centroCostoId }}</strong></div>
-          <div><span>Fecha requerida</span><strong>{{ s.fechaRequerida | fecha }}</strong></div>
-          <div><span>A quién se le pide</span><strong>{{ aQuien() }}</strong></div>
-          <div><span>Monto estimado</span><strong>{{ s.montoEstimado | pesos }}</strong></div>
-          @if (s.apruebaDueno) {
-            <div class="ancho"><span>Quién la aprueba</span><strong>{{ esMia() && sesion.tieneRol(['ADMIN_SISTEMA']) ? 'Tú, como dueño de la empresa (autoaprobación)' : 'El dueño de la empresa' }}</strong></div>
-          } @else if (politica(); as p) {
-            <div><span>Política aplicada</span><strong>{{ p.rolAprobadorNombre ?? p.rolAprobador }} · desde {{ p.montoDesde | pesos }}</strong></div>
-          }
-        </div>
-        @if (s.motivo) { <p class="sin-margen"><span class="texto-2">Justificación:</span> {{ s.motivo }}</p> }
-        @if (s.excedePresupuesto) {
-          <div class="aviso ambar"><span class="material-symbols-outlined">warning</span>
-            <div><strong>Excede el presupuesto: se envió como excepción.</strong>{{ s.justificacionExcepcion }}</div></div>
-        }
+      <span subtitulo>Creada el {{ s.creadoEn | fecha: 'hora' }} por {{ quienSolicita() }}</span>
+      <div cifra><span>Monto estimado</span><strong>{{ s.montoEstimado | pesos }}</strong></div>
 
-        <div class="tabla-contenedor">
+      <div franja class="franja-datos">
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">storefront</span><span class="etq">Se le pide a</span><strong>{{ aQuien() }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span><span class="etq">Centro de costo</span><strong>{{ centro()?.nombre ?? '#' + s.centroCostoId }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">event</span><span class="etq">Fecha requerida</span><strong>{{ s.fechaRequerida | fecha }}</strong></div>
+        @if (s.apruebaDueno) {
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span><span class="etq">Aprueba</span><strong>{{ esMia() && sesion.tieneRol(['ADMIN_SISTEMA']) ? 'Tú, como dueño (autoaprobación)' : 'El dueño de la empresa' }}</strong></div>
+        } @else if (politica(); as p) {
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span><span class="etq">Aprueba (desde {{ p.montoDesde | pesos }})</span><strong>{{ p.rolAprobadorNombre ?? p.rolAprobador }}</strong></div>
+        }
+      </div>
+
+      @if (s.motivo) {
+        <section class="seccion-vidrio"><h3>Justificación</h3><p class="nota-vidrio">{{ s.motivo }}</p></section>
+      }
+      @if (s.excedePresupuesto) {
+        <div class="aviso ambar"><span class="material-symbols-outlined">warning</span>
+          <div><strong>Excede el presupuesto: se envió como excepción.</strong>{{ s.justificacionExcepcion }}</div></div>
+      }
+
+      <section class="seccion-vidrio">
+        <h3>Productos</h3>
+        <div class="tabla-contenedor tabla-vidrio">
           <table class="tabla">
             <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Costo de referencia</th></tr></thead>
             <tbody>
@@ -94,82 +99,87 @@
         @if (s.montoIncompleto) {
           <p class="aviso ambar sin-margen">Algún producto no tiene costo de referencia: el total estimado está incompleto.</p>
         }
+      </section>
 
-        @if (presupuesto(); as p) {
-          <div class="bloque">
-            <div class="fila titulo">
-              <h3>Presupuesto de {{ centro()?.nombre }} · {{ s.fechaRequerida | fecha: 'corta' }}</h3>
-              <span class="chip" [class.ambar]="(p.usoPct ?? 0) >= 80" [class.rojo]="(p.usoPct ?? 0) >= 100">Uso {{ p.usoPct | numero }} %</span>
-            </div>
-            <div class="barra grande"><span [style.width.%]="(p.usoPct ?? 0) > 100 ? 100 : p.usoPct"></span></div>
-            <div class="separado texto-2 margen-arriba">
-              <span>Comprometido {{ p.comprometido | pesos }} de {{ p.monto | pesos }}</span>
-              <span>Disponible: <strong class="texto-negro">{{ p.disponible | pesos }}</strong></span>
-            </div>
+      @if (presupuesto(); as p) {
+        <section class="seccion-vidrio">
+          <div class="fila titulo">
+            <h3>Presupuesto de {{ centro()?.nombre }} · {{ s.fechaRequerida | fecha: 'corta' }}</h3>
+            <span class="chip" [class.ambar]="(p.usoPct ?? 0) >= 80" [class.rojo]="(p.usoPct ?? 0) >= 100">Uso {{ p.usoPct | numero }} %</span>
           </div>
-        }
+          <div class="barra grande"><span [style.width.%]="(p.usoPct ?? 0) > 100 ? 100 : p.usoPct"></span></div>
+          <div class="separado texto-2">
+            <span>Comprometido {{ p.comprometido | pesos }} de {{ p.monto | pesos }}</span>
+            <span>Disponible: <strong class="texto-negro">{{ p.disponible | pesos }}</strong></span>
+          </div>
+        </section>
+      }
 
-        @if (mostrarRuta()) {
-          <div class="bloque" id="ruta-sugerida">
-            <h3>Ruta sugerida</h3>
-            @if (ofertaEmitible(); as o) {
-              <p class="sin-margen"><strong>Orden por contrato (OC global)</strong> · contrato {{ o.numero }} con {{ o.proveedorRazonSocial }}</p>
-              @if (puedeEmitirOrden()) {
-                <a class="boton primario margen-arriba" routerLink="/app/ordenes/directa" [queryParams]="{ solicitud: s.id }">
-                  <span class="material-symbols-outlined">receipt_long</span> Emitir la orden por contrato</a>
-              } @else if (laEmiteOtro()) {
-                <p class="texto-chico texto-2">La orden la emite otra persona.</p>
-              }
-            } @else {
-              <p class="sin-margen"><strong>Crear RFQ (OC puntual)</strong>
-                @if (ofertas()![0]; as primera) { · el contrato {{ primera.numero }}: {{ motivoSinContrato(primera) }} }
-                @else { · Ningún contrato vigente cubre esta solicitud }</p>
+      @if (mostrarRuta()) {
+        <section class="seccion-vidrio" id="ruta-sugerida">
+          <h3>Ruta sugerida</h3>
+          @if (ofertaEmitible(); as o) {
+            <p class="sin-margen"><strong>Orden por contrato (OC global)</strong> · contrato {{ o.numero }} con {{ o.proveedorRazonSocial }}</p>
+            @if (puedeEmitirOrden()) {
+              <a class="boton primario" routerLink="/app/ordenes/directa" [queryParams]="{ solicitud: s.id }">
+                <span class="material-symbols-outlined">receipt_long</span> Emitir la orden por contrato</a>
+            } @else if (laEmiteOtro()) {
+              <p class="texto-chico texto-2 sin-margen">La orden la emite otra persona.</p>
             }
-          </div>
-        }
-
-        <div class="bloque">
-          <h3 id="t-recorrido">Recorrido</h3>
-          @if (recorrido(); as pasos) {
-            <ol class="recorrido" aria-labelledby="t-recorrido">
-              @for (p of pasos; track $index) {
-                <li><span class="material-symbols-outlined" aria-hidden="true">{{ icono(p.tipo) }}</span>
-                  <div><strong>{{ p.titulo }}</strong>
-                    <span class="texto-chico texto-2">{{ p.fecha | fecha: 'hora' }}@if (p.detalle) { · {{ p.detalle }} }</span></div></li>
-              }
-            </ol>
           } @else {
-            <p class="cargando">Cargando…</p>
+            <p class="sin-margen"><strong>Crear RFQ (OC puntual)</strong>
+              @if (ofertas()![0]; as primera) { · el contrato {{ primera.numero }}: {{ motivoSinContrato(primera) }} }
+              @else { · Ningún contrato vigente cubre esta solicitud }</p>
           }
-        </div>
+        </section>
+      }
 
-        @if (puedeDecidir()) {
-          <div class="bloque">
-            <h3>Tu decisión <span class="texto-chico texto-2">Se registra en la auditoría con tu usuario y la hora</span></h3>
-            @if (esAutoaprobacion()) {
-              <div class="aviso ambar" role="note"><span class="material-symbols-outlined">info</span>
-                <div><strong>Es tuya: al aprobarla queda como autoaprobación.</strong>Escribe el motivo en las observaciones para poder decidir.</div></div>
+      <section class="seccion-vidrio">
+        <h3 id="t-recorrido">Recorrido</h3>
+        @if (recorrido(); as pasos) {
+          <ol class="linea-tiempo" aria-labelledby="t-recorrido">
+            @for (p of pasos; track $index) {
+              <li><strong>{{ p.titulo }}</strong>
+                <span class="texto-chico texto-2">{{ p.fecha | fecha: 'hora' }}@if (p.detalle) { · {{ p.detalle }} }</span></li>
             }
-            <div class="campo">
-              <label for="obs">Observaciones</label>
-              <textarea id="obs" class="entrada" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"
-                        [placeholder]="esAutoaprobacion() ? 'Obligatorias: explica por qué la apruebas tú' : 'Obligatorias si devuelves o rechazas'"></textarea>
-            </div>
-            <div class="fila margen-arriba">
-              <button type="button" class="boton primario" [disabled]="enviando() || faltaObservacion()" (click)="decidir('APROBADA')">
-                <span class="material-symbols-outlined">check</span> Aprobar
-              </button>
-              <button type="button" class="boton" [disabled]="enviando() || faltaObservacion()" (click)="decidir('DEVUELTA')">Devolver al solicitante</button>
-              <button type="button" class="boton peligro" [disabled]="enviando() || faltaObservacion()" (click)="decidir('RECHAZADA')">Rechazar</button>
-            </div>
-            <p class="texto-chico texto-2"><span class="material-symbols-outlined pequeno">shield</span>
-              Si nadie decide en {{ horasLimite() }} h, la solicitud se escala a la política de mayor monto.</p>
-          </div>
+            @if (s.estado === 'PENDIENTE_APROBACION') {
+              <li class="pendiente"><strong>Esperando aprobación de {{ quienAprueba() }}</strong></li>
+            }
+          </ol>
+        } @else {
+          <p class="cargando">Cargando…</p>
         }
+      </section>
 
-      </div>
+      @if (puedeDecidir()) {
+        <section class="seccion-vidrio">
+          <h3>Tu decisión <span class="texto-chico texto-2">Se registra en la auditoría con tu usuario y la hora</span></h3>
+          @if (esAutoaprobacion()) {
+            <div class="aviso ambar" role="note"><span class="material-symbols-outlined">info</span>
+              <div><strong>Es tuya: al aprobarla queda como autoaprobación.</strong>Escribe el motivo en las observaciones para poder decidir.</div></div>
+          }
+          <div class="campo">
+            <label for="obs">Observaciones</label>
+            <textarea id="obs" class="entrada" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"
+                      [placeholder]="esAutoaprobacion() ? 'Obligatorias: explica por qué la apruebas tú' : 'Obligatorias si devuelves o rechazas'"></textarea>
+          </div>
+          <p class="texto-chico texto-2 sin-margen"><span class="material-symbols-outlined pequeno">shield</span>
+            Si nadie decide en {{ horasLimite() }} h, la solicitud se escala a la política de mayor monto.</p>
+        </section>
+      }
+
       @if (puedeCancelar()) {
         <button pie type="button" class="boton peligro" (click)="cancelar()">Cancelar solicitud</button>
+      }
+      <button pie type="button" class="boton" (click)="cerrarDetalle()">Cerrar</button>
+      @if (puedeDecidir()) {
+      <ng-container pie>
+        <button type="button" class="boton rechazar" [disabled]="enviando() || faltaObservacion()" (click)="decidir('RECHAZADA')">Rechazar</button>
+        <button type="button" class="boton" [disabled]="enviando() || faltaObservacion()" (click)="decidir('DEVUELTA')">Devolver al solicitante</button>
+        <button type="button" class="boton primario" [disabled]="enviando() || faltaObservacion()" (click)="decidir('APROBADA')">
+          <span class="material-symbols-outlined">check</span> Aprobar
+        </button>
+      </ng-container>
       }
       @if (puedeCrearRfq()) {
         <a pie class="boton primario" routerLink="/app/cotizaciones/nueva" [queryParams]="{ solicitud: s.id }">

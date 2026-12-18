@@ -58,7 +58,10 @@
 
   @if (enDetalle(); as i) {
     <sc-ventana-vidrio [abierta]="true" [titulo]="i.nombre + ' · ' + mes()" idTitulo="t-detalle-indicador" (cerrar)="enDetalle.set(null)">
-      <div class="tabla-contenedor">
+      <span subtitulo>Casos del mes que sostienen el resultado del indicador.</span>
+      <section class="seccion-vidrio">
+      <h3>Casos del mes</h3>
+      <div class="tabla-contenedor tabla-vidrio">
         <table class="tabla">
           <thead><tr><th>Referencia</th><th>Proveedor</th><th>Qué pasó</th><th class="num">Cifra</th><th></th></tr></thead>
           <tbody>
@@ -76,20 +79,25 @@
           </tbody>
         </table>
       </div>
+      </section>
+      <button pie type="button" class="boton" (click)="enDetalle.set(null)">Cerrar</button>
     </sc-ventana-vidrio>
   }
 
   @if (enMeta(); as i) {
     <sc-ventana-vidrio [abierta]="true" [titulo]="'Meta de ' + i.nombre" idTitulo="t-meta-indicador" [bloquearEscape]="guardando()" (cerrar)="enMeta.set(null)">
-      <p class="sub">{{ i.mayorEsMejor ? 'Se cumple cuando el valor es igual o mayor que la meta.' : 'Se cumple cuando el valor es igual o menor que la meta.' }}
-        La meta anterior queda guardada en la historia.</p>
-      <div class="campo"><label for="meta-valor">Meta ({{ i.unidad }})</label>
-        <input id="meta-valor" type="number" class="entrada" min="0" [attr.max]="i.unidad === '%' ? 100 : null" step="0.01"
-          [ngModel]="nuevaMeta()" (ngModelChange)="nuevaMeta.set($event)"></div>
-      <div pie class="fila">
-        <button type="button" class="boton" (click)="enMeta.set(null)" [disabled]="guardando()">Cancelar</button>
-        <button type="button" class="boton primario" (click)="guardarMeta()" [disabled]="guardando()">Guardar meta</button>
-      </div>
+      <span subtitulo>{{ i.mayorEsMejor ? 'Se cumple cuando el valor es igual o mayor que la meta.' : 'Se cumple cuando el valor es igual o menor que la meta.' }}
+        La meta anterior queda guardada en la historia.</span>
+      <section class="seccion-vidrio">
+        <h3>Meta</h3>
+        <div class="rejilla-form">
+          <div class="campo"><label for="meta-valor">Meta ({{ i.unidad }})</label>
+            <input id="meta-valor" type="number" class="entrada" min="0" [attr.max]="i.unidad === '%' ? 100 : null" step="0.01"
+              [ngModel]="nuevaMeta()" (ngModelChange)="nuevaMeta.set($event)"></div>
+        </div>
+      </section>
+      <button pie type="button" class="boton" (click)="enMeta.set(null)" [disabled]="guardando()">Cancelar</button>
+      <button pie type="button" class="boton primario" (click)="guardarMeta()" [disabled]="guardando()">Guardar meta</button>
     </sc-ventana-vidrio>
   }
 </div>

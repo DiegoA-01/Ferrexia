@@ -82,7 +82,7 @@ describe('Adjudicaciones por aprobar', () => {
     const html = fixture.nativeElement as HTMLElement;
     expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('RFQ-000012');
     const pie = [...html.querySelectorAll('.pie-vidrio button')].map(b => b.textContent?.trim());
-    expect(pie).toEqual(['Rechazar', 'Aprobar']);
+    expect(pie).toEqual(['Rechazar', 'Cerrar', 'Aprobar']);
 
     html.querySelector<HTMLButtonElement>('button[aria-label="Cerrar la ventana"]')!.click();
     fixture.detectChanges();
@@ -127,8 +127,8 @@ describe('Adjudicaciones por aprobar: el Dueño (spec 056)', () => {
     expect(texto()).toContain('Tú, como dueño de la empresa');
     expect(texto()).not.toContain('segregación de funciones');
     const pie = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.pie-vidrio button')];
-    expect(pie.map(b => b.textContent?.trim())).toEqual(['Rechazar', 'Aprobar']);
-    expect(pie.every(b => b.disabled)).toBe(true);
+    expect(pie.map(b => b.textContent?.trim())).toEqual(['Rechazar', 'Cerrar', 'Aprobar']);
+    expect(pie.filter(b => b.textContent?.trim() !== 'Cerrar').every(b => b.disabled)).toBe(true);
 
     c()['decidir'](true);
     backend.expectNone('/api/adjudicaciones/1/decision');

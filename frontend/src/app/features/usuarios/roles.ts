@@ -71,17 +71,23 @@ const ROLES_GESTIONAR = conPermiso(['ADMIN_SISTEMA'], 'ROL_GESTIONAR');
         <sc-ventana-vidrio [abierta]="true" idTitulo="t-rol"
           [titulo]="soloLectura() ? 'Plantilla ' + e.nombre : e.id ? 'Editar rol' : 'Nuevo rol propio'"
           [bloquearCierre]="!soloLectura()" [bloquearEscape]="trabajando()" (cerrar)="cerrarEdicion()">
+          <span subtitulo>{{ soloLectura() ? 'Permisos que trae esta plantilla del sistema.' : 'Nombre del rol y permisos que tendrá, por módulo.' }}</span>
           <form id="form-rol" class="form-rol" (ngSubmit)="guardar()">
             @if (!soloLectura()) {
-              <div class="datos">
-                <div class="campo"><label for="rol-nombre">Nombre</label>
-                  <input id="rol-nombre" name="rol-nombre" class="entrada" maxlength="100" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)"></div>
-                <div class="campo"><label for="rol-desc">Descripción</label>
-                  <input id="rol-desc" name="rol-desc" class="entrada" maxlength="250" placeholder="Opcional" [ngModel]="e.descripcion" (ngModelChange)="cambiar('descripcion', $event)"></div>
-              </div>
+              <section class="seccion-vidrio">
+                <h3>Datos del rol</h3>
+                <div class="rejilla-form">
+                  <div class="campo"><label for="rol-nombre">Nombre</label>
+                    <input id="rol-nombre" name="rol-nombre" class="entrada" maxlength="100" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)"></div>
+                  <div class="campo"><label for="rol-desc">Descripción</label>
+                    <input id="rol-desc" name="rol-desc" class="entrada" maxlength="250" placeholder="Opcional" [ngModel]="e.descripcion" (ngModelChange)="cambiar('descripcion', $event)"></div>
+                </div>
+              </section>
             } @else {
-              <p class="texto-chico texto-2 nota">Las plantillas no se cambian. Use "Copiar" para crear un rol propio a partir de esta.</p>
+              <p class="nota-vidrio">Las plantillas no se cambian. Use "Copiar" para crear un rol propio a partir de esta.</p>
             }
+            <section class="seccion-vidrio">
+            <h3>Permisos por módulo</h3>
             <div class="grupos">
               @for (g of grupos(); track g.modulo) {
                 <fieldset class="grupo">
@@ -101,6 +107,7 @@ const ROLES_GESTIONAR = conPermiso(['ADMIN_SISTEMA'], 'ROL_GESTIONAR');
                 </fieldset>
               }
             </div>
+            </section>
           </form>
           <ng-container pie>
             @if (!soloLectura()) {

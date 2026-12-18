@@ -53,6 +53,12 @@ export type AccionAjena = TipoMovimiento | 'CERRAR';
 
     @if (elegido(); as t) {
       <sc-ventana-vidrio [abierta]="true" [titulo]="titulo()" (cerrar)="soltar()">
+        <span subtitulo>{{ accion() === 'CERRAR' ? 'Cuenta el efectivo para cerrar este turno; queda a tu nombre y en la auditoría.' : 'El movimiento queda a tu nombre y en la auditoría.' }}</span>
+        <div franja class="franja-datos">
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span><span class="etq">Caja</span><strong>{{ t.caja }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">person</span><span class="etq">Cajero</span><strong>{{ t.cajero }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">event</span><span class="etq">Abierto desde</span><strong>{{ t.abiertoEn | fecha }}</strong></div>
+        </div>
         @if (accion() === 'CERRAR') {
           <sc-cierre-turno [turnoId]="t.turnoId!" (cerrado)="alCerrar($event)" />
         } @else {

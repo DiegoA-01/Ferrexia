@@ -206,9 +206,9 @@ describe('Solicitudes: lista de tarjetas y detalle en ventana (spec 033)', () =>
     fixture.detectChanges();
 
     const html = fixture.nativeElement as HTMLElement;
-    expect(html.textContent).toContain('A quién se le pide');
+    expect(html.textContent).toContain('Se le pide a');
     expect(html.textContent).toContain('Ferro Andes');
-    const pasos = [...html.querySelectorAll('.recorrido li strong')].map(x => x.textContent?.trim());
+    const pasos = [...html.querySelectorAll('.linea-tiempo li strong')].map(x => x.textContent?.trim());
     expect(pasos).toEqual(['Solicitud creada', 'Aprobada por Ana', 'Orden OC-000004 a Ferro Andes']);
   });
 });

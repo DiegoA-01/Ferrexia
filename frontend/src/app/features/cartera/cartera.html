@@ -48,51 +48,73 @@
   @if (detalle(); as d) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-cartera" [titulo]="d.cliente?.nombre ?? 'Cliente'"
       [bloquearCierre]="habilitando()" (cerrar)="cerrarDetalle()">
-      <dl class="cifras totales">
-        <div><dt>Debe</dt><dd>{{ d.cliente?.saldo | pesos }}</dd></div>
-        <div><dt>Disponible</dt><dd>{{ d.cliente?.disponible | pesos }}</dd></div>
-        <div><dt>1–30</dt><dd>{{ d.cliente?.d1a30 | pesos }}</dd></div>
-        <div><dt>31–60</dt><dd>{{ d.cliente?.d31a60 | pesos }}</dd></div>
-        <div><dt>61–90</dt><dd>{{ d.cliente?.d61a90 | pesos }}</dd></div>
-        <div><dt>+90</dt><dd>{{ d.cliente?.mas90 | pesos }}</dd></div>
-      </dl>
+      @if (d.cliente?.bloqueado) { <span etiqueta class="chip rojo">Bloqueado por mora</span> }
+      @else if (d.cliente?.enMora) { <span etiqueta class="chip ambar">En mora</span> }
+      @else { <span etiqueta class="chip verde">Al día</span> }
+      <span subtitulo>{{ d.cliente?.documento }} · plazo {{ d.cliente?.plazoDias }} días</span>
+      <div cifra><span>Debe</span><strong>{{ d.cliente?.saldo | pesos }}</strong></div>
+      <div franja class="franja-datos">
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">credit_score</span><span class="etq">Cupo</span><strong>{{ d.cliente?.cupo | pesos }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span><span class="etq">Disponible</span><strong>{{ d.cliente?.disponible | pesos }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">schedule</span><span class="etq">Vencido</span><strong>{{ d.cliente?.vencido | pesos }}</strong></div>
+      </div>
+
+      <section class="seccion-vidrio">
+        <h3>Saldo por antigüedad</h3>
+        <dl class="cifras totales">
+          <div><dt>1–30</dt><dd>{{ d.cliente?.d1a30 | pesos }}</dd></div>
+          <div><dt>31–60</dt><dd>{{ d.cliente?.d31a60 | pesos }}</dd></div>
+          <div><dt>61–90</dt><dd>{{ d.cliente?.d61a90 | pesos }}</dd></div>
+          <div><dt>+90</dt><dd>{{ d.cliente?.mas90 | pesos }}</dd></div>
+        </dl>
+      </section>
 
       @if (d.cliente?.excepcionHasta) {
         <p class="aviso ambar" role="status">Habilitado para crédito hasta el {{ d.cliente?.excepcionHasta | fecha }} por {{ d.cliente?.excepcionPor }}: {{ d.cliente?.excepcionMotivo }}
           @if (decide()) { <button type="button" class="boton chico" (click)="quitar()">Quitar</button> }</p>
       }
       @if (decide() && d.cliente?.enMora) {
-        @if (habilitando()) {
-          <div class="habilitar">
-            <div class="campo"><label for="ex-hasta">Puede comprar a crédito hasta</label>
-              <input id="ex-hasta" type="date" class="entrada" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)"></div>
-            <div class="campo ancho"><label for="ex-motivo">Motivo</label>
-              <input id="ex-motivo" class="entrada" maxlength="300" placeholder="Acordó pagar el viernes, cliente de años…" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></div>
-            <div class="fila"><button type="button" class="boton primario" [disabled]="motivo().trim().length < 5 || !hasta()" (click)="habilitar()">Habilitar</button>
-              <button type="button" class="boton" (click)="habilitando.set(false)">Cancelar</button></div>
-            <p class="sub">La excepción deja comprar aunque esté en mora, pero no pasa su cupo: para eso súbale el cupo en Clientes.</p>
-          </div>
-        } @else {
-          <button type="button" class="boton" (click)="habilitando.set(true)">Habilitar crédito aunque esté en mora</button>
-        }
+        <section class="seccion-vidrio">
+          <h3>Habilitar crédito en mora</h3>
+          @if (habilitando()) {
+            <div class="habilitar">
+              <div class="rejilla-form">
+                <div class="campo"><label for="ex-hasta">Puede comprar a crédito hasta</label>
+                  <input id="ex-hasta" type="date" class="entrada" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)"></div>
+                <div class="campo ancho"><label for="ex-motivo">Motivo</label>
+                  <input id="ex-motivo" class="entrada" maxlength="300" placeholder="Acordó pagar el viernes, cliente de años…" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></div>
+              </div>
+              <div class="fila"><button type="button" class="boton primario" [disabled]="motivo().trim().length < 5 || !hasta()" (click)="habilitar()">Habilitar</button>
+                <button type="button" class="boton" (click)="habilitando.set(false)">Cancelar</button></div>
+              <p class="sub sin-margen">La excepción deja comprar aunque esté en mora, pero no pasa su cupo: para eso súbale el cupo en Clientes.</p>
+            </div>
+          } @else {
+            <div><button type="button" class="boton" (click)="habilitando.set(true)">Habilitar crédito aunque esté en mora</button></div>
+          }
+        </section>
       }
 
-      <h3>Cuentas</h3>
-      <div class="tabla-contenedor"><table class="tabla">
-        <thead><tr><th>Venta</th><th>Vence</th><th class="num">Valor</th><th class="num">Saldo</th><th>Estado</th></tr></thead>
-        <tbody>@for (x of d.cuentas ?? []; track x.id) {
-          <tr><td>{{ x.venta }}</td><td>{{ x.venceEn | fecha }}@if ((x.diasVencida ?? 0) > 0) { <span class="sub rojo">vencida hace {{ x.diasVencida }} días</span> }</td>
-            <td class="num">{{ x.valor | pesos }}</td><td class="num">{{ x.saldo | pesos }}</td><td>{{ x.estado }}</td></tr>
-        } @empty { <tr><td colspan="5" class="vacio">Sin cuentas.</td></tr> }</tbody>
-      </table></div>
-      <h3>Abonos</h3>
-      <div class="tabla-contenedor"><table class="tabla">
-        <thead><tr><th>Abono</th><th>Fecha</th><th>Recibió</th><th class="num">Valor</th><th></th></tr></thead>
-        <tbody>@for (a of d.abonos ?? []; track a.id) {
-          <tr><td>{{ a.consecutivo }}</td><td>{{ a.creadoEn | fecha: 'hora' }}</td><td>{{ a.usuario }}</td><td class="num">{{ a.valor | pesos }}</td>
-            <td class="num"><button type="button" class="boton chico" (click)="recibo(a)">Recibo</button></td></tr>
-        } @empty { <tr><td colspan="5" class="vacio">Sin abonos. Los abonos se reciben en Mi turno.</td></tr> }</tbody>
-      </table></div>
+      <section class="seccion-vidrio">
+        <h3>Cuentas</h3>
+        <div class="tabla-contenedor tabla-vidrio"><table class="tabla">
+          <thead><tr><th>Venta</th><th>Vence</th><th class="num">Valor</th><th class="num">Saldo</th><th>Estado</th></tr></thead>
+          <tbody>@for (x of d.cuentas ?? []; track x.id) {
+            <tr><td>{{ x.venta }}</td><td>{{ x.venceEn | fecha }}@if ((x.diasVencida ?? 0) > 0) { <span class="sub rojo">vencida hace {{ x.diasVencida }} días</span> }</td>
+              <td class="num">{{ x.valor | pesos }}</td><td class="num">{{ x.saldo | pesos }}</td><td>{{ x.estado }}</td></tr>
+          } @empty { <tr><td colspan="5" class="vacio">Sin cuentas.</td></tr> }</tbody>
+        </table></div>
+      </section>
+      <section class="seccion-vidrio">
+        <h3>Abonos</h3>
+        <div class="tabla-contenedor tabla-vidrio"><table class="tabla">
+          <thead><tr><th>Abono</th><th>Fecha</th><th>Recibió</th><th class="num">Valor</th><th></th></tr></thead>
+          <tbody>@for (a of d.abonos ?? []; track a.id) {
+            <tr><td>{{ a.consecutivo }}</td><td>{{ a.creadoEn | fecha: 'hora' }}</td><td>{{ a.usuario }}</td><td class="num">{{ a.valor | pesos }}</td>
+              <td class="num"><button type="button" class="boton chico" (click)="recibo(a)">Recibo</button></td></tr>
+          } @empty { <tr><td colspan="5" class="vacio">Sin abonos. Los abonos se reciben en Mi turno.</td></tr> }</tbody>
+        </table></div>
+      </section>
+      <button pie type="button" class="boton primario" [disabled]="habilitando()" (click)="cerrarDetalle()">Cerrar</button>
     </sc-ventana-vidrio>
   }
 </div>

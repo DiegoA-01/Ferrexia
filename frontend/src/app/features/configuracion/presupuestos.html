@@ -17,7 +17,11 @@
   @if (abierto()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-presupuesto-form" [titulo]="editando() ? 'Cambiar el monto' : 'Nuevo presupuesto'"
       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
-      <form id="form-presupuesto" class="formulario dos" (ngSubmit)="guardar()">
+      <span subtitulo>{{ editando() ? 'Ajusta cuánto puede gastar este centro de costo en el mes.' : 'Define cuánto puede gastar un centro de costo en un mes.' }}</span>
+      <form id="form-presupuesto" (ngSubmit)="guardar()">
+       <section class="seccion-vidrio">
+        <h3>Datos del presupuesto</h3>
+        <div class="rejilla-form">
         @if (editando(); as p) {
           <div class="campo"><label>Centro de costo</label><input class="entrada" disabled [value]="centro(p.centroCostoId)"></div>
           <div class="campo"><label>Mes</label><input class="entrada" disabled [value]="nombreMes(p.mes) + ' ' + p.anio"></div>
@@ -38,6 +42,8 @@
         }
         <div class="campo"><label for="pmo">Monto</label>
           <input scCifra id="pmo" name="pmo" min="0" class="entrada num" [ngModel]="monto()" (ngModelChange)="monto.set($event)"></div>
+        </div>
+       </section>
       </form>
       <div class="aviso"><span class="material-symbols-outlined">info</span>Si ya hay presupuesto para ese centro y mes, cámbiale el monto en vez de crear otro.</div>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>

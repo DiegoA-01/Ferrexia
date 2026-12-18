@@ -20,9 +20,9 @@
   @if (porEliminar(); as p) {
     <sc-ventana-vidrio [abierta]="true" titulo="Eliminar proveedor" idTitulo="t-proveedor-eliminar"
       [bloquearCierre]="trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cancelarEliminar()">
+      <span subtitulo>Su historial se conserva y podrás restaurarlo desde "Eliminados".</span>
       <p>¿Seguro deseas eliminar este proveedor?</p>
-      <p><strong>{{ p.razonSocial }}</strong>{{ p.nit ? ' · NIT ' + p.nit : '' }}</p>
-      <p class="texto-chico texto-2 sin-margen">Su historial se conserva y podrás restaurarlo desde "Eliminados".</p>
+      <p class="nota-vidrio"><strong>{{ p.razonSocial }}</strong>{{ p.nit ? ' · NIT ' + p.nit : '' }}</p>
       @if (errorEliminar()) {
         <p class="aviso rojo" role="alert">{{ errorEliminar() }}</p>
       }
@@ -34,8 +34,11 @@
   @if (nuevoAbierto()) {
     <sc-ventana-vidrio [abierta]="true" titulo="Nuevo proveedor" idTitulo="t-proveedor-nuevo"
       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarNuevo()">
+      <span subtitulo>Registra un proveedor y las categorías en que cotiza.</span>
       <form id="form-proveedor-nuevo" class="form-vidrio" (ngSubmit)="crear()">
-        <div class="datos">
+        <section class="seccion-vidrio">
+          <h3>Datos del proveedor</h3>
+        <div class="rejilla-form">
           <div class="campo"><label for="nn">Nombre o razón social *</label>
             <input id="nn" name="nn" class="entrada" maxlength="200" required [ngModel]="nuevoNombre()" (ngModelChange)="nuevoNombre.set($event)"></div>
           <div class="campo"><label for="nnit">NIT (opcional)</label>
@@ -45,6 +48,9 @@
           <div class="campo"><label for="nt">Teléfono o WhatsApp (opcional)</label>
             <input id="nt" name="nt" class="entrada" maxlength="30" [ngModel]="nuevoTelefono()" (ngModelChange)="nuevoTelefono.set($event)"></div>
         </div>
+        </section>
+        <section class="seccion-vidrio">
+          <h3>Categorías</h3>
           <fieldset class="categorias">
             <legend>Categorías en que cotiza</legend>
             <div class="categorias-acciones">
@@ -58,9 +64,10 @@
               }
             </div>
           </fieldset>
-        @if (!categoriaIds().length) {
-          <p class="texto-chico texto-2 sin-margen">Sin categorías no le llegan invitaciones a cotizar: las RFQ invitan a los proveedores de las categorías de sus productos.</p>
-        }
+          @if (!categoriaIds().length) {
+            <p class="texto-chico texto-2 sin-margen">Sin categorías no le llegan invitaciones a cotizar: las RFQ invitan a los proveedores de las categorías de sus productos.</p>
+          }
+        </section>
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarNuevo()">Cancelar</button>
       <button pie type="submit" form="form-proveedor-nuevo" class="boton primario" [disabled]="trabajando() || !nuevoNombre().trim()">{{ trabajando() ? 'Creando…' : 'Crear proveedor' }}</button>
@@ -101,6 +108,16 @@
     <sc-ventana-vidrio [abierta]="true" [titulo]="d.razonSocial ?? 'Proveedor'" idTitulo="t-proveedor-detalle"
       [bloquearCierre]="editando() || !!motivoPara() || trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
       <sc-estado etiqueta [valor]="d.estado" />
+      <span subtitulo>Registrado el {{ d.creadoEn | fecha }}</span>
+      <div cifra><span>Score</span><strong>{{ d.scoreActual | puntaje }}</strong></div>
+      @if (!editando()) {
+        <div franja class="franja-datos">
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">badge</span><span class="etq">NIT</span><strong>{{ d.nit ?? '—' }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">mail</span><span class="etq">Correo</span><strong>{{ d.correoContacto ?? '—' }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">call</span><span class="etq">Teléfono</span><strong>{{ d.telefono ?? '—' }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">location_on</span><span class="etq">Dirección</span><strong>{{ d.direccion ?? '—' }}</strong></div>
+        </div>
+      }
       @if (d.enObservacionDesde) {
         <div class="aviso ambar observacion" role="status">
           <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
@@ -125,11 +142,16 @@
 
       @if (editando()) {
         <form id="form-proveedor-editar" class="form-vidrio" (ngSubmit)="guardar()">
-          <div class="datos">
+          <section class="seccion-vidrio">
+            <h3>Datos de contacto</h3>
+          <div class="rejilla-form">
             <div class="campo"><label for="pc">Correo de contacto</label><input id="pc" name="pc" type="email" class="entrada" [ngModel]="correo()" (ngModelChange)="correo.set($event)"></div>
             <div class="campo"><label for="pt">Teléfono</label><input id="pt" name="pt" class="entrada" [ngModel]="telefono()" (ngModelChange)="telefono.set($event)"></div>
             <div class="campo ancho"><label for="pd">Dirección</label><input id="pd" name="pd" class="entrada" [ngModel]="direccion()" (ngModelChange)="direccion.set($event)"></div>
           </div>
+          </section>
+          <section class="seccion-vidrio">
+            <h3>Categorías</h3>
           <fieldset class="categorias">
             <legend>Categorías en que cotiza</legend>
             <div class="categorias-acciones">
@@ -143,6 +165,7 @@
               }
             </div>
           </fieldset>
+          </section>
         </form>
       } @else {
         @if (puedeVerCalificacion()) {
@@ -155,17 +178,13 @@
           <sc-calificacion-proveedor [proveedor]="d" (cambio)="refrescarDetalle()" />
         } @else {
         <p class="texto-chico texto-2 sin-margen">No tiene cuenta: cotiza desde el enlace que se le envía al abrir cada RFQ.</p>
-        <div class="pares">
-          <div class="par"><span>NIT</span><span>{{ d.nit ?? '—' }}</span></div>
-          <div class="par"><span>Correo</span><span>{{ d.correoContacto ?? '—' }}</span></div>
-          <div class="par"><span>Teléfono</span><span>{{ d.telefono ?? '—' }}</span></div>
-          <div class="par"><span>Dirección</span><span>{{ d.direccion ?? '—' }}</span></div>
-          <div class="par"><span>Score</span><span><strong>{{ d.scoreActual | puntaje }}</strong></span></div>
-          <div class="par"><span>Registrado</span><span>{{ d.creadoEn | fecha }}</span></div>
-          @if (d.motivoEstado) { <div class="par"><span>Motivo del estado</span><span>{{ d.motivoEstado }}</span></div> }
-        </div>
-        <h3 class="sin-margen">Categorías</h3>
-        <div class="roles">@for (c of d.categorias ?? []; track c.id) { <span class="chip naranja">{{ c.nombre }}</span> } @empty { <span class="texto-2">Sin categorías</span> }</div>
+        @if (d.motivoEstado) {
+          <section class="seccion-vidrio"><h3>Motivo del estado</h3><p class="nota-vidrio">{{ d.motivoEstado }}</p></section>
+        }
+        <section class="seccion-vidrio">
+          <h3>Categorías</h3>
+          <div class="roles">@for (c of d.categorias ?? []; track c.id) { <span class="chip naranja">{{ c.nombre }}</span> } @empty { <span class="texto-2">Sin categorías</span> }</div>
+        </section>
 
         @if (puedeDecidir() && motivoPara(); as que) {
           <form id="form-proveedor-motivo" class="bloque peligro-fondo" (ngSubmit)="confirmarMotivo()">
@@ -174,9 +193,10 @@
           </form>
         }
 
-        <h3 class="sin-margen">Calificaciones</h3>
+        <section class="seccion-vidrio">
+        <h3>Calificaciones</h3>
         @if (evaluaciones(); as ev) {
-          <div class="tabla-contenedor">
+          <div class="tabla-contenedor tabla-vidrio">
             <table class="tabla">
               <thead><tr><th>Fecha</th><th class="num">Puntualidad</th><th class="num">Cantidad</th><th class="num">Calidad</th><th class="num">Precio</th><th class="num">Score</th></tr></thead>
               <tbody>
@@ -201,6 +221,7 @@
             </div>
           }
         } @else { <p class="texto-2 sin-margen">Cargando…</p> }
+        </section>
         }
       }
 

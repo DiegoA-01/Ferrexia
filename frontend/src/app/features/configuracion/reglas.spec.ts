@@ -216,7 +216,7 @@ describe('Contratos', () => {
     backend.expectOne('/api/contratos/4').flush(detalle);
     f.detectChanges();
     expect(html.querySelector('[role=dialog] h2')?.textContent).toContain('CT-001');
-    expect([...html.querySelectorAll('.pie-vidrio button')].map(b => b.textContent?.trim())).toEqual(['Anular', 'Cambiar vigencia']);
+    expect([...html.querySelectorAll('.pie-vidrio button')].map(b => b.textContent?.trim())).toEqual(['Anular', 'Cambiar vigencia', 'Cerrar']);
 
     [...html.querySelectorAll<HTMLButtonElement>('.pie-vidrio button')].find(b => b.textContent?.trim() === 'Anular')!.click();
     f.detectChanges();

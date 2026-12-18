@@ -50,13 +50,16 @@
   @if (editandoId() !== null) {
     <sc-ventana-vidrio [abierta]="true" [titulo]="editandoId() ? 'Renombrar categoría' : 'Nueva categoría'" idTitulo="t-categoria-form"
       [bloquearCierre]="trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cerrar()">
+      <span subtitulo>{{ editandoId() ? 'Cambia el nombre con el que se agrupan los productos.' : 'Crea una categoría para agrupar productos.' }}</span>
+      @if (errorVentana()) {
+        <p class="aviso rojo" role="alert">{{ errorVentana() }}</p>
+      }
       <form id="form-categoria" class="formulario" (ngSubmit)="guardar()">
-        <div class="campo"><label for="nombre-categoria">Nombre</label>
-          <input id="nombre-categoria" name="nombre" class="entrada" autocomplete="off" maxlength="150"
-            [ngModel]="nombre()" (ngModelChange)="nombre.set($event)"></div>
-        @if (errorVentana()) {
-          <p class="aviso rojo" role="alert">{{ errorVentana() }}</p>
-        }
+        <div class="rejilla-form">
+          <div class="campo ancho"><label for="nombre-categoria">Nombre</label>
+            <input id="nombre-categoria" name="nombre" class="entrada" autocomplete="off" maxlength="150"
+              [ngModel]="nombre()" (ngModelChange)="nombre.set($event)"></div>
+        </div>
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrar()">Cancelar</button>
       <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="guardar()">Guardar</button>

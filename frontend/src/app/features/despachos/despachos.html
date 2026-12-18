@@ -15,47 +15,49 @@
       [titulo]="formulario() === 'editar' ? 'Corregir borrador ' + detalle()?.consecutivo : 'Nuevo despacho'"
       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
       <span etiqueta class="chip">Borrador</span>
-      <form id="form-despacho" class="form-despacho" (ngSubmit)="guardar()">
-        <p class="texto-chico texto-2 nota">Se guarda como borrador: no toca el stock hasta que lo confirmes.</p>
-        <div class="datos">
-        <div class="campo"><label for="bod">Bodega de salida</label>
-          <select id="bod" name="bod" class="entrada" [ngModel]="bodegaId()" (ngModelChange)="bodegaId.set($event)">
-            <option [ngValue]="null" disabled>Elige</option>
-            @for (b of bodegas(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }}</option> }
-          </select></div>
-        <div class="campo"><label for="cli">Cliente (opcional)</label>
-          <input id="cli" name="cli" class="entrada" maxlength="200" [ngModel]="cliente()" (ngModelChange)="cliente.set($event)"></div>
-        <div class="campo"><label for="ref">Factura o ticket (opcional)</label>
-          <input id="ref" name="ref" class="entrada" maxlength="100" [ngModel]="referencia()" (ngModelChange)="referencia.set($event)"></div>
-        <div class="campo"><label for="obs">Observaciones (opcional)</label>
-          <input id="obs" name="obs" class="entrada" maxlength="500" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"></div>
-        </div>
-
-        <div class="productos">
-          <div class="cabeza-productos">
-            <span class="etiqueta-seccion">Productos</span>
-            <span class="texto-chico texto-2">{{ lineas().length }} {{ lineas().length === 1 ? 'línea' : 'líneas' }}</span>
+      <span subtitulo>Se guarda como borrador: no toca el stock hasta que lo confirmes.</span>
+      <form id="form-despacho" class="formulario form-despacho" (ngSubmit)="guardar()">
+        <section class="seccion-vidrio">
+          <h3>Datos del despacho</h3>
+          <div class="rejilla-form">
+            <div class="campo"><label for="bod">Bodega de salida</label>
+              <select id="bod" name="bod" class="entrada" [ngModel]="bodegaId()" (ngModelChange)="bodegaId.set($event)">
+                <option [ngValue]="null" disabled>Elige</option>
+                @for (b of bodegas(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }}</option> }
+              </select></div>
+            <div class="campo"><label for="cli">Cliente (opcional)</label>
+              <input id="cli" name="cli" class="entrada" maxlength="200" [ngModel]="cliente()" (ngModelChange)="cliente.set($event)"></div>
+            <div class="campo"><label for="ref">Factura o ticket (opcional)</label>
+              <input id="ref" name="ref" class="entrada" maxlength="100" [ngModel]="referencia()" (ngModelChange)="referencia.set($event)"></div>
+            <div class="campo"><label for="obs">Observaciones (opcional)</label>
+              <input id="obs" name="obs" class="entrada" maxlength="500" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)"></div>
           </div>
-          @for (l of lineas(); track l; let i = $index) {
-            <div class="linea">
-              <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
-              <div class="campo"><label [for]="'p' + i">Producto</label>
-                <input [id]="'p' + i" [name]="'p' + i" class="entrada" [attr.list]="'lista-' + i" autocomplete="off" placeholder="Código o nombre"
-                       [ngModel]="l.buscador.texto()" (ngModelChange)="l.buscador.escribir($event)">
-                <datalist [id]="'lista-' + i">@for (p of l.buscador.opciones(); track p.id) { <option [value]="l.buscador.etiqueta(p)"></option> }</datalist></div>
-              <div class="campo"><label [for]="'c' + i">Cantidad</label>
-                <input scCifra [decimales]="4" [id]="'c' + i" [name]="'c' + i" min="0" class="entrada num" [ngModel]="l.cantidad" (ngModelChange)="cambiarLinea(i, 'cantidad', $event)"></div>
-              <div class="campo"><label [for]="'u' + i">Unidad</label>
-                <select [id]="'u' + i" [name]="'u' + i" class="entrada" [ngModel]="unidadDe(l)" (ngModelChange)="cambiarLinea(i, 'unidadId', $event)">
-                  <option [ngValue]="null" disabled>Elige</option>
-                  @for (u of unidades(); track u.id) { <option [ngValue]="u.id">{{ u.codigo }}</option> }
-                </select></div>
-              <button type="button" class="boton chico quitar" (click)="quitarLinea(i)" [disabled]="lineas().length === 1" aria-label="Quitar producto">
-                <span class="material-symbols-outlined">close</span></button>
-            </div>
-          }
-          <button type="button" class="agregar" (click)="agregarLinea()"><span class="material-symbols-outlined">add</span> Agregar producto</button>
-        </div>
+        </section>
+
+        <section class="seccion-vidrio">
+          <h3>Productos <span class="texto-2">{{ lineas().length }} {{ lineas().length === 1 ? 'línea' : 'líneas' }}</span></h3>
+          <div class="productos">
+            @for (l of lineas(); track l; let i = $index) {
+              <div class="linea">
+                <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
+                <div class="campo"><label [for]="'p' + i">Producto</label>
+                  <input [id]="'p' + i" [name]="'p' + i" class="entrada" [attr.list]="'lista-' + i" autocomplete="off" placeholder="Código o nombre"
+                         [ngModel]="l.buscador.texto()" (ngModelChange)="l.buscador.escribir($event)">
+                  <datalist [id]="'lista-' + i">@for (p of l.buscador.opciones(); track p.id) { <option [value]="l.buscador.etiqueta(p)"></option> }</datalist></div>
+                <div class="campo"><label [for]="'c' + i">Cantidad</label>
+                  <input scCifra [decimales]="4" [id]="'c' + i" [name]="'c' + i" min="0" class="entrada num" [ngModel]="l.cantidad" (ngModelChange)="cambiarLinea(i, 'cantidad', $event)"></div>
+                <div class="campo"><label [for]="'u' + i">Unidad</label>
+                  <select [id]="'u' + i" [name]="'u' + i" class="entrada" [ngModel]="unidadDe(l)" (ngModelChange)="cambiarLinea(i, 'unidadId', $event)">
+                    <option [ngValue]="null" disabled>Elige</option>
+                    @for (u of unidades(); track u.id) { <option [ngValue]="u.id">{{ u.codigo }}</option> }
+                  </select></div>
+                <button type="button" class="boton chico quitar" (click)="quitarLinea(i)" [disabled]="lineas().length === 1" aria-label="Quitar producto">
+                  <span class="material-symbols-outlined">close</span></button>
+              </div>
+            }
+            <button type="button" class="agregar" (click)="agregarLinea()"><span class="material-symbols-outlined">add</span> Agregar producto</button>
+          </div>
+        </section>
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
       <button pie type="submit" form="form-despacho" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar borrador' }}</button>
@@ -111,19 +113,21 @@
       <sc-ventana-vidrio [abierta]="true" idTitulo="t-despacho-detalle" [titulo]="d.consecutivo ?? 'Despacho'"
         [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
         <sc-estado etiqueta [valor]="d.estado" />
-        <div class="pares">
-          <div class="par"><span>Bodega</span><span>{{ d.bodegaNombre }}</span></div>
-          <div class="par"><span>Cliente</span><span>{{ d.cliente ?? '—' }}</span></div>
-          <div class="par"><span>Factura o ticket</span><span>{{ d.referenciaExterna ?? '—' }}</span></div>
-          <div class="par"><span>Creado</span><span>{{ d.creadoEn | fecha: 'hora' }}</span></div>
-          @if (d.confirmadoEn) { <div class="par"><span>Confirmado</span><span>{{ d.confirmadoEn | fecha: 'hora' }}</span></div> }
-          @if (d.anuladoEn) { <div class="par"><span>Anulado</span><span>{{ d.anuladoEn | fecha: 'hora' }}</span></div> }
-          @if (d.observaciones) { <div class="par"><span>Observaciones</span><span>{{ d.observaciones }}</span></div> }
+        <span subtitulo>Creado el {{ d.creadoEn | fecha: 'hora' }}</span>
+
+        <div franja class="franja-datos">
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">warehouse</span><span class="etq">Bodega</span><strong>{{ d.bodegaNombre }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">person</span><span class="etq">Cliente</span><strong>{{ d.cliente ?? '—' }}</strong></div>
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span><span class="etq">Factura o ticket</span><strong>{{ d.referenciaExterna ?? '—' }}</strong></div>
+          @if (d.confirmadoEn) { <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">event_available</span><span class="etq">Confirmado</span><strong>{{ d.confirmadoEn | fecha: 'hora' }}</strong></div> }
+          @if (d.anuladoEn) { <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><span class="etq">Anulado</span><strong>{{ d.anuladoEn | fecha: 'hora' }}</strong></div> }
         </div>
 
-        <div class="productos">
-          <span class="etiqueta-seccion">Productos</span>
-          <div class="tabla-contenedor">
+        @if (d.observaciones) { <section class="seccion-vidrio"><h3>Observaciones</h3><p class="nota-vidrio">{{ d.observaciones }}</p></section> }
+
+        <section class="seccion-vidrio">
+          <h3>Productos</h3>
+          <div class="tabla-contenedor tabla-vidrio">
             <table class="tabla">
               <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Descuenta del stock</th></tr></thead>
               <tbody>
@@ -137,7 +141,7 @@
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
         @if (d.productosBajoMinimo?.length) {
           <div class="aviso ambar"><span class="material-symbols-outlined">warning</span>
@@ -146,10 +150,13 @@
         @if (d.motivoAnulacion) { <div class="aviso"><span class="material-symbols-outlined">info</span>Anulado: {{ d.motivoAnulacion }}</div> }
 
         @if (anulando()) {
-          <div class="anular">
-            <label for="motivo-desp">Motivo de la anulación (obligatorio, mínimo 5 caracteres)</label>
-            <input id="motivo-desp" class="entrada" maxlength="500" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" placeholder="Ej. El cliente devolvió todo">
-          </div>
+          <section class="seccion-vidrio">
+            <h3>Anulación</h3>
+            <div class="anular">
+              <label for="motivo-desp">Motivo de la anulación (obligatorio, mínimo 5 caracteres)</label>
+              <input id="motivo-desp" class="entrada" maxlength="500" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" placeholder="Ej. El cliente devolvió todo">
+            </div>
+          </section>
         } @else if (d.estado === 'CONFIRMADO') {
           <p class="texto-chico texto-2 nota">Un despacho confirmado ya no se edita. Si hubo un error, anúlalo y arma uno nuevo.</p>
         }

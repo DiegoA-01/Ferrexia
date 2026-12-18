@@ -466,6 +466,27 @@ describe('Marco de la empresa: campana y menú', () => {
       ]);
     });
 
+    it('si las pestañas no caben, sale la flecha de la derecha y la rueda del mouse mueve la fila de lado', async () => {
+      crear(['AUDITOR']);
+      await ir('/app/tablero');
+      expect(html().querySelector('.flecha-pestanas')).toBeNull(); // en jsdom todo "cabe"
+      const pista = html().querySelector<HTMLElement>('.pista-pestanas')!;
+      Object.defineProperty(pista, 'scrollWidth', { configurable: true, value: 1200 });
+      Object.defineProperty(pista, 'clientWidth', { configurable: true, value: 500 });
+      pista.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      const flechas = () => [...html().querySelectorAll('.flecha-pestanas')].map(b => b.getAttribute('aria-label'));
+      expect(flechas()).toEqual(['Ver más pantallas']);
+
+      const rueda = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
+      pista.dispatchEvent(rueda);
+      expect(pista.scrollLeft).toBe(120);
+      expect(rueda.defaultPrevented).toBe(true);
+      pista.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      expect(flechas()).toEqual(['Ver las pantallas anteriores', 'Ver más pantallas']);
+    });
+
     it('una pantalla de un módulo apagado no sale en las pestañas, sin candado (spec 061)', async () => {
       crear(['AUDITOR'], false, () => undefined, ['VENTAS']);
       await ir('/app/tablero');

@@ -92,10 +92,23 @@
   @if (detalle(); as d) {
     <sc-ventana-vidrio [abierta]="true" [titulo]="'Venta ' + d.consecutivo" idTitulo="t-detalle-anulada" (cerrar)="detalle.set(null)">
       <span etiqueta class="chip gris">Anulada</span>
-      <ng-container acciones><button type="button" class="boton chico" (click)="detalle.set(null)">Cerrar</button></ng-container>
-      <p class="datos-venta">{{ d.caja }} · {{ d.confirmadaEn | fecha: 'hora' }} · cajero {{ d.cajero }}@if (d.vendedor) { · vendedor {{ d.vendedor }} } · {{ d.cliente }} ({{ d.clienteDocumento }})</p>
-      <p class="aviso gris">Anulada {{ d.anuladaEn | fecha: 'hora' }}: {{ d.motivoAnulacion }}@if (d.autorizadaPor) { · autorizó {{ d.autorizadaPor }} }</p>
-      <div class="tabla-contenedor"><table class="tabla">
+      <span subtitulo>Confirmada el {{ d.confirmadaEn | fecha: 'hora' }}</span>
+      <div cifra><span>Total a pagar</span><strong>{{ d.totalAPagar | pesos }}</strong></div>
+      <div franja class="franja-datos">
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span><span class="etq">Caja</span><strong>{{ d.caja }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">person</span><span class="etq">Cajero</span><strong>{{ d.cajero }}</strong></div>
+        @if (d.vendedor) {
+          <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">badge</span><span class="etq">Vendedor</span><strong>{{ d.vendedor }}</strong></div>
+        }
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">groups</span><span class="etq">Cliente</span><strong>{{ d.cliente }} ({{ d.clienteDocumento }})</strong></div>
+      </div>
+      <section class="seccion-vidrio">
+        <h3>Anulación</h3>
+        <p class="nota-vidrio">Anulada {{ d.anuladaEn | fecha: 'hora' }}: {{ d.motivoAnulacion }}@if (d.autorizadaPor) { · autorizó {{ d.autorizadaPor }} }</p>
+      </section>
+      <section class="seccion-vidrio">
+      <h3>Productos</h3>
+      <div class="tabla-contenedor tabla-vidrio"><table class="tabla">
         <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio lista</th><th class="num">Desc.</th><th class="num">Total</th></tr></thead>
         <tbody>@for (l of d.lineas ?? []; track $index) {
           <tr><td>{{ l.nombre }}<span class="sub">{{ l.codigo }}</span></td>
@@ -104,6 +117,9 @@
             <td class="num">{{ l.totalLinea | pesos }}</td></tr>
         }</tbody>
       </table></div>
+      </section>
+      <section class="seccion-vidrio">
+      <h3>Totales y pagos</h3>
       <dl class="totales">
         <div><dt>Subtotal</dt><dd>{{ d.subtotal | pesos }}</dd></div>
         <div><dt>Descuentos</dt><dd>{{ d.descuentoTotal | pesos }}</dd></div>
@@ -111,6 +127,8 @@
         <div><dt>Total</dt><dd>{{ d.totalAPagar | pesos }}</dd></div>
       </dl>
       <ul class="sin-margen">@for (p of d.pagos ?? []; track $index) { <li>{{ textoMedio(p.medio) }}: {{ p.monto | pesos }}</li> }</ul>
+      </section>
+      <button pie type="button" class="boton" (click)="detalle.set(null)">Cerrar</button>
     </sc-ventana-vidrio>
   }
 </div>

@@ -85,37 +85,63 @@ const DE_LA_VENTA = ['ANULACION', 'AJUSTE_PAGO'];
     @if (ventaAbierta(); as v) {
       <sc-ventana-vidrio [abierta]="true" [titulo]="'Venta ' + v.consecutivo" idTitulo="t-venta-turno" (cerrar)="cerrar()">
         @if (v.anulada) { <span etiqueta class="chip rojo">Anulada</span> }
+        @if (detalle(); as d) { <span subtitulo>{{ (d.confirmadaEn ?? v.creadoEn) | fecha: 'hora' }}@if (d.cajero) { · cajero {{ d.cajero }} }@if (d.vendedor) { · vendedor {{ d.vendedor }} }</span> }
+        @if (detalle(); as d) { <div cifra><span>Total pagado</span><strong>{{ d.totalAPagar | pesos }}</strong></div> }
         @if (detalle(); as d) {
-          <p class="sub datos-venta">{{ d.caja }} · {{ (d.confirmadaEn ?? v.creadoEn) | fecha: 'hora' }}@if (d.cajero) { · cajero {{ d.cajero }} }@if (d.vendedor) { · vendedor {{ d.vendedor }} }@if (d.cliente) { · {{ d.cliente }}@if (d.clienteDocumento) { ({{ d.clienteDocumento }}) } }</p>
-          @if (d.estado === 'ANULADA') { <p class="aviso gris sin-margen">Anulada {{ d.anuladaEn | fecha: 'hora' }}: {{ d.motivoAnulacion }}</p> }
+          <div franja class="franja-datos">
+            <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span><span class="etq">Caja</span><strong>{{ d.caja }}</strong></div>
+            @if (d.cliente) {
+              <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">person</span><span class="etq">Cliente</span><strong>{{ d.cliente }}@if (d.clienteDocumento) { ({{ d.clienteDocumento }}) }</strong></div>
+            }
+            <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">payments</span><span class="etq">Medios de pago</span><strong>{{ resumenMedios(v) }}</strong></div>
+          </div>
+        }
+        @if (detalle(); as d) {
+          @if (d.estado === 'ANULADA') { <div class="aviso gris">Anulada {{ d.anuladaEn | fecha: 'hora' }}: {{ d.motivoAnulacion }}</div> }
           @if (d.lineas?.length) {
-            <div class="tabla-contenedor"><table class="tabla">
-              <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Total</th></tr></thead>
-              <tbody>@for (l of d.lineas; track $index) {
-                <tr><td>{{ l.nombre }}<span class="sub">{{ l.codigo }}</span></td><td class="num">{{ l.cantidad | numero }} {{ l.unidad }}</td>
-                  <td class="num">{{ l.totalLinea | pesos }}</td></tr>
-              }</tbody>
-            </table></div>
+            <section class="seccion-vidrio">
+              <h3>Productos</h3>
+              <div class="tabla-contenedor tabla-vidrio"><table class="tabla">
+                <thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Total</th></tr></thead>
+                <tbody>@for (l of d.lineas; track $index) {
+                  <tr><td>{{ l.nombre }}<span class="sub">{{ l.codigo }}</span></td><td class="num">{{ l.cantidad | numero }} {{ l.unidad }}</td>
+                    <td class="num">{{ l.totalLinea | pesos }}</td></tr>
+                }</tbody>
+              </table></div>
+            </section>
           }
-          <dl class="totales">
-            <div><dt>Subtotal</dt><dd>{{ d.subtotal | pesos }}</dd></div>
-            <div><dt>Descuentos</dt><dd>{{ d.descuentoTotal | pesos }}</dd></div>
-            <div><dt>Impuestos</dt><dd>{{ d.impuestos | pesos }}</dd></div>
-            <div><dt>Total pagado</dt><dd>{{ d.totalAPagar | pesos }}</dd></div>
-            <div><dt>Cambio</dt><dd>{{ d.cambio | pesos }}</dd></div>
-          </dl>
-          <ul class="sin-lista pagos">@for (p of d.pagos ?? []; track $index) {
-            <li><span class="chip naranja">{{ nombreMedio(p.medio) }}</span><span class="num">{{ p.monto | pesos }}</span>
-              @if (p.medio === 'EFECTIVO' && p.recibido) {
-                <span class="sub">recibió {{ p.recibido | pesos }}@if (d.cambio) { · cambio {{ d.cambio | pesos }} }</span>
-              }</li>
-          }</ul>
+          <section class="seccion-vidrio">
+            <h3>Totales</h3>
+            <dl class="totales">
+              <div><dt>Subtotal</dt><dd>{{ d.subtotal | pesos }}</dd></div>
+              <div><dt>Descuentos</dt><dd>{{ d.descuentoTotal | pesos }}</dd></div>
+              <div><dt>Impuestos</dt><dd>{{ d.impuestos | pesos }}</dd></div>
+              <div><dt>Total pagado</dt><dd>{{ d.totalAPagar | pesos }}</dd></div>
+              <div><dt>Cambio</dt><dd>{{ d.cambio | pesos }}</dd></div>
+            </dl>
+          </section>
+          <section class="seccion-vidrio">
+            <h3>Pagos</h3>
+            <ul class="sin-lista pagos">@for (p of d.pagos ?? []; track $index) {
+              <li><span class="chip naranja">{{ nombreMedio(p.medio) }}</span><span class="num">{{ p.monto | pesos }}</span>
+                @if (p.medio === 'EFECTIVO' && p.recibido) {
+                  <span class="sub">recibió {{ p.recibido | pesos }}@if (d.cambio) { · cambio {{ d.cambio | pesos }} }</span>
+                }</li>
+            }</ul>
+          </section>
         } @else {
           <p class="cargando">Cargando…</p>
         }
-        @for (r of v.relacionados; track r.id) {
-          <p class="sub sin-margen"><strong>{{ tipo(r) }}</strong> {{ r.creadoEn | fecha: 'hora' }} · {{ medio(r) }} · {{ r.monto | pesos }}@if (r.motivo) { · {{ r.motivo }} }</p>
+        @if (v.relacionados.length) {
+          <section class="seccion-vidrio">
+            <h3>Anulaciones y ajustes</h3>
+            <ol class="linea-tiempo">@for (r of v.relacionados; track r.id) {
+              <li><strong>{{ tipo(r) }} · {{ r.monto | pesos }}</strong>
+                <span class="texto-chico texto-2">{{ r.creadoEn | fecha: 'hora' }} · {{ medio(r) }}@if (r.motivo) { · {{ r.motivo }} }</span></li>
+            }</ol>
+          </section>
         }
+        <button pie type="button" class="boton" (click)="cerrar()">Cerrar</button>
       </sc-ventana-vidrio>
     }
   `,

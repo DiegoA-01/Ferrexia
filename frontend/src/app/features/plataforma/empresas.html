@@ -41,6 +41,7 @@
   @if (creando()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-nueva-empresa" titulo="Nueva empresa" class="ventana-empresa"
                        [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="creando.set(false)">
+      <span subtitulo>Crea la empresa cliente, su administrador y los módulos que contrata.</span>
       <sc-empresa-formulario modo="alta" [catalogo]="catalogo()" [trabajando]="trabajando()"
                              (enviar)="crear($event)" (cancelar)="creando.set(false)" />
     </sc-ventana-vidrio>
@@ -52,6 +53,12 @@
                        [bloquearCierre]="editando() || agregandoSede() || ajustando() || hayCambios() || fijando() || restableciendo() || registrandoPago()"
                        [bloquearEscape]="trabajando() || fijando() || restableciendo() || registrandoPago()" (cerrar)="cerrarDetalle()">
       <sc-estado etiqueta [valor]="d.empresa?.estado" />
+      <span subtitulo>{{ d.empresa?.razonSocial }} · NIT {{ d.empresa?.nit }}</span>
+      <div franja class="franja-datos">
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">badge</span><span class="etq">NIT</span><strong>{{ d.empresa?.nit }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">event</span><span class="etq">{{ d.empresa?.estado === 'PRUEBA' ? 'Prueba hasta' : 'Vence' }}</span><strong>{{ d.empresa?.venceEn ? (d.empresa?.venceEn | fecha) : '—' }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><span class="etq">Cliente desde</span><strong>{{ d.empresa?.creadoEn | fecha }}</strong></div>
+      </div>
       <div class="pestanas" role="tablist" aria-label="Secciones de la empresa" (keydown)="teclaPestana($event)">
         @for (p of pestanas; track p.id) {
           <button type="button" role="tab" class="pestana" [id]="'tab-' + p.id" [attr.aria-selected]="pestana() === p.id"
@@ -105,19 +112,15 @@
               </section>
             </div>
           </div>
-          <div class="fila pie-panel">
-            <button type="button" class="boton primario" (click)="editando.set(true)">Editar datos</button>
-            @if (d.empresa?.estado === 'PRUEBA') { <button type="button" class="boton" (click)="abrirAjuste()">Ajustar prueba</button> }
-          </div>
         }
 
         @if (ajustando()) {
-          <form class="formulario dos margen-arriba" [formGroup]="pruebaForm" (ngSubmit)="ajustarPrueba()">
+          <form class="rejilla-form margen-arriba" [formGroup]="pruebaForm" (ngSubmit)="ajustarPrueba()">
             <h3 class="ancho">Ajustar prueba</h3>
             <div class="campo"><label for="pr-ini">Inicio del periodo</label><input id="pr-ini" type="date" class="entrada" formControlName="inicioPeriodo"></div>
             <div class="campo"><label for="pr-dias">Días de prueba (1 a 90)</label><input id="pr-dias" type="number" min="1" max="90" class="entrada" formControlName="diasPrueba">
               <span class="ayuda">El fin de la prueba lo calcula el sistema.</span></div>
-            <div class="fila"><button type="submit" class="boton primario" [disabled]="trabajando()">Guardar prueba</button>
+            <div class="fila ancho"><button type="submit" class="boton primario" [disabled]="trabajando()">Guardar prueba</button>
               <button type="button" class="boton" (click)="ajustando.set(false)">Cancelar</button></div>
           </form>
         }
@@ -187,14 +190,6 @@
           </div>
         }
         </div>
-        <div class="fila barra-modulos">
-          <button type="button" class="boton primario" [disabled]="!hayCambios() || trabajando()" (click)="guardarModulos()">Guardar módulos</button>
-          @if (d.empresa?.estado === 'SUSPENDIDA') {
-            <button type="button" class="boton" (click)="cambiarEstado('ACTIVA')">Reactivar</button>
-          } @else {
-            <button type="button" class="boton peligro" (click)="cambiarEstado('SUSPENDIDA')">Suspender</button>
-          }
-        </div>
         <div class="aviso margen-arriba">
           <span class="material-symbols-outlined">shield</span>
           Los usuarios y roles de esta empresa los maneja su administrador. Cada cambio queda en la auditoría global.
@@ -236,16 +231,37 @@
         }
 
       </div>
+      <ng-container pie>
+        @if (pestana() === 'datos' && !editando()) {
+          <button type="button" class="boton primario" [class.izquierda]="d.empresa?.estado !== 'PRUEBA'" (click)="editando.set(true)">Editar datos</button>
+          @if (d.empresa?.estado === 'PRUEBA') { <button type="button" class="boton izquierda" (click)="abrirAjuste()">Ajustar prueba</button> }
+        }
+        @if (pestana() === 'modulos') {
+          <button type="button" class="boton primario" [disabled]="!hayCambios() || trabajando()" (click)="guardarModulos()">Guardar módulos</button>
+          @if (d.empresa?.estado === 'SUSPENDIDA') {
+            <button type="button" class="boton izquierda" (click)="cambiarEstado('ACTIVA')">Reactivar</button>
+          } @else {
+            <button type="button" class="boton peligro" (click)="cambiarEstado('SUSPENDIDA')">Suspender</button>
+          }
+        }
+        <button type="button" class="boton" (click)="cerrarDetalle()">Cerrar</button>
+      </ng-container>
     </sc-ventana-vidrio>
   }
 
   @if (fijando()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-vence" titulo="Fijar vencimiento"
                        [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="fijando.set(false)">
-      <form id="form-vence" class="formulario" [formGroup]="vencimientoForm" (ngSubmit)="fijarVencimiento()">
-        <div class="campo"><label for="v-fecha">Nuevo vencimiento</label><input id="v-fecha" type="date" class="entrada" formControlName="venceEn"></div>
-        <div class="campo"><label for="v-motivo">Motivo (obligatorio)</label><textarea id="v-motivo" class="entrada" rows="3" maxlength="500" formControlName="motivo"></textarea></div>
-        <div class="aviso"><span class="material-symbols-outlined">info</span>No cambia el estado de la suscripción; queda en la auditoría global.</div>
+      <span subtitulo>Cambia la fecha en que vence la suscripción de la empresa.</span>
+      <form id="form-vence" [formGroup]="vencimientoForm" (ngSubmit)="fijarVencimiento()">
+        <section class="seccion-vidrio">
+          <h3>Nuevo vencimiento</h3>
+          <div class="rejilla-form">
+            <div class="campo ancho"><label for="v-fecha">Nuevo vencimiento</label><input id="v-fecha" type="date" class="entrada" formControlName="venceEn"></div>
+            <div class="campo ancho"><label for="v-motivo">Motivo (obligatorio)</label><textarea id="v-motivo" class="entrada" rows="3" maxlength="500" formControlName="motivo"></textarea></div>
+          </div>
+          <div class="aviso sin-margen"><span class="material-symbols-outlined">info</span>No cambia el estado de la suscripción; queda en la auditoría global.</div>
+        </section>
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="fijando.set(false)">Cancelar</button>
       <button pie type="submit" form="form-vence" class="boton primario" [disabled]="trabajando()">Guardar</button>
@@ -255,13 +271,17 @@
   @if (restableciendo()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-restablecer" titulo="Restablecer contraseña del administrador"
                        [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="restableciendo.set(false)">
-      <form id="form-restablecer" class="formulario" [formGroup]="claveForm" (ngSubmit)="restablecer()">
-        <div class="campo"><label for="rc-adm">Administrador</label>
+      <span subtitulo>Define una clave nueva para el administrador de la empresa.</span>
+      <form id="form-restablecer" [formGroup]="claveForm" (ngSubmit)="restablecer()">
+       <section class="seccion-vidrio">
+        <h3>Acceso del administrador</h3>
+        <div class="rejilla-form">
+        <div class="campo ancho"><label for="rc-adm">Administrador</label>
           <select id="rc-adm" class="entrada" formControlName="correo">
             @for (a of administradores(); track a.correo) { <option [value]="a.correo">{{ a.nombre }} · {{ a.correo }}</option> }
           </select>
           @if (problemaClave('correo'); as p) { <span class="error">{{ p }}</span> }</div>
-        <div class="campo"><label for="rc-p">Clave nueva</label>
+        <div class="campo ancho"><label for="rc-p">Clave nueva</label>
           <div class="con-ojo">
             <input id="rc-p" [type]="verClaveNueva() ? 'text' : 'password'" class="entrada" formControlName="passwordNueva" autocomplete="new-password">
             <button type="button" class="ojo" (click)="verClaveNueva.set(!verClaveNueva())"
@@ -271,12 +291,14 @@
           </div>
           @if (problemaClave('passwordNueva'); as p) { <span class="error">{{ p }}</span> }
           @else { <span class="ayuda">De 12 a 72 caracteres, con mayúscula, minúscula, número y símbolo.</span> }</div>
-        <div class="campo"><label for="rc-pc">Confirmar clave</label>
+        <div class="campo ancho"><label for="rc-pc">Confirmar clave</label>
           <input id="rc-pc" [type]="verClaveNueva() ? 'text' : 'password'" class="entrada" formControlName="passwordConfirmacion" autocomplete="new-password">
           @if (problemaClave('passwordConfirmacion'); as p) { <span class="error">{{ p }}</span> }</div>
-        <label class="opcion-codigo"><input type="checkbox" formControlName="reiniciarMfa"> Reiniciar también su segundo factor</label>
-        <div class="aviso"><span class="material-symbols-outlined">info</span>
+        <label class="opcion-codigo ancho"><input type="checkbox" formControlName="reiniciarMfa"> Reiniciar también su segundo factor</label>
+        </div>
+        <div class="aviso sin-margen"><span class="material-symbols-outlined">info</span>
           Dile la clave por un medio seguro; no la verás de nuevo.</div>
+       </section>
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="restableciendo.set(false)">Cancelar</button>
       <button pie type="submit" form="form-restablecer" class="boton primario" [disabled]="trabajando()">Restablecer</button>

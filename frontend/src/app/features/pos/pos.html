@@ -176,34 +176,44 @@
     <div class="velo" (click)="panelCliente.set(false)"></div>
     <section class="tarjeta dialogo" role="dialog" aria-modal="true" aria-labelledby="t-cliente">
       @if (creandoCliente()) {
-        <h2 id="t-cliente">Crear cliente nuevo</h2>
-        <p class="ayuda">Escriba el tipo y número de documento (cédula o NIT) y el nombre. Teléfono, correo y dirección solo
-          si el cliente autoriza guardar sus datos. Al guardar queda elegido para esta venta.</p>
+        <header class="enc-pos">
+          <h2 id="t-cliente">Crear cliente nuevo</h2>
+          <p class="sub-pos">Escriba el tipo y número de documento (cédula o NIT) y el nombre. Teléfono, correo y dirección solo
+            si el cliente autoriza guardar sus datos. Al guardar queda elegido para esta venta.</p>
+        </header>
         <sc-cliente-formulario (guardado)="elegirCliente($event)" (cancelado)="creandoCliente.set(false)" />
       } @else {
-        <h2 id="t-cliente">¿A quién le vende?</h2>
-        <ol class="pasos">
-          <li>Busque al cliente por su <strong>cédula, NIT o nombre</strong>.</li>
-          <li>Si no aparece, <strong>créelo</strong> con su documento.</li>
-          <li>Si no quiere dar datos, siga como <strong>consumidor final</strong>.</li>
-        </ol>
-        <div class="fila">
-          <input class="entrada" placeholder="Cédula, NIT o nombre" aria-label="Buscar cliente" [ngModel]="buscarCliente()"
-            (ngModelChange)="buscarCliente.set($event)" (keydown.enter)="buscarClientes()">
-          <button type="button" class="boton" (click)="buscarClientes()">Buscar</button>
+        <header class="enc-pos">
+          <h2 id="t-cliente">¿A quién le vende?</h2>
+          <p class="sub-pos">Elija un cliente para esta venta o siga como consumidor final.</p>
+        </header>
+        <div class="nota-vidrio">
+          <ol class="pasos">
+            <li>Busque al cliente por su <strong>cédula, NIT o nombre</strong>.</li>
+            <li>Si no aparece, <strong>créelo</strong> con su documento.</li>
+            <li>Si no quiere dar datos, siga como <strong>consumidor final</strong>.</li>
+          </ol>
         </div>
-        @if (clientesEncontrados().length) {
-          <ul class="opciones">
-            @for (c of clientesEncontrados(); track c.id) {
-              <li><button type="button" (click)="elegirCliente(c)"><strong>{{ c.nombre }}</strong><span class="sub">{{ c.tipoDocumento }} {{ c.numeroDocumento }}</span></button></li>
-            }
-          </ul>
-        } @else if (buscado()) {
-          <p class="ayuda">No hay ningún cliente con «{{ buscado() }}». Revise el número o créelo como cliente nuevo.</p>
-        }
-        <div class="acciones-cliente">
-          <button type="button" class="boton chico" (click)="creandoCliente.set(true)">Crear cliente nuevo</button>
-          <button type="button" class="boton chico" (click)="elegirCliente(null)">Seguir como consumidor final</button>
+        <section class="seccion-vidrio">
+          <h3>Buscar cliente</h3>
+          <div class="fila">
+            <input class="entrada" placeholder="Cédula, NIT o nombre" aria-label="Buscar cliente" [ngModel]="buscarCliente()"
+              (ngModelChange)="buscarCliente.set($event)" (keydown.enter)="buscarClientes()">
+            <button type="button" class="boton" (click)="buscarClientes()">Buscar</button>
+          </div>
+          @if (clientesEncontrados().length) {
+            <ul class="opciones">
+              @for (c of clientesEncontrados(); track c.id) {
+                <li><button type="button" (click)="elegirCliente(c)"><strong>{{ c.nombre }}</strong><span class="sub">{{ c.tipoDocumento }} {{ c.numeroDocumento }}</span></button></li>
+              }
+            </ul>
+          } @else if (buscado()) {
+            <p class="ayuda">No hay ningún cliente con «{{ buscado() }}». Revise el número o créelo como cliente nuevo.</p>
+          }
+        </section>
+        <div class="pie-pos">
+          <button type="button" class="boton" (click)="elegirCliente(null)">Seguir como consumidor final</button>
+          <button type="button" class="boton primario" (click)="creandoCliente.set(true)">Crear cliente nuevo</button>
         </div>
       }
     </section>
@@ -212,9 +222,12 @@
   @if (cobrando()) {
     <div class="velo" (click)="cancelar()"></div>
     <section #dialogoCobro class="tarjeta dialogo cobro" role="dialog" aria-modal="true" aria-labelledby="t-cobro">
-      <h2 id="t-cobro">Cobrar {{ cotizacion()?.totalAPagar | pesos }}</h2>
-      <div class="bloque-cliente" aria-label="Cliente de la venta">
-        <p class="etiqueta-cobro">Cliente (F4)</p>
+      <header class="enc-pos">
+        <h2 id="t-cobro">Cobrar {{ cotizacion()?.totalAPagar | pesos }}</h2>
+        <p class="sub-pos">Elija el cliente y cómo paga; la venta se confirma con un solo botón.</p>
+      </header>
+      <section class="seccion-vidrio bloque-cliente" aria-label="Cliente de la venta">
+        <h3>Cliente (F4)</h3>
         @if (creandoCliente()) {
           <sc-cliente-formulario (guardado)="elegirCliente($event)" (cancelado)="creandoCliente.set(false)" />
         } @else {
@@ -239,7 +252,9 @@
             <p class="sub">No hay ningún cliente con «{{ buscado() }}». Créelo o siga como consumidor final.</p>
           }
         }
-      </div>
+      </section>
+      <section class="seccion-vidrio">
+        <h3>Forma de pago</h3>
       @if (!dividido()) {
         @let p = pagos()[0];
         <p class="etiqueta-cobro">¿Cómo paga el cliente?</p>
@@ -293,7 +308,9 @@
         </div>
       }
       <p class="sub">De la tarjeta no escriba ningún número: el código del voucher es opcional.</p>
-      <div class="domicilio" role="group" aria-label="Domicilio">
+      </section>
+      <section class="seccion-vidrio domicilio" role="group" aria-label="Domicilio">
+        <h3>Entrega</h3>
         <label class="opcion"><input type="checkbox" [checked]="domicilio()" (change)="alternarDomicilio()"> Es un domicilio</label>
         @if (domicilio()) {
           <div class="campos-domicilio">
@@ -304,7 +321,7 @@
           <span class="sub">Si se paga al entregar, elige "Contraentrega": el dinero lo recibe un cajero cuando vuelva el domiciliario.
             @if (!envio()?.productoId) { El envío no está configurado (Ventas › Domicilios). }</span>
         }
-      </div>
+      </section>
       @if (sinMedio()) { <p class="aviso ambar" role="status">Elige cómo paga el cliente (E = Efectivo).</p> }
       @if (cotizacion(); as c) {
         @if (c.mensajePago) { <p class="aviso ambar" role="status">{{ c.mensajePago }}</p> }
@@ -332,10 +349,10 @@
           </div>
         </div>
       }
-      <div class="fila">
+      <div class="pie-pos">
+        <button type="button" class="boton" (click)="cancelar()">Volver (Esc)</button>
         <button type="button" class="boton primario" [disabled]="!puedeConfirmar()" (click)="confirmar()">
           {{ enviando() ? 'Cobrando…' : 'Confirmar venta' }}</button>
-        <button type="button" class="boton" (click)="cancelar()">Volver (Esc)</button>
       </div>
     </section>
   }

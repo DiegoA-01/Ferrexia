@@ -53,6 +53,16 @@ export class Aprobaciones implements OnInit {
     return s?.modoProveedor === 'ESPECIFICA' ? (s.proveedores ?? []).map(p => p.razonSocial).join(', ')
       : 'Abierta a todos los proveedores de la categoría';
   });
+  /** Quién creó la solicitud abierta, para el subtítulo del detalle (nombre si se pudo leer; si no, "ti" o el id). */
+  protected readonly quienSolicita = computed(() => {
+    const s = this.seleccionada();
+    return this.solicitante() ?? (this.esMia() ? (this.sesion.usuario()?.nombre ?? '') + ' (tú)' : 'el usuario #' + s?.usuarioSolicitanteId);
+  });
+  /** Quién debe aprobar la solicitud abierta, para el paso pendiente del recorrido. */
+  protected readonly quienAprueba = computed(() => {
+    const s = this.seleccionada();
+    return s?.apruebaDueno ? 'el dueño de la empresa' : (this.politica()?.rolAprobadorNombre ?? this.politica()?.rolAprobador ?? 'un aprobador');
+  });
   /** Spec 058-B: contratos vigentes que cubren la solicitud aprobada abierta; `null` si no se pidieron o fallaron. */
   protected readonly ofertas = signal<OfertaContrato[] | null>(null);
   /** Primera oferta emitible (el back ya las ordena: emitibles primero y la más barata antes). */
