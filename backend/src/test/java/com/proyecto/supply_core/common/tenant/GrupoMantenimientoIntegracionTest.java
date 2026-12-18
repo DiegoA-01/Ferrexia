@@ -42,18 +42,22 @@ class GrupoMantenimientoIntegracionTest {
     @Autowired private GrupoPlataformaService service;
 
     private Long empresaId;
+    /** Usuario de plataforma propio de la prueba: la auditoría exige que exista (no se asume el id 1). */
+    private Long plataformaId;
 
     /** Borra restos de una corrida anterior que se haya cortado a medias (empresa y grupos de prueba). */
     @BeforeAll
     void limpiarRestos() {
         borrarLoCreado();
+        jdbc.update("INSERT INTO usuario_plataforma (correo, nombre, hash_password) VALUES ('dueno064@x.com', 'Dueño 064', 'sin-uso')");
+        plataformaId = jdbc.queryForObject("SELECT id FROM usuario_plataforma WHERE correo = 'dueno064@x.com'", Long.class);
     }
 
     /** Simula la petición de la consola: el servicio lee de ahí quién audita. */
     @BeforeEach
     void sesion() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setAttribute(PlataformaActual.ATRIBUTO, new PlataformaAutenticada(1L, "dueno064@x.com", "Dueño"));
+        request.setAttribute(PlataformaActual.ATRIBUTO, new PlataformaAutenticada(plataformaId, "dueno064@x.com", "Dueño"));
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         // como el AuthFilter en /api/plataforma/**: sin empresa
         EmpresaContexto.fijarSinEmpresa();
@@ -72,6 +76,9 @@ class GrupoMantenimientoIntegracionTest {
         jdbc.update("UPDATE empresa SET grupo_id = NULL WHERE codigo_publico = 'grupo-064'");
         jdbc.update("DELETE FROM empresa WHERE codigo_publico = 'grupo-064'");
         jdbc.update("DELETE FROM grupo_empresa WHERE nombre LIKE '%064%'");
+        jdbc.update("DELETE FROM auditoria_plataforma WHERE usuario_plataforma_id IN "
+                + "(SELECT id FROM usuario_plataforma WHERE correo = 'dueno064@x.com')");
+        jdbc.update("DELETE FROM usuario_plataforma WHERE correo = 'dueno064@x.com'");
     }
 
     private int cuenta(Long id) {
