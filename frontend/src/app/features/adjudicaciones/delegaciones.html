@@ -17,7 +17,11 @@
   @if (abierto()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-delegacion-form" titulo="Nueva delegación"
       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
-      <form id="form-delegacion" class="formulario dos" (ngSubmit)="guardar()">
+      <span subtitulo>Cede tu aprobación a otra persona durante un periodo.</span>
+      <form id="form-delegacion" (ngSubmit)="guardar()">
+       <section class="seccion-vidrio">
+        <h3>Datos de la delegación</h3>
+        <div class="rejilla-form">
         <div class="campo"><label for="del">Delegar en</label>
           <select id="del" name="del" class="entrada" [ngModel]="delegadoId()" (ngModelChange)="delegadoId.set($event)">
             <option [ngValue]="null" disabled>Elige a una persona</option>
@@ -27,6 +31,8 @@
           <input id="mot" name="mot" class="entrada" maxlength="250" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" placeholder="Vacaciones"></div>
         <div class="campo"><label for="des">Desde</label><input id="des" name="des" type="date" class="entrada" [ngModel]="desde()" (ngModelChange)="desde.set($event)"></div>
         <div class="campo"><label for="has">Hasta</label><input id="has" name="has" type="date" class="entrada" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)"></div>
+        </div>
+       </section>
       </form>
       <div class="aviso"><span class="material-symbols-outlined">shield</span>
         Quien recibe la delegación no puede aprobar lo que tú mismo originaste. Cada delegación queda en la auditoría.</div>

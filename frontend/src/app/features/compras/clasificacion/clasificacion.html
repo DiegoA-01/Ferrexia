@@ -83,35 +83,47 @@
 
   @if (detalle(); as d) {
     <sc-ventana-vidrio [abierta]="true" [titulo]="d.fila.nombre" idTitulo="t-clasificacion" [bloquearEscape]="ocupado()" (cerrar)="detalle.set(null)">
-      <p class="sub">{{ d.fila.codigo }} · {{ textoTipo[d.fila.tipoUnidad] }}</p>
-      <p><span class="chip" [class]="color[d.fila.cuadrante]">{{ d.fila.cuadrante }}</span>
-        @if (d.fila.cuadranteManual) { <span class="chip">corregido a mano</span> }
-        @if (d.fila.provisional) { <span class="chip ambar">provisional</span> }</p>
-      <p><strong>Objetivo:</strong> {{ d.objetivo }}</p>
-      <p><strong>Estrategia:</strong> {{ d.estrategia }}</p>
-      <p><strong>Qué hacer:</strong> {{ d.accion }}</p>
-      @if (d.justificacionManual) { <p class="sub">Justificación de la corrección: {{ d.justificacionManual }}</p> }
+      <span etiqueta class="chip" [class]="color[d.fila.cuadrante]">{{ d.fila.cuadrante }}</span>
+      <span subtitulo>{{ d.fila.codigo }} · {{ textoTipo[d.fila.tipoUnidad] }}
+        @if (d.fila.cuadranteManual) { · corregido a mano }
+        @if (d.fila.provisional) { · provisional }</span>
+      <div cifra><span>Riesgo de suministro</span><strong>{{ d.fila.puntajeRiesgo | numero }} de 100</strong></div>
+      <div franja class="franja-datos">
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">flag</span><span class="etq">Objetivo</span><strong>{{ d.objetivo }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">route</span><span class="etq">Estrategia</span><strong>{{ d.estrategia }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><span class="etq">Qué hacer</span><strong>{{ d.accion }}</strong></div>
+      </div>
+      @if (d.justificacionManual) {
+        <section class="seccion-vidrio"><h3>Justificación de la corrección</h3><p class="nota-vidrio">{{ d.justificacionManual }}</p></section>
+      }
 
-      <h3>Riesgo de suministro: {{ d.fila.puntajeRiesgo | numero }} de 100</h3>
-      <div class="tabla-contenedor"><table class="tabla">
+      <section class="seccion-vidrio">
+      <h3>Riesgo de suministro</h3>
+      <div class="tabla-contenedor tabla-vidrio"><table class="tabla">
         <thead><tr><th>Factor</th><th>Dato</th><th class="num">Puntos</th></tr></thead>
         <tbody>@for (x of d.factores; track x.codigo) { <tr><td>{{ x.nombre }}</td><td>{{ x.dato }}</td><td class="num">{{ x.puntos | numero }}</td></tr> }</tbody>
       </table></div>
+      </section>
 
+      <section class="seccion-vidrio">
       <h3>Proveedores activos de su categoría</h3>
-      @if (d.proveedores.length) { <p>@for (p of d.proveedores; track p.proveedorId) { <span class="chip">{{ p.razonSocial }}</span> }</p> }
-      @else { <p class="sub">Ninguno.</p> }
+      @if (d.proveedores.length) { <p class="sin-margen">@for (p of d.proveedores; track p.proveedorId) { <span class="chip">{{ p.razonSocial }}</span> }</p> }
+      @else { <p class="sub sin-margen">Ninguno.</p> }
+      </section>
 
+      <section class="seccion-vidrio">
       <h3>Historia</h3>
-      <div class="tabla-contenedor"><table class="tabla">
+      <div class="tabla-contenedor tabla-vidrio"><table class="tabla">
         <thead><tr><th>Fecha</th><th>Calculado</th><th>Manual</th><th>Vigente</th><th class="num">Riesgo</th></tr></thead>
         <tbody>@for (v of d.historia; track v.calculadoEn) {
           <tr><td>{{ v.calculadoEn }}</td><td>{{ v.cuadranteCalculado }}</td><td>{{ v.cuadranteManual ?? '—' }}</td>
             <td>{{ v.vigente ? 'Sí' : '' }}</td><td class="num">{{ v.puntajeRiesgo | numero }}</td></tr>
         }</tbody>
       </table></div>
+      </section>
 
       @if (puedeGestionar()) {
+        <section class="seccion-vidrio">
         <h3>Corregir a mano</h3>
         <div class="campo"><label for="cl-cuad">Cuadrante</label>
           <select id="cl-cuad" class="entrada" [ngModel]="cuadranteNuevo()" (ngModelChange)="cuadranteNuevo.set($event)">
@@ -120,27 +132,34 @@
           </select></div>
         <div class="campo"><label for="cl-just">Justificación (mínimo 10 caracteres)</label>
           <textarea id="cl-just" class="entrada" rows="3" maxlength="500" [ngModel]="justificacion()" (ngModelChange)="justificacion.set($event)"></textarea></div>
-        <div class="acciones">
-          <button type="button" class="boton primario" (click)="corregir()" [disabled]="ocupado() || !cuadranteNuevo() || !justificacionValida()">Guardar corrección</button>
+        </section>
+      }
+      <button pie type="button" class="boton" (click)="detalle.set(null)">Cerrar</button>
+      @if (puedeGestionar()) {
+        <ng-container pie>
           @if (d.fila.cuadranteManual) {
             <button type="button" class="boton" (click)="quitarCorreccion()" [disabled]="ocupado()">Quitar corrección</button>
           }
-        </div>
+          <button type="button" class="boton primario" (click)="corregir()" [disabled]="ocupado() || !cuadranteNuevo() || !justificacionValida()">Guardar corrección</button>
+        </ng-container>
       }
     </sc-ventana-vidrio>
   }
 
   @if (umbrales(); as u) {
     <sc-ventana-vidrio [abierta]="true" titulo="Umbrales de la clasificación" idTitulo="t-umbrales" [bloquearEscape]="ocupado()" (cerrar)="umbrales.set(null)">
-      <p class="sub">Los cambios se aplican la próxima vez que se recalcule. El backend valida los rangos.</p>
-      @for (c of camposUmbral; track c.campo) {
-        <div class="campo"><label [for]="'um-' + c.campo">{{ c.texto }}</label>
-          <input [id]="'um-' + c.campo" type="number" class="entrada" step="any" [ngModel]="u[c.campo]" (ngModelChange)="cambiarUmbral(c.campo, $event)"></div>
-      }
-      <div pie class="fila">
-        <button type="button" class="boton" (click)="umbrales.set(null)" [disabled]="ocupado()">Cancelar</button>
-        <button type="button" class="boton primario" (click)="guardarUmbrales()" [disabled]="ocupado()">Guardar umbrales</button>
-      </div>
+      <span subtitulo>Los cambios se aplican la próxima vez que se recalcule. El backend valida los rangos.</span>
+      <section class="seccion-vidrio">
+        <h3>Umbrales</h3>
+        <div class="rejilla-form">
+          @for (c of camposUmbral; track c.campo) {
+            <div class="campo"><label [for]="'um-' + c.campo">{{ c.texto }}</label>
+              <input [id]="'um-' + c.campo" type="number" class="entrada" step="any" [ngModel]="u[c.campo]" (ngModelChange)="cambiarUmbral(c.campo, $event)"></div>
+          }
+        </div>
+      </section>
+      <button pie type="button" class="boton" (click)="umbrales.set(null)" [disabled]="ocupado()">Cancelar</button>
+      <button pie type="button" class="boton primario" (click)="guardarUmbrales()" [disabled]="ocupado()">Guardar umbrales</button>
     </sc-ventana-vidrio>
   }
 </div>

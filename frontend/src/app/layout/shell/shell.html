@@ -160,13 +160,24 @@
     <main class="principal">
       @if (categoriaActual(); as cat) {
         <div #anclaPestanas class="ancla-pestanas" aria-hidden="true"></div>
-        <nav class="pestanas" [class.compacta]="pestanasCompactas()" [attr.aria-label]="'Pantallas de ' + cat.titulo">
-          @for (op of cat.opciones; track op.ruta) {
-            <a class="pestana" [routerLink]="op.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page"
-               [routerLinkActiveOptions]="{ exact: !!op.exacta }">
-              <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
-              <span>{{ op.texto }}</span>
-            </a>
+        <nav class="pestanas" [class.compacta]="pestanasCompactas()" [class.hay-izq]="hayPestanasIzq()" [class.hay-der]="hayPestanasDer()"
+             [attr.aria-label]="'Pantallas de ' + cat.titulo">
+          @if (hayPestanasIzq()) {
+            <button type="button" class="flecha-pestanas" aria-label="Ver las pantallas anteriores" (click)="desplazarPestanas(-1)">
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+          }
+          <div #pistaPestanas class="pista-pestanas" (scroll)="medirPestanas()" (wheel)="ruedaPestanas($event)">
+            @for (op of cat.opciones; track op.ruta) {
+              <a class="pestana" [routerLink]="op.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page"
+                 [routerLinkActiveOptions]="{ exact: !!op.exacta }">
+                <span class="material-symbols-outlined" aria-hidden="true">{{ op.icono }}</span>
+                <span>{{ op.texto }}</span>
+              </a>
+            }
+          </div>
+          @if (hayPestanasDer()) {
+            <button type="button" class="flecha-pestanas" aria-label="Ver más pantallas" (click)="desplazarPestanas(1)">
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
           }
         </nav>
       }

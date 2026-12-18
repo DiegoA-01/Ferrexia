@@ -14,6 +14,7 @@
   @if (editando(); as e) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-cliente-form" [titulo]="e === 'nuevo' ? 'Nuevo cliente' : 'Editar ' + e.nombre"
       [bloquearCierre]="true" (cerrar)="editando.set(null)">
+      <span subtitulo>{{ e === "nuevo" ? "Datos de a quién le vendes; los de contacto solo se guardan si autoriza el tratamiento de sus datos." : "Cambia los datos del cliente." }}</span>
       <sc-cliente-formulario [cliente]="clienteDe(e)" [puedeCondiciones]="puedeCondiciones()" [listas]="listas()"
         (guardado)="guardado($event)" (cancelado)="editando.set(null)" />
     </sc-ventana-vidrio>

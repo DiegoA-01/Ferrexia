@@ -17,8 +17,11 @@
   @if (abierto()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-contrato-form" titulo="Nuevo contrato"
       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
+      <span subtitulo>Registra el proveedor, la vigencia y los precios pactados por producto.</span>
       <form id="form-contrato" class="form-contrato" (ngSubmit)="guardar()">
-        <div class="datos">
+       <section class="seccion-vidrio">
+        <h3>Datos del contrato</h3>
+        <div class="rejilla-form">
           <div class="campo"><label for="cp">Proveedor</label>
             <select id="cp" name="cp" class="entrada" [ngModel]="proveedorId()" (ngModelChange)="proveedorId.set($event)">
               <option [ngValue]="null" disabled>Elige</option>
@@ -29,12 +32,10 @@
           <div class="campo"><label for="ch">Vigente hasta</label><input id="ch" name="ch" type="date" class="entrada" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)"></div>
           <div class="campo ancho"><label for="cdes">Descripción (opcional)</label><input id="cdes" name="cdes" class="entrada" maxlength="250" [ngModel]="descripcion()" (ngModelChange)="descripcion.set($event)"></div>
         </div>
+       </section>
 
-        <div class="productos">
-          <div class="cabeza-productos">
-            <span class="etiqueta-seccion">Precios pactados</span>
-            <span class="texto-chico texto-2">{{ precios().length }} {{ precios().length === 1 ? 'producto' : 'productos' }}</span>
-          </div>
+        <section class="seccion-vidrio">
+          <h3>Precios pactados <span class="texto-chico texto-2">{{ precios().length }} {{ precios().length === 1 ? 'producto' : 'productos' }}</span></h3>
           @for (p of precios(); track p; let i = $index) {
             <div class="linea">
               <span class="numero" aria-hidden="true">{{ i + 1 }}</span>
@@ -52,7 +53,7 @@
             </div>
           }
           <button type="button" class="agregar" (click)="agregarPrecio()"><span class="material-symbols-outlined">add</span> Agregar producto</button>
-        </div>
+        </section>
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>
       <button pie type="submit" form="form-contrato" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Crear contrato' }}</button>
@@ -104,31 +105,35 @@
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-contrato-detalle" [titulo]="d.numero ?? 'Contrato'"
       [bloquearCierre]="cambiandoVigencia() || anulando() || trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cerrarDetalle()">
       <sc-estado etiqueta [valor]="d.estado" />
-      <div class="pares">
-        <div class="par"><span>Proveedor</span><span>{{ d.proveedorRazonSocial }}</span></div>
-        <div class="par"><span>Vigencia</span><span>{{ d.vigenteDesde | fecha }} al {{ d.vigenteHasta | fecha }}</span></div>
-        @if (d.descripcion) { <div class="par"><span>Descripción</span><span>{{ d.descripcion }}</span></div> }
-        @if (d.motivoAnulacion) { <div class="par"><span>Motivo de la anulación</span><span>{{ d.motivoAnulacion }}</span></div> }
+      <span subtitulo>Contrato con {{ d.proveedorRazonSocial }}</span>
+      <div franja class="franja-datos">
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">storefront</span><span class="etq">Proveedor</span><strong>{{ d.proveedorRazonSocial }}</strong></div>
+        <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">event</span><span class="etq">Vigencia</span><strong>{{ d.vigenteDesde | fecha }} al {{ d.vigenteHasta | fecha }}</strong></div>
       </div>
 
-      <h3>Precios pactados</h3>
-      <div class="tabla-contenedor">
-        <table class="tabla">
-          <thead><tr><th>Producto</th><th class="num">Precio</th><th class="num">IVA</th><th class="num">Tope</th><th class="num">Consumido</th><th class="num">Disponible</th></tr></thead>
-          <tbody>
-            @for (p of d.precios ?? []; track p.id) {
-              <tr>
-                <td><strong>{{ p.productoCodigo }}</strong> <span class="texto-2">{{ p.productoNombre }}</span></td>
-                <td class="num">{{ p.precioUnitario | pesos }}</td>
-                <td class="num">{{ p.impuestoPct | numero }} %</td>
-                <td class="num">{{ p.cantidadMaxima == null ? 'Sin tope' : (p.cantidadMaxima | numero) + ' ' + p.unidad }}</td>
-                <td class="num">{{ p.consumido | numero }}</td>
-                <td class="num">{{ p.cantidadMaxima == null ? '—' : (p.disponible | numero) }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      @if (d.descripcion) { <section class="seccion-vidrio"><h3>Descripción</h3><p class="nota-vidrio">{{ d.descripcion }}</p></section> }
+      @if (d.motivoAnulacion) { <section class="seccion-vidrio"><h3>Motivo de la anulación</h3><p class="nota-vidrio">{{ d.motivoAnulacion }}</p></section> }
+
+      <section class="seccion-vidrio">
+        <h3>Precios pactados</h3>
+        <div class="tabla-contenedor tabla-vidrio">
+          <table class="tabla">
+            <thead><tr><th>Producto</th><th class="num">Precio</th><th class="num">IVA</th><th class="num">Tope</th><th class="num">Consumido</th><th class="num">Disponible</th></tr></thead>
+            <tbody>
+              @for (p of d.precios ?? []; track p.id) {
+                <tr>
+                  <td><strong>{{ p.productoCodigo }}</strong> <span class="texto-2">{{ p.productoNombre }}</span></td>
+                  <td class="num">{{ p.precioUnitario | pesos }}</td>
+                  <td class="num">{{ p.impuestoPct | numero }} %</td>
+                  <td class="num">{{ p.cantidadMaxima == null ? 'Sin tope' : (p.cantidadMaxima | numero) + ' ' + p.unidad }}</td>
+                  <td class="num">{{ p.consumido | numero }}</td>
+                  <td class="num">{{ p.cantidadMaxima == null ? '—' : (p.disponible | numero) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       @if (puedeEditar() && d.estado === 'ACTIVO' && cambiandoVigencia()) {
         <div class="bloque">
@@ -146,6 +151,7 @@
       <!-- Pie: cada botón va en su propio bloque para que la ventana lo coloque en la barra de acciones -->
       @if (puedeEditar() && d.estado === 'ACTIVO' && !cambiandoVigencia() && !anulando()) { <button pie type="button" class="boton peligro" (click)="anulando.set(true)">Anular</button> }
       @if (puedeEditar() && d.estado === 'ACTIVO' && !cambiandoVigencia() && !anulando()) { <button pie type="button" class="boton" (click)="abrirVigencia()">Cambiar vigencia</button> }
+      @if (!(puedeEditar() && d.estado === 'ACTIVO' && (cambiandoVigencia() || anulando()))) { <button pie type="button" class="boton" (click)="cerrarDetalle()">Cerrar</button> }
       @if (puedeEditar() && d.estado === 'ACTIVO' && (cambiandoVigencia() || anulando())) { <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cancelarCambios()">Cancelar</button> }
       @if (puedeEditar() && d.estado === 'ACTIVO' && cambiandoVigencia()) { <button pie type="button" class="boton primario" [disabled]="trabajando()" (click)="guardarVigencia()">Guardar vigencia</button> }
       @if (puedeEditar() && d.estado === 'ACTIVO' && anulando()) { <button pie type="button" class="boton peligro" [disabled]="trabajando()" (click)="anular()">Anular contrato</button> }

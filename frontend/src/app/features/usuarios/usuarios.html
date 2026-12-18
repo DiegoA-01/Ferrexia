@@ -82,8 +82,10 @@
   @if (panel().tipo === 'clave') {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-clave-usuario" titulo="Restablecer clave o PIN"
       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarPanel()">
+      <span subtitulo>Para {{ $any(panel()).usuario.nombreCompleto }}. Entrégasela por un canal seguro: después nadie la puede ver.</span>
       <form id="form-clave" class="form-vidrio" (ngSubmit)="guardarClave()">
-        <p class="texto-2 sin-margen">Para {{ $any(panel()).usuario.nombreCompleto }}. Entrégasela por un canal seguro: después nadie la puede ver.</p>
+       <section class="seccion-vidrio">
+        <h3>Credencial nueva</h3>
         <div class="campo">
           <label for="clave">Clave o PIN nuevo</label>
           <div class="con-ojo">
@@ -93,6 +95,7 @@
           </div>
           <span class="ayuda">Personal: PIN de 6 dígitos. Quien administra usuarios: 12 a 72 caracteres con mayúscula, minúscula, número y símbolo.</span>
         </div>
+       </section>
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarPanel()">Cancelar</button>
       <button pie type="submit" form="form-clave" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar' }}</button>
@@ -102,8 +105,11 @@
   @if (panel().tipo === 'nuevo' || panel().tipo === 'editar') {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-form-usuario" [titulo]="editando() ? 'Editar usuario' : 'Nuevo usuario'"
       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarPanel()">
+      <span subtitulo>{{ editando() ? 'Cambia los datos y los roles de este usuario.' : 'Crea el acceso de un empleado y asígnale sus roles.' }}</span>
       <form id="form-usuario" [formGroup]="form" (ngSubmit)="guardar()" class="form-vidrio">
-        <div class="datos">
+       <section class="seccion-vidrio">
+        <h3>Datos de acceso</h3>
+        <div class="rejilla-form">
           <div class="campo"><label for="nom">Nombre completo</label><input id="nom" class="entrada" formControlName="nombreCompleto"></div>
           <div class="campo"><label for="cor">Correo</label><input id="cor" type="email" class="entrada" formControlName="correo">
             @if (form.controls.correo.invalid && form.controls.correo.touched) { <span class="error">Escribe un correo válido.</span> }</div>
@@ -128,8 +134,11 @@
             </div>
           }
         </div>
+       </section>
+       <section class="seccion-vidrio">
+        <h3>Roles</h3>
         <fieldset class="campo grupo-roles">
-          <legend>Roles</legend>
+          <legend class="sr-only">Roles</legend>
           <div class="roles-rejilla">
             @for (r of asignables(); track r.codigo) {
               <label class="rol-opcion">
@@ -139,13 +148,17 @@
             }
           </div>
         </fieldset>
-        @if (editando() && cajasDelUsuario(); as cajas) {
+       </section>
+       @if (editando() && cajasDelUsuario(); as cajas) {
+        <section class="seccion-vidrio">
+          <h3>Cajas</h3>
           <div class="campo cajas-usuario">
             <span class="etiqueta">Cajas que puede usar</span>
             <span>{{ cajas.length ? cajas.join(', ') : 'Todas (no tiene cajas asignadas)' }}</span>
             <span class="ayuda">Se cambian en <a routerLink="/app/caja">Cajas y turnos</a>, editando cada caja.</span>
           </div>
-        }
+        </section>
+       }
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarPanel()">Cancelar</button>
       <button pie type="submit" form="form-usuario" class="boton primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : editando() ? 'Guardar cambios' : 'Crear usuario' }}</button>
@@ -154,11 +167,11 @@
 
   @if (panel().tipo === 'permisos') {
     <sc-ventana-vidrio [abierta]="true" [titulo]="'Permisos de ' + $any(panel()).usuario.nombreCompleto" idTitulo="t-permisos-usuario" (cerrar)="panel.set({ tipo: 'ninguno' })">
+      <span subtitulo>
+        @if (rolesDeFicha()) { <strong>{{ rolesDeFicha() }}</strong> · }
+        Lo que le da su rol, y lo que se le suma o quita a mano. Nadie cambia sus propios permisos.
+      </span>
       <div class="cuerpo-permisos">
-        <p class="texto-2 sin-margen">
-          @if (rolesDeFicha()) { <strong>{{ rolesDeFicha() }}</strong> · }
-          Lo que le da su rol, y lo que se le suma o quita a mano. Nadie cambia sus propios permisos.
-        </p>
         @if (esPropia()) { <p class="aviso-propio" role="status">Son tus propios permisos: solo otra persona administradora puede cambiarlos.</p> }
         <div class="lista-bloques">
         @if (fichaPermisos()) {

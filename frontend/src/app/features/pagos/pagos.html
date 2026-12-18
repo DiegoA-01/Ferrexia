@@ -68,7 +68,11 @@
 
   @if (verCalendario()) {
     <sc-ventana-vidrio [abierta]="true" titulo="Calendario de pagos" idTitulo="t-calendario-pagos" (cerrar)="verCalendario.set(false)">
-      <sc-calendario-pagos [proveedorId]="proveedorId()" />
+      <span subtitulo>Pagos programados y vencimientos por fecha.</span>
+      <section class="seccion-vidrio">
+        <sc-calendario-pagos [proveedorId]="proveedorId()" />
+      </section>
+      <button pie type="button" class="boton" (click)="verCalendario.set(false)">Cerrar</button>
     </sc-ventana-vidrio>
   }
 </div>

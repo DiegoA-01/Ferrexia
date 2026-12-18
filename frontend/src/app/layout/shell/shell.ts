@@ -69,6 +69,60 @@ export class Shell implements OnInit {
   /** Al bajar, la fila de pestañas queda pegada arriba en una versión más delgada (spec 017). */
   protected readonly pestanasCompactas = signal(false);
   private readonly anclaPestanas = viewChild<ElementRef<HTMLElement>>('anclaPestanas');
+  /** Fila deslizable de pestañas: una sola línea que se mueve de lado cuando no caben todas. */
+  private readonly pistaPestanas = viewChild<ElementRef<HTMLElement>>('pistaPestanas');
+  /** Hay pestañas escondidas a la izquierda (muestra la flecha y el desvanecido de ese lado). */
+  protected readonly hayPestanasIzq = signal(false);
+  /** Hay pestañas escondidas a la derecha (muestra la flecha y el desvanecido de ese lado). */
+  protected readonly hayPestanasDer = signal(false);
+
+  /** Revisa si la fila de pestañas tiene contenido escondido a cada lado. */
+  protected medirPestanas(): void {
+    const el = this.pistaPestanas()?.nativeElement;
+    const izq = !!el && el.scrollLeft > 2;
+    const der = !!el && el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    if (izq !== this.hayPestanasIzq()) this.hayPestanasIzq.set(izq);
+    if (der !== this.hayPestanasDer()) this.hayPestanasDer.set(der);
+  }
+
+  /** @param sentido -1 hacia la izquierda, 1 hacia la derecha: mueve la fila casi un ancho visible */
+  protected desplazarPestanas(sentido: -1 | 1): void {
+    const el = this.pistaPestanas()?.nativeElement;
+    el?.scrollBy?.({ left: sentido * el.clientWidth * 0.7, behavior: 'smooth' });
+  }
+
+  /**
+   * Con el cursor sobre la fila, la rueda vertical la mueve de lado; si la fila ya llegó a ese extremo, la página baja
+   * normalmente.
+   *
+   * @param e evento de la rueda del mouse
+   */
+  protected ruedaPestanas(e: WheelEvent): void {
+    const el = this.pistaPestanas()?.nativeElement;
+    if (!el || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) {
+      return;
+    }
+    const puede = e.deltaY > 0 ? el.scrollLeft + el.clientWidth < el.scrollWidth - 1 : el.scrollLeft > 0;
+    if (puede) {
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }
+
+  /** Al cambiar de pantalla: lleva la pestaña activa a la vista y recalcula las flechas. */
+  private acomodarPestanas(): void {
+    setTimeout(() => {
+      const activa = this.pistaPestanas()?.nativeElement.querySelector<HTMLElement>('.pestana.activa');
+      activa?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      this.medirPestanas();
+    });
+  }
+
+  /** Al cambiar el tamaño de la ventana cambia cuántas pestañas caben. */
+  @HostListener('window:resize')
+  protected alRedimensionar(): void {
+    this.medirPestanas();
+  }
 
   protected readonly iniciales = computed(() => iniciales(this.sesion.usuario()?.nombre));
   protected readonly rolPrincipal = computed(() => {
@@ -84,8 +138,10 @@ export class Shell implements OnInit {
         this.cerrarPanel();
         this.url.set(url);
         this.abrirLaDe(url);
+        this.acomodarPestanas();
       });
     this.abrirLaDe(this.router.url);
+    this.acomodarPestanas();
     this.destruir.onDestroy(() => this.cancelarCierrePanel());
     this.notificaciones.contar();
     this.cargarContadores();

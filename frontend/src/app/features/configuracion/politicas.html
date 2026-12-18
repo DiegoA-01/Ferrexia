@@ -12,7 +12,11 @@
   @if (abierto()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-politica-form" [titulo]="editando() ? 'Editar política' : 'Nueva política'"
       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
-      <form id="form-politica" class="formulario dos" (ngSubmit)="guardar()">
+      <span subtitulo>Define qué rol aprueba según el rango de monto.</span>
+      <form id="form-politica" (ngSubmit)="guardar()">
+       <section class="seccion-vidrio">
+        <h3>Regla de aprobación</h3>
+        <div class="rejilla-form">
         <div class="campo"><label for="pt">Qué se aprueba</label>
           <select id="pt" name="pt" class="entrada" [ngModel]="tipo()" (ngModelChange)="tipo.set($event)">
             @for (t of tipos; track t.valor) { <option [value]="t.valor">{{ t.titulo }}</option> }
@@ -27,6 +31,8 @@
         <div class="campo"><label for="ph">Hasta el monto (opcional)</label>
           <input scCifra id="ph" name="ph" min="0" class="entrada num" placeholder="Sin tope" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)">
           <span class="ayuda">Este monto no entra: ya lo cubre la política siguiente. Vacío = sin tope.</span></div>
+        </div>
+       </section>
       </form>
       <div class="aviso"><span class="material-symbols-outlined">info</span>Entre las políticas activas del mismo tipo los rangos no pueden superponerse: si chocan, el sistema te dice con cuál.</div>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>

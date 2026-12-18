@@ -274,3 +274,54 @@ textarea.entrada { min-height: 84px; resize: vertical; }
   .boton { transition: none; }
   .boton:hover:not(:disabled) { transform: none; }
 }
+
+// ---------------------------------------------------------------- ventanas flotantes, estilo "opción A"
+// Guía de uso: src/app/core/ui/VENTANAS.md. Estas clases las usa el contenido proyectado en <sc-ventana-vidrio>.
+
+// Franja de datos clave (slot [franja]): fondo gris suave, de borde a borde bajo el encabezado.
+.franja-datos {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px;
+  padding: 14px 22px; background: #f7f7f6; border-bottom: 1px solid var(--sc-borde);
+  .dato { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; min-width: 0; }
+  .dato > .material-symbols-outlined { grid-row: 1 / span 2; font-size: 18px; margin-top: 1px; color: var(--sc-texto-3); }
+  .dato .etq { font-size: 12px; color: var(--sc-texto-3); }
+  .dato strong { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+}
+@media (max-width: 600px) {
+  .franja-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 16px; }
+}
+
+// Sección del cuerpo: título pequeño y su contenido; la separación la da el gap del cuerpo.
+.seccion-vidrio {
+  display: grid; gap: 10px; min-width: 0;
+  > h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  > h3 .texto-2 { font-weight: 400; margin-left: 6px; }
+}
+
+// Texto largo (justificación, notas) en una cajita gris suave.
+.nota-vidrio { margin: 0; padding: 12px 14px; border-radius: 12px; background: #f7f7f6; border: 1px solid var(--sc-borde); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+
+// Tabla con borde fino y radio redondeado.
+.tabla-vidrio { border: 1px solid var(--sc-borde); border-radius: 12px; overflow: hidden; }
+.tabla-vidrio .tabla tfoot td { background: #f7f7f6; }
+
+// Rejilla de formulario: 2 columnas en escritorio, 1 en celular; .ancho ocupa las dos.
+.rejilla-form {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px;
+  > .ancho { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) { .rejilla-form { grid-template-columns: 1fr; } }
+
+// Línea de tiempo: punto de color en los pasos hechos y punteado gris en el pendiente (li.pendiente).
+.linea-tiempo {
+  list-style: none; margin: 0; padding: 0;
+  li { position: relative; padding: 0 0 16px 26px; min-width: 0; }
+  li:last-child { padding-bottom: 0; }
+  li::before { content: ''; position: absolute; left: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--sc-primario); }
+  li::after { content: ''; position: absolute; left: 8px; top: 18px; bottom: -2px; width: 2px; background: var(--sc-borde); }
+  li:last-child::after { display: none; }
+  li.pendiente::before { background: #fff; border: 2px dashed var(--sc-texto-3); width: 8px; height: 8px; left: 4px; }
+  li.pendiente { color: var(--sc-texto-2); }
+  li > strong { display: block; font-size: 14px; }
+  li .texto-chico { display: block; }
+}

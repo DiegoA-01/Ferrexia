@@ -22,7 +22,11 @@
       <sc-ventana-vidrio [abierta]="true" idTitulo="t-catalogo-form"
         [titulo]="editando() ? 'Editar ' + c.singular : 'Nueva ' + c.singular"
         [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
-        <form id="form-catalogo" class="formulario dos" (ngSubmit)="guardar()">
+        <span subtitulo>{{ editando() ? 'Cambia los datos de este registro.' : 'Completa los datos del nuevo registro.' }}</span>
+        <form id="form-catalogo" (ngSubmit)="guardar()">
+         <section class="seccion-vidrio">
+          <h3>Datos</h3>
+          <div class="rejilla-form">
           @for (k of c.campos; track k.clave) {
             <div class="campo">
               <label [for]="'campo-' + k.clave">{{ k.etiqueta }}{{ k.requerido ? '' : ' (opcional)' }}</label>
@@ -53,6 +57,8 @@
               @else if (k.ayuda && editable(k)) { <span class="ayuda">{{ k.ayuda }}</span> }
             </div>
           }
+          </div>
+         </section>
         </form>
         @if (c.aviso) { <div class="aviso"><span class="material-symbols-outlined">info</span>{{ c.aviso }}</div> }
         <button pie type="button" class="boton" [disabled]="trabajando()" (click)="cerrarFormulario()">Cancelar</button>

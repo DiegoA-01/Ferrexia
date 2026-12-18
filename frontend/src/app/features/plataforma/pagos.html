@@ -88,12 +88,15 @@
 
   @if (anulando(); as p) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-anular" titulo="Anular pago" [bloquearCierre]="true" (cerrar)="anulando.set(null)">
-      <form id="form-anular" class="formulario" (ngSubmit)="anular()">
-        <p>Vas a anular el pago de {{ p.valor | pesos }} de {{ p.empresaNombre || nombreEmpresa()(p.empresaId) }}.
-          Si ya estaba recibido, el vencimiento vuelve al que tenía antes;
-          si este pago reactivó la empresa, se suspenderá en la próxima revisión diaria.</p>
-        <div class="campo"><label for="a-mot">Motivo (obligatorio)</label>
-          <textarea id="a-mot" class="entrada" rows="3" maxlength="500" name="motivo" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea></div>
+      <span subtitulo>{{ p.empresaNombre || nombreEmpresa()(p.empresaId) }} · {{ p.valor | pesos }}</span>
+      <form id="form-anular" (ngSubmit)="anular()">
+        <section class="seccion-vidrio">
+          <p class="nota-vidrio">Vas a anular el pago de {{ p.valor | pesos }} de {{ p.empresaNombre || nombreEmpresa()(p.empresaId) }}.
+            Si ya estaba recibido, el vencimiento vuelve al que tenía antes;
+            si este pago reactivó la empresa, se suspenderá en la próxima revisión diaria.</p>
+          <div class="campo"><label for="a-mot">Motivo (obligatorio)</label>
+            <textarea id="a-mot" class="entrada" rows="3" maxlength="500" name="motivo" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea></div>
+        </section>
       </form>
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="anulando.set(null)">Cancelar</button>
       <button pie type="submit" form="form-anular" class="boton peligro" [disabled]="trabajando() || !motivo().trim()">Anular pago</button>

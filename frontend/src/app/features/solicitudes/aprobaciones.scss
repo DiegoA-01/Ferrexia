@@ -29,3 +29,6 @@
   li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: start; position: relative; }
   li > .material-symbols-outlined { color: var(--sc-primario); font-size: 22px; }
   li div { display: grid; gap: 2px; } }
+
+// Estilo "opción A": rechazar en el pie es un botón secundario con texto rojo (el único .peligro del pie es "Cancelar solicitud").
+.boton.rechazar { color: var(--sc-rojo); border-color: rgba(185, 49, 39, .35); }

@@ -26,64 +26,79 @@
   @if (panel() === 'nuevo') {
     <sc-ventana-vidrio [abierta]="true" [titulo]="editandoId() ? 'Editar producto' : 'Nuevo producto'" idTitulo="t-producto-form"
       [bloquearCierre]="trabajando() || nuevo.dirty" [bloquearEscape]="trabajando()" (cerrar)="cerrarFormulario()">
-      <form id="form-producto" [formGroup]="nuevo" (ngSubmit)="guardar()" class="formulario dos">
-        <div class="campo"><label for="codigo">Código</label>
-          <input id="codigo" class="entrada" formControlName="codigo" autocomplete="off"
-            [placeholder]="editandoId() || conVariantes() ? '' : 'Se genera solo si lo dejas vacío'"></div>
-        <div class="campo"><label for="nombre">Nombre</label><input id="nombre" class="entrada" formControlName="nombre"></div>
-        @if (!editandoId()) {
-          <label class="campo completo interruptor">
-            <input type="checkbox" [checked]="conVariantes()" (change)="conVariantes.set(!conVariantes())">
-            <span>Tiene variantes (medida, color, calibre…): cada combinación queda con su código, precio y stock</span>
-          </label>
+      <span subtitulo>{{ editandoId() ? 'Cambia los datos del producto. El stock no se toca aquí.' : 'Registra un producto del catálogo con su unidad, costo y stock de control.' }}</span>
+      <form id="form-producto" [formGroup]="nuevo" (ngSubmit)="guardar()" class="formulario">
+        @if (intentoGuardar() && pendientes().length) {
+          <div class="aviso rojo faltantes" role="alert">
+            <div><strong>No se puede guardar todavía. Corrige:</strong>
+            <ul>@for (p of pendientes(); track p) { <li>{{ p }}</li> }</ul></div>
+          </div>
         }
-        @if (editando()?.agrupadorId) {
-          <p class="campo completo ayuda">Es una variante: el nombre, la categoría, la unidad y el impuesto vienen de su producto general. Cámbialos allí.</p>
-        }
-        @if (editando()?.esAgrupador) {
-          <p class="campo completo ayuda">Es un producto general: no tiene stock propio ni se vende. Lo que cambies en nombre, categoría, unidad e impuesto pasa a todas sus variantes.</p>
-        }
-        <div class="campo"><label for="cat">Categoría</label>
-          <div class="con-boton">
-            <select id="cat" class="entrada" formControlName="categoriaId">
-              <option [ngValue]="0" disabled>Elige</option>
-              @for (c of categoriasForm(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
-            </select>
-            <button type="button" class="boton chico" (click)="abrirAlVuelo('categoria')">Nueva</button>
-          </div></div>
-        <div class="campo"><label for="uni">Unidad</label>
-          <select id="uni" class="entrada" formControlName="unidadMedidaId">
-            <option [ngValue]="0" disabled>Elige</option>
-            @for (u of unidadesForm(); track u.id) { <option [ngValue]="u.id">{{ u.nombre }} ({{ u.codigo }})</option> }
-          </select></div>
+        <section class="seccion-vidrio">
+          <h3>Datos generales</h3>
+          <div class="rejilla-form">
+            <div class="campo"><label for="codigo">Código</label>
+              <input id="codigo" class="entrada" formControlName="codigo" autocomplete="off"
+                [placeholder]="editandoId() || conVariantes() ? '' : 'Se genera solo si lo dejas vacío'"></div>
+            <div class="campo"><label for="nombre">Nombre</label><input id="nombre" class="entrada" formControlName="nombre"></div>
+            @if (!editandoId()) {
+              <label class="campo ancho interruptor">
+                <input type="checkbox" [checked]="conVariantes()" (change)="conVariantes.set(!conVariantes())">
+                <span>Tiene variantes (medida, color, calibre…): cada combinación queda con su código, precio y stock</span>
+              </label>
+            }
+            @if (editando()?.agrupadorId) {
+              <p class="campo ancho ayuda">Es una variante: el nombre, la categoría, la unidad y el impuesto vienen de su producto general. Cámbialos allí.</p>
+            }
+            @if (editando()?.esAgrupador) {
+              <p class="campo ancho ayuda">Es un producto general: no tiene stock propio ni se vende. Lo que cambies en nombre, categoría, unidad e impuesto pasa a todas sus variantes.</p>
+            }
+            <div class="campo"><label for="cat">Categoría</label>
+              <div class="con-boton">
+                <select id="cat" class="entrada" formControlName="categoriaId">
+                  <option [ngValue]="0" disabled>Elige</option>
+                  @for (c of categoriasForm(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+                </select>
+                <button type="button" class="boton chico" (click)="abrirAlVuelo('categoria')">Nueva</button>
+              </div></div>
+            <div class="campo"><label for="uni">Unidad</label>
+              <select id="uni" class="entrada" formControlName="unidadMedidaId">
+                <option [ngValue]="0" disabled>Elige</option>
+                @for (u of unidadesForm(); track u.id) { <option [ngValue]="u.id">{{ u.nombre }} ({{ u.codigo }})</option> }
+              </select></div>
+            @if (impuestos().length) {
+              <div class="campo"><label for="imp">Impuesto de venta</label>
+                <select id="imp" class="entrada" formControlName="tarifaImpuestoId">
+                  <option [ngValue]="null">{{ editandoId() ? 'Sin cambiar' : 'Sin elegir (queda IVA 19 %)' }}</option>
+                  @for (t of impuestos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+                </select></div>
+            }
+          </div>
+        </section>
         @if (!sinStockPropio()) {
-        <div class="campo"><label for="min">Stock mínimo</label><input scCifra [decimales]="4" id="min" min="0" class="entrada num" formControlName="stockMinimo"></div>
-        <div class="campo"><label for="max">Stock máximo</label><input scCifra [decimales]="4" id="max" min="0" class="entrada num" formControlName="stockMaximo"></div>
-        <div class="campo"><label for="costo">Costo de referencia</label><input scCifra id="costo" min="0" class="entrada num" formControlName="costoReferencia"></div>
-        }
-        @if (impuestos().length) {
-          <div class="campo"><label for="imp">Impuesto de venta</label>
-            <select id="imp" class="entrada" formControlName="tarifaImpuestoId">
-              <option [ngValue]="null">{{ editandoId() ? 'Sin cambiar' : 'Sin elegir (queda IVA 19 %)' }}</option>
-              @for (t of impuestos(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
-            </select></div>
-        }
-        @if (!sinStockPropio()) {
-        <div class="campo"><label for="prov">Proveedor del costo</label>
-          <div class="con-boton">
-            <select id="prov" class="entrada" formControlName="proveedorReferenciaId">
-              <option [ngValue]="null">Sin proveedor</option>
-              @for (p of proveedores(); track p.id) { <option [ngValue]="p.id">{{ p.razonSocial }}</option> }
-            </select>
-            <button type="button" class="boton chico" (click)="abrirAlVuelo('proveedor')">Nuevo</button>
-          </div></div>
-        @if (editandoId()) {
-          <div class="campo"><label for="fcosto">Fecha del costo</label>
-            <input id="fcosto" type="date" class="entrada" readonly formControlName="costoReferenciaFecha">
-            <span class="ayuda">Solo lectura: las recepciones la actualizan.</span></div>
-        }
-        <div class="campo"><label class="check"><input id="sinsust" type="checkbox" formControlName="sinSustituto"> Sin sustituto o importado</label>
-          <span class="ayuda">Suma 10 puntos al riesgo de suministro en la clasificación de productos.</span></div>
+          <section class="seccion-vidrio">
+            <h3>Stock y costo</h3>
+            <div class="rejilla-form">
+              <div class="campo"><label for="min">Stock mínimo</label><input scCifra [decimales]="4" id="min" min="0" class="entrada num" formControlName="stockMinimo"></div>
+              <div class="campo"><label for="max">Stock máximo</label><input scCifra [decimales]="4" id="max" min="0" class="entrada num" formControlName="stockMaximo"></div>
+              <div class="campo"><label for="costo">Costo de referencia</label><input scCifra id="costo" min="0" class="entrada num" formControlName="costoReferencia"></div>
+              <div class="campo"><label for="prov">Proveedor del costo</label>
+                <div class="con-boton">
+                  <select id="prov" class="entrada" formControlName="proveedorReferenciaId">
+                    <option [ngValue]="null">Sin proveedor</option>
+                    @for (p of proveedores(); track p.id) { <option [ngValue]="p.id">{{ p.razonSocial }}</option> }
+                  </select>
+                  <button type="button" class="boton chico" (click)="abrirAlVuelo('proveedor')">Nuevo</button>
+                </div></div>
+              @if (editandoId()) {
+                <div class="campo"><label for="fcosto">Fecha del costo</label>
+                  <input id="fcosto" type="date" class="entrada" readonly formControlName="costoReferenciaFecha">
+                  <span class="ayuda">Solo lectura: las recepciones la actualizan.</span></div>
+              }
+              <div class="campo ancho"><label class="check"><input id="sinsust" type="checkbox" formControlName="sinSustituto"> Sin sustituto o importado</label>
+                <span class="ayuda">Suma 10 puntos al riesgo de suministro en la clasificación de productos.</span></div>
+            </div>
+          </section>
         }
         @if (alVuelo(); as tipo) {
           <div class="al-vuelo" role="group" [attr.aria-label]="tipo === 'categoria' ? 'Nueva categoría' : 'Nuevo proveedor'">
@@ -100,12 +115,6 @@
               <button type="button" class="boton primario chico" (click)="guardarAlVuelo()">Guardar y elegir</button>
               <button type="button" class="boton chico" (click)="alVuelo.set(null)">Cancelar</button>
             </div>
-          </div>
-        }
-        @if (intentoGuardar() && pendientes().length) {
-          <div class="aviso rojo faltantes" role="alert">
-            <div><strong>No se puede guardar todavía. Corrige:</strong>
-            <ul>@for (p of pendientes(); track p) { <li>{{ p }}</li> }</ul></div>
           </div>
         }
       </form>
@@ -168,12 +177,12 @@
   @if (porEliminar(); as f) {
     <sc-ventana-vidrio [abierta]="true" titulo="Eliminar producto" idTitulo="t-producto-eliminar"
       [bloquearCierre]="trabajando()" [bloquearEscape]="trabajando()" (cerrar)="cancelarEliminar()">
-      <p>¿Seguro deseas eliminar este producto?</p>
-      <p><strong>{{ f.codigo }}</strong> · {{ f.nombre }}</p>
+      <span subtitulo>Su historial se conserva y podrás restaurarlo desde "Eliminados".</span>
+      <p class="sin-margen">¿Seguro deseas eliminar este producto?</p>
+      <p class="nota-vidrio"><strong>{{ f.codigo }}</strong> · {{ f.nombre }}</p>
       @if (f.esAgrupador) {
-        <p class="texto-2">{{ variantesPorGeneral().get(f.productoId!) ? 'También se eliminan sus ' + variantesPorGeneral().get(f.productoId!) + ' variantes.' : 'También se eliminan sus variantes.' }}</p>
+        <p class="texto-2 sin-margen">{{ variantesPorGeneral().get(f.productoId!) ? 'También se eliminan sus ' + variantesPorGeneral().get(f.productoId!) + ' variantes.' : 'También se eliminan sus variantes.' }}</p>
       }
-      <p class="texto-chico texto-2 sin-margen">Su historial se conserva y podrás restaurarlo desde "Eliminados".</p>
       @if (errorEliminar()) {
         <p class="aviso rojo" role="alert">{{ errorEliminar() }}</p>
       }

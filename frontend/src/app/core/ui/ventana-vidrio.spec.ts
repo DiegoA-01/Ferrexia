@@ -9,6 +9,9 @@ import { VentanaVidrio } from './ventana-vidrio';
   template: `
     <sc-ventana-vidrio titulo="Venta C1-000001" [abierta]="abierta()" [bloquearCierre]="bloqueo()" (cerrar)="cierres.set(cierres() + 1)">
       <button acciones type="button" id="accion">Acción</button>
+      <span subtitulo id="sub">Creada el 01 dic</span>
+      <div cifra id="cifra"><span>Monto estimado</span><strong>$ 10</strong></div>
+      <div franja class="franja-datos" id="franja">Datos</div>
       <p id="contenido">Cuerpo</p>
       <button pie type="button" id="pie-boton">Guardar</button>
     </sc-ventana-vidrio>`,
@@ -18,6 +21,12 @@ class Anfitrion {
   readonly bloqueo = signal(false);
   readonly cierres = signal(0);
 }
+
+@Component({
+  imports: [VentanaVidrio],
+  template: `<sc-ventana-vidrio titulo="Simple" [abierta]="true"><p>Cuerpo</p></sc-ventana-vidrio>`,
+})
+class Vacia {}
 
 describe('Ventana de vidrio', () => {
   let fixture: ComponentFixture<Anfitrion>;
@@ -52,6 +61,25 @@ describe('Ventana de vidrio', () => {
     expect(pie.closest('.pie-vidrio')).not.toBeNull();
     expect(pie.closest('.cuerpo-vidrio')).toBeNull();
     expect(raiz().querySelector('#contenido')!.closest('.cuerpo-vidrio')).not.toBeNull();
+  });
+
+  it('subtítulo y cifra van en el encabezado y la franja entre encabezado y cuerpo', () => {
+    crear();
+    expect(raiz().querySelector('#sub')!.closest('.enc-vidrio')).not.toBeNull();
+    expect(raiz().querySelector('#cifra')!.closest('.enc-vidrio')).not.toBeNull();
+    const franja = raiz().querySelector('#franja')!.closest('.franja-vidrio')!;
+    expect(franja.closest('.cuerpo-vidrio')).toBeNull();
+    expect(franja.previousElementSibling!.classList).toContain('enc-vidrio');
+    expect(franja.nextElementSibling!.classList).toContain('cuerpo-vidrio');
+  });
+
+  it('sin subtítulo, cifra ni franja esos contenedores quedan vacíos (CSS :empty los oculta)', () => {
+    const f = TestBed.createComponent(Vacia);
+    f.detectChanges();
+    const r = f.nativeElement as HTMLElement;
+    for (const c of ['.sub-vidrio', '.cifra-vidrio', '.franja-vidrio']) {
+      expect(r.querySelector(c)!.childNodes.length).toBe(0);
+    }
   });
 
   it('la X pide cerrar', () => {

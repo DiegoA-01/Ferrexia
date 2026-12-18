@@ -17,8 +17,14 @@ export const ESTILO_TOTALES = `
 /**
  * Ventana flotante centrada con efecto vidrio (fondo borroso, tarjeta translúcida con brillo y sombra). Se cierra con la
  * X, con Escape y con un clic en el fondo; el foco entra a la ventana al abrirse. El contenido va dentro de la etiqueta;
- * `[etiqueta]` se pone junto al título y `[acciones]` junto a la X del encabezado y
- * `[pie]` (opcional) es la barra de acciones fija al pie. Encabezado y pie quedan siempre visibles: solo el cuerpo se desplaza.
+ * Es la base del estilo "opción A" (guía: `VENTANAS.md`). Slots de contenido, todos opcionales y ocultos si no se usan:
+ * - `[etiqueta]`: chip de estado junto al título.
+ * - `[subtitulo]`: texto pequeño gris bajo el título (p. ej. "Creada el 01 dic por ana").
+ * - `[cifra]`: cifra clave a la derecha del encabezado (`<div cifra><span>Etiqueta</span><strong>$ 0</strong></div>`).
+ * - `[acciones]`: botones junto a la X del encabezado.
+ * - `[franja]`: franja de datos clave de borde a borde bajo el encabezado (clase global `.franja-datos`).
+ * - `[pie]`: barra de acciones fija al pie.
+ * Encabezado, franja y pie quedan siempre visibles: solo el cuerpo se desplaza.
  *
  * `bloquearCierre` impide cerrar con el fondo (hay un formulario a medio llenar) y `bloquearEscape`, con Escape (hay un
  * envío en curso). La X siempre emite `cerrar`: quien la usa decide qué hacer.
@@ -31,13 +37,18 @@ export const ESTILO_TOTALES = `
       <div class="velo-vidrio" (click)="clicFondo($event)">
         <section #tarjeta class="tarjeta modal-vidrio" role="dialog" aria-modal="true" [attr.aria-labelledby]="idTitulo()" tabindex="-1">
           <div class="enc-vidrio">
-            <h2 [id]="idTitulo()">{{ titulo() }} <ng-content select="[etiqueta]" /></h2>
+            <div class="texto-vidrio">
+              <h2 [id]="idTitulo()">{{ titulo() }} <ng-content select="[etiqueta]" /></h2>
+              <p class="sub-vidrio"><ng-content select="[subtitulo]" /></p>
+            </div>
+            <div class="cifra-vidrio"><ng-content select="[cifra]" /></div>
             <div class="fila acciones-vidrio">
               <ng-content select="[acciones]" />
               <button type="button" class="boton chico" aria-label="Cerrar la ventana" (click)="cerrar.emit()">
                 <span class="material-symbols-outlined" aria-hidden="true">close</span></button>
             </div>
           </div>
+          <div class="franja-vidrio"><ng-content select="[franja]" /></div>
           <div class="cuerpo-vidrio"><ng-content /></div>
           <div class="pie-vidrio"><ng-content select="[pie]" /></div>
         </section>
@@ -62,19 +73,31 @@ export const ESTILO_TOTALES = `
     @keyframes abre-vidrio { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
     @media (prefers-reduced-motion: reduce) { .modal-vidrio { animation: none; } }
     @media (max-width: 600px) { .velo-vidrio { padding: 12px; } .modal-vidrio { border-radius: 20px; } }
-    .enc-vidrio { flex: 0 0 auto; padding: 20px 22px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
-      h2 { display: flex; align-items: center; gap: 10px; font-size: 22px; margin: 0; } }
-    .acciones-vidrio { flex-wrap: wrap; gap: 8px; }
-    .cuerpo-vidrio { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; gap: 12px; align-content: start; padding: 4px 22px 20px; }
+    .enc-vidrio { flex: 0 0 auto; padding: 18px 22px 14px; display: grid; grid-template-columns: 1fr auto auto;
+      grid-template-areas: 'texto cifra acc'; align-items: center; gap: 8px 20px; border-bottom: 1px solid var(--sc-borde);
+      h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 19px; font-weight: 600; margin: 0; } }
+    .texto-vidrio { grid-area: texto; min-width: 0; }
+    .sub-vidrio { margin: 4px 0 0; font-size: 13px; color: var(--sc-texto-2); }
+    .sub-vidrio:empty { display: none; }
+    .cifra-vidrio { grid-area: cifra; text-align: right; }
+    .cifra-vidrio:empty { display: none; }
+    :host ::ng-deep .cifra-vidrio > * { display: flex; flex-direction: column; gap: 2px; }
+    :host ::ng-deep .cifra-vidrio span { font-size: 12px; color: var(--sc-texto-3); }
+    :host ::ng-deep .cifra-vidrio strong { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .acciones-vidrio { grid-area: acc; flex-wrap: wrap; gap: 8px; align-self: start; }
+    .franja-vidrio { flex: 0 0 auto; }
+    .franja-vidrio:empty { display: none; }
+    .cuerpo-vidrio { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; gap: 18px; align-content: start; padding: 18px 22px 20px; }
     .pie-vidrio { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px;
       padding: 14px 22px; border-top: 1px solid rgba(15, 23, 42, .12); background: transparent; }
     .pie-vidrio:empty { display: none; }
     :host ::ng-deep .pie-vidrio > .boton { min-height: 44px; height: 44px; margin: 0; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
-    :host ::ng-deep .pie-vidrio > .peligro { margin-right: auto; }
+    :host ::ng-deep .pie-vidrio > .peligro, :host ::ng-deep .pie-vidrio > .izquierda { margin-right: auto; }
     @media (max-width: 600px) {
-      .enc-vidrio { padding: 16px 16px 10px; } .cuerpo-vidrio { padding: 4px 16px 16px; }
+      .enc-vidrio { padding: 16px 16px 12px; grid-template-columns: 1fr auto; grid-template-areas: 'texto acc' 'cifra cifra'; }
+      .cifra-vidrio { text-align: left; } .cuerpo-vidrio { padding: 14px 16px 16px; }
       .pie-vidrio { flex-direction: column-reverse; align-items: stretch; padding: 12px 16px; }
-      :host ::ng-deep .pie-vidrio > .peligro { margin-right: 0; }
+      :host ::ng-deep .pie-vidrio > .peligro, :host ::ng-deep .pie-vidrio > .izquierda { margin-right: 0; }
     }
   `,
 })

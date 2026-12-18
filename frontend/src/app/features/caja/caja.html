@@ -52,69 +52,101 @@
       @if (detalle(); as d) {
         <sc-ventana-vidrio [abierta]="true" [titulo]="'Turno ' + d.id + ' · ' + d.caja + ' · ' + d.cajero"
           [bloquearCierre]="explicacion().trim().length > 0" (cerrar)="detalle.set(null)">
-          <p class="texto-chico texto-2 sin-margen">Abrió {{ d.abiertoEn | fecha }} con base {{ d.baseApertura | pesos }}@if (d.cerradoEn) { · cerró {{ d.cerradoEn | fecha }} }</p>
+          <span class="chip mini {{ d.estado === 'ABIERTO' ? 'verde' : d.requiereAprobacion && d.estado === 'CERRADO' ? 'rojo' : 'gris' }}" etiqueta>
+            {{ d.estado === 'CERRADO' && d.requiereAprobacion ? 'Por aprobar' : d.estado === 'ABIERTO' ? 'Abierto' : d.estado === 'APROBADO' ? 'Aprobado' : 'Cerrado' }}</span>
+          <span subtitulo>Abrió el {{ d.abiertoEn | fecha }}@if (d.cerradoEn) { · cerró el {{ d.cerradoEn | fecha }} }</span>
+          @if (d.estado !== 'ABIERTO') {
+            <div cifra><span>Diferencia total</span><strong class="{{ tono(d.diferencia) }}">{{ d.diferencia | pesos }}</strong></div>
+          }
+          <div franja class="franja-datos">
+            <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span><span class="etq">Caja</span><strong>{{ d.caja }}</strong></div>
+            <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">person</span><span class="etq">Cajero</span><strong>{{ d.cajero }}</strong></div>
+            <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">savings</span><span class="etq">Base de apertura</span><strong>{{ d.baseApertura | pesos }}</strong></div>
+          </div>
           @if (d.estado === 'ABIERTO' && esperado(); as e) {
-            <h3>Saldo esperado en caja</h3>
-            <table class="tabla cuadre">
-              <thead><tr><th>Medio</th><th class="num">Esperado</th></tr></thead>
-              <tbody>
-                @for (m of ordenMedios; track m) { <tr><td>{{ medios[m] }}</td><td class="num">{{ valor(e.esperado, m) | pesos }}</td></tr> }
-                <tr class="total"><td>Total</td><td class="num">{{ e.total | pesos }}</td></tr>
-              </tbody>
-            </table>
-            <p class="texto-chico texto-2">El cajero no ve este valor: cierra contando a ciegas y lo ve después de guardar su conteo.</p>
+            <section class="seccion-vidrio">
+              <h3>Saldo esperado en caja</h3>
+              <div class="tabla-contenedor tabla-vidrio">
+                <table class="tabla cuadre">
+                  <thead><tr><th>Medio</th><th class="num">Esperado</th></tr></thead>
+                  <tbody>
+                    @for (m of ordenMedios; track m) { <tr><td>{{ medios[m] }}</td><td class="num">{{ valor(e.esperado, m) | pesos }}</td></tr> }
+                    <tr class="total"><td>Total</td><td class="num">{{ e.total | pesos }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="texto-chico texto-2 sin-margen">El cajero no ve este valor: cierra contando a ciegas y lo ve después de guardar su conteo.</p>
+            </section>
           }
           @if (d.estado !== 'ABIERTO') {
-            <table class="tabla cuadre">
-              <thead><tr><th>Medio</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferencia</th></tr></thead>
-              <tbody>
-                @for (m of ordenMedios; track m) {
-                  <tr><td>{{ medios[m] }}</td><td class="num">{{ valor(d.esperado, m) | pesos }}</td><td class="num">{{ valor(d.contado, m) | pesos }}</td>
-                    <td class="num {{ tono(valor(d.diferencias, m)) }}">{{ valor(d.diferencias, m) | pesos }}</td></tr>
-                }
-                <tr class="total"><td>Total</td><td></td><td></td><td class="num {{ tono(d.diferencia) }}">{{ d.diferencia | pesos }}</td></tr>
-              </tbody>
-            </table>
+            <section class="seccion-vidrio">
+              <h3>Cuadre por medio de pago</h3>
+              <div class="tabla-contenedor tabla-vidrio">
+                <table class="tabla cuadre">
+                  <thead><tr><th>Medio</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferencia</th></tr></thead>
+                  <tbody>
+                    @for (m of ordenMedios; track m) {
+                      <tr><td>{{ medios[m] }}</td><td class="num">{{ valor(d.esperado, m) | pesos }}</td><td class="num">{{ valor(d.contado, m) | pesos }}</td>
+                        <td class="num {{ tono(valor(d.diferencias, m)) }}">{{ valor(d.diferencias, m) | pesos }}</td></tr>
+                    }
+                    <tr class="total"><td>Total</td><td></td><td></td><td class="num {{ tono(d.diferencia) }}">{{ d.diferencia | pesos }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
             @if (d.conteo?.length) {
-              <h3>Arqueo de efectivo</h3>
-              <table class="tabla cuadre conteo">
-                <thead><tr><th>Billete o moneda</th><th class="num">Cantidad</th><th class="num">Subtotal</th><th>Referencia</th></tr></thead>
-                <tbody>
-                  @for (f of d.conteo; track f.tipo + f.valor) {
-                    <tr><td>{{ f.tipo === 'BILLETE' ? 'Billete' : 'Moneda' }} de {{ f.valor | pesos }}</td><td class="num">{{ f.cantidad }}</td>
-                      <td class="num">{{ f.valor * f.cantidad | pesos }}</td><td>{{ f.referencia ?? '—' }}</td></tr>
-                  }
-                  <tr class="total"><td>Total</td><td></td><td class="num">{{ totalConteo(d.conteo) | pesos }}</td><td></td></tr>
-                </tbody>
-              </table>
+              <section class="seccion-vidrio">
+                <h3>Arqueo de efectivo</h3>
+                <div class="tabla-contenedor tabla-vidrio">
+                  <table class="tabla cuadre conteo">
+                    <thead><tr><th>Billete o moneda</th><th class="num">Cantidad</th><th class="num">Subtotal</th><th>Referencia</th></tr></thead>
+                    <tbody>
+                      @for (f of d.conteo; track f.tipo + f.valor) {
+                        <tr><td>{{ f.tipo === 'BILLETE' ? 'Billete' : 'Moneda' }} de {{ f.valor | pesos }}</td><td class="num">{{ f.cantidad }}</td>
+                          <td class="num">{{ f.valor * f.cantidad | pesos }}</td><td>{{ f.referencia ?? '—' }}</td></tr>
+                      }
+                      <tr class="total"><td>Total</td><td></td><td class="num">{{ totalConteo(d.conteo) | pesos }}</td><td></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             }
-            @if (cerroOtro(d)) { <p class="texto-chico" data-prueba="cerrado-por"><strong>Cerrado por {{ d.cerradoPor }}</strong>, no por el cajero del turno.</p> }
-            @if (d.observacion) { <p class="texto-chico"><strong>Nota del cajero:</strong> {{ d.observacion }}</p> }
+            @if (cerroOtro(d)) { <p class="nota-vidrio" data-prueba="cerrado-por"><strong>Cerrado por {{ d.cerradoPor }}</strong>, no por el cajero del turno.</p> }
+            @if (d.observacion) { <section class="seccion-vidrio"><h3>Nota del cajero</h3><p class="nota-vidrio">{{ d.observacion }}</p></section> }
             @if (d.estado === 'APROBADO') {
-              <p class="texto-chico"><strong>Aprobó {{ d.aprobadoPor }}</strong> el {{ d.aprobadoEn | fecha }}: {{ d.explicacionAprobacion }}</p>
+              <section class="seccion-vidrio"><h3>Aprobación</h3>
+                <p class="nota-vidrio"><strong>Aprobó {{ d.aprobadoPor }}</strong> el {{ d.aprobadoEn | fecha }}: {{ d.explicacionAprobacion }}</p></section>
             }
             @if (d.estado === 'CERRADO' && d.requiereAprobacion && puedeAprobar()) {
-              <div class="aprobar">
+              <section class="seccion-vidrio">
+                <h3>Aprobar la diferencia</h3>
                 @if (esPropio(d)) {
-                  <p class="texto-chico aviso-propio">Es tu propio turno: la aprobación queda registrada como autoaprobación.</p>
+                  <p class="aviso ambar aviso-propio">Es tu propio turno: la aprobación queda registrada como autoaprobación.</p>
                 }
                 <div class="campo"><label for="expl">¿Qué pasó con la diferencia?</label>
                   <textarea id="expl" class="entrada" rows="2" maxlength="500" [ngModel]="explicacion()" (ngModelChange)="explicacion.set($event)"></textarea></div>
-                <button type="button" class="boton primario" (click)="aprobar()">Aprobar diferencia</button>
-              </div>
+              </section>
             }
           }
-          <h3>Movimientos de caja</h3>
-          <table class="tabla movimientos">
-            <thead><tr><th>Hora</th><th>Tipo</th><th>Medio</th><th class="num">Monto</th><th>Motivo</th><th>Autorizó</th></tr></thead>
-            <tbody>
-              @for (m of d.movimientos ?? []; track m.id) {
-                <tr><td>{{ m.creadoEn | fecha }}</td><td>{{ m.tipo }}</td><td>{{ medios[m.medioPago!] }}</td>
-                  <td class="num" [class.rojo]="(m.monto ?? 0) < 0">{{ m.monto | pesos }}</td><td>@if (m.categoria) { <strong>{{ m.categoria }}</strong> · }{{ m.motivo ?? '—' }}@if (m.soporte) { <span class="sub">soporte {{ m.soporte }}</span> }</td>
-                  <td>{{ m.autorizadoPor ?? '—' }}</td></tr>
-              } @empty { <tr><td colspan="6" class="vacio">Sin movimientos.</td></tr> }
-            </tbody>
-          </table>
+          <section class="seccion-vidrio">
+            <h3>Movimientos de caja</h3>
+            <div class="tabla-contenedor tabla-vidrio">
+              <table class="tabla movimientos">
+                <thead><tr><th>Hora</th><th>Tipo</th><th>Medio</th><th class="num">Monto</th><th>Motivo</th><th>Autorizó</th></tr></thead>
+                <tbody>
+                  @for (m of d.movimientos ?? []; track m.id) {
+                    <tr><td>{{ m.creadoEn | fecha }}</td><td>{{ m.tipo }}</td><td>{{ medios[m.medioPago!] }}</td>
+                      <td class="num" [class.rojo]="(m.monto ?? 0) < 0">{{ m.monto | pesos }}</td><td>@if (m.categoria) { <strong>{{ m.categoria }}</strong> · }{{ m.motivo ?? '—' }}@if (m.soporte) { <span class="sub">soporte {{ m.soporte }}</span> }</td>
+                      <td>{{ m.autorizadoPor ?? '—' }}</td></tr>
+                  } @empty { <tr><td colspan="6" class="vacio">Sin movimientos.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <button pie type="button" class="boton" (click)="detalle.set(null)">Cerrar</button>
+          @if (d.estado === 'CERRADO' && d.requiereAprobacion && puedeAprobar()) {
+            <button pie type="button" class="boton primario" (click)="aprobar()">Aprobar diferencia</button>
+          }
         </sc-ventana-vidrio>
       }
     }
@@ -149,22 +181,28 @@
       @if (edicion(); as e) {
         <sc-ventana-vidrio [abierta]="true" idTitulo="t-caja-form" [titulo]="e.id ? 'Editar caja' : 'Nueva caja'"
           [bloquearCierre]="true" [bloquearEscape]="guardando()" (cerrar)="cerrarEdicion()">
-          <form id="form-caja" class="formulario caja-form" (ngSubmit)="guardarCaja()">
-            <div class="campo"><label for="cn">Nombre</label><input id="cn" name="cn" class="entrada" maxlength="100" placeholder="Caja 1 mostrador" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)"></div>
-            <div class="campo"><label for="cb">Bodega de la que descuenta</label>
-              <select id="cb" name="cb" class="entrada" [ngModel]="e.bodegaId" (ngModelChange)="cambiar('bodegaId', $event)">
-                <option [ngValue]="null">Elige una bodega</option>
-                @for (b of bodegas(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }} · {{ b.sedeNombre }}</option> }
-              </select>
-              <span class="sub">Sede: {{ sedeDeBodega() }}</span></div>
-            <div class="campo"><label for="cp">Prefijo de los consecutivos</label><input id="cp" name="cp" class="entrada" maxlength="10" placeholder="C1" [ngModel]="e.prefijo" (ngModelChange)="cambiar('prefijo', $event)"></div>
-            <div class="campo"><label for="ct">Tope de efectivo (0 = sin aviso)</label><input scCifra id="ct" name="ct" min="0" class="entrada num" [ngModel]="e.tope" (ngModelChange)="cambiar('tope', $event)"></div>
-            @if (e.id) { <label class="opcion"><input type="checkbox" name="ca" [ngModel]="e.activa" (ngModelChange)="cambiar('activa', $event)"> Activa</label> }
+          <span subtitulo>Un punto de cobro: de qué bodega descuenta, su prefijo de consecutivos y quién puede usarlo.</span>
+          <form id="form-caja" (ngSubmit)="guardarCaja()">
+            <section class="seccion-vidrio">
+              <h3>Datos de la caja</h3>
+              <div class="rejilla-form">
+                <div class="campo"><label for="cn">Nombre</label><input id="cn" name="cn" class="entrada" maxlength="100" placeholder="Caja 1 mostrador" [ngModel]="e.nombre" (ngModelChange)="cambiar('nombre', $event)"></div>
+                <div class="campo"><label for="cb">Bodega de la que descuenta</label>
+                  <select id="cb" name="cb" class="entrada" [ngModel]="e.bodegaId" (ngModelChange)="cambiar('bodegaId', $event)">
+                    <option [ngValue]="null">Elige una bodega</option>
+                    @for (b of bodegas(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }} · {{ b.sedeNombre }}</option> }
+                  </select>
+                  <span class="sub">Sede: {{ sedeDeBodega() }}</span></div>
+                <div class="campo"><label for="cp">Prefijo de los consecutivos</label><input id="cp" name="cp" class="entrada" maxlength="10" placeholder="C1" [ngModel]="e.prefijo" (ngModelChange)="cambiar('prefijo', $event)"></div>
+                <div class="campo"><label for="ct">Tope de efectivo (0 = sin aviso)</label><input scCifra id="ct" name="ct" min="0" class="entrada num" [ngModel]="e.tope" (ngModelChange)="cambiar('tope', $event)"></div>
+                @if (e.id) { <label class="opcion ancho"><input type="checkbox" name="ca" [ngModel]="e.activa" (ngModelChange)="cambiar('activa', $event)"> Activa</label> }
+              </div>
+            </section>
           </form>
           @if (e.id) {
-            <div class="quien-usa">
+            <section class="seccion-vidrio">
               <h3>Quién puede usarla</h3>
-              <p class="texto-chico texto-2">Marca a las personas que pueden abrir turno en esta caja. Quien no tenga ninguna caja
+              <p class="texto-chico texto-2 sin-margen">Marca a las personas que pueden abrir turno en esta caja. Quien no tenga ninguna caja
                 asignada puede usar todas.</p>
               @if (asignados(); as marcados) {
                 <div class="personas-caja">
@@ -173,9 +211,9 @@
                       {{ p.nombreCompleto }}</label>
                   }
                 </div>
-                <button type="button" class="boton" (click)="guardarAsignados()">Guardar quién la usa</button>
+                <div><button type="button" class="boton" (click)="guardarAsignados()">Guardar quién la usa</button></div>
               } @else { <p class="cargando">Cargando…</p> }
-            </div>
+            </section>
           }
           <button pie type="button" class="boton" [disabled]="guardando()" (click)="cerrarEdicion()">Cancelar</button>
           <button pie type="submit" form="form-caja" class="boton primario" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
