@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EmpresaFormulario } from './empresa-formulario';
 import { Empresas } from './empresas';
@@ -66,6 +66,45 @@ describe('Consola: empresas (spec 037 y 060)', () => {
     backend.verify();
   });
 
+  it('con ?empresa={id} abre esa ficha al cargar (spec 064)', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ empresa: '1' }) } } }] });
+    backend = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Empresas);
+    fixture.detectChanges();
+    backend.expectOne('/api/plataforma/empresas').flush([fila]);
+    backend.expectOne('/api/plataforma/modulos').flush([]);
+    backend.expectOne('/api/plataforma/empresas/1').flush(detalleConGrupo);
+    fixture.detectChanges();
+    expect(c()['abierta']()).toBe(true);
+    expect(c()['detalle']().empresa.id).toBe(1);
+  });
+
+  it('al cerrar la ficha abierta con ?empresa= se quita el parámetro de la dirección (spec 064)', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ empresa: '1' }) } } }] });
+    backend = TestBed.inject(HttpTestingController);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(Empresas);
+    fixture.detectChanges();
+    backend.expectOne('/api/plataforma/empresas').flush([fila]);
+    backend.expectOne('/api/plataforma/modulos').flush([]);
+    backend.expectOne('/api/plataforma/empresas/1').flush(detalleConGrupo);
+    c()['cerrarDetalle']();
+    expect(navegar).toHaveBeenCalledWith([], { queryParams: { empresa: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  });
+
+  it('un ?empresa= que no es un número no abre nada (spec 064)', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ empresa: 'abc' }) } } }] });
+    backend = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Empresas);
+    fixture.detectChanges();
+    backend.expectOne('/api/plataforma/empresas').flush([fila]);
+    backend.expectOne('/api/plataforma/modulos').flush([]);
+    expect(c()['abierta']()).toBe(false);
+  });
+
   describe('suscripción (spec 061)', () => {
     it('el detalle muestra la suscripción y el historial tal como llegan del servidor', () => {
       montar(detalleConGrupo);
@@ -82,6 +121,24 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       expect(t).toContain('13 ene 2027');
       expect(t).toContain('3');
       expect(raiz().querySelector('[data-historial] tbody')?.textContent).toContain('Transferencia');
+      expect(raiz().querySelector('[data-paginacion-historial]')).toBeNull();
+    });
+
+    it('con muchos pagos el historial se pagina de a 8 y vuelve a la primera página al abrir otra empresa', () => {
+      montar(detalleConGrupo);
+      backend.expectOne('/api/plataforma/empresas/1/suscripcion').flush({ estado: 'ACTIVA', situacion: 'AL_DIA', venceEn: '2027-01-10' });
+      backend.expectOne('/api/plataforma/empresas/1/pagos').flush(Array.from({ length: 19 }, (_, i) => (
+        { id: i + 1, valor: 1000, metodo: 'EFECTIVO', meses: 1, fechaPago: '2026-12-10', estado: 'RECIBIDO' })));
+      fixture.detectChanges();
+      const filas = () => raiz().querySelectorAll('[data-historial] tbody tr').length;
+      const pag = () => raiz().querySelector('[data-paginacion-historial]')?.textContent ?? '';
+      expect(filas()).toBe(8);
+      expect(pag()).toContain('Página 1 de 3');
+      expect(pag()).toContain('19 pagos');
+      c()['paginaHistorial'].set(2);
+      fixture.detectChanges();
+      expect(filas()).toBe(3);
+      expect(pag()).toContain('Página 3 de 3');
     });
 
     it('fijar el vencimiento pide el motivo y manda la fecha escrita', () => {
@@ -357,10 +414,31 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       expect(t).toContain('Ajustar prueba');
     });
 
-    it('sin grupo dice que tiene una sola sede y sigue ofreciendo Agregar sede', () => {
+    it('sin grupo dice que tiene una sola sede y sigue ofreciendo Agregar sede en el pie', () => {
       montar(detalleSinGrupo);
+      c()['pestana'].set('grupo');
+      fixture.detectChanges();
       expect(raiz().textContent).toContain('Esta empresa tiene una sola sede');
-      expect(raiz().textContent).toContain('Agregar sede');
+      expect(raiz().querySelector('[data-agregar-sede]')).not.toBeNull();
+    });
+
+    it('la pestaña Grupo y sedes marca esta sede, abre las demás y deja Agregar sede solo en su pie', () => {
+      montar(detalleConGrupo);
+      expect(raiz().querySelector('[data-agregar-sede]')).toBeNull();
+      c()['pestana'].set('grupo');
+      fixture.detectChanges();
+      expect(raiz().textContent).toContain('2 sedes');
+      const filas = Array.from(raiz().querySelectorAll('[data-sedes-grupo] tbody tr')) as HTMLElement[];
+      expect(filas.length).toBe(2);
+      expect(filas[0].textContent).toContain('Esta sede');
+      expect(filas[0].querySelector('button')).toBeNull();
+      const abrirPorId = vi.spyOn(c() as unknown as { abrirPorId: (id: number) => void }, 'abrirPorId').mockImplementation(() => undefined);
+      (filas[1].querySelector('button') as HTMLButtonElement).click();
+      expect(abrirPorId).toHaveBeenCalledWith(2);
+      (raiz().querySelector('[data-agregar-sede]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(c()['agregandoSede']()).toBe(true);
+      expect(raiz().querySelector('[data-agregar-sede]')).toBeNull();
     });
 
     it('fuera de prueba no ofrece ajustar la prueba ni muestra "prueba hasta"', () => {

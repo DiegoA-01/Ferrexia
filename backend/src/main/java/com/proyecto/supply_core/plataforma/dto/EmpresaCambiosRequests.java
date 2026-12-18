@@ -185,7 +185,8 @@ public final class EmpresaCambiosRequests {
          * @return la solicitud de alta del super administrador de la spec 035
          */
         public GrupoDtos.SuperAdminCrearRequest aCrear() {
-            return new GrupoDtos.SuperAdminCrearRequest(nombre, correo, password);
+            return new GrupoDtos.SuperAdminCrearRequest(nombre, correo, password, correoConfirmacion,
+                    passwordConfirmacion);
         }
     }
 

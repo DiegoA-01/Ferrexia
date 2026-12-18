@@ -3316,6 +3316,22 @@ export interface paths {
         patch: operations["cambiarEstado_1"];
         trace?: never;
     };
+    "/api/plataforma/grupos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["eliminarGrupo"];
+        options?: never;
+        head?: never;
+        patch: operations["renombrarGrupo"];
+        trace?: never;
+    };
     "/api/plataforma/grupos/{id}/super-admin/{usuario}": {
         parameters: {
             query?: never;
@@ -7826,6 +7842,10 @@ export interface components {
             activo?: boolean;
             empresas?: components["schemas"]["EmpresaDeGrupoResponse"][];
             superAdmins?: components["schemas"]["SuperAdminResponse"][];
+            tieneTraslados?: boolean;
+        };
+        GrupoRenombrarRequest: {
+            nombre: string;
         };
         SuperAdminResponse: {
             /** Format: int64 */
@@ -7840,6 +7860,8 @@ export interface components {
             /** Format: email */
             correo: string;
             password: string;
+            confirmarCorreo: string;
+            confirmarPassword: string;
         };
         EmpresaCrearRequest: {
             razonSocial: string;
@@ -17496,6 +17518,52 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["PagoSuscripcionResponse"];
                 };
+            };
+        };
+    };
+    renombrarGrupo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrupoRenombrarRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GrupoResponse"];
+                };
+            };
+        };
+    };
+    eliminarGrupo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

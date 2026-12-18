@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   AdminEmpresa, EmpresaCrear, EmpresaDetalle, EmpresaEditar, EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma, PagoSuscripcion,
@@ -38,6 +38,8 @@ type PestanaEmpresa = 'datos' | 'suscripcion' | 'modulos' | 'grupo';
 export class Empresas implements OnInit {
   private readonly servicio = inject(PlataformaService);
   private readonly avisos = inject(Avisos);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   protected readonly empresas = signal<EmpresaPlataforma[] | null>(null);
@@ -64,6 +66,17 @@ export class Empresas implements OnInit {
   protected readonly suscripcion = signal<SuscripcionEmpresa | null>(null);
   /** Spec 061: historial de pagos de suscripción de la empresa abierta. */
   protected readonly historial = signal<PagoSuscripcion[]>([]);
+  /** Pagos por página del historial (solo cómo se muestran; el servidor entrega la lista completa). */
+  protected readonly pagosPorPagina = 8;
+  /** Página del historial que se ve (empieza en 0). */
+  protected readonly paginaHistorial = signal(0);
+  /** Total de páginas del historial (al menos 1). */
+  protected readonly totalPaginasHistorial = computed(() => Math.max(1, Math.ceil(this.historial().length / this.pagosPorPagina)));
+  /** Pagos de la página que se ve. */
+  protected readonly historialPagina = computed(() => {
+    const desde = Math.min(this.paginaHistorial(), this.totalPaginasHistorial() - 1) * this.pagosPorPagina;
+    return this.historial().slice(desde, desde + this.pagosPorPagina);
+  });
   /** Spec 061: ventana de "Fijar vencimiento" abierta. */
   protected readonly fijando = signal(false);
   /** Diálogo de "Registrar pago" abierto encima de la ficha. */
@@ -110,6 +123,11 @@ export class Empresas implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+    // spec 064: "Ver ficha" de Grupos llega con ?empresa={id} y abre ese detalle al cargar
+    const pedida = Number(this.ruta.snapshot.queryParamMap.get('empresa'));
+    if (Number.isInteger(pedida) && pedida > 0) {
+      this.abrirPorId(pedida);
+    }
     this.servicio.modulos().subscribe({ next: l => this.catalogo.set(l), error: () => undefined });
   }
 
@@ -125,6 +143,10 @@ export class Empresas implements OnInit {
 
   /** Cierra la ventana de detalle y descarta lo que quedó a medias. */
   protected cerrarDetalle(): void {
+    // spec 064: si la ficha se abrió con ?empresa={id} (desde Grupos), se quita de la dirección al cerrarla
+    if (this.ruta.snapshot.queryParamMap.has('empresa')) {
+      void this.router.navigate([], { queryParams: { empresa: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
     this.abierta.set(false);
     this.editando.set(false);
     this.ajustando.set(false);
@@ -445,6 +467,7 @@ export class Empresas implements OnInit {
   private cargarSuscripcion(id: number): void {
     this.suscripcion.set(null);
     this.historial.set([]);
+    this.paginaHistorial.set(0);
     this.servicio.suscripcion(id).subscribe({ next: s => this.suscripcion.set(s), error: () => undefined });
     this.servicio.pagosDeEmpresa(id).subscribe({ next: p => this.historial.set(p), error: () => undefined });
   }

@@ -200,14 +200,14 @@ class GrupoPlataformaServiceTest {
         assertThrows(NoEncontradoException.class, () -> service.asignarEmpresa(99L, 2L));
         assertThrows(NoEncontradoException.class, () -> service.asignarEmpresa(10L, 99L));
         assertThrows(NoEncontradoException.class,
-                () -> service.crearSuperAdmin(99L, new SuperAdminCrearRequest("Ana", "ana@g.com", "ClaveSegura1234")));
+                () -> service.crearSuperAdmin(99L, new SuperAdminCrearRequest("Ana", "ana@g.com", "ClaveSegura1234", "ana@g.com", "ClaveSegura1234")));
     }
 
     @Test
     void crearAlSuperAdministradorGuardaLaClaveConHashYLoVinculaEnCadaEmpresaDelGrupo() {
         when(empresas.findByGrupoIdOrderByIdAsc(2L)).thenReturn(List.of(empresa(10L, 2L), empresa(11L, 2L)));
 
-        var r = service.crearSuperAdmin(2L, new SuperAdminCrearRequest(" Ana Pérez ", " ANA@Grupo.com ", "ClaveSegura1234"));
+        var r = service.crearSuperAdmin(2L, new SuperAdminCrearRequest(" Ana Pérez ", " ANA@Grupo.com ", "ClaveSegura1234", "ANA@grupo.COM", "ClaveSegura1234"));
 
         ArgumentCaptor<UsuarioGrupo> captura = ArgumentCaptor.forClass(UsuarioGrupo.class);
         verify(superAdmins).saveAndFlush(captura.capture());
@@ -228,7 +228,7 @@ class GrupoPlataformaServiceTest {
         when(superAdmins.existsByCorreoIgnoreCase("ana@grupo.com")).thenReturn(true);
 
         var ex = assertThrows(NegocioException.class,
-                () -> service.crearSuperAdmin(2L, new SuperAdminCrearRequest("Ana", "ana@grupo.com", "ClaveSegura1234")));
+                () -> service.crearSuperAdmin(2L, new SuperAdminCrearRequest("Ana", "ana@grupo.com", "ClaveSegura1234", "ana@grupo.com", "ClaveSegura1234")));
 
         assertEquals("CORREO_DUPLICADO", ex.getCodigo());
         verify(superAdmins, never()).saveAndFlush(any());
@@ -241,7 +241,7 @@ class GrupoPlataformaServiceTest {
         when(vinculos.findByUsuarioGrupoId(70L)).thenReturn(List.of(new UsuarioGrupoEmpresa(70L, 10L, 500L)));
 
         assertThrows(IllegalStateException.class,
-                () -> service.crearSuperAdmin(2L, new SuperAdminCrearRequest("Ana", "ana@grupo.com", "ClaveSegura1234")));
+                () -> service.crearSuperAdmin(2L, new SuperAdminCrearRequest("Ana", "ana@grupo.com", "ClaveSegura1234", "ana@grupo.com", "ClaveSegura1234")));
 
         ArgumentCaptor<UsuarioGrupo> captura = ArgumentCaptor.forClass(UsuarioGrupo.class);
         verify(superAdmins, org.mockito.Mockito.atLeastOnce()).save(captura.capture());
@@ -353,6 +353,145 @@ class GrupoPlataformaServiceTest {
         assertThrows(NoEncontradoException.class, () -> service.reiniciarMfa(2L, 70L));
         assertTrue(u.isMfaActivo());
         verify(auditoria, never()).registrar(anyLong(), eq(AccionPlataforma.GRUPO_SUPER_ADMIN_REINICIAR_MFA), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(), anyString());
+    }
+
+    @Test
+    void renombrarLimpiaElNombreYAuditaElAntesYElDespues() {
+        var r = service.renombrar(2L, "  Ferre   Norte ");
+
+        assertEquals("Ferre Norte", r.nombre());
+        assertEquals("Ferre Norte", grupo.getNombre());
+        ArgumentCaptor<String> detalle = ArgumentCaptor.forClass(String.class);
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.GRUPO_RENOMBRAR), isNull(), eq(true), detalle.capture());
+        assertTrue(detalle.getValue().contains("Ferrecentro") && detalle.getValue().contains("Ferre Norte"));
+    }
+
+    @Test
+    void renombrarConElNombreDeOtroGrupoDa409YNoGuarda() {
+        when(grupos.existsByNombreIgnoreCaseAndIdNot("Otro", 2L)).thenReturn(true);
+
+        var ex = assertThrows(NegocioException.class, () -> service.renombrar(2L, "Otro"));
+
+        assertEquals("GRUPO_DUPLICADO", ex.getCodigo());
+        assertEquals("Ferrecentro", grupo.getNombre());
+        verify(grupos, never()).save(any());
+        verify(auditoria, never()).registrar(anyLong(), eq(AccionPlataforma.GRUPO_RENOMBRAR), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(), anyString());
+    }
+
+    @Test
+    void renombrarUnGrupoInexistenteDa404() {
+        assertThrows(NoEncontradoException.class, () -> service.renombrar(99L, "X"));
+    }
+
+    @Test
+    void eliminarUnGrupoVacioLoBorraYLoAudita() {
+        service.eliminar(2L);
+
+        verify(grupos).delete(grupo);
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.GRUPO_ELIMINAR), isNull(), eq(true), anyString());
+    }
+
+    @Test
+    void noSeEliminaUnGrupoConEmpresas() {
+        when(empresas.findByGrupoIdOrderByIdAsc(2L)).thenReturn(List.of(empresa(10L, 2L)));
+
+        var ex = assertThrows(NegocioException.class, () -> service.eliminar(2L));
+
+        assertEquals("GRUPO_CON_DATOS", ex.getCodigo());
+        verify(grupos, never()).delete(any());
+    }
+
+    @Test
+    void noSeEliminaUnGrupoConDuenosAunqueEstenDesactivados() {
+        when(superAdmins.findByGrupoIdOrderByIdAsc(2L)).thenReturn(List.of(superAdmin(70L, "a@g.com", false)));
+
+        var ex = assertThrows(NegocioException.class, () -> service.eliminar(2L));
+
+        assertEquals("GRUPO_CON_DATOS", ex.getCodigo());
+        verify(grupos, never()).delete(any());
+    }
+
+    @Test
+    void noSeEliminaUnGrupoConTraslados() {
+        when(traslados.existsByGrupoId(2L)).thenReturn(true);
+
+        var ex = assertThrows(NegocioException.class, () -> service.eliminar(2L));
+
+        assertEquals("GRUPO_CON_DATOS", ex.getCodigo());
+        verify(grupos, never()).delete(any());
+        verify(auditoria, never()).registrar(anyLong(), eq(AccionPlataforma.GRUPO_ELIMINAR), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(), anyString());
+    }
+
+    @Test
+    void eliminarUnGrupoInexistenteDa404() {
+        assertThrows(NoEncontradoException.class, () -> service.eliminar(99L));
+    }
+
+    @Test
+    void listarDiceQueGruposTienenTraslados() {
+        GrupoEmpresa otro = new GrupoEmpresa();
+        otro.setId(3L);
+        otro.setNombre("Otro");
+        when(grupos.findAll()).thenReturn(List.of(grupo, otro));
+        when(traslados.gruposConTraslados()).thenReturn(List.of(3L));
+
+        var lista = service.listar();
+
+        assertEquals(3L, lista.get(0).id());
+        assertTrue(lista.stream().filter(g -> g.id() == 3L).findFirst().orElseThrow().tieneTraslados());
+        assertFalse(lista.stream().filter(g -> g.id() == 2L).findFirst().orElseThrow().tieneTraslados());
+    }
+
+    @Test
+    void siElCorreoOLaClaveDeConfirmacionNoCoincidenNoSeCreaNada() {
+        var correo = assertThrows(com.proyecto.supply_core.common.exception.ParametroInvalidoException.class,
+                () -> service.crearSuperAdmin(2L,
+                        new SuperAdminCrearRequest("Ana", "ana@grupo.com", "ClaveSegura1234", "otra@grupo.com", "ClaveSegura1234")));
+        var clave = assertThrows(com.proyecto.supply_core.common.exception.ParametroInvalidoException.class,
+                () -> service.crearSuperAdmin(2L,
+                        new SuperAdminCrearRequest("Ana", "ana@grupo.com", "ClaveSegura1234", "ana@grupo.com", "ClaveSegura9999")));
+
+        assertEquals("CONFIRMACION_NO_COINCIDE", correo.getCodigo());
+        assertEquals("CONFIRMACION_NO_COINCIDE", clave.getCodigo());
+        verify(superAdmins, never()).saveAndFlush(any());
+        verify(vinculo, never()).vincular(anyLong(), anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    void renombrarDevuelveElGrupoCompletoConSusEmpresasDuenosYTraslados() {
+        when(empresas.findByGrupoIdOrderByIdAsc(2L)).thenReturn(List.of(empresa(10L, 2L)));
+        when(superAdmins.findByGrupoIdOrderByIdAsc(2L)).thenReturn(List.of(superAdmin(70L, "a@g.com", true)));
+        when(traslados.existsByGrupoId(2L)).thenReturn(true);
+
+        var r = service.renombrar(2L, "Nuevo");
+
+        assertEquals(1, r.empresas().size());
+        assertEquals(1, r.superAdmins().size());
+        assertTrue(r.tieneTraslados());
+    }
+
+    @Test
+    void siLaBaseRechazaElNombreRepetidoRenombrarDa409() {
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("uq")).when(grupos).flush();
+
+        var ex = assertThrows(NegocioException.class, () -> service.renombrar(2L, "Otro"));
+
+        assertEquals("GRUPO_DUPLICADO", ex.getCodigo());
+        verify(auditoria, never()).registrar(anyLong(), eq(AccionPlataforma.GRUPO_RENOMBRAR), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(), anyString());
+    }
+
+    @Test
+    void siUnaLlaveForaneaImpideBorrarElGrupoEliminarDa409() {
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("fk")).when(grupos).flush();
+
+        var ex = assertThrows(NegocioException.class, () -> service.eliminar(2L));
+
+        assertEquals("GRUPO_CON_DATOS", ex.getCodigo());
+        verify(auditoria, never()).registrar(anyLong(), eq(AccionPlataforma.GRUPO_ELIMINAR), any(),
                 org.mockito.ArgumentMatchers.anyBoolean(), anyString());
     }
 }

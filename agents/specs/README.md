@@ -110,7 +110,8 @@ sede" y el dueño entra a todas con el super administrador del grupo. Requisito 
 
 | Spec | Qué entrega | Rama | Depende de | Responsable | Estado |
 |---|---|---|---|---|---|
-| [063-centro-costo-general](063-centro-costo-general/spec.md) | Centro de costo "General" (`GEN`) en cada empresa, protegido (no se desactiva ni cambia su código); quien puede hacer solicitudes queda en él por defecto (alta de empresa y sede, usuarios nuevos, permiso suelto o rol propio, migración); el campo "Centro de costo" de Usuarios solo para quien puede solicitar | `spec/centro-costo-general` (construcción en `feature/centro-costo-general`) | 018-a, 022, 033, 038, 060 | DiegoA-01 | **Aprobada (2026-12-16)** (V80 reservada; D63 a D67 tomadas el 2026-12-16: (a)) |
+| [063-centro-costo-general](063-centro-costo-general/spec.md) | Centro de costo "General" (`GEN`) en cada empresa, protegido (no se desactiva ni cambia su código); quien puede hacer solicitudes queda en él por defecto (alta de empresa y sede, usuarios nuevos, permiso suelto o rol propio, migración); el campo "Centro de costo" de Usuarios solo para quien puede solicitar | `spec/centro-costo-general` (construcción en `feature/centro-costo-general`) | 018-a, 022, 033, 038, 060 | DiegoA-01 | **Hecha y mezclada (#108, 2026-12-17)** (V80; D63 a D67 en (a)); falta T9 en Docker con la sesión de la persona |
+| [064-grupos-mantenimiento](064-grupos-mantenimiento/spec.md) | Pantalla Grupos de la consola para consultar y mantener: sin "Crear grupo", buscador, estado y vencimiento de cada sede, renombrar, eliminar grupos vacíos y agregar dueño con correo y clave dos veces | `feature/grupos-mantenimiento` | 035, 060, 061 | DiegoA-01 | **Aprobada (2026-12-18)** (sin migración) |
 
 **Reunión 5, fase siguiente (sin spec todavía):**
 - Punto 11, almacenamiento por empresa (cuota y carpeta por empresa; hoy `StorageClient` guarda todo junto con claves

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,6 +25,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoAutenticadoException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.web.WebTestBase;
@@ -57,7 +60,8 @@ class GrupoControllerTest extends WebTestBase {
     private GrupoPlataformaService plataformaService;
 
     private static final String SUPER_ADMIN = """
-            {"nombre":"Ana Pérez","correo":"ana@grupo.com","password":"ClaveSegura1234"}""";
+            {"nombre":"Ana Pérez","correo":"ana@grupo.com","password":"ClaveSegura1234",
+            "confirmarCorreo":"ana@grupo.com","confirmarPassword":"ClaveSegura1234"}""";
 
     @Test
     void laZonaDelGrupoSoloAceptaElTokenDelGrupo() throws Exception {
@@ -157,7 +161,7 @@ class GrupoControllerTest extends WebTestBase {
     @Test
     void laPlataformaCreaGruposAsignaEmpresasYCreaAlSuperAdministrador() throws Exception {
         when(plataformaService.listar()).thenReturn(List.of());
-        when(plataformaService.crear("Ferrecentro")).thenReturn(new GrupoResponse(2L, "Ferrecentro", true, List.of(), List.of()));
+        when(plataformaService.crear("Ferrecentro")).thenReturn(new GrupoResponse(2L, "Ferrecentro", true, List.of(), List.of(), false));
         when(plataformaService.asignarEmpresa(10L, 2L)).thenReturn(new AsignacionGrupoResponse(10L, 2L));
         when(plataformaService.asignarEmpresa(10L, null)).thenReturn(new AsignacionGrupoResponse(10L, null));
         when(plataformaService.crearSuperAdmin(eq(2L), any()))
@@ -221,5 +225,45 @@ class GrupoControllerTest extends WebTestBase {
                         .header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
                 .andExpect(status().isUnauthorized());
         verify(plataformaService).reiniciarMfa(2L, 70L);
+    }
+
+    @Test
+    void laPlataformaRenombraYEliminaGruposYSoloConSuToken() throws Exception {
+        when(plataformaService.renombrar(2L, "Nuevo")).thenReturn(new GrupoResponse(2L, "Nuevo", true, List.of(), List.of(), false));
+        when(plataformaService.renombrar(2L, "Repetido")).thenThrow(new NegocioException("GRUPO_DUPLICADO", "ya existe"));
+        doThrow(new NegocioException("GRUPO_CON_DATOS", "tiene empresas")).when(plataformaService).eliminar(3L);
+
+        mvc.perform(patch("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearerPlataforma())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Nuevo\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value("Nuevo"));
+        mvc.perform(patch("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearerPlataforma())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Repetido\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("GRUPO_DUPLICADO"));
+        mvc.perform(patch("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearerPlataforma())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/plataforma/grupos/0").header(HttpHeaders.AUTHORIZATION, bearerPlataforma())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"X\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearerPlataforma()))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/plataforma/grupos/3").header(HttpHeaders.AUTHORIZATION, bearerPlataforma()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("GRUPO_CON_DATOS"));
+        mvc.perform(delete("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearerGrupo())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"X\"}"))
+                .andExpect(status().isUnauthorized());
+        verify(plataformaService).eliminar(2L);
+    }
+
+    @Test
+    void agregarUnDuenoExigeLasConfirmaciones() throws Exception {
+        String sinConfirmar = "{\"nombre\":\"Ana\",\"correo\":\"ana@grupo.com\",\"password\":\"ClaveSegura1234\"}";
+
+        mvc.perform(post("/api/plataforma/grupos/2/super-admin").header(HttpHeaders.AUTHORIZATION, bearerPlataforma())
+                        .contentType(MediaType.APPLICATION_JSON).content(sinConfirmar))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(plataformaService);
     }
 }

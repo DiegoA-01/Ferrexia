@@ -1,19 +1,23 @@
 package com.proyecto.supply_core.grupo.service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
+import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.common.tenant.EmpresaContexto;
 import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
@@ -29,6 +33,7 @@ import com.proyecto.supply_core.grupo.repository.TrasladoGrupoRepository;
 import com.proyecto.supply_core.grupo.repository.UsuarioGrupoEmpresaRepository;
 import com.proyecto.supply_core.grupo.repository.UsuarioGrupoRepository;
 import com.proyecto.supply_core.plataforma.enums.AccionPlataforma;
+import com.proyecto.supply_core.plataforma.service.DatosEmpresa;
 import com.proyecto.supply_core.plataforma.service.PlataformaAuditoriaService;
 import com.proyecto.supply_core.security.context.PlataformaActual;
 
@@ -89,9 +94,10 @@ public class GrupoPlataformaService {
                 .collect(Collectors.groupingBy(Empresa::getGrupoId));
         Map<Long, List<UsuarioGrupo>> admins = usuarioGrupoRepository.findAll().stream()
                 .collect(Collectors.groupingBy(UsuarioGrupo::getGrupoId));
+        Set<Long> conTraslados = new HashSet<>(trasladoRepository.gruposConTraslados());
         return grupoRepository.findAll().stream().sorted((a, b) -> Long.compare(b.getId(), a.getId()))
                 .map(g -> GrupoResponse.of(g, empresas.getOrDefault(g.getId(), List.of()),
-                        admins.getOrDefault(g.getId(), List.of())))
+                        admins.getOrDefault(g.getId(), List.of()), conTraslados.contains(g.getId())))
                 .toList();
     }
 
@@ -112,7 +118,72 @@ public class GrupoPlataformaService {
         GrupoEmpresa guardado = grupoRepository.save(g);
         auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_CREAR, null, true,
                 "grupo=" + guardado.getId() + "; nombre=" + limpio);
-        return GrupoResponse.of(guardado, List.of(), List.of());
+        return GrupoResponse.of(guardado, List.of(), List.of(), false);
+    }
+
+    /**
+     * Cambia el nombre de un grupo y lo deja en la auditoría de la plataforma (antes y después).
+     *
+     * @param id     grupo
+     * @param nombre nombre nuevo (se limpian los espacios de sobra)
+     * @return el grupo con su nombre nuevo, con sus empresas, dueños y si tiene traslados (igual que en la lista)
+     * @throws NoEncontradoException si el grupo no existe
+     * @throws NegocioException      {@code GRUPO_DUPLICADO} si otro grupo ya se llama así (sin distinguir mayúsculas), también
+     *                               cuando lo detecta la restricción única de la base
+     */
+    @Transactional
+    public GrupoResponse renombrar(Long id, String nombre) {
+        GrupoEmpresa grupo = grupoRepository.findById(id).orElseThrow(() -> new NoEncontradoException("Grupo", id));
+        String limpio = nombre.trim().replaceAll("\\s+", " ");
+        if (grupoRepository.existsByNombreIgnoreCaseAndIdNot(limpio, id)) {
+            throw new NegocioException("GRUPO_DUPLICADO", "Ya existe un grupo llamado " + limpio);
+        }
+        String antes = grupo.getNombre();
+        grupo.setNombre(limpio);
+        try {
+            grupoRepository.save(grupo);
+            grupoRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new NegocioException("GRUPO_DUPLICADO", "Ya existe un grupo llamado " + limpio);
+        }
+        auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_RENOMBRAR, null, true,
+                "grupo=" + id + "; nombre=" + antes + " -> " + limpio);
+        return GrupoResponse.of(grupo, empresaRepository.findByGrupoIdOrderByIdAsc(id),
+                usuarioGrupoRepository.findByGrupoIdOrderByIdAsc(id), trasladoRepository.existsByGrupoId(id));
+    }
+
+    /**
+     * Elimina un grupo solo si está vacío: sin empresas, sin super administradores (activos o no) y sin traslados.
+     *
+     * @param id grupo
+     * @throws NoEncontradoException si el grupo no existe
+     * @throws NegocioException      {@code GRUPO_CON_DATOS} si tiene empresas, dueños o traslados (el mensaje dice cuál),
+     *                               también cuando lo detecta una llave foránea de la base
+     */
+    @Transactional
+    public void eliminar(Long id) {
+        GrupoEmpresa grupo = grupoRepository.findById(id).orElseThrow(() -> new NoEncontradoException("Grupo", id));
+        if (!empresaRepository.findByGrupoIdOrderByIdAsc(id).isEmpty()) {
+            throw new NegocioException("GRUPO_CON_DATOS", "El grupo " + grupo.getNombre()
+                    + " todavía tiene empresas: sáquelas del grupo antes de eliminarlo");
+        }
+        if (!usuarioGrupoRepository.findByGrupoIdOrderByIdAsc(id).isEmpty()) {
+            throw new NegocioException("GRUPO_CON_DATOS", "El grupo " + grupo.getNombre()
+                    + " tiene dueños (super administradores), aunque estén desactivados");
+        }
+        if (trasladoRepository.existsByGrupoId(id)) {
+            throw new NegocioException("GRUPO_CON_DATOS", "El grupo " + grupo.getNombre()
+                    + " tiene traslados registrados y no se puede eliminar");
+        }
+        try {
+            grupoRepository.delete(grupo);
+            grupoRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new NegocioException("GRUPO_CON_DATOS", "El grupo " + grupo.getNombre()
+                    + " tiene datos asociados y no se puede eliminar");
+        }
+        auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_ELIMINAR, null, true,
+                "grupo=" + id + "; nombre=" + grupo.getNombre());
     }
 
     /**
@@ -167,14 +238,18 @@ public class GrupoPlataformaService {
      * algo falla a mitad de camino se deja desactivado y sin vínculos activos.
      *
      * @param grupoId grupo
-     * @param req     nombre, correo y clave
+     * @param req     nombre, correo y clave, con su confirmación
      * @return super administrador creado
      * @throws NoEncontradoException si el grupo no existe
+     * @throws ParametroInvalidoException 400 {@code CONFIRMACION_NO_COINCIDE} si el correo o la clave escritos otra vez
+     *                                    no coinciden (no se crea nada)
      * @throws NegocioException      {@code CORREO_DUPLICADO} si el correo ya es de otro super administrador, o
      *                               {@code CORREO_EN_USO_EMPRESA} si algún usuario de las empresas ya lo usa
      */
     public SuperAdminResponse crearSuperAdmin(Long grupoId, SuperAdminCrearRequest req) {
         GrupoEmpresa grupo = grupoRepository.findById(grupoId).orElseThrow(() -> new NoEncontradoException("Grupo", grupoId));
+        DatosEmpresa.exigirConfirmacion(req.correo(), req.confirmarCorreo(), "confirmarCorreo", true);
+        DatosEmpresa.exigirConfirmacion(req.password(), req.confirmarPassword(), "confirmarPassword", false);
         if (!grupo.isActivo()) {
             throw new NegocioException("GRUPO_INACTIVO", "El grupo " + grupo.getNombre() + " está inactivo");
         }

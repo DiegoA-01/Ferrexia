@@ -22,13 +22,17 @@ public enum AccionPlataforma {
     PLAN_EDITAR,
     /** Alta de un grupo de empresas (spec 035). */
     GRUPO_CREAR,
+    /** La plataforma cambió el nombre de un grupo (spec 064); el detalle guarda el antes y el después. */
+    GRUPO_RENOMBRAR,
+    /** La plataforma eliminó un grupo vacío, sin dueños ni traslados (spec 064). */
+    GRUPO_ELIMINAR,
     /** Una empresa entró a un grupo, cambió de grupo o salió de él. */
     GRUPO_ASIGNAR_EMPRESA,
     /** Alta del super administrador de un grupo. */
     GRUPO_SUPER_ADMIN_CREAR,
     /** Un super administrador de grupo se activó o se desactivó. */
     GRUPO_SUPER_ADMIN_ESTADO,
-    /** Contraseña de un super administrador de grupo verificada (EXITO o FALLO). */
+    /** Ingreso de un super administrador de grupo con correo y contraseña: sesión de grupo emitida (EXITO o FALLO). */
     GRUPO_LOGIN,
     /** Código de MFA de un super administrador de grupo verificado: sesión de grupo emitida (EXITO o FALLO). */
     GRUPO_MFA,

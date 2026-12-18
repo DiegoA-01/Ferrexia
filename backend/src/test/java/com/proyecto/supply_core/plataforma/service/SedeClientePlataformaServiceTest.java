@@ -77,7 +77,7 @@ class SedeClientePlataformaServiceTest {
         when(empresaService.crear(any(), any())).thenReturn(detalle(20L));
         when(empresaService.obtener(20L)).thenReturn(detalle(20L));
         when(grupoService.crear(anyString())).thenReturn(new GrupoDtos.GrupoResponse(3L, "Ferretería XYZ", true,
-                List.of(), List.of()));
+                List.of(), List.of(), false));
         when(grupoService.crearSuperAdmin(anyLong(), any())).thenReturn(new GrupoDtos.SuperAdminResponse(11L, "Dueño",
                 "dueno@xyz.co", true, false));
     }

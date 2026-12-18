@@ -7171,14 +7171,15 @@ class AislamientoEmpresasTest {
                             .content("{\"nombre\":\"S1\",\"correo\":\"" + correoS1 + "\",\"password\":\"Corta123\"}"))
                     .andExpect(status().isBadRequest());
             String s1 = mvc.perform(post(ruta1).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"nombre\":\"Super Uno\",\"correo\":\"" + correoS1.toUpperCase() + "\",\"password\":\""
-                                    + CLAVE_GRUPO + "\"}"))
+                            .content("{\"nombre\":\"Super Uno\",\"correo\":\"" + correoS1.toUpperCase() + "\",\"confirmarCorreo\":\"" + correoS1 + "\",\"password\":\""
+                                    + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isCreated()).andExpect(jsonPath("$.correo").value(correoS1))
                     .andExpect(jsonPath("$.hashPassword").doesNotExist())
                     .andReturn().getResponse().getContentAsString();
             Long idS1 = json.readTree(s1).get("id").asLong();
             mvc.perform(post(ruta1).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"nombre\":\"Otro\",\"correo\":\"" + correoS1 + "\",\"password\":\"" + CLAVE_GRUPO + "\"}"))
+                            .content("{\"nombre\":\"Otro\",\"correo\":\"" + correoS1 + "\",\"confirmarCorreo\":\"" + correoS1 + "\",\"password\":\"" + CLAVE_GRUPO
+                                    + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_DUPLICADO"));
 
             // al asignar las empresas queda un usuario Dueño vinculado en cada una (el de C sigue sin existir)
@@ -7191,8 +7192,8 @@ class AislamientoEmpresasTest {
                             .contentType(ct).content("{\"grupoId\":" + grupo2 + "}"))
                     .andExpect(status().isOk());
             mvc.perform(post("/api/plataforma/grupos/" + grupo2 + "/super-admin").header(HttpHeaders.AUTHORIZATION, plataforma)
-                            .contentType(ct).content("{\"nombre\":\"Super Dos\",\"correo\":\"" + correoS2 + "\",\"password\":\""
-                                    + CLAVE_GRUPO + "\"}"))
+                            .contentType(ct).content("{\"nombre\":\"Super Dos\",\"correo\":\"" + correoS2 + "\",\"confirmarCorreo\":\"" + correoS2
+                                    + "\",\"password\":\"" + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isCreated());
             String vinculado = "SELECT COUNT(*) FROM usuario u JOIN usuario_rol ur ON ur.usuario_id = u.id JOIN rol r ON r.id = ur.rol_id "
                     + "WHERE u.empresa_id = ? AND u.correo = ? AND u.activo = 1 AND r.codigo = 'ADMIN_SISTEMA'";
@@ -7203,7 +7204,8 @@ class AislamientoEmpresasTest {
             assertEquals(0, jdbc.queryForObject(vinculado, Integer.class, empresaA, correoS2));
             // un correo que ya usa otro usuario de la empresa no se puede vincular (A ya tiene a admin@mismo.com)
             mvc.perform(post(ruta1).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"nombre\":\"Choca\",\"correo\":\"admin@mismo.com\",\"password\":\"" + CLAVE_GRUPO + "\"}"))
+                            .content("{\"nombre\":\"Choca\",\"correo\":\"admin@mismo.com\",\"confirmarCorreo\":\"admin@mismo.com\",\"password\":\"" + CLAVE_GRUPO
+                                    + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_EN_USO_EMPRESA"));
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM usuario_grupo WHERE correo = 'admin@mismo.com'", Integer.class));
             // la consola lista el grupo con sus empresas y su super administrador
@@ -7407,7 +7409,8 @@ class AislamientoEmpresasTest {
                     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
             String respuestaS = mvc.perform(post("/api/plataforma/grupos/" + grupo + "/super-admin")
                             .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"nombre\":\"Super Guardas\",\"correo\":\"" + correoS + "\",\"password\":\"" + CLAVE_GRUPO + "\"}"))
+                            .content("{\"nombre\":\"Super Guardas\",\"correo\":\"" + correoS + "\",\"confirmarCorreo\":\"" + correoS
+                                    + "\",\"password\":\"" + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
             Long idS = json.readTree(respuestaS).get("id").asLong();
             mvc.perform(put("/api/plataforma/empresas/" + empresaA + "/grupo").header(HttpHeaders.AUTHORIZATION, plataforma)

@@ -1,13 +1,13 @@
 # Ferrexia (antes Supply-Core) — Progreso
 
-> **Última actualización: 2026-12-16.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
-> como histórico). Estado: **specs 000 a 041, 043 a 054, 056, 058 (A y B, falta T14), 059 y 060 a 062 mezcladas en
-> `develop`** (`b13ebea`, PR #106: pagos de suscripción de hasta 120 meses, V79); la 057 está a medias (V70, cierre de Martin sin PR). **PR abiertos:** #102 y #103
-> (Dependabot). **En curso: spec 063, centro de costo "General" por defecto (aprobada 2026-12-16, V80 reservada, sin
-> construir).** Falta la revisión en Docker de la 035, 059, 060, 061 y 062. **Por aprobar: 055** (D34, va de última
-> con la V81 o la siguiente libre). Migraciones: V1 a V79 sin V69, V71 ni V72 (inservibles por D50); V80 reservada
-> para la 063; **próxima libre V81**. Pruebas: frontend 695 en verde (PR #101); backend en verde con `verify` y doclint tras la 059 (último conteo
-> anotado: 1463, de la 062).
+> **Última actualización: 2026-12-18.** El proyecto sigue en el repositorio `DiegoA-01/Ferrexia` (Supply-Core quedó
+> como histórico). Estado: **specs 000 a 041, 043 a 054, 056, 058 (A y B, falta T14), 059 y 060 a 063 mezcladas en
+> `develop`** (`06a1278`, PR #111); la 057 está a medias (V70, cierre de Martin sin PR). **Sin PR abiertos.** **En curso:
+> spec 064, pantalla Grupos de la consola para consultar y mantener (aprobada 2026-12-18, sin migración, construida en
+> `feature/grupos-mantenimiento`, sin commit).** Falta la revisión en Docker de la 035, 059, 060, 061, 062 y T9 de la 063.
+> **Por aprobar: 055** (D34, va de última con la V81 o la siguiente libre). Migraciones: V1 a V80 sin V69, V71 ni V72
+> (inservibles por D50); **próxima libre V81**. Pruebas: backend 1594 en verde con `verify` y doclint (rama de la 064);
+> frontend 735 en verde.
 > **Manda la sección 11.** Las secciones 0 a 10 se dejan como historia.
 
 > Estado al 2026-11-19 (historia): **Ventas y Caja en construcción por specs: hechas la 000 (CI), 001 (catálogo de venta), 002 (clientes) y 003 (cajas y turnos); sigue la 004, la venta (ver sección 7)**. Antes: frontend completo (fases 0 a 8), stack de Docker e informe de compras para el dueño (V25). Antes: **pasos 0 a 18, 18-a a 18-d, SaaS fase 2 y SaaS fase 3 completos + 11-bis (despachos) + giro a SaaS multiempresa: seguridad de sesión (V16), aislamiento por empresa (V17), recepción con calidad (V18), factura con cruce de tres vías (V19) y presupuesto por centro de costo (V20), contratos con orden directa (V21), delegación con SLA de aprobación (V22), reorden sugerida con carga masiva por Excel (sin migración), consola de plataforma con planes y módulos (V23), seguridad restante de SaaS 3: sesiones que se cortan, recuperación de clave y MFA de administradores (V24), exportación a Excel y PDF con archivos legibles, y cruce de totales de la IA con Gemini como proveedor de lectura (sin migración)**.
@@ -958,12 +958,11 @@ del Dueño son D23, D24 y D30; nadie más aprueba lo suyo, y el turno ajeno solo
 
 ---
 
-## 11. Ferrexia: estado al 2026-12-16 y lo que falta (esta sección manda sobre las anteriores)
+## 11. Ferrexia: estado al 2026-12-18 y lo que falta (esta sección manda sobre las anteriores)
 
 ### Repositorio
-- `develop` en `b13ebea` (PR #106). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
-- **PR abiertos (Dependabot, CI 5/5, sin conflictos, por mezclar):** #102 POI 6.0.0 → 6.0.1 (`pom.xml`) y #103 Maven
-  wrapper 3.10.2 → 3.10.3.
+- `develop` en `06a1278` (PR #111). Los PR se mezclan con "Create a merge commit". `main` sigue en el commit inicial.
+- **Sin PR abiertos.** Los de Dependabot #102 (POI 6.0.1) y #103 (Maven wrapper 3.10.3) ya están mezclados.
 - El #99 (062, V77) ya está mezclado; trajo el interruptor `MFA_ADMIN_OBLIGATORIO` en `docker-compose.yml` y
   `.env.example` (`4cfa6fb`) y el Javadoc de `subirLogo` y `EmpresaResponse` (`11b0b1d`).
 - Rama de Martin `feature/indicadores-compras-cierre` (057 T9 y T10, `1315d7e`, 2026-12-04: exportación de
@@ -1009,7 +1008,50 @@ aprobación del datáfono), obligatoria salvo en efectivo; hoy no se adjunta la 
 aparte). El **centro de costo** no tiene nada que ver con la caja: solo lo usan las solicitudes de compra (presupuesto
 por área, D21, y duplicadas), informes y exportaciones; la solicitud toma el centro del usuario.
 
-### Spec en curso: 063 centro de costo "General" por defecto (aprobada 2026-12-16)
+### Hecho del 2026-12-16 al 2026-12-18 (PR #107 a #111)
+| Cambio | Qué quedó | Migración | PR |
+|---|---|---|---|
+| Spec 063 (`docs:`) | Spec, plan y tasks del centro de costo "General" y PROGRESS al 2026-12-16 | — | #107 |
+| 063 | Centro de costo "General" (`GEN`, del sistema: no se desactiva ni cambia su código) en cada empresa; quien puede solicitar queda en General (alta de empresa y sede, usuarios nuevos, permiso suelto o rol propio, migración); en Usuarios el campo de centro solo sale si la persona puede solicitar y un centro inactivo pasa a General. `verify` 1576, frontend 703. Docker: V80 aplicada, un `GEN` por empresa. Falta **T9** (crear empresa desde la consola y probar que General no se desactiva, con la sesión de la persona) | V80 | #108 |
+| Registrar pago en diálogo (`style(061)`) | En la ficha de la empresa (Suscripción y pagos), "Registrar pago" abre un diálogo encima en vez de llevar a Pagos; el formulario es un componente común (`sc-registro-pago`) que usan Pagos y la ficha | — | #109 |
+| Ventanas opción A (`style(ui)`) | Las 50 ventanas flotantes de todos los módulos con el mismo patrón: encabezado con estado, subtítulo y cifra; franja de datos; secciones; pie con la acción peligrosa a la izquierda (guía en `frontend/src/app/core/ui/VENTANAS.md`). La barra de pestañas de arriba se desliza de lado (flechas, desvanecido y rueda del mouse) en vez de cortarse. En la ficha de la empresa, "Editar datos", "Guardar módulos" y "Suspender" pasaron al pie | — | #110 |
+| Ocultar la sede (`style(ui)`) | "Sede" sale del menú de Configuración; con un solo local, Bodegas, el detalle de bodega y Caja ya no muestran la sede y la bodega nueva queda en el único local. Por dentro no cambia nada | — | #111 |
+| Dependabot | POI 6.0.1 y Maven wrapper 3.10.3 | — | #102, #103 |
+
+Aclarado con la persona (2026-12-17 y 18):
+- **Grupos y sedes:** cada sede es una empresa aparte que se cobra aparte. "Nueva empresa" es para un cliente nuevo;
+  "Agregar sede" (en la ficha) cuando ese cliente abre otra. La primera vez que se agrega sede nace el grupo y el super
+  administrador (dueño), que entra por `/grupo/ingreso` a todas sus sedes y en cada una actúa como Dueño
+  (`ADMIN_SISTEMA`): crea empleados, cajas, productos, etc. Cada empleado solo ve su sede.
+- **"Sede" dentro de una empresa** es solo la ficha del local (nombre, dirección y mapa) a la que pertenecen bodegas y
+  cajas; desde la 060 cada empresa tiene un solo local, por eso se ocultó. La **bodega tiene su propia dirección** y una
+  empresa puede tener varias (Configuración › Bodegas). Ferretería Demo conserva dos locales viejos ("Sede principal" y
+  "asfcsd", de prueba): para ella la sede sigue viéndose.
+
+### Spec en curso: 064 Grupos para consultar y mantener (aprobada 2026-12-18)
+- Carpeta `agents/specs/064-grupos-mantenimiento/` (spec, plan y tasks). **Sin migración** (la auditoría de
+  plataforma guarda la acción como texto). Rama `feature/grupos-mantenimiento`, sacada de `style/ocultar-sede` (ya
+  mezclada); spec y código en el mismo PR. **Sin commit todavía.**
+- **Backend:** `PATCH /api/plataforma/grupos/{id}` (renombrar, 409 `GRUPO_DUPLICADO`), `DELETE /api/plataforma/grupos/{id}`
+  (204; 409 `GRUPO_CON_DATOS` si tiene empresas, dueños o traslados), confirmación de correo y clave al crear super
+  administrador (400 `CONFIRMACION_NO_COINCIDE`), `tieneTraslados` en la lista; auditoría `GRUPO_RENOMBRAR` y
+  `GRUPO_ELIMINAR`; `@Transactional` y traducción de `DataIntegrityViolationException`.
+- **Pantalla:** sin "Crear grupo"; buscador y filtro (Todos, Con sedes, Vacíos); tarjeta por grupo con sus sedes
+  (estado y vencimiento sacados de la lista de empresas, "Ver ficha" abre la empresa con `?empresa=id`, quitar con
+  confirmación), dueños (activar o desactivar, reiniciar segundo factor, agregar con correo y clave dos veces),
+  renombrar y eliminar grupo vacío.
+- **Verificado:** `clean verify` 1594 pruebas sin fallos, doclint sin avisos, frontend 735, build sin avisos;
+  revisión del arquitecto sin bloqueos (8 detalles menores corregidos). Docker reconstruido; las rutas nuevas
+  responden 401 sin sesión. **Eliminar grupo ya se probó en la app real**: la persona borró el grupo de prueba
+  "dxfgrfgr" (auditoría `GRUPO_ELIMINAR`, ÉXITO).
+- **En curso al escribir esto:** pulir la pantalla (espaciado, "Unir empresa" en una ventana, grupo vacío con borde
+  punteado, jerarquía del nombre, título dinámico de "Agregar dueño") y armar un grupo de prueba con Andati y Ferretería
+  Demo con un solo dueño para verla con datos. Falta T7 (Docker con evidencia) y marcar criterios.
+- Arreglo de paso: la fila de filtros de Grupos usaba la clase `barra` y el encabezado de la página pública para
+  cotizar por enlace también; `barra` es global (barra de progreso de 6 px) y los aplastaba. Quedaron como
+  `filtros-grupos` y `barra-superior`.
+
+### Spec 063 centro de costo "General" (hecha, PR #108; resumen del diseño)
 - Carpeta `agents/specs/063-centro-costo-general/` (spec, plan y tasks). **V80 reservada.** Decisiones **D63 a D67
   tomadas en (a)**. Rama de documentos `spec/centro-costo-general` (sin commit al escribir esto); la construcción va en
   `feature/centro-costo-general`, sacada de `develop` (`b13ebea`, ya trae la V79), con la spec en el mismo PR.
@@ -1042,11 +1084,13 @@ por área, D21, y duplicadas), informes y exportaciones; la solicitud toma el ce
 | 060, 061 | Hechas y mezcladas (#97, #98); falta Docker (T12 y T10) |
 | 062 | Hecha y mezclada (#99); falta Docker (T11) |
 | 061 (ajuste) | Pagos de hasta 120 meses mezclados (#106, V79); probar en Docker un pago de 24 meses y el aviso con 200 |
-| 063 centro de costo General | **Aprobada (2026-12-16)**, V80 reservada, D63 a D67 tomadas; **siguiente en construir** |
+| 063 centro de costo General | Hecha y mezclada (#108, V80); falta **T9** con la sesión de la persona (crear empresa desde la consola y su primera solicitud sin `SIN_CENTRO_COSTO`; General no se desactiva) y marcar criterios |
+| 064 Grupos para consultar y mantener | **Aprobada (2026-12-18)**, sin migración; construida en `feature/grupos-mantenimiento` (sin commit); falta pulir, T7 en Docker y el PR |
 
 ### Qué falta, en orden
-0. **Construir la spec 063** (centro de costo "General", V80) en `feature/centro-costo-general`.
-1. **Mezclar los PR de Dependabot** #102 (POI 6.0.1) y #103 (Maven wrapper 3.10.3): CI 5/5 y sin conflictos.
+0. **Cerrar la spec 064** (Grupos): terminar el pulido, probar los botones con el grupo de prueba Andati + Ferretería
+   Demo, T7 en Docker, commit, push y PR.
+1. **T9 de la 063** con la sesión de la persona; luego marcar criterios e índice.
 2. **Revisión en Docker de la reunión 5 y la 059** (desde `develop` actualizado y reconstruido):
    1. **035** (grupo y super administrador): es la base de "Agregar sede".
    2. **T12 de la 060** (alta, editar, restablecer clave y MFA, "Agregar sede" con y sin grupo, NIT repetido solo en
@@ -1079,7 +1123,8 @@ por área, D21, y duplicadas), informes y exportaciones; la solicitud toma el ce
    última**, con la **V81** o la siguiente libre.
 7. **Siguen abiertos:** paso 19 del backend (SMTP real, archivos por empresa, `permisos.sql`, OWASP, HTTPS, copias de
    seguridad), IA con cotizaciones reales, SaaS 4, migrar a openpdf 3 y anthropic-java 3, mezclar `develop` en
-   `main`, error 429 de Maven Central en el CI (ver trampas). Los tipos (`npm run api:tipos`) ya están regenerados.
+   `main`, error 429 de Maven Central en el CI (ver trampas). En la 064 `esquema.ts` se editó a mano (rutas PATCH y
+   DELETE de grupos): regenerar con `npm run api:tipos` con el backend arriba.
 
 ### Cómo se ve el enlace del proveedor (pregunta frecuente)
 El enlace no sale de la solicitud sino de la RFQ: Compras › Cotizaciones con IA → crear la RFQ desde la solicitud
@@ -1087,9 +1132,9 @@ aprobada → "Abrir y enviar invitaciones". Con la RFQ **ABIERTA** aparece la ta
 `RFQ_GESTIONAR`) con Copiar, WhatsApp y Regenerar por proveedor. En Docker, enviar la cotización exige las claves de
 Turnstile en el `.env`.
 
-### Entorno local de DiegoA-01 (2026-12-16)
-- Copia local en `spec/centro-costo-general` con la spec 063 y este PROGRESS sin commit. `develop` en `b13ebea` ya trae
-  la V79; la base local y la de Docker ya están en la V79.
+### Entorno local de DiegoA-01 (2026-12-18)
+- Copia local en `feature/grupos-mantenimiento` con la 064 sin commit. `develop` en `06a1278`; la base de Docker
+  está en la V80.
 - `graphify-out/` (grafos de conocimiento del backend, frontend y agents, hechos con graphify) está en la copia local,
   sin commit y sin entrada en `.gitignore`: no subirlo por error.
 - `MFA_ADMIN_OBLIGATORIO`: en `docker-compose.yml` y `.env.example` vale `true` por defecto; en el `.env` local está en
@@ -1121,4 +1166,6 @@ Turnstile en el `.env`.
   `@if` con varios hermanos hay que envolverlos en `<ng-container pie>` (si no, Angular avisa NG8011).
 - **Migraciones en paralelo:** al renombrar o borrar una migración, correr `./mvnw clean`; si no, `target/classes`
   conserva la vieja y Flyway falla con "more than one migration with version N".
+- **Clase `barra` global:** en `styles.scss` `.barra` es la barra de progreso (6 px de alto, `overflow: hidden`); no
+  usarla como nombre de una fila o un encabezado porque los aplasta (pasó en Grupos y en cotizar por enlace).
 - **Mensajes de commit con comillas:** en PowerShell 5.1 se rompen; usar `git commit -F archivo` desde Bash.
