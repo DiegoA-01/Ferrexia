@@ -49,8 +49,8 @@
   @if (abierta() && detalle(); as d) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-empresa" class="ventana-empresa ventana-detalle"
                        [titulo]="d.empresa?.nombreComercial || d.empresa?.razonSocial || 'Empresa'"
-                       [bloquearCierre]="editando() || agregandoSede() || ajustando() || hayCambios() || fijando() || restableciendo()"
-                       [bloquearEscape]="trabajando() || fijando() || restableciendo()" (cerrar)="cerrarDetalle()">
+                       [bloquearCierre]="editando() || agregandoSede() || ajustando() || hayCambios() || fijando() || restableciendo() || registrandoPago()"
+                       [bloquearEscape]="trabajando() || fijando() || restableciendo() || registrandoPago()" (cerrar)="cerrarDetalle()">
       <sc-estado etiqueta [valor]="d.empresa?.estado" />
       <div class="pestanas" role="tablist" aria-label="Secciones de la empresa" (keydown)="teclaPestana($event)">
         @for (p of pestanas; track p.id) {
@@ -147,7 +147,7 @@
             <h3>Historial de pagos</h3>
             <div class="fila">
               <button type="button" class="boton" (click)="abrirVencimiento()">Fijar vencimiento</button>
-              <a class="boton primario" routerLink="/plataforma/pagos">Registrar pago</a>
+              <button type="button" class="boton primario" (click)="abrirRegistroPago()">Registrar pago</button>
             </div>
           </div>
           @if (historial().length) {
@@ -281,5 +281,9 @@
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="restableciendo.set(false)">Cancelar</button>
       <button pie type="submit" form="form-restablecer" class="boton primario" [disabled]="trabajando()">Restablecer</button>
     </sc-ventana-vidrio>
+  }
+
+  @if (registrandoPago() && detalle()?.empresa; as e) {
+    <sc-registro-pago [empresaFija]="e" (registrado)="alRegistrarPago()" (cerrar)="registrandoPago.set(false)" />
   }
 </div>

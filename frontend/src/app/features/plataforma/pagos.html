@@ -82,59 +82,8 @@
   </section>
 
   @if (registrando()) {
-    <sc-ventana-vidrio [abierta]="true" idTitulo="t-pago" titulo="Registrar pago de suscripción"
-                       [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="registrando.set(false)">
-      <form id="form-pago" class="formulario dos" [formGroup]="form" (ngSubmit)="registrar()">
-        @if (avisoForm(); as a) {
-          <div class="aviso rojo ancho aviso-form" role="alert">
-            <span class="material-symbols-outlined">error</span><div>{{ a }}</div>
-          </div>
-        }
-        <div class="campo ancho"><label for="p-emp">Empresa</label>
-          <select id="p-emp" class="entrada" formControlName="empresaId">
-            <option [ngValue]="null" disabled>Elige una empresa</option>
-            @for (e of empresas(); track e.id) { <option [ngValue]="e.id">{{ e.nombreComercial || e.razonSocial }}</option> }
-          </select>
-          @if (problema('empresaId'); as m) { <span class="error">{{ m }}</span> }</div>
-        <div class="campo"><label for="p-val">Valor pagado (COP)</label>
-          <input scCifra [decimales]="2" id="p-val" class="entrada num" formControlName="valor" placeholder="Ej. 150.000">
-          @if (problema('valor'); as m) { <span class="error">{{ m }}</span> }</div>
-        <div class="campo"><label for="p-met">Método</label>
-          <select id="p-met" class="entrada" formControlName="metodo">
-            @for (m of metodos; track m) { <option [value]="m">{{ etiqueta(m) }}</option> }
-          </select>
-          @if (problema('metodo'); as m) { <span class="error">{{ m }}</span> }</div>
-        <div class="campo"><label for="p-ref">Referencia</label>
-          <input id="p-ref" class="entrada" formControlName="referencia" maxlength="100" autocomplete="off">
-          @if (problemaReferencia(); as m) { <span class="error">{{ m }}</span> }</div>
-        <div class="campo"><label for="p-est">Estado</label>
-          <select id="p-est" class="entrada" formControlName="estado">
-            @for (s of estadosNuevo; track s) { <option [value]="s">{{ etiqueta(s) }}</option> }
-          </select>
-          @if (problema('estado'); as m) { <span class="error">{{ m }}</span> }</div>
-        <div class="campo"><label for="p-mes">Meses que cubre (1 a {{ maxMeses }})</label>
-          <input id="p-mes" type="number" min="1" [max]="maxMeses" class="entrada" formControlName="meses">
-          @if (problema('meses'); as m) { <span class="error">{{ m }}</span> }
-          <div class="fila meses-rapidos">
-            @for (m of mesesRapidos; track m) { <button type="button" class="boton chico" (click)="fijarMeses(m)">{{ m }}</button> }
-          </div></div>
-        <div class="campo"><label for="p-fec">Fecha del pago</label>
-          <input id="p-fec" type="date" class="entrada" formControlName="fechaPago">
-          @if (problema('fechaPago'); as m) { <span class="error">{{ m }}</span> }</div>
-        <div class="campo ancho"><label for="p-not">Nota (opcional)</label>
-          <input id="p-not" class="entrada" formControlName="nota" maxlength="500"></div>
-        @if (previa(); as v) {
-          <div class="aviso ancho vista-previa" role="status">
-            <span class="material-symbols-outlined">event</span>
-            <div>Cubre del {{ v.periodoDesde | fecha }} al {{ v.periodoHasta | fecha }}.
-              @if (v.reactiva) { <strong>Reactiva la empresa.</strong> }
-              @if (form.controls.estado.value !== 'RECIBIDO') { <span class="texto-2"> Solo cuenta cuando el pago quede recibido.</span> }</div>
-          </div>
-        }
-      </form>
-      <button pie type="button" class="boton" [disabled]="trabajando()" (click)="registrando.set(false)">Cancelar</button>
-      <button pie type="submit" form="form-pago" class="boton primario" [disabled]="trabajando()">Registrar</button>
-    </sc-ventana-vidrio>
+    <sc-registro-pago [empresas]="empresas()" [empresaInicial]="filtroEmpresa()"
+                      (registrado)="alRegistrar()" (cerrar)="registrando.set(false)" />
   }
 
   @if (anulando(); as p) {

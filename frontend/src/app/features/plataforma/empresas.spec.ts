@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { EmpresaFormulario } from './empresa-formulario';
 import { Empresas } from './empresas';
+import { RegistroPago } from './registro-pago';
 
 /** Detalle que devuelve el alta. */
 const creada = { empresa: { id: 9, razonSocial: 'Ferrecentro S.A.S.' }, modulos: [] };
@@ -98,6 +99,55 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       p.flush({ estado: 'ACTIVA', situacion: 'AL_DIA', venceEn: '2027-02-01' });
       backend.expectOne('/api/plataforma/empresas').flush([fila]);
       expect(c()['suscripcion']().venceEn).toBe('2027-02-01');
+    });
+  });
+
+  describe('registrar pago desde la ficha (diálogo encima)', () => {
+    beforeEach(() => {
+      montar(detalleConGrupo);
+      responderSuscripcion();
+      c()['pestana'].set('suscripcion');
+      fixture.detectChanges();
+    });
+
+    const pulsar = () => {
+      const boton = [...raiz().querySelectorAll<HTMLButtonElement>('.historial button')].find(b => b.textContent?.includes('Registrar pago'));
+      expect(boton).toBeTruthy();
+      expect(raiz().querySelector('a[href*="/plataforma/pagos"]')).toBeNull();
+      boton!.click();
+      fixture.detectChanges();
+    };
+
+    it('Registrar pago abre el diálogo encima con la empresa fija (no navega)', () => {
+      pulsar();
+      expect(document.querySelector('sc-registro-pago')).not.toBeNull();
+      expect(document.querySelector('#t-pago')?.textContent).toContain('Registrar pago · Norte');
+      expect(document.querySelector('#p-emp')).toBeNull();
+      expect(document.querySelector('#t-empresa')).not.toBeNull();   // la ficha sigue detrás
+      // Escape y fondo de la ficha quedan bloqueados mientras el diálogo está abierto
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(c()['abierta']()).toBe(true);
+      backend.match(r => r.url === '/api/plataforma/pagos/vista-previa').filter(t => !t.cancelled);
+    });
+
+    it('al registrar manda el empresaId de la ficha, cierra y vuelve a pedir suscripción e historial', () => {
+      pulsar();
+      backend.match(r => r.url === '/api/plataforma/pagos/vista-previa').filter(t => !t.cancelled).forEach(r => r.flush({}));
+      const dialogo = fixture.debugElement.query(By.directive(RegistroPago)).componentInstance as Record<string, any>;
+      dialogo['form'].patchValue({ valor: 150000, metodo: 'EFECTIVO', estado: 'RECIBIDO', meses: 1, fechaPago: '2026-12-10' });
+      backend.match(r => r.url === '/api/plataforma/pagos/vista-previa').filter(t => !t.cancelled);
+      dialogo['registrar']();
+      const p = backend.expectOne(r => r.method === 'POST' && r.url === '/api/plataforma/pagos');
+      expect(p.request.body.empresaId).toBe(1);
+      p.flush({ id: 20, empresaId: 1 });
+      fixture.detectChanges();
+      expect(document.querySelector('sc-registro-pago')).toBeNull();
+      expect(document.querySelector('#t-empresa')).not.toBeNull();
+      backend.expectOne('/api/plataforma/empresas/1/suscripcion').flush({ estado: 'ACTIVA', situacion: 'AL_DIA', venceEn: '2027-01-10', ultimoPagoRecibido: '2026-12-10' });
+      backend.expectOne('/api/plataforma/empresas/1/pagos').flush([]);
+      backend.expectOne('/api/plataforma/empresas').flush([fila]);
+      expect(c()['suscripcion']().venceEn).toBe('2027-01-10');
     });
   });
 
