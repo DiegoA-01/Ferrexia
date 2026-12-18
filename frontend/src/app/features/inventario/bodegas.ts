@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Bodega } from '../../core/api/modelos';
@@ -23,6 +23,8 @@ export class Bodegas implements OnInit {
   protected readonly sesion = inject(SesionService);
 
   protected readonly lista = signal<Bodega[] | null>(null);
+  /** La columna de sede (local) solo sale si las bodegas están en más de un local; con uno solo no dice nada. */
+  protected readonly variasSedes = computed(() => new Set((this.lista() ?? []).map(b => b.sedeNombre ?? '')).size > 1);
 
   ngOnInit(): void {
     this.servicio.bodegasConConteo().subscribe({

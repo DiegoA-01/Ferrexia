@@ -33,6 +33,12 @@ export class Catalogo {
   protected readonly config = computed<ConfigCatalogo | null>(() => CATALOGOS.find(c => c.clave === this.catalogo()) ?? null);
   protected readonly filas = signal<FilaCatalogo[] | null>(null);
   protected readonly sedes = signal<FilaCatalogo[]>([]);
+  /**
+   * Campos que se muestran. El de sede (bodegas) solo aparece si la empresa tiene más de un local activo: con uno
+   * solo no hay nada que elegir y la bodega se asigna a ese local sin preguntar.
+   */
+  protected readonly campos = computed<CampoCatalogo[]>(() =>
+    (this.config()?.campos ?? []).filter(k => k.tipo !== 'sede' || this.sedes().length > 1));
   protected readonly unidades = signal<UnidadMedida[]>([]);
   protected readonly estado = signal<'activos' | 'inactivos' | 'todos'>('activos');
   protected readonly texto = signal('');
@@ -137,7 +143,14 @@ export class Catalogo {
 
   protected nuevo(): void {
     this.editando.set(null);
-    this.valores.set({});
+    const v: Record<string, string> = {};
+    const unica = this.sedes().length === 1 ? this.sedes()[0] : null;
+    for (const k of this.config()?.campos ?? []) {
+      if (k.tipo === 'sede' && unica) {
+        v[k.clave] = String(unica.id);              // un solo local: la bodega queda en él
+      }
+    }
+    this.valores.set(v);
     this.abierto.set(true);
   }
 

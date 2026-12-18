@@ -161,12 +161,12 @@
         </div>
         <div class="tabla-contenedor">
           <table class="tabla">
-            <thead><tr><th>Caja</th><th>Sede y bodega</th><th>Prefijo</th><th class="num">Tope de efectivo</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>Caja</th><th>{{ variasSedes() ? 'Sede y bodega' : 'Bodega' }}</th><th>Prefijo</th><th class="num">Tope de efectivo</th><th>Estado</th><th></th></tr></thead>
             <tbody>
               @for (c of cajas(); track c.id) {
                 <tr>
                   <td><strong>{{ c.nombre }}</strong></td>
-                  <td>{{ c.sede }}<span class="sub">{{ c.bodega }}</span></td>
+                  <td>@if (variasSedes()) { {{ c.sede }}<span class="sub">{{ c.bodega }}</span> } @else { {{ c.bodega }} }</td>
                   <td>{{ c.prefijoConsecutivo }}</td>
                   <td class="num">{{ (c.topeEfectivo ?? 0) > 0 ? (c.topeEfectivo | pesos) : 'sin aviso' }}</td>
                   <td>{{ c.activa ? (c.turnoAbierto ? 'Turno abierto' : 'Libre') : 'Inactiva' }}</td>
@@ -190,9 +190,9 @@
                 <div class="campo"><label for="cb">Bodega de la que descuenta</label>
                   <select id="cb" name="cb" class="entrada" [ngModel]="e.bodegaId" (ngModelChange)="cambiar('bodegaId', $event)">
                     <option [ngValue]="null">Elige una bodega</option>
-                    @for (b of bodegas(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }} · {{ b.sedeNombre }}</option> }
+                    @for (b of bodegas(); track b.id) { <option [ngValue]="b.id">{{ b.nombre }}@if (variasSedes()) { · {{ b.sedeNombre }} }</option> }
                   </select>
-                  <span class="sub">Sede: {{ sedeDeBodega() }}</span></div>
+                  @if (variasSedes()) { <span class="sub">Sede: {{ sedeDeBodega() }}</span> }</div>
                 <div class="campo"><label for="cp">Prefijo de los consecutivos</label><input id="cp" name="cp" class="entrada" maxlength="10" placeholder="C1" [ngModel]="e.prefijo" (ngModelChange)="cambiar('prefijo', $event)"></div>
                 <div class="campo"><label for="ct">Tope de efectivo (0 = sin aviso)</label><input scCifra id="ct" name="ct" min="0" class="entrada num" [ngModel]="e.tope" (ngModelChange)="cambiar('tope', $event)"></div>
                 @if (e.id) { <label class="opcion ancho"><input type="checkbox" name="ca" [ngModel]="e.activa" (ngModelChange)="cambiar('activa', $event)"> Activa</label> }

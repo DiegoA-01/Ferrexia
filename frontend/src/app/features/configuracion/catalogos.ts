@@ -37,6 +37,11 @@ export interface ConfigCatalogo {
   sinCrear?: boolean;
   /** Spec 060: no se activan ni desactivan filas desde la empresa. */
   sinEstado?: boolean;
+  /**
+   * No sale en el menú de Configuración. La ficha del local (sede) quedó oculta: cada empresa tiene un solo local y su
+   * dirección ya está en Datos de la empresa; la ruta sigue viva para las empresas antiguas con varios locales.
+   */
+  oculto?: boolean;
   /** Spec 060: nota fija bajo el encabezado. */
   nota?: string;
   /** Texto que explica qué pasa al desactivar. */
@@ -53,7 +58,7 @@ export const CATALOGOS: ConfigCatalogo[] = [
   {
     clave: 'sedes', titulo: 'Sede', singular: 'sede', icono: 'storefront', ruta: '/api/sedes', roles: conPermiso(['ADMIN_SISTEMA'], 'SEDE_GESTIONAR'),
     descripcion: 'El local de la empresa. Cada bodega pertenece a una sede. Aquí se editan su nombre, dirección y mapa.',
-    sinCrear: true, sinEstado: true,
+    sinCrear: true, sinEstado: true, oculto: true,
     nota: 'Cada sede se contrata aparte. Para abrir otra, comunícate con Ferrexia.',
     campos: [
       { clave: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, max: 150 },
