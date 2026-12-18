@@ -41,7 +41,7 @@ export class Configuracion {
     {
       titulo: 'Catálogos',
       entradas: [
-        ...CATALOGOS.map(c => ({ titulo: c.titulo, descripcion: c.descripcion, icono: c.icono, ruta: `/app/configuracion/${c.clave}`, edita: c.roles })),
+        ...CATALOGOS.filter(c => !c.oculto).map(c => ({ titulo: c.titulo, descripcion: c.descripcion, icono: c.icono, ruta: `/app/configuracion/${c.clave}`, edita: c.roles })),
         { titulo: 'Productos', descripcion: 'El catálogo de lo que se compra y se guarda: precios de referencia, mínimos y máximos.', icono: 'inventory_2', ruta: '/app/inventario', edita: ['ADMIN_COMPRAS'], modulo: 'INVENTARIO' },
         { titulo: 'Proveedores', descripcion: 'Habilitar, suspender y corregir los datos de quienes cotizan.', icono: 'group', ruta: '/app/proveedores', edita: ['ADMIN_COMPRAS'], modulo: 'PROVEEDORES' },
         { titulo: 'Usuarios y roles', descripcion: 'Quién entra a la empresa y qué puede hacer.', icono: 'apartment', ruta: '/app/usuarios', edita: ['ADMIN_SISTEMA'] },

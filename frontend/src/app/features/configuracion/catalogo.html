@@ -27,7 +27,7 @@
          <section class="seccion-vidrio">
           <h3>Datos</h3>
           <div class="rejilla-form">
-          @for (k of c.campos; track k.clave) {
+          @for (k of campos(); track k.clave) {
             <div class="campo">
               <label [for]="'campo-' + k.clave">{{ k.etiqueta }}{{ k.requerido ? '' : ' (opcional)' }}</label>
               @switch (k.tipo) {
@@ -79,14 +79,14 @@
       <div class="tabla-contenedor">
         <table class="tabla">
           <thead><tr>
-            @for (k of c.campos; track k.clave) { <th [class.num]="k.tipo === 'numero'">{{ k.etiqueta }}</th> }
+            @for (k of campos(); track k.clave) { <th [class.num]="k.tipo === 'numero'">{{ k.etiqueta }}</th> }
             <th>Estado</th>
             @if (puedeEditar()) { <th></th> }
           </tr></thead>
           <tbody>
             @for (f of visibles(); track f.id) {
               <tr [class.inactivo]="f.activo === false">
-                @for (k of c.campos; track k.clave) {
+                @for (k of campos(); track k.clave) {
                   @if (k.tipo === 'enlace') {
                     <td>@if (enlaceSeguro(f[k.clave]); as url) {
                       <a class="boton chico" [href]="url" target="_blank" rel="noopener noreferrer"><span class="material-symbols-outlined">map</span> Ver en el mapa</a>
@@ -106,7 +106,7 @@
                 }
               </tr>
             } @empty {
-              <tr><td [attr.colspan]="c.campos.length + 2" class="vacio">{{ filas() ? 'No hay nada con este filtro.' : 'Cargando…' }}</td></tr>
+              <tr><td [attr.colspan]="campos().length + 2" class="vacio">{{ filas() ? 'No hay nada con este filtro.' : 'Cargando…' }}</td></tr>
             }
           </tbody>
         </table>

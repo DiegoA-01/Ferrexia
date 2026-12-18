@@ -30,9 +30,11 @@ describe('Catálogo simple', () => {
 
   afterEach(() => backend.verify());
 
-  it('lista las bodegas con el nombre de su sede y pide las sedes para el formulario', () => {
+  const dosSedes = [{ id: 2, nombre: 'Sede Norte', activo: true }, { id: 3, nombre: 'Sede Sur', activo: true }];
+
+  it('con varios locales, lista las bodegas con el nombre de su sede y pide las sedes para el formulario', () => {
     crear('bodegas', ['ADMIN_SISTEMA'], [{ id: 1, nombre: 'Central', direccion: 'Cra 1', sedeId: 2, sedeNombre: 'Sede Norte', activo: true }],
-      () => backend.expectOne(r => r.url === '/api/sedes').flush([{ id: 2, nombre: 'Sede Norte', activo: true }]));
+      () => backend.expectOne(r => r.url === '/api/sedes').flush(dosSedes));
 
     expect(texto()).toContain('Central');
     expect(texto()).toContain('Sede Norte');
@@ -40,7 +42,7 @@ describe('Catálogo simple', () => {
   });
 
   it('crear manda el sede como número y omite los opcionales vacíos', () => {
-    crear('bodegas', ['ADMIN_SISTEMA'], [], () => backend.expectOne(r => r.url === '/api/sedes').flush([{ id: 2, nombre: 'Sede Norte', activo: true }]));
+    crear('bodegas', ['ADMIN_SISTEMA'], [], () => backend.expectOne(r => r.url === '/api/sedes').flush(dosSedes));
     c()['nuevo']();
     c()['escribir'](c()['config']().campos[0], 'Bodega Sur');
     c()['escribir'](c()['config']().campos[2], '2');
@@ -50,6 +52,25 @@ describe('Catálogo simple', () => {
     expect(p.request.method).toBe('POST');
     expect(p.request.body).toEqual({ nombre: 'Bodega Sur', sedeId: 2 });
     p.flush({ id: 5, nombre: 'Bodega Sur', activo: true });
+    backend.expectOne(r => r.url === '/api/bodegas').flush([]);
+  });
+
+  it('con un solo local no se ve la sede: la bodega nueva queda en ese local sin preguntar', () => {
+    crear('bodegas', ['ADMIN_SISTEMA'], [{ id: 1, nombre: 'Central', direccion: 'Cra 1', sedeId: 2, sedeNombre: 'Sede principal', activo: true }],
+      () => backend.expectOne(r => r.url === '/api/sedes').flush([{ id: 2, nombre: 'Sede principal', activo: true }]));
+    expect(texto()).toContain('Central');
+    expect(texto()).not.toContain('Sede principal');
+
+    c()['nuevo']();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('#campo-sedeId')).toBeNull();
+    c()['escribir'](c()['config']().campos[0], 'Bodega Norte');
+    c()['escribir'](c()['config']().campos[1], 'Cra 50 # 80-12');
+    c()['guardar']();
+
+    const p = backend.expectOne('/api/bodegas');
+    expect(p.request.body).toEqual({ nombre: 'Bodega Norte', direccion: 'Cra 50 # 80-12', sedeId: 2 });
+    p.flush({ id: 6, nombre: 'Bodega Norte', activo: true });
     backend.expectOne(r => r.url === '/api/bodegas').flush([]);
   });
 
@@ -263,6 +284,7 @@ describe('Índice de configuración', () => {
     expect(t).not.toContain('Pesos de evaluación');          // módulo RFQ_COTIZACIONES apagado
     expect(t).not.toContain('Proveedores');                  // módulo PROVEEDORES apagado
     expect(t).toContain('Puedes cambiarlo');
-    expect(t).toContain('Solo consulta');                    // sedes las administra ADMIN_SISTEMA
+    expect(t).toContain('Solo consulta');                    // bodegas las administra ADMIN_SISTEMA
+    expect(t).not.toContain('El local de la empresa');       // la ficha del local (sede) ya no sale en el menú
   });
 });

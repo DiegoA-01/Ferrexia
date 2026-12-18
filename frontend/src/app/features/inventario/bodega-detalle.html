@@ -5,7 +5,7 @@
       <div>
         <h1>{{ bodega()?.nombre ?? 'Bodega' }}</h1>
         <p>
-          {{ bodega()?.sedeNombre ?? 'Sin sede' }} ·
+          @if (bodega()?.direccion) { {{ bodega()!.direccion }} · }
           {{ bodega()?.productosConExistencia ?? 0 }} {{ bodega()?.productosConExistencia === 1 ? 'producto' : 'productos' }} con existencia
           @if (bodega() && !bodega()!.activo) { · <strong>bodega inactiva</strong> }
         </p>

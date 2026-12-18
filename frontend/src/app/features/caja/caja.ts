@@ -81,6 +81,8 @@ export class CajasTurnos implements OnInit {
   protected readonly puedeOperarAjenos = computed(() => this.sesion.tienePermiso('TURNO_OPERAR_AJENO') && !this.sesion.soloLectura());
   protected readonly puedeAprobar = computed(() =>
     this.sesion.tieneRol(conPermiso(['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA'], 'TURNO_SUPERVISAR')) && !this.sesion.soloLectura());
+  /** La sede (local) solo se muestra si las bodegas están en más de un local; con uno solo no aporta nada. */
+  protected readonly variasSedes = computed(() => new Set(this.bodegas().map(b => b.sedeNombre ?? '')).size > 1);
   protected readonly sedeDeBodega = computed(() => {
     const e = this.edicion();
     return this.bodegas().find(b => b.id === e?.bodegaId)?.sedeNombre ?? '—';
