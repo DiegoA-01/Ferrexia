@@ -13,6 +13,7 @@ import { PlataformaService } from '../../core/servicios/plataforma.service';
 import { Avisos } from '../../core/ui/avisos';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { coincideCon, EmpresaFormulario, EmpresaFormularioSalida } from './empresa-formulario';
+import { RegistroPago } from './registro-pago';
 
 /** Clave fuerte de quien administra la empresa (la misma regla del backend: 12 a 72, mayúscula, minúscula, número y símbolo). */
 const CLAVE_FUERTE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,72}$/;
@@ -30,7 +31,7 @@ type PestanaEmpresa = 'datos' | 'suscripcion' | 'modulos' | 'grupo';
  */
 @Component({
   selector: 'sc-empresas',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, PesosPipe, VentanaVidrio, EmpresaFormulario],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, PesosPipe, VentanaVidrio, EmpresaFormulario, RegistroPago],
   templateUrl: './empresas.html',
   styleUrl: './empresas.scss',
 })
@@ -65,6 +66,8 @@ export class Empresas implements OnInit {
   protected readonly historial = signal<PagoSuscripcion[]>([]);
   /** Spec 061: ventana de "Fijar vencimiento" abierta. */
   protected readonly fijando = signal(false);
+  /** Diálogo de "Registrar pago" abierto encima de la ficha. */
+  protected readonly registrandoPago = signal(false);
   protected readonly busqueda = signal('');
   /** Ventana flotante con el detalle de la empresa abierta. */
   protected readonly abierta = signal(false);
@@ -423,6 +426,21 @@ export class Empresas implements OnInit {
     });
   }
 
+  /** Abre el diálogo de registro de pago encima de la ficha, con la empresa abierta fija (no navega). */
+  protected abrirRegistroPago(): void {
+    this.registrandoPago.set(true);
+  }
+
+  /** El pago quedó registrado: cierra el diálogo y vuelve a pedir suscripción e historial (vence, último pago). */
+  protected alRegistrarPago(): void {
+    this.registrandoPago.set(false);
+    const id = this.detalle()?.empresa?.id;
+    if (id) {
+      this.cargarSuscripcion(id);
+    }
+    this.cargar(); // el estado de la empresa en la lista puede cambiar (p. ej. reactivada)
+  }
+
   /** @param id empresa abierta: pide su suscripción y su historial de pagos */
   private cargarSuscripcion(id: number): void {
     this.suscripcion.set(null);
@@ -439,6 +457,7 @@ export class Empresas implements OnInit {
     this.abierta.set(true);
     this.fijando.set(false);
     this.restableciendo.set(false);
+    this.registrandoPago.set(false);
     if (d.empresa?.id) {
       this.cargarSuscripcion(d.empresa.id);
     }
