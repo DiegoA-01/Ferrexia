@@ -214,6 +214,25 @@ export class PlataformaService {
   }
 
   /**
+   * Cambia el nombre de un grupo (spec 064; 409 {@code GRUPO_DUPLICADO} si otro ya se llama así).
+   *
+   * @param id     grupo
+   * @param nombre nombre nuevo
+   */
+  renombrarGrupo(id: number, nombre: string): Observable<GrupoPlataforma> {
+    return this.http.patch<GrupoPlataforma>(api(`/api/plataforma/grupos/${id}`), { nombre });
+  }
+
+  /**
+   * Elimina un grupo vacío (spec 064; 409 {@code GRUPO_CON_DATOS} si tiene empresas, dueños o traslados).
+   *
+   * @param id grupo
+   */
+  eliminarGrupo(id: number): Observable<void> {
+    return this.http.delete<void>(api(`/api/plataforma/grupos/${id}`));
+  }
+
+  /**
    * Asigna una empresa a un grupo o la saca de él (409 {@code TRASLADOS_EN_TRANSITO} si tiene traslados sin cerrar).
    *
    * @param empresaId empresa

@@ -83,4 +83,20 @@ public interface TrasladoGrupoRepository extends Repository<TrasladoGrupo, Long>
             + "where t.estado = com.proyecto.supply_core.grupo.enums.EstadoTrasladoGrupo.EN_TRANSITO "
             + "and (t.empresaOrigenId = :empresaId or t.empresaDestinoId = :empresaId)")
     boolean hayEnTransito(@Param("empresaId") Long empresaId);
+
+    /**
+     * Indica si el grupo tiene algún traslado, en cualquier estado (consola de plataforma; no es dato de una empresa).
+     *
+     * @param grupoId grupo
+     * @return {@code true} si hay alguno
+     */
+    boolean existsByGrupoId(Long grupoId);
+
+    /**
+     * Ids de los grupos que tienen al menos un traslado, para armar la lista de la consola sin una consulta por grupo.
+     *
+     * @return ids de grupo sin repetir
+     */
+    @Query("select distinct t.grupoId from TrasladoGrupo t")
+    java.util.List<Long> gruposConTraslados();
 }

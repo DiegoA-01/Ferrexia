@@ -14,4 +14,13 @@ public interface GrupoEmpresaRepository extends JpaRepository<GrupoEmpresa, Long
      * @return {@code true} si existe
      */
     boolean existsByNombreIgnoreCase(String nombre);
+
+    /**
+     * Indica si otro grupo (distinto del dado) ya tiene ese nombre.
+     *
+     * @param nombre nombre del grupo
+     * @param id     grupo que se excluye (el que se renombra)
+     * @return {@code true} si existe otro con ese nombre
+     */
+    boolean existsByNombreIgnoreCaseAndIdNot(String nombre, Long id);
 }

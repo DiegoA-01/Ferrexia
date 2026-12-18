@@ -281,6 +281,7 @@ export type VencimientoFijar = S['FijarVencimiento'];
 export type GrupoPlataforma = S['GrupoResponse'];
 export type SuperAdmin = S['SuperAdminResponse'];
 export type SuperAdminNuevo = S['SuperAdminCrearRequest'];
+export type GrupoRenombrar = S['GrupoRenombrarRequest'];
 export type SesionGrupo = S['SesionGrupoResponse'];
 export type EmpresaEntrable = S['EmpresaEntrableResponse'];
 export type TableroGrupo = S['TableroGrupoResponse'];

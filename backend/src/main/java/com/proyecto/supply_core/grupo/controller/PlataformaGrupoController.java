@@ -3,6 +3,7 @@ package com.proyecto.supply_core.grupo.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.AsignacionGrupoResponse;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.AsignarGrupoRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.GrupoCrearRequest;
+import com.proyecto.supply_core.grupo.dto.GrupoDtos.GrupoRenombrarRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.GrupoResponse;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.SuperAdminCrearRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.SuperAdminEstadoRequest;
@@ -66,6 +68,30 @@ public class PlataformaGrupoController {
     }
 
     /**
+     * Cambia el nombre de un grupo (spec 064).
+     *
+     * @param id      id positivo del grupo
+     * @param request nombre nuevo
+     * @return el grupo con su nombre nuevo
+     */
+    @PatchMapping("/grupos/{id}")
+    public GrupoResponse renombrar(@PathVariable @Positive(message = "debe ser un id válido") Long id,
+            @Valid @RequestBody GrupoRenombrarRequest request) {
+        return grupoService.renombrar(id, request.nombre());
+    }
+
+    /**
+     * Elimina un grupo vacío, sin dueños ni traslados (spec 064).
+     *
+     * @param id id positivo del grupo
+     */
+    @DeleteMapping("/grupos/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminar(@PathVariable @Positive(message = "debe ser un id válido") Long id) {
+        grupoService.eliminar(id);
+    }
+
+    /**
      * Asigna una empresa a un grupo, la cambia de grupo o la saca de él.
      *
      * @param id      id positivo de la empresa
@@ -82,7 +108,7 @@ public class PlataformaGrupoController {
      * Crea al super administrador de un grupo y lo vincula en cada empresa del grupo.
      *
      * @param id      id positivo del grupo
-     * @param request nombre, correo y clave fuerte
+     * @param request nombre, correo y clave fuerte, los dos últimos escritos dos veces
      * @return super administrador creado (HTTP 201)
      */
     @PostMapping("/grupos/{id}/super-admin")

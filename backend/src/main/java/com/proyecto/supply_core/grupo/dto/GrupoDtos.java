@@ -37,6 +37,17 @@ public final class GrupoDtos {
     }
 
     /**
+     * Cambio del nombre de un grupo (spec 064).
+     *
+     * @param nombre nombre nuevo, de 1 a 150 caracteres
+     */
+    public record GrupoRenombrarRequest(
+            @NotBlank(message = "es obligatorio")
+            @Size(max = 150, message = "máximo 150 caracteres")
+            String nombre) {
+    }
+
+    /**
      * Asignar una empresa a un grupo o sacarla de él.
      *
      * @param grupoId grupo al que va la empresa; {@code null} la saca de su grupo
@@ -50,6 +61,8 @@ public final class GrupoDtos {
      * @param nombre   nombre completo
      * @param correo   correo de login (único en toda la plataforma)
      * @param password clave fuerte de 12 o más caracteres con letras y números
+     * @param confirmarCorreo   el mismo correo, escrito otra vez (D55); el servidor lo compara
+     * @param confirmarPassword la misma clave, escrita otra vez; el servidor la compara
      */
     public record SuperAdminCrearRequest(
             @NotBlank(message = "es obligatorio")
@@ -64,7 +77,13 @@ public final class GrupoDtos {
             @NotBlank(message = "es obligatoria")
             @Size(min = CLAVE_MINIMA, max = ReglasPassword.MAXIMO, message = "debe tener entre 12 y 72 caracteres")
             @Pattern(regexp = ReglasPassword.PATRON, message = ReglasPassword.MENSAJE_PATRON)
-            String password) {
+            String password,
+
+            @NotBlank(message = "es obligatorio")
+            String confirmarCorreo,
+
+            @NotBlank(message = "es obligatoria")
+            String confirmarPassword) {
     }
 
     /**
@@ -129,25 +148,28 @@ public final class GrupoDtos {
      * @param activo      si el grupo está activo
      * @param empresas    empresas del grupo
      * @param superAdmins super administradores del grupo
+     * @param tieneTraslados si el grupo tiene traslados entre sus empresas (impide eliminarlo)
      */
     public record GrupoResponse(Long id, String nombre, boolean activo, List<EmpresaDeGrupoResponse> empresas,
-            List<SuperAdminResponse> superAdmins) {
+            List<SuperAdminResponse> superAdmins, boolean tieneTraslados) {
 
         /**
-         * @param g           grupo
-         * @param empresas    sus empresas
-         * @param superAdmins sus super administradores
+         * @param g              grupo
+         * @param empresas       sus empresas
+         * @param superAdmins    sus super administradores
+         * @param tieneTraslados si tiene traslados
          * @return respuesta armada
          */
-        public static GrupoResponse of(GrupoEmpresa g, List<Empresa> empresas, List<UsuarioGrupo> superAdmins) {
+        public static GrupoResponse of(GrupoEmpresa g, List<Empresa> empresas, List<UsuarioGrupo> superAdmins,
+                boolean tieneTraslados) {
             return new GrupoResponse(g.getId(), g.getNombre(), g.isActivo(),
                     empresas.stream().map(EmpresaDeGrupoResponse::of).toList(),
-                    superAdmins.stream().map(SuperAdminResponse::of).toList());
+                    superAdmins.stream().map(SuperAdminResponse::of).toList(), tieneTraslados);
         }
     }
 
     /**
-     * Primer paso del login del grupo.
+     * Login del grupo (único paso).
      *
      * @param correo   correo del super administrador
      * @param password contraseña
