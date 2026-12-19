@@ -146,10 +146,9 @@ def main():
     sede = next(s for s in sedes if s['nombre'] == 'Sede principal')
     cc = exigir('centro de costo', llamar('POST', '/api/centros-costo', {'codigo': 'OBRAS', 'nombre': 'Obras y mantenimiento'}, tok_admin))
     bodega = exigir('bodega', llamar('POST', '/api/bodegas', {'nombre': 'Bodega principal', 'direccion': 'Sede principal', 'sedeId': sede['id']}, tok_admin))
-    # Spec 053: el dueño se crea con la empresa, antes que el centro de costo; sin él no puede hacer solicitudes
-    yo = exigir('sesión del dueño', llamar('GET', '/api/auth/me', None, tok_admin))
-    exigir('centro de costo del dueño', llamar('PUT', f"/api/usuarios/{yo['id']}", {
-        'nombreCompleto': yo['nombre'], 'correo': yo['correo'], 'roles': sorted(yo['roles']), 'centroCostoId': cc['id']}, tok_admin))
+    # Spec 063: el dueño ya queda en el centro "General" al crear la empresa, así que puede hacer solicitudes.
+    # Spec 065: su usuario lo administra la cuenta de dueño y Usuarios no lo edita (409 USUARIO_DE_GRUPO).
+    exigir('sesión del dueño', llamar('GET', '/api/auth/me', None, tok_admin))
 
     # 4. Usuarios por rol
     cuentas = [
