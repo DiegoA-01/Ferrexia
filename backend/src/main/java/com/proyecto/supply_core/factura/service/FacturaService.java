@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
@@ -70,6 +71,7 @@ public class FacturaService {
     /** Campos por los que se puede ordenar el listado. */
     private static final Set<String> CAMPOS_ORDENABLES = Set.of("creadoEn", "fechaFactura", "total", "estado");
 
+    private final DuenoVinculos duenoVinculos;
     private final FacturaProveedorRepository facturaRepository;
     private final OrdenCompraService ordenService;
     private final OrdenCompraRepository ordenRepository;
@@ -90,11 +92,14 @@ public class FacturaService {
      * @param documentoService         PDF de la factura
      * @param auditoriaService         registro de acciones
      * @param notificacionService      avisos
+     * @param duenoVinculos       quién es el dueño de la sesión: usuario vinculado a una cuenta de dueño (spec 065, D72)
      */
     public FacturaService(FacturaProveedorRepository facturaRepository, OrdenCompraService ordenService,
             OrdenCompraRepository ordenRepository, RecepcionLineaRepository recepcionLineaRepository,
             EmpresaRepository empresaRepository, PagoRepository pagoRepository, DocumentoService documentoService,
-            AuditoriaService auditoriaService, NotificacionService notificacionService) {
+            AuditoriaService auditoriaService, NotificacionService notificacionService,
+            DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.facturaRepository = facturaRepository;
         this.ordenService = ordenService;
         this.ordenRepository = ordenRepository;
@@ -181,7 +186,7 @@ public class FacturaService {
 
     /**
      * Aprueba una factura EN_REVISION con un motivo (compras acepta la diferencia). Quien la registró no la aprueba, salvo el Dueño
-     * ({@code ADMIN_SISTEMA}, D36/spec 056), que queda marcado en la auditoría con {@code autoaprobacion=true}.
+     * (usuario vinculado a una cuenta de dueño, D36/D72), que queda marcado en la auditoría con {@code autoaprobacion=true}.
      *
      * @param id     factura EN_REVISION
      * @param motivo por qué se acepta la diferencia
@@ -199,7 +204,7 @@ public class FacturaService {
         UsuarioAutenticado sesion = SesionActual.usuario();
         Long usuario = sesion.id();
         boolean propia = f.getUsuarioId().equals(usuario);
-        boolean autoaprobacion = propia && sesion.roles().contains(Roles.ADMIN_SISTEMA);
+        boolean autoaprobacion = propia && duenoVinculos.sesionEsDueno();
         if (propia && !autoaprobacion) {
             throw new AccesoDenegadoException(
                     "No puede aprobar una factura que usted mismo registró (segregación de funciones)");

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.proyecto.supply_core.grupo.service.DuenoCuentaService;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.service.PermisosService;
 import com.proyecto.supply_core.usuario.dto.CambioPasswordRequest;
@@ -23,12 +24,16 @@ public class PerfilController {
 
     private final UsuarioService usuarioService;
     private final PermisosService permisosService;
+    private final DuenoCuentaService duenoCuenta;
 
     /**
      * @param usuarioService  lógica de usuarios
      * @param permisosService permisos efectivos de la sesión (spec 022)
+     * @param duenoCuenta     clave propia del dueño, que vive en su cuenta (spec 065)
      */
-    public PerfilController(UsuarioService usuarioService, PermisosService permisosService) {
+    public PerfilController(UsuarioService usuarioService, PermisosService permisosService,
+            DuenoCuentaService duenoCuenta) {
+        this.duenoCuenta = duenoCuenta;
         this.usuarioService = usuarioService;
         this.permisosService = permisosService;
     }
@@ -55,13 +60,18 @@ public class PerfilController {
     }
 
     /**
-     * Cambia la contraseña propia.
+     * Cambia la contraseña propia. Si la sesión es la de un dueño, la clave es la de su cuenta de dueño y el cambio corta
+     * las sesiones de todas sus sedes (spec 065).
      *
      * @param request contraseña actual y nueva
      */
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cambiarPassword(@Valid @RequestBody CambioPasswordRequest request) {
+        if (duenoCuenta.esDueno()) {
+            duenoCuenta.cambiarClavePropia(request);
+            return;
+        }
         usuarioService.cambiarPasswordPropia(request);
     }
 }

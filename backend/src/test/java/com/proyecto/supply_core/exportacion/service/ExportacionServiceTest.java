@@ -512,7 +512,7 @@ class ExportacionServiceTest {
 
     private static UsuarioResponse usuario(Long id, String nombre) {
         return new UsuarioResponse(id, nombre, "u" + id + "@ferreteria.com", true, Set.of("COMPRADOR"), null, null,
-                null, null, false, com.proyecto.supply_core.usuario.enums.TipoCredencial.CLAVE);
+                null, null, false, com.proyecto.supply_core.usuario.enums.TipoCredencial.CLAVE, false);
     }
 
     private static OrdenResponse orden() {

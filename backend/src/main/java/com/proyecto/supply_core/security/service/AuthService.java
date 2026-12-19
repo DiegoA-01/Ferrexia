@@ -15,6 +15,7 @@ import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.common.exception.AccesoDenegadoException;
 import com.proyecto.supply_core.common.exception.NoAutenticadoException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.proveedor.entity.Proveedor;
 import com.proyecto.supply_core.proveedor.enums.EstadoProveedor;
 import com.proyecto.supply_core.plataforma.service.AccesoEmpresaService;
@@ -52,6 +53,7 @@ public class AuthService {
     private final SesionProperties sesionProperties;
     private final AccesoEmpresaService accesoEmpresa;
     private final MfaUsuarioService mfa;
+    private final DuenoVinculos duenoVinculos;
     /** Hash de relleno: se compara aunque el correo no exista para que ambos casos tarden igual. */
     private final String hashFicticio;
 
@@ -65,11 +67,13 @@ public class AuthService {
      * @param sesionProperties    intentos máximos y duración del bloqueo
      * @param accesoEmpresa       suscripción de la empresa (suspendida o cancelada no entra)
      * @param mfa                 segundo factor de quien debe usarlo
+     * @param duenoVinculos       marca de dueño en la respuesta de sesión (spec 065)
      */
     public AuthService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
             AuditoriaService auditoriaService, ProveedorRepository proveedorRepository,
             RefreshTokenService refreshTokenService, SesionProperties sesionProperties,
-            AccesoEmpresaService accesoEmpresa, MfaUsuarioService mfa) {
+            AccesoEmpresaService accesoEmpresa, MfaUsuarioService mfa, DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.accesoEmpresa = accesoEmpresa;
         this.mfa = mfa;
         this.usuarioRepository = usuarioRepository;
@@ -106,12 +110,12 @@ public class AuthService {
                             + usuario.getBloqueadoHasta());
             throw new NoAutenticadoException(CREDENCIALES_INVALIDAS);
         }
-        // el Dueño vinculado a un super administrador de grupo solo entra por /api/grupo/entrar (spec 035): mismo 401
+        // el usuario interno de un dueño solo entra por la cuenta de dueño y sus sedes (specs 035 y 065): mismo 401
         boolean deGrupo = claveCorrecta && usuario != null && usuarioRepository.contarVinculosDeGrupo(usuario.getId()) > 0;
         if (usuario == null || !claveCorrecta || deGrupo) {
             Long id = usuario == null ? null : usuario.getId();
             String motivo = usuario == null ? "correo no registrado"
-                    : deGrupo ? "usuario de super administrador de grupo" : "contraseña incorrecta";
+                    : deGrupo ? "usuario interno de un dueño" : "contraseña incorrecta";
             log.info("Login fallido para {} ({})", correo, motivo);
             auditoriaService.fallo(id, AccionAuditoria.LOGIN, EntidadAuditada.USUARIO, id,
                     "correo=" + correo + "; motivo=" + motivo);
@@ -169,14 +173,14 @@ public class AuthService {
     }
 
     /**
-     * Abre una sesión normal de la empresa del contexto para el usuario Dueño vinculado a un super administrador de grupo
-     * (spec 035). No pide contraseña: la identidad ya la demostró el super administrador en su ingreso de grupo, y quien
-     * llama (el servicio del grupo) ya verificó que la empresa sea de su grupo. Aquí se vuelve a exigir que el usuario
-     * esté activo, tenga el rol ADMIN_SISTEMA y que la suscripción de la empresa permita entrar. Debe correr dentro de la
-     * empresa. Queda auditado {@code GRUPO_ENTRAR} en la empresa.
+     * Abre una sesión normal de la empresa del contexto para el usuario interno de un dueño (specs 035 y 065). No pide
+     * contraseña: la identidad ya la demostró la cuenta de dueño en su ingreso ({@code /api/auth/login}) o en la sesión
+     * desde la que cambia de sede, y quien llama ({@code DuenoSedesService}) ya verificó el vínculo con esa empresa. Aquí se
+     * vuelve a exigir que el usuario esté activo, tenga el rol ADMIN_SISTEMA y que la suscripción de la empresa permita
+     * entrar. Debe correr dentro de la empresa. Queda auditado {@code GRUPO_ENTRAR} en la empresa.
      *
-     * @param usuarioId      usuario Dueño vinculado dentro de la empresa
-     * @param usuarioGrupoId super administrador que entra (solo para el detalle de auditoría)
+     * @param usuarioId      usuario interno del dueño dentro de la empresa
+     * @param usuarioGrupoId cuenta de dueño que entra (solo para el detalle de auditoría)
      * @return token y datos de sesión, igual que un login normal
      * @throws NoEncontradoException  si el usuario no existe, está desactivado o no es Dueño (mismo 404 de siempre)
      * @throws AccesoDenegadoException si la suscripción de la empresa no permite entrar
@@ -191,23 +195,6 @@ public class AuthService {
         auditoriaService.exitoDe(usuario.getId(), AccionAuditoria.GRUPO_ENTRAR, EntidadAuditada.USUARIO,
                 usuario.getId(), "superAdministradorGrupo=" + usuarioGrupoId + "; correo=" + usuario.getCorreo());
         return emitirSesion(usuario, refreshTokenService.emitir(usuario.getId()));
-    }
-
-    /**
-     * Login con un correo que no pertenece a ninguna empresa (o que es el interno de un super administrador de grupo):
-     * gasta el mismo tiempo que una clave mala y responde igual, para que no se pueda averiguar qué correos existen.
-     *
-     * @param request credenciales recibidas
-     * @return nunca devuelve: siempre lanza
-     * @throws NoAutenticadoException siempre
-     */
-    public LoginResponse loginCorreoDesconocido(LoginRequest request) {
-        passwordEncoder.matches(request.password(), hashFicticio);
-        String correo = request.correo().trim().toLowerCase(Locale.ROOT);
-        log.info("Login fallido para {} (correo no registrado)", correo);
-        auditoriaService.fallo(null, AccionAuditoria.LOGIN, EntidadAuditada.USUARIO, null,
-                "correo=" + correo + "; motivo=correo no registrado");
-        throw new NoAutenticadoException(CREDENCIALES_INVALIDAS);
     }
 
     /**
@@ -320,7 +307,8 @@ public class AuthService {
                 usuario.getNombreCompleto(), usuario.codigosRoles(), usuario.getProveedorId(), usuario.getEmpresaId());
         return new LoginResponse(jwtUtil.generar(sesion, usuario.getVersionSesion()), "Bearer",
                 jwtUtil.getExpiracionSegundos(),
-                UsuarioSesionResponse.of(sesion), refreshToken);
+                UsuarioSesionResponse.of(sesion, duenoVinculos.esDuenoActivo(usuario.getId(), usuario.getEmpresaId())),
+                refreshToken);
     }
 
     /**

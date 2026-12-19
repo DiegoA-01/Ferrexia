@@ -38,6 +38,8 @@ public enum AccionPlataforma {
     GRUPO_MFA,
     /** La plataforma borró el segundo factor de un super administrador de grupo y cortó sus sesiones. */
     GRUPO_SUPER_ADMIN_REINICIAR_MFA,
+    /** La plataforma restableció la clave de un dueño (spec 065); nunca guarda la clave. */
+    GRUPO_DUENO_CLAVE,
     /** La plataforma editó los datos de una empresa (spec 060); el detalle guarda el antes y el después. */
     EMPRESA_EDITAR,
     /** La plataforma ajustó los días o el inicio de la prueba de una empresa (spec 060). */

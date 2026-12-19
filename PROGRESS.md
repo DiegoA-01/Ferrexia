@@ -5,8 +5,11 @@
 > `develop`** (`06a1278`, PR #111); la 057 está a medias (V70, cierre de Martin sin PR). **Sin PR abiertos.** **En curso:
 > spec 064, pantalla Grupos de la consola para consultar y mantener (aprobada 2026-12-18, sin migración, construida en
 > `feature/grupos-mantenimiento`, sin commit).** Falta la revisión en Docker de la 035, 059, 060, 061, 062 y T9 de la 063.
-> **Por aprobar: 055** (D34, va de última con la V81 o la siguiente libre). Migraciones: V1 a V80 sin V69, V71 ni V72
-> (inservibles por D50); **próxima libre V81**. Pruebas: backend 1594 en verde con `verify` y doclint (rama de la 064);
+> **También en curso: spec 065, un solo dueño para todas las sedes** (aprobada 2026-12-18, D68 a D74 en (a), **V81**,
+> rama `feature/un-solo-dueno`, sin commit; backend T0b a T13 y frontend T14 a T16 hechos; backend `clean verify` 1678
+> pruebas en verde y doclint sin avisos, `ng build` OK; falta confirmar `npm test` y T18 en Docker).
+> **Por aprobar: 055** (D34, va de última con la V82 o la siguiente libre). Migraciones: V1 a V81 sin V69, V71 ni V72
+> (inservibles por D50; la V81 es de la 065, sin aplicar en la base de Docker); **próxima libre V82**. Pruebas: backend 1594 en verde con `verify` y doclint (rama de la 064);
 > frontend 735 en verde.
 > **Manda la sección 11.** Las secciones 0 a 10 se dejan como historia.
 
@@ -1021,7 +1024,7 @@ por área, D21, y duplicadas), informes y exportaciones; la solicitud toma el ce
 Aclarado con la persona (2026-12-17 y 18):
 - **Grupos y sedes:** cada sede es una empresa aparte que se cobra aparte. "Nueva empresa" es para un cliente nuevo;
   "Agregar sede" (en la ficha) cuando ese cliente abre otra. La primera vez que se agrega sede nace el grupo y el super
-  administrador (dueño), que entra por `/grupo/ingreso` a todas sus sedes y en cada una actúa como Dueño
+  administrador (dueño), que entra por `/grupo/ingreso` (hasta la 065: ahora entra por `/ingreso`) a todas sus sedes y en cada una actúa como Dueño
   (`ADMIN_SISTEMA`): crea empleados, cajas, productos, etc. Cada empleado solo ve su sede.
 - **"Sede" dentro de una empresa** es solo la ficha del local (nombre, dirección y mapa) a la que pertenecen bodegas y
   cajas; desde la 060 cada empresa tiene un solo local, por eso se ocultó. La **bodega tiene su propia dirección** y una
@@ -1050,6 +1053,24 @@ Aclarado con la persona (2026-12-17 y 18):
 - Arreglo de paso: la fila de filtros de Grupos usaba la clase `barra` y el encabezado de la página pública para
   cotizar por enlace también; `barra` es global (barra de progreso de 6 px) y los aplastaba. Quedaron como
   `filtros-grupos` y `barra-superior`.
+
+### Spec en curso: 065 Un solo dueño para todas las sedes (aprobada 2026-12-18)
+- Carpeta `agents/specs/065-un-solo-dueno/` (spec, plan y tasks). **V81** (solo datos). Decisiones **D68 a D74 en (a)**.
+  Rama `feature/un-solo-dueno`, sacada de `develop` con la 064 mezclada. **Sin commit todavía.**
+- **Qué cambia:** toda empresa nace con su grupo y su dueño (cuenta `usuario_grupo` vinculada a un `ADMIN_SISTEMA` interno por
+  sede); el alta pide "Dueño de la empresa" (correo de la empresa opcional) y "Agregar sede" ya no pide administrador (409
+  `SIN_DUENO` si el grupo no tiene dueño activo); el dueño entra por `/ingreso` (con `MFA_ADMIN_OBLIGATORIO`, D68), elige sede
+  y cambia desde la barra sin clave; se retiró `/api/grupo/**` y la zona `/grupo` (las direcciones viejas llevan a
+  `/ingreso`); el tablero de sedes vive en `/app/tablero-sedes` (`GET /api/dueno/tablero`); chip "Dueño" en Usuarios y Perfil;
+  las excepciones de autoaprobación (D23, D24, D30, D35, D36 y el aviso de vencimiento) valen solo para el dueño (D72).
+- **V81 y su trampa:** si dos correos chocan entre un administrador y una cuenta de dueño, la migración se detiene con un mensaje
+  `V81: ...` sin cambiar nada. Se corrige el correo (Usuarios o Grupos), se borra la fila fallida con
+  `DELETE FROM flyway_schema_history WHERE version = '81' AND success = 0;` y se arranca de nuevo. Probar antes sobre una copia
+  de la base de Docker (plan §1 y T18).
+- **Aviso de comportamiento:** los administradores de Ferretería Demo que no sean el dueño pierden la autoaprobación (D72).
+- **Puerta:** backend `clean verify` 1678 pruebas en verde y doclint sin avisos; `ng build` OK. `esquema.ts` se editó a mano
+  (faltan las rutas nuevas de `/api/auth/sedes` y `.../clave`: correr `npm run api:tipos` con el backend arriba).
+- **Falta:** confirmar `npm test` y T18 (revisión en Docker con la persona).
 
 ### Spec 063 centro de costo "General" (hecha, PR #108; resumen del diseño)
 - Carpeta `agents/specs/063-centro-costo-general/` (spec, plan y tasks). **V80 reservada.** Decisiones **D63 a D67
@@ -1139,7 +1160,8 @@ Turnstile en el `.env`.
   sin commit y sin entrada en `.gitignore`: no subirlo por error.
 - `MFA_ADMIN_OBLIGATORIO`: en `docker-compose.yml` y `.env.example` vale `true` por defecto; en el `.env` local está en
   `false` para pruebas (dueños y administradores de empresa entran sin segundo factor). La consola de plataforma
-  siempre exige MFA y el super administrador de grupo (035) sigue con MFA fijo.
+  siempre exige MFA. Desde la 065 el dueño (cuenta de grupo) sigue la misma variable: ya no hay MFA fijo del super
+  administrador.
 - Stack `ferrexia` en el 8088. Se apaga con `docker compose stop` (conserva los datos).
 - `backend/mvnw.cmd` sigue modificado solo por el fin de línea: no se sube.
 - No hay Python instalado (bloquea la 058 T14).

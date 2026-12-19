@@ -54,8 +54,8 @@ export class AutorizacionPin implements OnInit {
   private readonly avisos = inject(Avisos);
   private readonly sesion = inject(SesionService);
 
-  /** D24: el Dueño (ADMIN_SISTEMA) no escribe PIN; el servidor lo registra como autorizado por él mismo. */
-  protected readonly esDueno = this.sesion.usuario()?.roles?.includes('ADMIN_SISTEMA') ?? false;
+  /** D24 y D72 (spec 065): el dueño (no cualquier administrador) no escribe PIN; el servidor lo registra como autorizado por él mismo. */
+  protected readonly esDueno = this.sesion.esDueno();
 
   readonly accion = input.required<AccionAutorizada>();
   readonly turnoId = input.required<number>();

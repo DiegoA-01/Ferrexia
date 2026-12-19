@@ -57,6 +57,9 @@ import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 @ExtendWith(MockitoExtension.class)
 class TurnoServiceTest {
 
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            com.proyecto.supply_core.grupo.service.DuenoDePrueba.conVinculoSiEsAdministrador();
+
     @Mock private TurnoCajaRepository turnoRepository;
     @Mock private CajaRepository cajaRepository;
     @Mock private MovimientoCajaRepository movimientoRepository;
@@ -77,7 +80,7 @@ class TurnoServiceTest {
     void crear() {
         servicio = new TurnoService(turnoRepository, cajaRepository, movimientoRepository, empresaRepository,
                 usuarioRepository, autorizacionService, notificacionService, auditoriaService, categoriaService,
-                categoriaRepository, cajaUsuarioRepository, ventaRepository);
+                categoriaRepository, cajaUsuarioRepository, ventaRepository, duenoVinculos);
         sesion("CAJERO");
     }
 
@@ -538,5 +541,51 @@ class TurnoServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThat(servicio.ultimoCerrado()).isEmpty();
+    }
+
+    /** @return turno cerrado del usuario 7 que espera aprobación por una diferencia */
+    private TurnoCaja turnoCerradoConDiferencia() {
+        Caja caja = new Caja();
+        caja.setId(3L);
+        caja.setNombre("Caja 1");
+        TurnoCaja t = new TurnoCaja();
+        t.setId(5L);
+        t.setCaja(caja);
+        t.setCajeroUsuarioId(7L);
+        t.setEstado(EstadoTurno.CERRADO);
+        t.setRequiereAprobacion(true);
+        when(turnoRepository.bloquear(5L)).thenReturn(Optional.of(t));
+        return t;
+    }
+
+    /** Un administrador sin vínculo a una cuenta de dueño no aprueba la diferencia de su propio turno (spec 065, D72). */
+    @Test
+    void unAdministradorSinVinculoDeDuenoNoApruebaSuPropioTurno() {
+        sesionComo(7L, "ADMIN_SISTEMA");
+        TurnoCaja t = turnoCerradoConDiferencia();
+        when(duenoVinculos.sesionEsDueno()).thenReturn(false);
+
+        var e = catchThrowableOfType(NegocioException.class,
+                () -> servicio.aprobar(5L, new com.proyecto.supply_core.caja.dto.AprobarTurnoRequest("Yo lo apruebo")));
+
+        assertThat(e.getCodigo()).isEqualTo("APRUEBA_LO_SUYO");
+        assertThat(t.getEstado()).isEqualTo(EstadoTurno.CERRADO);
+    }
+
+    /** El dueño sí aprueba su propio turno, explicándolo, y queda marcado en la auditoría (D23). */
+    @Test
+    void elDuenoApruebaSuPropioTurnoYQuedaMarcado() {
+        sesionComo(7L, "ADMIN_SISTEMA");
+        TurnoCaja t = turnoCerradoConDiferencia();
+        when(turnoRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        try {
+            servicio.aprobar(5L, new com.proyecto.supply_core.caja.dto.AprobarTurnoRequest("Contado dos veces"));
+        } catch (RuntimeException ignorada) {
+            // armar la respuesta no es lo que prueba este caso
+        }
+
+        assertThat(t.getEstado()).isEqualTo(EstadoTurno.APROBADO);
+        verify(auditoriaService).exito(any(), any(), any(), org.mockito.ArgumentMatchers.contains("autoaprobación del dueño"));
     }
 }

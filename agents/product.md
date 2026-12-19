@@ -10,7 +10,12 @@ enciende los módulos de su plan. Cada empresa ve solo sus datos.
 
 ## Usuarios
 - **Dueño del software (plataforma):** activa empresas, planes y módulos. Nunca ve datos de negocio.
-- **Administrador de la empresa (`ADMIN_SISTEMA`, el dueño del negocio):** configura su empresa y sus usuarios.
+- **Dueño del negocio (spec 065):** la persona que manda en una o varias sedes. Es una cuenta de dueño (`usuario_grupo`) vinculada
+  a un usuario `ADMIN_SISTEMA` en cada sede: entra por `/ingreso` con un solo correo y una sola clave, elige sede y cambia de
+  sede sin volver a escribir la clave. Solo la consola de plataforma la crea. Es el único que se autoaprueba (D23, D24, D30,
+  D35, D36) y ve el aviso de vencimiento de la suscripción.
+- **Administrador de la empresa (`ADMIN_SISTEMA`):** configura su empresa y sus usuarios, con los mismos permisos que el dueño,
+  pero sigue la segregación de funciones como cualquier aprobador. Lo crea el dueño en Usuarios.
 - **Usuarios con rol:** jefe de compras (`ADMIN_COMPRAS`), comprador, solicitante, aprobador, almacenista (bodeguero),
   administrativo (tesorería), auditor, cajero y, con ventas, `VENDEDOR` y `SUPERVISOR_VENTAS`.
 - **Proveedor:** entra a su portal a cotizar y a ver sus órdenes. Nunca ve faltantes, stock ni urgencias de la empresa.

@@ -117,3 +117,7 @@ tr.seleccionable:focus-visible { outline: 3px solid #f6b9a3; outline-offset: -3p
   .indicadores { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 480px) { .indicadores { grid-template-columns: 1fr; } }
+
+/* Dueños del grupo con su estado y el botón de restablecer la clave (spec 065). */
+.lista-duenos { display: flex; flex-direction: column; gap: 8px; }
+.dueno-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }

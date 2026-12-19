@@ -27,9 +27,11 @@
       </nav>
 
       <div class="riel-pie">
-        @if (sesion.desdeGrupo()) {
-          <button type="button" class="riel-item cambiar-empresa" (click)="sesion.volverAlGrupo()"
-                  aria-label="Cambiar de empresa">
+        @if (variasSedes()) {
+          <a class="riel-item tablero-sedes" routerLink="/app/tablero-sedes" aria-label="Tablero de mis sedes">
+            <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+          </a>
+          <button type="button" class="riel-item cambiar-sede" (click)="abrirSedes()" aria-label="Cambiar de sede">
             <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
           </button>
         }
@@ -55,10 +57,14 @@
     </nav>
 
     <div class="pie">
-      @if (sesion.desdeGrupo()) {
-        <button type="button" class="opcion salir cambiar-empresa" (click)="sesion.volverAlGrupo()">
+      @if (variasSedes()) {
+        <a class="opcion tablero-sedes" routerLink="/app/tablero-sedes" (click)="cerrarPanel()">
+          <span class="material-symbols-outlined">dashboard</span>
+          <span class="texto">Tablero de mis sedes</span>
+        </a>
+        <button type="button" class="opcion salir cambiar-sede" (click)="abrirSedes()">
           <span class="material-symbols-outlined">swap_horiz</span>
-          <span class="texto">Cambiar de empresa</span>
+          <span class="texto">Cambiar de sede</span>
         </button>
       }
       <button type="button" class="opcion salir" (click)="sesion.salir()">
@@ -90,10 +96,14 @@
         <ng-container *ngTemplateOutlet="acordeon; context: { pref: 'pm' }" />
       </nav>
       <div class="pm-pie">
-        @if (sesion.desdeGrupo()) {
-          <button type="button" class="opcion salir cambiar-empresa" (click)="sesion.volverAlGrupo()">
+        @if (variasSedes()) {
+          <a class="opcion tablero-sedes" routerLink="/app/tablero-sedes" (click)="cerrarPanel()">
+            <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+            <span class="texto">Tablero de mis sedes</span>
+          </a>
+          <button type="button" class="opcion salir cambiar-sede" (click)="abrirSedes()">
             <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
-            <span class="texto">Cambiar de empresa</span>
+            <span class="texto">Cambiar de sede</span>
           </button>
         }
         <button type="button" class="opcion salir" (click)="sesion.salir()">
@@ -185,6 +195,25 @@
     </main>
   </div>
 </div>
+
+<sc-ventana-vidrio [abierta]="eligiendoSede()" titulo="Cambiar de sede" [bloquearCierre]="cambiandoSede() !== null"
+                  [bloquearEscape]="cambiandoSede() !== null" (cerrar)="eligiendoSede.set(false)">
+  <span subtitulo>Entras con la misma cuenta, sin escribir la clave otra vez.</span>
+  @if (errorSede(); as m) { <div class="aviso rojo" role="alert">{{ m }}</div> }
+  <section class="seccion-vidrio">
+    @for (s of sesion.sedes(); track s.id) {
+      @let actual = s.id === sesion.empresa()?.id;
+      <div class="sede-fila">
+        <div><strong>{{ s.nombreComercial }}</strong>@if (actual) { <small> · sede actual</small> }</div>
+        <sc-estado [valor]="s.estado" />
+        <button type="button" class="boton primario chico" [disabled]="actual || cambiandoSede() !== null" (click)="cambiarSede(s)">
+          {{ cambiandoSede() === s.id ? 'Entrando…' : 'Entrar' }}
+        </button>
+      </div>
+    }
+  </section>
+  <button pie type="button" class="boton" [disabled]="cambiandoSede() !== null" (click)="eligiendoSede.set(false)">Cerrar</button>
+</sc-ventana-vidrio>
 
 <mat-menu #menuNotificaciones="matMenu" xPosition="before" class="menu-notificaciones">
   @if (pendientes().length) {

@@ -36,8 +36,8 @@ export class Adjudicaciones implements OnInit {
 
   /** Quien adjudicó no aprueba la suya (salvo el Dueño); el backend también lo impide. */
   protected readonly esMia = computed(() => this.detalle()?.usuarioId === this.sesion.usuario()?.id);
-  /** D35 (spec 056): quien tiene el rol ADMIN_SISTEMA es el Dueño; decide lo suyo como autoaprobación. */
-  protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']));
+  /** D35 (spec 056) y D72 (spec 065): el dueño (no cualquier administrador) decide lo suyo como autoaprobación. */
+  protected readonly esDueno = computed(() => this.sesion.esDueno());
   /** La adjudicación abierta es del Dueño de la sesión y está pendiente. */
   protected readonly autoaprobacion = computed(() => this.detalle()?.estado === 'PENDIENTE_APROBACION' && this.esMia() && this.esDueno());
   protected readonly puedeDecidir = computed(() => this.detalle()?.estado === 'PENDIENTE_APROBACION'

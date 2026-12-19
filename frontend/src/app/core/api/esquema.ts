@@ -2356,54 +2356,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/grupo/entrar/{empresaId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["entrar"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/grupo/auth/mfa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["mfa_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/grupo/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["login_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/facturas/{id}/recruzar": {
         parameters: {
             query?: never;
@@ -4964,7 +4916,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/grupo/tablero": {
+    "/api/dueno/tablero": {
         parameters: {
             query?: never;
             header?: never;
@@ -4972,22 +4924,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["tablero_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/grupo/empresas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["empresas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5804,6 +5740,7 @@ export interface components {
             mfaActivo?: boolean;
             /** @enum {string} */
             tipoCredencial?: "CLAVE" | "PIN";
+            dueno?: boolean;
         };
         Ajuste: {
             permiso: string;
@@ -6503,8 +6440,15 @@ export interface components {
             /** Format: int64 */
             id?: number;
             nombre?: string;
-            superAdmins?: string[];
+            duenos?: components["schemas"]["DuenoResumen"][];
             sedes?: components["schemas"]["SedeDelGrupo"][];
+        };
+        DuenoResumen: {
+            /** Format: int64 */
+            id?: number;
+            nombre?: string;
+            correo?: string;
+            activo?: boolean;
         };
         ModuloEmpresa: {
             codigo?: string;
@@ -7868,7 +7812,7 @@ export interface components {
             nombreComercial: string;
             nit: string;
             /** Format: email */
-            correoEmpresa: string;
+            correoEmpresa?: string;
             direccionPrincipal: string;
             subdominio?: string;
             /** Format: email */
@@ -7890,26 +7834,35 @@ export interface components {
             diasPrueba?: number;
             modulos?: string[];
         };
-        AgregarSede: {
-            sede: components["schemas"]["EmpresaCrearRequest"];
-            grupoNombre?: string;
-            superAdmin?: components["schemas"]["SuperAdminNuevo"];
-        };
-        SuperAdminNuevo: {
-            nombre: string;
+        SedeNueva: {
+            razonSocial: string;
+            nombreComercial: string;
+            nit: string;
             /** Format: email */
-            correo: string;
-            correoConfirmacion: string;
-            password: string;
+            correoEmpresa?: string;
+            direccionPrincipal: string;
+            subdominio?: string;
+            /** Format: email */
+            correoEmergencia?: string;
+            planCodigo?: string;
+            /** @enum {string} */
+            estadoInicial?: "PRUEBA" | "ACTIVA" | "MOROSA" | "SUSPENDIDA" | "CANCELADA";
+            /** Format: date */
+            inicioPeriodo?: string;
+            /** Format: int32 */
+            diasPrueba?: number;
+            modulos?: string[];
+        };
+        RestablecerDueno: {
+            passwordNueva: string;
             passwordConfirmacion: string;
+            reiniciarMfa?: boolean;
         };
         SedeAgregadaResponse: {
             sede?: components["schemas"]["EmpresaDetalleResponse"];
             /** Format: int64 */
             grupoId?: number;
-            grupoCreado?: boolean;
-            /** Format: int64 */
-            superAdminId?: number;
+            duenosVinculados?: string[];
         };
         RestablecerAdmin: {
             /** Format: email */
@@ -8437,6 +8390,22 @@ export interface components {
             mfaConfigurado?: boolean;
             secretoMfa?: string;
             otpauthUri?: string;
+            eleccionSede?: components["schemas"]["EleccionSedeResponse"];
+        };
+        EleccionSedeResponse: {
+            comprobante?: string;
+            sedes?: components["schemas"]["SedeDuenoResponse"][];
+        };
+        SedeDuenoResponse: {
+            /** Format: int64 */
+            id?: number;
+            nombreComercial?: string;
+            estado?: string;
+        };
+        ElegirSedeRequest: {
+            comprobante: string;
+            /** Format: int64 */
+            empresaId: number;
         };
         UsuarioSesionResponse: {
             /** Format: int64 */
@@ -8446,27 +8415,7 @@ export interface components {
             roles?: string[];
             /** Format: int64 */
             proveedorId?: number;
-        };
-        MfaGrupoRequest: {
-            desafio: string;
-            codigo: string;
-        };
-        SesionGrupoResponse: {
-            token?: string;
-            tipo?: string;
-            /** Format: int64 */
-            expiraEnSegundos?: number;
-            /** Format: int64 */
-            usuarioId?: number;
-            correo?: string;
-            nombre?: string;
-            /** Format: int64 */
-            grupoId?: number;
-            grupoNombre?: string;
-        };
-        LoginGrupoRequest: {
-            correo: string;
-            password: string;
+            dueno?: boolean;
         };
         MotivoFacturaRequest: {
             motivo: string;
@@ -10227,12 +10176,6 @@ export interface components {
             hasta?: string;
             empresas?: components["schemas"]["TableroEmpresaResponse"][];
             total?: components["schemas"]["TableroEmpresaResponse"];
-        };
-        EmpresaEntrableResponse: {
-            /** Format: int64 */
-            id?: number;
-            razonSocial?: string;
-            estado?: string;
         };
         PageResponseFacturaResponse: {
             contenido?: components["schemas"]["FacturaResponse"][];
@@ -15009,7 +14952,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AgregarSede"];
+                "application/json": components["schemas"]["SedeNueva"];
             };
         };
         responses: {
@@ -15803,76 +15746,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InformeResponse"];
-                };
-            };
-        };
-    };
-    entrar: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                empresaId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["LoginResponse"];
-                };
-            };
-        };
-    };
-    mfa_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MfaGrupoRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SesionGrupoResponse"];
-                };
-            };
-        };
-    };
-    login_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginGrupoRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DesafioMfaResponse"];
                 };
             };
         };
@@ -19883,26 +19756,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TableroGrupoResponse"];
-                };
-            };
-        };
-    };
-    empresas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EmpresaEntrableResponse"][];
                 };
             };
         };

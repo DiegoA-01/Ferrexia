@@ -87,6 +87,25 @@ public final class GrupoDtos {
     }
 
     /**
+     * La plataforma restablece la clave de un dueño (spec 065, punto 19).
+     *
+     * @param passwordNueva        clave nueva (8 a 72 caracteres con letra y número)
+     * @param passwordConfirmacion la misma clave, escrita otra vez; el servidor la compara
+     * @param reiniciarMfa         si además se borra su segundo factor para que lo configure de nuevo en su siguiente ingreso
+     */
+    public record RestablecerDueno(
+            @NotBlank(message = "es obligatoria")
+            @Size(min = ReglasPassword.MINIMO, max = ReglasPassword.MAXIMO, message = ReglasPassword.MENSAJE_LARGO)
+            @Pattern(regexp = ReglasPassword.PATRON, message = ReglasPassword.MENSAJE_PATRON)
+            String passwordNueva,
+
+            @NotBlank(message = "es obligatoria")
+            String passwordConfirmacion,
+
+            boolean reiniciarMfa) {
+    }
+
+    /**
      * Activar o desactivar a un super administrador.
      *
      * @param activo {@code true} lo activa, {@code false} lo desactiva y corta sus sesiones
@@ -166,63 +185,6 @@ public final class GrupoDtos {
                     empresas.stream().map(EmpresaDeGrupoResponse::of).toList(),
                     superAdmins.stream().map(SuperAdminResponse::of).toList(), tieneTraslados);
         }
-    }
-
-    /**
-     * Login del grupo (único paso).
-     *
-     * @param correo   correo del super administrador
-     * @param password contraseña
-     */
-    public record LoginGrupoRequest(
-            @NotBlank(message = "es obligatorio")
-            @Size(max = 150, message = "máximo 150 caracteres")
-            String correo,
-
-            @NotBlank(message = "es obligatoria")
-            @Size(max = 72, message = "máximo 72 caracteres")
-            String password) {
-    }
-
-    /**
-     * Segundo paso del login del grupo: el código de la app de autenticación.
-     *
-     * @param desafio desafío entregado al acertar la contraseña
-     * @param codigo  código de 6 dígitos
-     */
-    public record MfaGrupoRequest(
-            @NotBlank(message = "es obligatorio")
-            String desafio,
-
-            @NotBlank(message = "es obligatorio")
-            @Pattern(regexp = "^\\d{6}$", message = "debe tener 6 dígitos")
-            String codigo) {
-    }
-
-    /**
-     * Sesión del grupo tras acertar la contraseña y el código de MFA.
-     *
-     * @param token            JWT; solo sirve en {@code /api/grupo/**}
-     * @param tipo             siempre {@code Bearer}
-     * @param expiraEnSegundos segundos de vigencia
-     * @param usuarioId        id del super administrador
-     * @param correo           correo
-     * @param nombre           nombre
-     * @param grupoId          grupo
-     * @param grupoNombre      nombre del grupo
-     */
-    public record SesionGrupoResponse(String token, String tipo, long expiraEnSegundos, Long usuarioId, String correo,
-            String nombre, Long grupoId, String grupoNombre) {
-    }
-
-    /**
-     * Empresa del grupo a la que el super administrador puede entrar.
-     *
-     * @param id            id de la empresa
-     * @param razonSocial   nombre
-     * @param estado        estado de su suscripción (una suspendida no deja entrar)
-     */
-    public record EmpresaEntrableResponse(Long id, String razonSocial, String estado) {
     }
 
     /**

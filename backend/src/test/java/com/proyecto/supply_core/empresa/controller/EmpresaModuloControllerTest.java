@@ -42,6 +42,8 @@ import com.proyecto.supply_core.usuario.entity.Rol;
 class EmpresaModuloControllerTest extends WebTestBase {
 
     @MockitoBean
+    private com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos;
+    @MockitoBean
     private EmpresaService empresaService;
     @MockitoBean
     private LogoEmpresaService logoService;

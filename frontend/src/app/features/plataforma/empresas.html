@@ -41,7 +41,7 @@
   @if (creando()) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-nueva-empresa" titulo="Nueva empresa" class="ventana-empresa"
                        [bloquearCierre]="true" [bloquearEscape]="trabajando()" (cerrar)="creando.set(false)">
-      <span subtitulo>Crea la empresa cliente, su administrador y los módulos que contrata.</span>
+      <span subtitulo>Crea la empresa cliente, su dueño y los módulos que contrata.</span>
       <sc-empresa-formulario modo="alta" [catalogo]="catalogo()" [trabajando]="trabajando()"
                              (enviar)="crear($event)" (cancelar)="creando.set(false)" />
     </sc-ventana-vidrio>
@@ -50,8 +50,8 @@
   @if (abierta() && detalle(); as d) {
     <sc-ventana-vidrio [abierta]="true" idTitulo="t-empresa" class="ventana-empresa ventana-detalle"
                        [titulo]="d.empresa?.nombreComercial || d.empresa?.razonSocial || 'Empresa'"
-                       [bloquearCierre]="editando() || agregandoSede() || ajustando() || hayCambios() || fijando() || restableciendo() || registrandoPago()"
-                       [bloquearEscape]="trabajando() || fijando() || restableciendo() || registrandoPago()" (cerrar)="cerrarDetalle()">
+                       [bloquearCierre]="editando() || agregandoSede() || ajustando() || hayCambios() || fijando() || restableciendo() || restableciendoDueno() !== null || registrandoPago()"
+                       [bloquearEscape]="trabajando() || fijando() || restableciendo() || restableciendoDueno() !== null || registrandoPago()" (cerrar)="cerrarDetalle()">
       <sc-estado etiqueta [valor]="d.empresa?.estado" />
       <span subtitulo>{{ d.empresa?.razonSocial }} · NIT {{ d.empresa?.nit }}</span>
       <div franja class="franja-datos">
@@ -217,10 +217,15 @@
 
           <section class="bloque-grupo" aria-labelledby="t-duenos">
             <h4 id="t-duenos">Dueños</h4>
-            @if (g.superAdmins?.length) {
-              <div class="duenos">
-                @for (s of g.superAdmins; track s) {
-                  <span class="dueno"><span class="material-symbols-outlined" aria-hidden="true">person</span>{{ s }}</span>
+            @if (g.duenos?.length) {
+              <div class="lista-duenos">
+                @for (u of g.duenos; track u.id) {
+                  <div class="dueno-fila" data-dueno>
+                    <span class="dueno"><span class="material-symbols-outlined" aria-hidden="true">person</span>
+                      <strong>{{ u.nombre }}</strong> <span class="texto-chico texto-2">{{ u.correo }}</span></span>
+                    <span [class]="u.activo ? 'chip verde' : 'chip gris'">{{ u.activo ? 'Activo' : 'Desactivado' }}</span>
+                    <button type="button" class="boton chico" [disabled]="trabajando()" (click)="abrirRestablecerDueno(u)">Restablecer clave del dueño</button>
+                  </div>
                 }
               </div>
             } @else {
@@ -256,7 +261,7 @@
             <span class="material-symbols-outlined" aria-hidden="true">storefront</span>
             <div>
               <strong>Esta empresa tiene una sola sede.</strong>
-              <p class="texto-chico texto-2">Con "Agregar sede" abres otra empresa para el mismo dueño y se crea su grupo.</p>
+              <p class="texto-chico texto-2">Con "Agregar sede" abres otra empresa para el mismo dueño: entra a ella con su misma cuenta.</p>
             </div>
           </div>
         }
@@ -315,6 +320,11 @@
       <button pie type="button" class="boton" [disabled]="trabajando()" (click)="fijando.set(false)">Cancelar</button>
       <button pie type="submit" form="form-vence" class="boton primario" [disabled]="trabajando()">Guardar</button>
     </sc-ventana-vidrio>
+  }
+
+  @if (restableciendoDueno(); as dd) {
+    <sc-restablecer-dueno [nombre]="dd.nombre ?? ''" [correo]="dd.correo ?? ''" [trabajando]="trabajando()" [error]="errorDueno()"
+                          (confirmar)="restablecerDueno($event)" (cancelar)="restableciendoDueno.set(null)" />
   }
 
   @if (restableciendo()) {

@@ -69,6 +69,8 @@ import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 
 class AdjudicacionServiceTest {
 
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            com.proyecto.supply_core.grupo.service.DuenoDePrueba.conVinculoSiEsAdministrador();
     private final AdjudicacionRepository adjudicaciones = mock(AdjudicacionRepository.class);
     private final AnalisisRepository analisisRepo = mock(AnalisisRepository.class);
     private final RfqRepository rfqs = mock(RfqRepository.class);
@@ -82,7 +84,7 @@ class AdjudicacionServiceTest {
     private final DelegacionService delegaciones = spy(new DelegacionService(mock(DelegacionRepository.class), usuarios,
             politicaRepo, mock(AuditoriaService.class), notificaciones));
     private final AdjudicacionService service = new AdjudicacionService(adjudicaciones, analisisRepo, rfqs, solicitudes,
-            cotizaciones, politicas, politicaRepo, usuarios, auditoria, notificaciones, delegaciones);
+            cotizaciones, politicas, politicaRepo, usuarios, auditoria, notificaciones, delegaciones, duenoVinculos);
 
     private MockHttpServletRequest request;
     private Rfq rfq;
@@ -369,5 +371,15 @@ class AdjudicacionServiceTest {
 
     private void sesion(Long id, String... roles) {
         request.setAttribute(SesionActual.ATRIBUTO, new UsuarioAutenticado(id, "u@x.com", "U", Set.of(roles), null, 1L));
+    }
+
+    /** Un administrador sin vínculo a una cuenta de dueño no decide lo suyo (spec 065, D72). */
+    @Test
+    void unAdministradorSinVinculoDeDuenoNoApruebaLoSuyo() {
+        pendienteDelUsuario14("ADMIN_SISTEMA", "APROBADOR");
+        org.mockito.Mockito.when(duenoVinculos.sesionEsDueno()).thenReturn(false);
+
+        assertThrows(com.proyecto.supply_core.common.exception.AccesoDenegadoException.class,
+                () -> service.decidir(50L, new DecisionAdjudicacionRequest(true, "Aprobada")));
     }
 }

@@ -20,7 +20,9 @@ import com.proyecto.supply_core.common.dto.PageResponse;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
+import com.proyecto.supply_core.common.tenant.EmpresaContexto;
 import com.proyecto.supply_core.common.util.Ordenamiento;
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.service.MfaUsuarioService;
@@ -61,6 +63,7 @@ public class UsuarioService {
     private final MfaUsuarioService mfa;
     private final CorreoGlobal correoGlobal;
     private final CentroCostoUsuario centroCostoUsuario;
+    private final DuenoVinculos duenoVinculos;
 
     /**
      * @param usuarioRepository acceso a usuarios
@@ -71,10 +74,13 @@ public class UsuarioService {
      * @param mfa               segundo factor (reinicio por un administrador)
      * @param correoGlobal      correo único en todas las empresas (spec 037)
      * @param centroCostoUsuario centro de costo por defecto de quien puede solicitar (spec 063)
+     * @param duenoVinculos     marca "Dueño" de los usuarios vinculados a una cuenta de dueño (spec 065)
      */
     public UsuarioService(UsuarioRepository usuarioRepository, RolRepository rolRepository,
             PasswordEncoder passwordEncoder, AuditoriaService auditoriaService, SesionUsuarioService sesiones,
-            MfaUsuarioService mfa, CorreoGlobal correoGlobal, CentroCostoUsuario centroCostoUsuario) {
+            MfaUsuarioService mfa, CorreoGlobal correoGlobal, CentroCostoUsuario centroCostoUsuario,
+            DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.centroCostoUsuario = centroCostoUsuario;
         this.correoGlobal = correoGlobal;
         this.sesiones = sesiones;
@@ -100,8 +106,9 @@ public class UsuarioService {
         String filtroTexto = (texto == null || texto.isBlank()) ? null : texto.trim();
         String filtroRol = (rol == null || rol.isBlank()) ? null : CodigosRol.normalizar(rol);
         Pageable pagina = Ordenamiento.validar(pageable, CAMPOS_ORDENABLES);
+        Set<Long> duenos = duenoVinculos.usuariosDuenos(EmpresaContexto.requerida()); // una consulta por página
         return PageResponse.of(usuarioRepository.buscar(filtroTexto, activo, filtroRol, pagina),
-                UsuarioResponse::of);
+                u -> UsuarioResponse.of(u, duenos.contains(u.getId())));
     }
 
     /**
@@ -113,7 +120,8 @@ public class UsuarioService {
      */
     @Transactional(readOnly = true)
     public UsuarioResponse obtener(Long id) {
-        return UsuarioResponse.of(buscarEntidad(id));
+        Usuario u = buscarEntidad(id);
+        return UsuarioResponse.of(u, duenoVinculos.usuariosDuenos(EmpresaContexto.requerida()).contains(u.getId()));
     }
 
     /**
@@ -335,7 +343,13 @@ public class UsuarioService {
      */
     @Transactional(readOnly = true)
     public UsuarioResponse perfil() {
-        return obtener(SesionActual.usuario().id());
+        UsuarioResponse perfil = obtener(SesionActual.usuario().id());
+        if (!perfil.dueno()) {
+            return perfil;
+        }
+        // el segundo factor del dueño vive en su cuenta, no en su usuario interno (spec 065)
+        return duenoVinculos.cuentaDe(perfil.id(), EmpresaContexto.requerida())
+                .map(cuenta -> perfil.conMfaActivo(duenoVinculos.mfaActivoDeCuenta(cuenta))).orElse(perfil);
     }
 
     // ----------------------------------------------------------------- apoyo

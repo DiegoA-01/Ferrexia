@@ -1,8 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SesionService } from '../../core/sesion/sesion.service';
@@ -11,18 +12,25 @@ import { Shell } from './shell';
 const proveedor = (id: number, razonSocial: string) => ({ id, razonSocial, nit: '800123456-1', estado: 'PENDIENTE' });
 const pagina = (contenido: unknown[]) => ({ contenido, pagina: 0, tamano: 100, totalElementos: contenido.length, totalPaginas: 1 });
 
+const DOS_SEDES = [
+  { id: 5, nombreComercial: 'Ferretería Norte', estado: 'ACTIVA' },
+  { id: 6, nombreComercial: 'Eléctricos Sur', estado: 'ACTIVA' },
+];
+
 /** Sesión mínima: solo lo que lee el marco. */
-const sesionCon = (roles: string[], desdeGrupo = false, volver: () => void = () => undefined, apagados: string[] = []) => ({
-  empresa: signal({ razonSocial: 'Ferretería Demo' }),
+const sesionCon = (roles: string[], dueno = false, cambiar: (id: number) => Observable<unknown> = () => of(null), apagados: string[] = [],
+  sedes: unknown[] = dueno ? DOS_SEDES : []) => ({
+  empresa: signal({ id: 5, razonSocial: 'Ferretería Demo' }),
   modulos: signal({ plan: 'EMPRESARIAL', estado: 'ACTIVA', modulos: ['COMPRAS', 'INVENTARIO', 'PROVEEDORES'] }),
-  usuario: signal({ nombre: 'Dueño Ferretería', correo: 'a@x.co', roles }),
+  usuario: signal({ nombre: 'Dueño Ferretería', correo: 'a@x.co', roles, dueno }),
   soloLectura: () => false,
   tieneRol: (r?: readonly string[]) => !r?.length || r.some(x => roles.includes(x)),
   tieneModulo: (m?: string) => !m || !apagados.includes(m),
   salir: () => undefined,
   salirDeTodo: () => undefined,
-  desdeGrupo: signal(desdeGrupo),
-  volverAlGrupo: volver,
+  esDueno: () => dueno,
+  sedes: signal(sedes),
+  cambiarSede: cambiar,
 });
 
 describe('Marco de la empresa: campana y menú', () => {
@@ -31,10 +39,11 @@ describe('Marco de la empresa: campana y menú', () => {
   const c = () => fixture.componentInstance as unknown as Record<string, any>;
   const html = () => fixture.nativeElement as HTMLElement;
 
-  const crear = (roles: string[], desdeGrupo = false, volver: () => void = () => undefined, apagados: string[] = []) => {
+  const crear = (roles: string[], dueno = false, cambiar: (id: number) => Observable<unknown> = () => of(null), apagados: string[] = [],
+    sedes?: unknown[]) => {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
-        { provide: SesionService, useValue: sesionCon(roles, desdeGrupo, volver, apagados) }],
+        { provide: SesionService, useValue: sesionCon(roles, dueno, cambiar, apagados, sedes) }],
     });
     backend = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Shell);
@@ -228,7 +237,7 @@ describe('Marco de la empresa: campana y menú', () => {
     });
 
     it('una categoría con todos sus módulos apagados desaparece del riel, sin candado (spec 061)', () => {
-      crear(['AUDITOR'], false, () => undefined, ['REPORTES', 'VENTAS', 'COMPRAS']);
+      crear(['AUDITOR'], false, () => of(null), ['REPORTES', 'VENTAS', 'COMPRAS']);
       fixture.detectChanges();
       expect(nombres()).not.toContain('Reportes');
       expect(html().querySelector('.candado')).toBeNull();
@@ -362,14 +371,15 @@ describe('Marco de la empresa: campana y menú', () => {
         const fila = panel().querySelector<HTMLButtonElement>('.pm-pie .salir')!;
         expect(fila.textContent).toContain('Cerrar sesión');
         expect(fila.querySelector('.material-symbols-outlined')?.textContent?.trim()).toBe('logout');
-        expect(panel().querySelector('.pm-pie .cambiar-empresa')).toBeNull();
+        expect(panel().querySelector('.pm-pie .cambiar-sede')).toBeNull();
         fila.click();
         expect(salir).toHaveBeenCalled();
       });
 
-      it('el panel ofrece Cambiar de empresa si la sesión vino de un grupo', () => {
-        crear(['CAJERO'], true);
-        expect(panel().querySelector('.pm-pie .cambiar-empresa')?.textContent).toContain('Cambiar de empresa');
+      it('el panel ofrece Cambiar de sede y Tablero de mis sedes al dueño con varias sedes', () => {
+        crear(['ADMIN_SISTEMA'], true);
+        expect(panel().querySelector('.pm-pie .cambiar-sede')?.textContent).toContain('Cambiar de sede');
+        expect(panel().querySelector('.pm-pie .tablero-sedes')?.textContent).toContain('Tablero de mis sedes');
       });
 
       it('el foco del teclado en el logo lo abre', () => {
@@ -488,7 +498,7 @@ describe('Marco de la empresa: campana y menú', () => {
     });
 
     it('una pantalla de un módulo apagado no sale en las pestañas, sin candado (spec 061)', async () => {
-      crear(['AUDITOR'], false, () => undefined, ['VENTAS']);
+      crear(['AUDITOR'], false, () => of(null), ['VENTAS']);
       await ir('/app/tablero');
       expect(pestanas().length).toBeGreaterThan(0);
       expect(pestanas().some(p => p.textContent?.includes('Reportes de ventas'))).toBe(false);
@@ -579,25 +589,67 @@ describe('Marco de la empresa: campana y menú', () => {
     expect(c()['rutaDe']({ evento: 'PAGO_REGISTRADO' })).toBeUndefined();
   });
 
-  describe('cambiar de empresa (spec 035)', () => {
-    const boton = () => html().querySelector<HTMLButtonElement>('.cambiar-empresa');
-
-    it('si la sesión vino del grupo ofrece "Cambiar de empresa" y lo llama', () => {
-      let llamado = 0;
-      crear(['ADMIN_SISTEMA'], true, () => llamado++);
+  describe('cambiar de sede (spec 065)', () => {
+    const boton = () => html().querySelector<HTMLButtonElement>('.riel-pie .cambiar-sede');
+    const sinProveedores = () => {
       backend.match(r => r.url === '/api/proveedores').forEach(r => r.flush(pagina([])));
       fixture.detectChanges();
-      expect(boton()?.getAttribute('aria-label')).toBe('Cambiar de empresa');
-      boton()!.click();
-      expect(llamado).toBe(1);
+    };
+
+    it('el dueño con más de una sede ve "Cambiar de sede" y "Tablero de mis sedes"', () => {
+      crear(['ADMIN_SISTEMA'], true);
+      sinProveedores();
+      expect(boton()?.getAttribute('aria-label')).toBe('Cambiar de sede');
+      expect(html().querySelector('.riel-pie .tablero-sedes')?.getAttribute('href')).toBe('/app/tablero-sedes');
     });
 
-    it('una sesión de empresa normal no lo muestra', () => {
-      crear(['ADMIN_SISTEMA']);
-      backend.match(r => r.url === '/api/proveedores').forEach(r => r.flush(pagina([])));
-      fixture.detectChanges();
+    it('el dueño de una sola sede no los ve', () => {
+      crear(['ADMIN_SISTEMA'], true, () => of(null), [], [DOS_SEDES[0]]);
+      sinProveedores();
       expect(boton()).toBeNull();
-      expect(html().textContent).not.toContain('Cambiar de empresa');
+      expect(html().querySelector('.tablero-sedes')).toBeNull();
+    });
+
+    it('un administrador que no es dueño no los ve ni dice "Dueño" en la barra', () => {
+      crear(['ADMIN_SISTEMA']);
+      sinProveedores();
+      expect(boton()).toBeNull();
+      expect(html().textContent).not.toContain('Cambiar de sede');
+      expect(c()['rolPrincipal']()).toBe('Administrador · ADMIN_SISTEMA');
+    });
+
+    it('la barra muestra "Dueño" al dueño', () => {
+      crear(['ADMIN_SISTEMA'], true);
+      sinProveedores();
+      expect(c()['rolPrincipal']()).toBe('Dueño · ADMIN_SISTEMA');
+    });
+
+    it('abre la lista con la sede actual marcada y al elegir otra llama a cambiarSede y abre el inicio', () => {
+      const pedidas: number[] = [];
+      crear(['ADMIN_SISTEMA'], true, id => { pedidas.push(id); return of(null); });
+      sinProveedores();
+      const ir = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      boton()!.click();
+      fixture.detectChanges();
+      const filas = [...document.querySelectorAll<HTMLElement>('.sede-fila')];
+      expect(filas.length).toBe(2);
+      expect(filas[0].textContent).toContain('sede actual');
+      expect(filas[0].querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
+
+      filas[1].querySelector<HTMLButtonElement>('button')!.click();
+      expect(pedidas).toEqual([6]);
+      expect(ir).toHaveBeenCalledWith('/app/inicio');
+      expect(c()['eligiendoSede']()).toBe(false);
+    });
+
+    it('si cambiar de sede falla muestra el aviso y no navega', () => {
+      crear(['ADMIN_SISTEMA'], true, () => throwError(() => new HttpErrorResponse({ status: 404, error: { mensaje: 'La empresa indicada no existe' } })));
+      sinProveedores();
+      const ir = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      c()['cambiarSede'](DOS_SEDES[1]);
+      expect(c()['errorSede']()).toContain('no existe');
+      expect(ir).not.toHaveBeenCalled();
     });
   });
 });

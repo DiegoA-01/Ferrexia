@@ -134,22 +134,22 @@ public class PlataformaEmpresaController {
     }
 
     /**
-     * Agrega una sede a un cliente (spec 060, D54 = c): crea una empresa nueva dentro del grupo del cliente (creándolo
-     * si hace falta, con su super administrador). Todo se valida antes de crear nada. Errores: 400
-     * {@code FALTA_SUPER_ADMIN} o {@code CONFIRMACION_NO_COINCIDE}; 404 si la empresa de origen no existe; 409
-     * {@code NIT_DUPLICADO} (un NIT de una empresa fuera del grupo), {@code GRUPO_DUPLICADO},
-     * {@code GRUPO_CON_SUPER_ADMIN}, {@code GRUPO_INACTIVO}, {@code CORREO_DUPLICADO}, {@code CORREO_EN_USO_EMPRESA} y
-     * {@code SUBDOMINIO_DUPLICADO}. Si algo falla después del alta, la sede queda creada y se repara en Grupos.
+     * Agrega una sede a un cliente (spec 060, D54; spec 065): crea una empresa nueva dentro del grupo del cliente y la
+     * vincula a todos los dueños activos del grupo; no crea ningún administrador. Todo se valida antes de crear nada.
+     * Errores: 404 si la empresa de origen no existe; 409 {@code SIN_DUENO} (el cliente no tiene grupo o dueño activo:
+     * primero se agrega el dueño en Grupos), {@code NIT_DUPLICADO} (un NIT de una empresa fuera del grupo),
+     * {@code GRUPO_INACTIVO} y {@code SUBDOMINIO_DUPLICADO}. Si algo falla después del alta, la sede queda creada y se
+     * repara en Grupos.
      *
      * @param id      empresa del cliente a la que se le agrega la sede (id positivo)
-     * @param request datos de la sede, grupo y super administrador
-     * @return la sede creada y lo que se creó con ella (HTTP 201)
+     * @param request datos de la sede
+     * @return la sede creada y los dueños a los que quedó vinculada (HTTP 201)
      */
     @PostMapping("/{id}/sedes")
     @ResponseStatus(HttpStatus.CREATED)
     public EmpresaCambiosRequests.SedeAgregadaResponse agregarSede(
             @PathVariable @Positive(message = "debe ser un id válido") Long id,
-            @Valid @RequestBody EmpresaCambiosRequests.AgregarSede request) {
+            @Valid @RequestBody EmpresaCambiosRequests.SedeNueva request) {
         return sedeClienteService.agregar(id, request);
     }
 

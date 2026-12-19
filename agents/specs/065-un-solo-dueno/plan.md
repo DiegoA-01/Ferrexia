@@ -122,7 +122,8 @@ empresa-formulario.{ts,html}` (modos `alta`, `sede`, `editar`; `pideGrupo`, `pid
   nunca acepta), sin segundo factor y con la versión de sesión subida y sus refresh tokens revocados.
 - **P4 · Regla de clave del dueño.** Alta y "Restablecer clave del dueño" de la consola: la regla del alta
   (`ReglasPassword`, 8 a 72 con letra y número; punto 19). Cambio en el perfil y "Olvidé mi contraseña": la regla
-  fuerte de hoy para quien administra (`ReglasCredencial.esFuerte`, 12 a 72). "Agregar dueño" (064) conserva su mínimo
+  fuerte de hoy para quien administra (`ReglasCredencial.esFuerte`: 12 a 72 con mayúscula, minúscula, número y
+  símbolo). "Agregar dueño" (064) conserva su mínimo
   de 12.
 - **P5 · Aviso de vencimiento (061) con D72:** solo cambia el aviso de la barra (`vencimientoParaDueno`); las
   notificaciones por rol `ADMIN_SISTEMA` del job de vencimientos siguen llegando a todo administrador (son información,

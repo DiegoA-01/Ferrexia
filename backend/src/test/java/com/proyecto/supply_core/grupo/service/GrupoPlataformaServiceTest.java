@@ -57,8 +57,10 @@ class GrupoPlataformaServiceTest {
     private final PlataformaAuditoriaService auditoria = mock(PlataformaAuditoriaService.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private final TrasladoGrupoRepository traslados = mock(TrasladoGrupoRepository.class);
+    private final com.proyecto.supply_core.usuario.service.CorreoGlobal correoGlobal =
+            mock(com.proyecto.supply_core.usuario.service.CorreoGlobal.class);
     private final GrupoPlataformaService service = new GrupoPlataformaService(grupos, superAdmins, vinculos, empresas, traslados,
-            vinculo, encoder, auditoria);
+            vinculo, encoder, auditoria, correoGlobal);
 
     private GrupoEmpresa grupo;
     private Empresa a;
@@ -75,6 +77,11 @@ class GrupoPlataformaServiceTest {
         a = empresa(10L, null);
         b = empresa(11L, null);
         when(grupos.findById(2L)).thenReturn(Optional.of(grupo));
+        when(grupos.saveAndFlush(any())).thenAnswer(i -> {
+            GrupoEmpresa g = i.getArgument(0);
+            g.setId(9L);
+            return g;
+        });
         when(grupos.save(any())).thenAnswer(i -> {
             GrupoEmpresa g = i.getArgument(0);
             g.setId(9L);
@@ -98,6 +105,7 @@ class GrupoPlataformaServiceTest {
         Empresa e = new Empresa();
         e.setId(id);
         e.setRazonSocial("Empresa " + id);
+        e.setNombreComercial("Comercial " + id);
         e.setCodigoPublico("emp" + id);
         e.setGrupoId(grupoId);
         return e;
@@ -167,8 +175,11 @@ class GrupoPlataformaServiceTest {
 
         var r = service.asignarEmpresa(10L, null);
 
-        assertNull(r.grupoId());
-        assertNull(a.getGrupoId());
+        assertEquals(9L, r.grupoId()); // nunca queda sin grupo (D74): pasa a uno propio nuevo, sin dueños
+        assertEquals(9L, a.getGrupoId());
+        ArgumentCaptor<GrupoEmpresa> propio = ArgumentCaptor.forClass(GrupoEmpresa.class);
+        verify(grupos).saveAndFlush(propio.capture());
+        assertEquals("Comercial 10", propio.getValue().getNombre());
         verify(vinculo).desvincular(70L, 10L);
         verify(vinculo).desvincular(71L, 10L);
         verify(vinculo, never()).vincular(anyLong(), anyLong(), anyString(), anyString());
@@ -225,7 +236,7 @@ class GrupoPlataformaServiceTest {
 
     @Test
     void unCorreoYaUsadoPorOtroSuperAdministradorSeRechaza() {
-        when(superAdmins.existsByCorreoIgnoreCase("ana@grupo.com")).thenReturn(true);
+        when(correoGlobal.enUso("ana@grupo.com", null)).thenReturn(true);
 
         var ex = assertThrows(NegocioException.class,
                 () -> service.crearSuperAdmin(2L, new SuperAdminCrearRequest("Ana", "ana@grupo.com", "ClaveSegura1234", "ana@grupo.com", "ClaveSegura1234")));
@@ -493,5 +504,106 @@ class GrupoPlataformaServiceTest {
         assertEquals("GRUPO_CON_DATOS", ex.getCodigo());
         verify(auditoria, never()).registrar(anyLong(), eq(AccionPlataforma.GRUPO_ELIMINAR), any(),
                 org.mockito.ArgumentMatchers.anyBoolean(), anyString());
+    }
+
+    @Test
+    void nombreLibreAgregaNumeroHastaQueNingunGrupoLoUse() {
+        when(grupos.existsByNombreIgnoreCase("Ferre")).thenReturn(true);
+        when(grupos.existsByNombreIgnoreCase("Ferre 2")).thenReturn(true);
+
+        assertEquals("Ferre 3", service.nombreLibre("  Ferre  "));
+        assertEquals("Otra", service.nombreLibre("Otra"));
+    }
+
+    @Test
+    void nombreLibreRecortaA150YNoSePasaConElSufijo() {
+        String largo = "X".repeat(200);
+        when(grupos.existsByNombreIgnoreCase("X".repeat(150))).thenReturn(true);
+
+        String nombre = service.nombreLibre(largo);
+
+        assertEquals(150, nombre.length());
+        assertTrue(nombre.endsWith(" 2"));
+    }
+
+    @Test
+    void crearParaEmpresaReintentaUnaVezSiLaBaseRechazaElNombre() {
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("dup"))
+                .doAnswer(i -> {
+                    GrupoEmpresa g = i.getArgument(0);
+                    g.setId(12L);
+                    return g;
+                }).when(grupos).saveAndFlush(any());
+
+        assertEquals(12L, service.crearParaEmpresa("Ferre").getId());
+    }
+
+    @Test
+    void crearParaEmpresaSeRindeAlSegundoChoqueConLaBase() {
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("dup"))
+                .when(grupos).saveAndFlush(any());
+
+        assertEquals("GRUPO_DUPLICADO", assertThrows(NegocioException.class, () -> service.crearParaEmpresa("Ferre")).getCodigo());
+    }
+
+    @Test
+    void reactivarAUnDuenoConCorreoYaTomadoPorUnUsuarioDa409() {
+        UsuarioGrupo u = superAdmin(70L, "ana@grupo.com", false);
+        when(superAdmins.findById(70L)).thenReturn(Optional.of(u));
+        when(empresas.findByGrupoIdOrderByIdAsc(2L)).thenReturn(List.of(empresa(10L, 2L)));
+        when(correoGlobal.enUsoPorUsuario("ana@grupo.com")).thenReturn(true);
+
+        assertEquals("CORREO_DUPLICADO", assertThrows(NegocioException.class, () -> service.cambiarEstado(2L, 70L, true)).getCodigo());
+        assertFalse(u.isActivo());
+    }
+
+    @Test
+    void restablecerLaClaveDelDuenoCambiaElHashSubeLaVersionYCortaLasSesionesDeTodasSusSedes() {
+        UsuarioGrupo u = superAdmin(70L, "ana@grupo.com", true);
+        u.setIntentosFallidos(4);
+        u.setMfaSecreto("S");
+        u.setMfaActivo(true);
+        when(superAdmins.findById(70L)).thenReturn(Optional.of(u));
+        when(vinculos.findByUsuarioGrupoId(70L)).thenReturn(List.of(new UsuarioGrupoEmpresa(70L, 10L, 500L),
+                new UsuarioGrupoEmpresa(70L, 11L, 501L)));
+
+        service.restablecerClave(2L, 70L, new com.proyecto.supply_core.grupo.dto.GrupoDtos.RestablecerDueno("Nueva1234", "Nueva1234", false));
+
+        assertTrue(encoder.matches("Nueva1234", u.getHashPassword()));
+        assertEquals(1, u.getVersionSesion());
+        assertEquals(0, u.getIntentosFallidos());
+        assertTrue(u.isMfaActivo()); // sin reiniciar el segundo factor
+        verify(vinculo).cortarSesiones(70L, 10L);
+        verify(vinculo).cortarSesiones(70L, 11L);
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.GRUPO_DUENO_CLAVE), isNull(), eq(true),
+                org.mockito.ArgumentMatchers.argThat(d -> !d.contains("Nueva1234") && d.contains("mfaReiniciado=false")));
+    }
+
+    @Test
+    void restablecerLaClaveConReiniciarMfaBorraElSegundoFactor() {
+        UsuarioGrupo u = superAdmin(70L, "ana@grupo.com", true);
+        u.setMfaSecreto("S");
+        u.setMfaActivo(true);
+        u.setMfaUltimoPaso(5L);
+        when(superAdmins.findById(70L)).thenReturn(Optional.of(u));
+
+        service.restablecerClave(2L, 70L, new com.proyecto.supply_core.grupo.dto.GrupoDtos.RestablecerDueno("Nueva1234", "Nueva1234", true));
+
+        assertNull(u.getMfaSecreto());
+        assertFalse(u.isMfaActivo());
+        assertNull(u.getMfaUltimoPaso());
+    }
+
+    @Test
+    void restablecerLaClaveExigeConfirmacionYQueLaCuentaSeaDelGrupo() {
+        UsuarioGrupo u = superAdmin(70L, "ana@grupo.com", true);
+        when(superAdmins.findById(70L)).thenReturn(Optional.of(u));
+
+        assertEquals("CONFIRMACION_NO_COINCIDE", assertThrows(com.proyecto.supply_core.common.exception.ParametroInvalidoException.class,
+                () -> service.restablecerClave(2L, 70L,
+                        new com.proyecto.supply_core.grupo.dto.GrupoDtos.RestablecerDueno("Nueva1234", "Otra12345", false))).getCodigo());
+        assertThrows(NoEncontradoException.class, () -> service.restablecerClave(5L, 70L,
+                new com.proyecto.supply_core.grupo.dto.GrupoDtos.RestablecerDueno("Nueva1234", "Nueva1234", false)));
+        verify(superAdmins, never()).save(any());
     }
 }

@@ -21,7 +21,7 @@ describe('Cambiar método de pago', () => {
   const crear = (permisos: string[], turnoId: number | null = 4) => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(),
-        { provide: SesionService, useValue: { tienePermiso: (p: string) => permisos.includes(p), usuario: () => null } }],
+        { provide: SesionService, useValue: { tienePermiso: (p: string) => permisos.includes(p), usuario: () => null, esDueno: () => false } }],
     });
     backend = TestBed.inject(HttpTestingController);
     const f: ComponentFixture<CambioPago> = TestBed.createComponent(CambioPago);

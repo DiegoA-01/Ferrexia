@@ -81,3 +81,8 @@ h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -.03em; line-height: 1.15
 }
 @media (prefers-reduced-motion: reduce) { .mancha { animation: none; } .boton-ingresar { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .tarjeta-vidrio, .ficha { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Paso "¿A qué sede entras?" (spec 065): un botón por sede, más sobrio que el de ingresar. */
+.boton-ingresar.sede { justify-content: space-between; padding: 0 18px; margin-top: 0; background: #fff; color: inherit; border: 1px solid #e4dfdb;
+  box-shadow: none; text-align: left;
+  &:hover:not(:disabled) { border-color: #e04a17; box-shadow: 0 0 0 4px rgb(224 74 23 / 14%); } }

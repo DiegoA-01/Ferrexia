@@ -43,10 +43,21 @@ public record EmpresaDetalleResponse(EmpresaPlataformaResponse empresa, List<Mod
      *
      * @param id         id del grupo
      * @param nombre     nombre del grupo
-     * @param superAdmins correos de los super administradores activos del grupo
+     * @param duenos     dueños del grupo (activos o no), para las tablas de la plataforma (spec 065)
      * @param sedes      empresas del grupo, incluida la que se consulta
      */
-    public record GrupoDeEmpresa(Long id, String nombre, List<String> superAdmins, List<SedeDelGrupo> sedes) {
+    public record GrupoDeEmpresa(Long id, String nombre, List<DuenoResumen> duenos, List<SedeDelGrupo> sedes) {
+    }
+
+    /**
+     * Dueño de un grupo: solo lo que la consola necesita para mostrarlo y repararlo, nunca su clave ni su secreto.
+     *
+     * @param id     id de la cuenta de dueño
+     * @param nombre nombre
+     * @param correo correo con el que entra
+     * @param activo si puede entrar
+     */
+    public record DuenoResumen(Long id, String nombre, String correo, boolean activo) {
     }
 
     /**

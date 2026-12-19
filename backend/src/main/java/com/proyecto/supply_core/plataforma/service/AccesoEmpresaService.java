@@ -21,7 +21,6 @@ import com.proyecto.supply_core.plataforma.enums.Situacion;
 import com.proyecto.supply_core.plataforma.repository.EmpresaModuloRepository;
 import com.proyecto.supply_core.plataforma.repository.ModuloRepository;
 import com.proyecto.supply_core.plataforma.repository.SuscripcionRepository;
-import com.proyecto.supply_core.security.context.Roles;
 
 /**
  * Lo que una empresa puede usar hoy: el estado de su suscripción y sus módulos (desde la spec 024, todos los del
@@ -37,6 +36,11 @@ import com.proyecto.supply_core.security.context.Roles;
  */
 @Service
 public class AccesoEmpresaService {
+
+    /** Código de error de una suscripción que no permite entrar. */
+    public static final String CODIGO_SUSPENDIDA = "SUSCRIPCION_SUSPENDIDA";
+    /** Mensaje de una suscripción suspendida (lo reutiliza el ingreso del dueño cuando ninguna sede deja entrar). */
+    public static final String MENSAJE_SUSPENDIDA = "La suscripción de la empresa está suspendida; contacte a soporte";
 
     private static final Set<String> METODOS_DE_LECTURA = Set.of("GET", "HEAD", "OPTIONS");
 
@@ -102,16 +106,17 @@ public class AccesoEmpresaService {
     }
 
     /**
-     * Vencimiento que ve el Dueño de la empresa (spec 061): solo si la sesión tiene {@code ADMIN_SISTEMA} y la
-     * suscripción está por vencer o en gracia. Lee la suscripción de la base (no la memoria, para que la fecha esté al
-     * día); la tabla no tiene filtro automático de empresa, así que el id sale del contexto de la petición.
+     * Vencimiento que ve el dueño de la empresa (spec 061, D72): solo si la sesión es la de un dueño (usuario vinculado a
+     * una cuenta de dueño; lo decide quien llama con {@code DuenoVinculos.sesionEsDueno()}) y la suscripción está por
+     * vencer o en gracia. Lee la suscripción de la base (no la memoria, para que la fecha esté al día); la tabla no tiene
+     * filtro automático de empresa, así que el id sale del contexto de la petición.
      *
      * @param empresaId empresa de la sesión (la del JWT)
-     * @param roles     roles de la sesión
-     * @return fecha y días, o {@code null} si no es el Dueño, está al día, no tiene vencimiento o no tiene acceso
+     * @param esDueno   si la sesión es la de un dueño
+     * @return fecha y días, o {@code null} si no es el dueño, está al día, no tiene vencimiento o no tiene acceso
      */
-    public ModulosEmpresaResponse.Vencimiento vencimientoParaDueno(Long empresaId, Set<String> roles) {
-        if (roles == null || !roles.contains(Roles.ADMIN_SISTEMA)) {
+    public ModulosEmpresaResponse.Vencimiento vencimientoParaDueno(Long empresaId, boolean esDueno) {
+        if (!esDueno) {
             return null;
         }
         return suscripcionRepository.findByEmpresaId(empresaId).map(s -> {
@@ -200,13 +205,12 @@ public class AccesoEmpresaService {
      */
     private static void exigirPuedeEntrar(Entrada e) {
         if (e.estado() == null) {
-            throw new AccesoDenegadoException("SUSCRIPCION_SUSPENDIDA",
+            throw new AccesoDenegadoException(CODIGO_SUSPENDIDA,
                     "La empresa no tiene una suscripción activa; contacte a soporte");
         }
         if (!e.estado().permiteAcceso()) {
-            throw new AccesoDenegadoException("SUSCRIPCION_SUSPENDIDA", e.estado() == EstadoSuscripcion.CANCELADA
-                    ? "La suscripción de la empresa fue cancelada" : "La suscripción de la empresa está suspendida; "
-                            + "contacte a soporte");
+            throw new AccesoDenegadoException(CODIGO_SUSPENDIDA, e.estado() == EstadoSuscripcion.CANCELADA
+                    ? "La suscripción de la empresa fue cancelada" : MENSAJE_SUSPENDIDA);
         }
     }
 

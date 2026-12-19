@@ -84,9 +84,13 @@ class CentroCostoGeneralIntegracionTest {
         jdbc.update("INSERT INTO empresa (razon_social, nombre_comercial, nit, moneda_base, codigo_publico) VALUES (?, ?, ?, 'COP', ?)",
                 "General063 S.A.S.", "General063", "900000063-3", "general-063");
         empresa = jdbc.queryForObject("SELECT id FROM empresa WHERE codigo_publico = 'general-063'", Long.class);
-        EmpresaContexto.como(empresa, () -> alta.sembrarAdministrador("Admin 063", "admin@general063.test", "ClaveDe063X", "Calle 1"));
-        admin = jdbc.queryForObject("SELECT id FROM usuario WHERE empresa_id = ?", Long.class, empresa);
+        EmpresaContexto.como(empresa, () -> alta.sembrarEmpresa("Calle 1"));
         general = jdbc.queryForObject("SELECT id FROM centro_costo WHERE empresa_id = ? AND codigo = 'GEN'", Long.class, empresa);
+        // el alta ya no crea usuarios (spec 065): el administrador de la prueba se siembra aparte
+        jdbc.update("INSERT INTO usuario (empresa_id, nombre_completo, correo, correo_login, hash_password, centro_costo_id) "
+                + "VALUES (?, 'Admin 063', 'admin@general063.test', 'admin@general063.test', 'x', ?)", empresa, general);
+        admin = jdbc.queryForObject("SELECT id FROM usuario WHERE empresa_id = ?", Long.class, empresa);
+        jdbc.update("INSERT INTO usuario_rol (usuario_id, rol_id) SELECT ?, id FROM rol WHERE codigo = 'ADMIN_SISTEMA'", admin);
     }
 
     /** Fija la sesión del administrador (Spring limpia la petición actual antes de cada prueba). */
@@ -145,12 +149,11 @@ class CentroCostoGeneralIntegracionTest {
                 Integer.class, demo));
     }
 
-    /** El alta de una empresa crea su General y deja al administrador en él. */
+    /** El alta de una empresa crea su General (ya no crea ningún usuario, spec 065). */
     @Test
-    void elAltaCreaElGeneralYElAdministradorQuedaEnEl() {
+    void elAltaCreaElGeneral() {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM centro_costo WHERE empresa_id = ? AND sistema = 1 "
                 + "AND activo = 1 AND nombre = 'General'", Integer.class, empresa));
-        assertEquals(general, centroDe(admin));
     }
 
     /** Un Comprador sin centro queda en General; un Cajero, sin centro. */

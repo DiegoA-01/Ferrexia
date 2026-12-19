@@ -16,7 +16,22 @@
     <section class="tarjeta-vidrio">
       <div class="marca"><span class="logo"><img src="logo.svg" alt="" width="40" height="40"></span><span>Supply-Core</span></div>
 
-      @if (desafio(); as d) {
+      @if (eleccion(); as e) {
+        <h1>¿A qué sede entras?</h1>
+        <p class="lead">Tu cuenta de dueño tiene varias sedes. Elige una; después podrás cambiar desde la barra.</p>
+        <div class="formulario">
+          @for (s of e.sedes ?? []; track s.id) {
+            <button type="button" class="boton-ingresar sede" [disabled]="entrando() !== null" (click)="elegir(s)">
+              <span>{{ s.nombreComercial }}</span>
+              <sc-estado [valor]="s.estado" />
+            </button>
+          }
+          @if (error(); as m) {
+            <div class="aviso rojo" role="alert"><span class="material-symbols-outlined">error</span>{{ m }}</div>
+          }
+          <button type="button" class="enlace" (click)="volver()">Volver</button>
+        </div>
+      } @else if (desafio(); as d) {
         <h1>Código de verificación</h1>
         <p class="lead">Escribe el código de 6 dígitos que muestra tu app autenticadora.</p>
         <form (ngSubmit)="confirmar()" class="formulario" novalidate>

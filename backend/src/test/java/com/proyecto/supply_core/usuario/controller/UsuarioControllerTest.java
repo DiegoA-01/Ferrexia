@@ -48,13 +48,16 @@ class UsuarioControllerTest extends WebTestBase {
     private UsuarioService usuarioService;
 
     @MockitoBean
+    private com.proyecto.supply_core.grupo.service.DuenoCuentaService duenoCuenta;
+
+    @MockitoBean
     private com.proyecto.supply_core.usuario.service.UsuarioPermisoService usuarioPermisoService;
 
     @MockitoBean
     private com.proyecto.supply_core.usuario.service.RolService rolService;
 
     private final UsuarioResponse ana = new UsuarioResponse(5L, "Ana", "ana@x.com", true, Set.of("COMPRADOR"),
-            null, null, null, null, false, com.proyecto.supply_core.usuario.enums.TipoCredencial.CLAVE);
+            null, null, null, null, false, com.proyecto.supply_core.usuario.enums.TipoCredencial.CLAVE, false);
 
     @BeforeEach
     void rolesExistentes() {
@@ -196,6 +199,20 @@ class UsuarioControllerTest extends WebTestBase {
                 .andExpect(jsonPath("$.codigo").value("AUTO_DESACTIVACION"));
     }
 
+
+    @Test
+    void cambiarLaClavePropiaDeUnDuenoVaPorSuCuenta() throws Exception {
+        org.mockito.Mockito.when(duenoCuenta.esDueno()).thenReturn(true);
+
+        mvc.perform(put("/api/perfil/password").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"passwordActual":"ClaveVieja1234","passwordNueva":"ClaveNueva1234"}"""))
+                .andExpect(status().isNoContent());
+        org.mockito.Mockito.verify(duenoCuenta).cambiarClavePropia(org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verify(usuarioService, org.mockito.Mockito.never())
+                .cambiarPasswordPropia(org.mockito.ArgumentMatchers.any());
+    }
     @Test
     void restablecerPasswordValidaLaClaveYResponde204() throws Exception {
         mvc.perform(put("/api/usuarios/5/password").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))

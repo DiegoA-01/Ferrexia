@@ -26,35 +26,22 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.proyecto.supply_core.common.exception.NegocioException;
-import com.proyecto.supply_core.common.exception.NoAutenticadoException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.web.WebTestBase;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.AsignacionGrupoResponse;
-import com.proyecto.supply_core.grupo.dto.GrupoDtos.EmpresaEntrableResponse;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.GrupoResponse;
-import com.proyecto.supply_core.grupo.dto.GrupoDtos.SesionGrupoResponse;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.SuperAdminResponse;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.TableroEmpresaResponse;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.TableroGrupoResponse;
-import com.proyecto.supply_core.grupo.service.GrupoAuthService;
-import com.proyecto.supply_core.grupo.service.GrupoEmpresaService;
 import com.proyecto.supply_core.grupo.service.GrupoPlataformaService;
 import com.proyecto.supply_core.grupo.service.GrupoTableroService;
-import com.proyecto.supply_core.plataforma.dto.DesafioMfaResponse;
-import com.proyecto.supply_core.security.dto.LoginResponse;
 
-/** Rutas de los grupos: quién entra a cada una y cómo se validan los datos (spec 035). */
-@WebMvcTest({ GrupoController.class, GrupoAuthController.class, PlataformaGrupoController.class })
-class GrupoControllerTest extends WebTestBase {
-
-    @MockitoBean
-    private GrupoEmpresaService empresaService;
+/** Tablero del dueño y rutas de los grupos de la consola: quién entra a cada una y cómo se validan los datos (specs 035 y 065). */
+@WebMvcTest({ DuenoController.class, PlataformaGrupoController.class })
+class DuenoControllerTest extends WebTestBase {
 
     @MockitoBean
     private GrupoTableroService tableroService;
-
-    @MockitoBean
-    private GrupoAuthService authService;
 
     @MockitoBean
     private GrupoPlataformaService plataformaService;
@@ -64,28 +51,55 @@ class GrupoControllerTest extends WebTestBase {
             "confirmarCorreo":"ana@grupo.com","confirmarPassword":"ClaveSegura1234"}""";
 
     @Test
-    void laZonaDelGrupoSoloAceptaElTokenDelGrupo() throws Exception {
+    void laZonaDelGrupoYaNoExisteSinTokenDa401() throws Exception {
         mvc.perform(get("/api/grupo/empresas")).andExpect(status().isUnauthorized());
-        // ni el de una empresa (aunque sea del Dueño), ni el de la plataforma, ni el de un proveedor
-        mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+        mvc.perform(post("/api/grupo/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"ana@grupo.com\",\"password\":\"x\"}"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/grupo/tablero").header(HttpHeaders.AUTHORIZATION, bearerComprobante()))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/grupo/tablero").header(HttpHeaders.AUTHORIZATION, bearerPlataforma()))
-                .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/grupo/entrar/10").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
-                .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/grupo/entrar/10").header(HttpHeaders.AUTHORIZATION, bearerProveedor(4L)))
-                .andExpect(status().isUnauthorized());
-        verifyNoInteractions(empresaService, tableroService);
+        verifyNoInteractions(tableroService);
     }
 
     @Test
-    void elTokenDelGrupoNoAbreLaConsolaDeLaPlataformaNiLaApiDeUnaEmpresa() throws Exception {
-        mvc.perform(get("/api/plataforma/grupos").header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
+    void elTableroSoloAceptaUnaSesionDeEmpresaConTableroVer() throws Exception {
+        mvc.perform(get("/api/dueno/tablero")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/dueno/tablero").header(HttpHeaders.AUTHORIZATION, bearerPlataforma()))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/plataforma/grupos").header(HttpHeaders.AUTHORIZATION, bearerGrupo())
+        mvc.perform(get("/api/dueno/tablero").header(HttpHeaders.AUTHORIZATION, bearerComprobante()))
+                .andExpect(status().isUnauthorized());
+        // un proveedor no tiene TABLERO_VER
+        mvc.perform(get("/api/dueno/tablero").header(HttpHeaders.AUTHORIZATION, bearerProveedor(4L)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("PERMISO_REQUERIDO"));
+        verifyNoInteractions(tableroService);
+    }
+
+    @Test
+    void conTableroVerElServicioDecideSiEsDuenoYDevuelveLasCifras() throws Exception {
+        TableroEmpresaResponse total = new TableroEmpresaResponse(null, null, new BigDecimal("10.00"),
+                new BigDecimal("5.00"), new BigDecimal("1.00"));
+        when(tableroService.tablero(any(), any())).thenReturn(
+                new TableroGrupoResponse(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 27), List.of(), total));
+
+        mvc.perform(get("/api/dueno/tablero?desde=2026-11-01&hasta=2026-11-27")
+                        .header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total.ventasNetas").value(10.00));
+        verify(tableroService).tablero(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 27));
+
+        // un administrador sin vínculo con una cuenta de dueño: el servicio responde 404
+        when(tableroService.tablero(any(), any())).thenThrow(new NoEncontradoException("La empresa indicada no existe"));
+        mvc.perform(get("/api/dueno/tablero").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void elComprobanteNoAbreLaConsolaDeLaPlataformaNiLaApiDeUnaEmpresa() throws Exception {
+        mvc.perform(get("/api/plataforma/grupos").header(HttpHeaders.AUTHORIZATION, bearerComprobante()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/plataforma/grupos").header(HttpHeaders.AUTHORIZATION, bearerComprobante())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"X\"}"))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/productos").header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
+        mvc.perform(get("/api/productos").header(HttpHeaders.AUTHORIZATION, bearerComprobante()))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(plataformaService);
     }
@@ -99,63 +113,6 @@ class GrupoControllerTest extends WebTestBase {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"grupoId\":2}"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(plataformaService);
-    }
-
-    @Test
-    void elIngresoDelGrupoEsPublicoYDevuelveElDesafio() throws Exception {
-        when(authService.login(any())).thenReturn(new DesafioMfaResponse("desafio", false, "SECRETO", "otpauth://totp/x"));
-        when(authService.verificarMfa(any())).thenReturn(
-                new SesionGrupoResponse("jwt", "Bearer", 900, 7L, "ana@grupo.com", "Ana", 2L, "Ferrecentro"));
-
-        mvc.perform(post("/api/grupo/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"correo\":\"ana@grupo.com\",\"password\":\"x\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.desafio").value("desafio"));
-        mvc.perform(post("/api/grupo/auth/mfa").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"desafio\":\"d\",\"codigo\":\"123456\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.grupoId").value(2));
-    }
-
-    @Test
-    void elIngresoDelGrupoValidaLosDatos() throws Exception {
-        mvc.perform(post("/api/grupo/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"correo\":\"\"}"))
-                .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/grupo/auth/mfa").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"desafio\":\"d\",\"codigo\":\"12\"}"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(authService);
-    }
-
-    @Test
-    void unCodigoOClaveMalosDan401() throws Exception {
-        when(authService.login(any())).thenThrow(new NoAutenticadoException("Credenciales inválidas"));
-
-        mvc.perform(post("/api/grupo/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"correo\":\"ana@grupo.com\",\"password\":\"mala\"}"))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void conElTokenDelGrupoSeVenLasEmpresasSeEntraYSeLeeElTablero() throws Exception {
-        when(empresaService.empresas()).thenReturn(List.of(new EmpresaEntrableResponse(10L, "A", "ACTIVA")));
-        when(empresaService.entrar(10L)).thenReturn(new LoginResponse("jwt", "Bearer", 900, null, "refresh"));
-        when(empresaService.entrar(99L)).thenThrow(new NoEncontradoException("La empresa indicada no existe"));
-        TableroEmpresaResponse total = new TableroEmpresaResponse(null, null, new BigDecimal("10.00"),
-                new BigDecimal("5.00"), new BigDecimal("1.00"));
-        when(tableroService.tablero(any(), any())).thenReturn(
-                new TableroGrupoResponse(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 27), List.of(), total));
-
-        mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(10));
-        mvc.perform(post("/api/grupo/entrar/10").header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.token").value("jwt"))
-                .andExpect(jsonPath("$.refreshToken").value("refresh"));
-        mvc.perform(post("/api/grupo/entrar/99").header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
-                .andExpect(status().isNotFound());
-        mvc.perform(get("/api/grupo/entrar/0").header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
-                .andExpect(status().is4xxClientError());
-        mvc.perform(get("/api/grupo/tablero?desde=2026-11-01&hasta=2026-11-27").header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.total.ventasNetas").value(10.00));
-        verify(tableroService).tablero(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 27));
     }
 
     @Test
@@ -222,9 +179,30 @@ class GrupoControllerTest extends WebTestBase {
                         .header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/plataforma/grupos/2/super-admin/70/reiniciar-mfa")
-                        .header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
+                        .header(HttpHeaders.AUTHORIZATION, bearerComprobante()))
                 .andExpect(status().isUnauthorized());
         verify(plataformaService).reiniciarMfa(2L, 70L);
+    }
+
+    @Test
+    void laPlataformaRestableceLaClaveDeUnDuenoYSoloConSuToken() throws Exception {
+        String cuerpo = "{\"passwordNueva\":\"Nueva1234\",\"passwordConfirmacion\":\"Nueva1234\",\"reiniciarMfa\":true}";
+
+        mvc.perform(post("/api/plataforma/grupos/2/super-admin/70/clave").header(HttpHeaders.AUTHORIZATION, bearerPlataforma())
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isNoContent());
+        verify(plataformaService).restablecerClave(eq(2L), eq(70L),
+                eq(new com.proyecto.supply_core.grupo.dto.GrupoDtos.RestablecerDueno("Nueva1234", "Nueva1234", true)));
+        mvc.perform(post("/api/plataforma/grupos/2/super-admin/70/clave").header(HttpHeaders.AUTHORIZATION, bearerPlataforma())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"passwordNueva\":\"corta\",\"passwordConfirmacion\":\"corta\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/plataforma/grupos/2/super-admin/70/clave").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/plataforma/grupos/2/super-admin/70/clave")
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -251,7 +229,7 @@ class GrupoControllerTest extends WebTestBase {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("GRUPO_CON_DATOS"));
         mvc.perform(delete("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(patch("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearerGrupo())
+        mvc.perform(patch("/api/plataforma/grupos/2").header(HttpHeaders.AUTHORIZATION, bearerComprobante())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"X\"}"))
                 .andExpect(status().isUnauthorized());
         verify(plataformaService).eliminar(2L);

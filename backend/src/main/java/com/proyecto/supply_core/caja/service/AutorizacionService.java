@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
@@ -28,7 +29,6 @@ import com.proyecto.supply_core.caja.repository.TurnoCajaRepository;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.security.context.Permisos;
-import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.usuario.entity.Usuario;
@@ -54,6 +54,7 @@ public class AutorizacionService {
     /** Minutos de bloqueo del PIN. */
     static final int MINUTOS_BLOQUEO = 15;
 
+    private final DuenoVinculos duenoVinculos;
     private final AutorizacionSupervisorRepository autorizacionRepository;
     private final TurnoCajaRepository turnoRepository;
     private final UsuarioRepository usuarioRepository;
@@ -67,10 +68,13 @@ public class AutorizacionService {
      * @param usuarioRepository      supervisores y su PIN
      * @param passwordEncoder        BCrypt para el PIN y la contraseña
      * @param auditoriaService       registro de autorizaciones y fallos
+     * @param duenoVinculos       quién es el dueño de la sesión: usuario vinculado a una cuenta de dueño (spec 065, D72)
      */
     public AutorizacionService(AutorizacionSupervisorRepository autorizacionRepository,
             TurnoCajaRepository turnoRepository, UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
-            AuditoriaService auditoriaService) {
+            AuditoriaService auditoriaService,
+            DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.autorizacionRepository = autorizacionRepository;
         this.turnoRepository = turnoRepository;
         this.usuarioRepository = usuarioRepository;
@@ -149,7 +153,7 @@ public class AutorizacionService {
     /**
      * Consume un permiso: debe ser de quien lo pidió, para esa acción, ese turno y esa referencia, sin usar y vigente.
      * Se llama dentro de la transacción de la acción, así que si la acción falla el permiso no se gasta.
-     * Si la sesión es el Dueño ({@code ADMIN_SISTEMA}) y no trae token, se autoriza a sí mismo sin PIN (D24) y se audita.
+     * Si la sesión es la del dueño (usuario vinculado a una cuenta de dueño, D72) y no trae token, se autoriza a sí mismo sin PIN (D24) y se audita.
      *
      * @param token        token recibido
      * @param accion       acción que se ejecuta
@@ -162,7 +166,7 @@ public class AutorizacionService {
     public Long consumir(String token, AccionAutorizada accion, Long turnoId, Long referenciaId) {
         if (token == null || token.isBlank()) {
             UsuarioAutenticado yo = SesionActual.usuario();
-            if (yo.roles().contains(Roles.ADMIN_SISTEMA)) {
+            if (duenoVinculos.sesionEsDueno()) {
                 // D24: el Dueño autoriza lo suyo sin PIN; queda marcado en auditoría
                 auditoriaService.exito(AccionAuditoria.AUTORIZACION_OTORGAR, EntidadAuditada.TURNO_CAJA, turnoId,
                         "accion=" + accion + "; turno=" + turnoId + "; supervisor=" + yo.id() + "; solicitante=" + yo.id()

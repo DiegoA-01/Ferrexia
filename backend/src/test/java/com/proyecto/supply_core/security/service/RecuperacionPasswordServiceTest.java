@@ -43,8 +43,10 @@ class RecuperacionPasswordServiceTest {
     private final SesionUsuarioService sesiones = mock(SesionUsuarioService.class);
     private final AuditoriaService auditoria = mock(AuditoriaService.class);
     private final EmailClient email = mock(EmailClient.class);
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            mock(com.proyecto.supply_core.grupo.service.DuenoVinculos.class);
     private final RecuperacionPasswordService service = new RecuperacionPasswordService(repo, usuarios, encoder,
-            sesiones, auditoria, email, mock(PlatformTransactionManager.class), 30);
+            sesiones, auditoria, email, duenoVinculos, mock(PlatformTransactionManager.class), 30);
     private Usuario ana;
 
     @BeforeEach
@@ -94,6 +96,46 @@ class RecuperacionPasswordServiceTest {
         verifyNoInteractions(email);
         verify(auditoria, org.mockito.Mockito.times(2)).fallo(any(), eq(AccionAuditoria.PASSWORD_RECUPERAR_PEDIR),
                 eq(EntidadAuditada.USUARIO), any(), anyString());
+    }
+
+    @Test
+    void elTokenDeUnDuenoNoTocaLaClaveDelUsuarioInternoYDevuelveSuCuenta() {
+        String token = pedirYLeerElToken();
+        ArgumentCaptor<RecuperacionPassword> guardado = ArgumentCaptor.forClass(RecuperacionPassword.class);
+        verify(repo).save(guardado.capture());
+        when(repo.findByTokenHash(RefreshTokenService.hash(token))).thenReturn(Optional.of(conUsuario(guardado.getValue())));
+        when(duenoVinculos.cuentaDe(5L, 1L)).thenReturn(Optional.of(9L));
+        String hashAntes = ana.getHashPassword();
+
+        Long cuenta = service.restablecer(token, "ClaveNueva1234!");
+
+        assertEquals(9L, cuenta);
+        assertEquals(hashAntes, ana.getHashPassword()); // el usuario interno no tiene clave propia
+        verify(sesiones, never()).revocarSesiones(any());
+        verify(auditoria).exitoDe(eq(5L), eq(AccionAuditoria.PASSWORD_RECUPERAR_USAR), eq(EntidadAuditada.USUARIO),
+                eq(5L), org.mockito.ArgumentMatchers.argThat(d -> !d.contains("ClaveNueva1234!") && !d.contains(token)));
+    }
+
+    @Test
+    void elTokenDeUnDuenoExigeLaClaveFuerte() {
+        String token = pedirYLeerElToken();
+        ArgumentCaptor<RecuperacionPassword> guardado = ArgumentCaptor.forClass(RecuperacionPassword.class);
+        verify(repo).save(guardado.capture());
+        when(repo.findByTokenHash(RefreshTokenService.hash(token))).thenReturn(Optional.of(conUsuario(guardado.getValue())));
+        when(duenoVinculos.cuentaDe(5L, 1L)).thenReturn(Optional.of(9L));
+
+        org.junit.jupiter.api.Assertions.assertThrows(com.proyecto.supply_core.common.exception.ParametroInvalidoException.class,
+                () -> service.restablecer(token, "Corta123"));
+    }
+
+    @Test
+    void solicitarParaDuenoGuardaElTokenDelUsuarioInternoYEnviaAlCorreoDeLaCuenta() {
+        service.solicitarParaDueno(5L, "dueno@x.com", "Dora");
+
+        ArgumentCaptor<RecuperacionPassword> guardado = ArgumentCaptor.forClass(RecuperacionPassword.class);
+        verify(repo).save(guardado.capture());
+        assertEquals(5L, guardado.getValue().getUsuarioId());
+        verify(email).enviar(eq("dueno@x.com"), anyString(), anyString());
     }
 
     @Test

@@ -10,49 +10,47 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.common.tenant.EmpresaContexto;
-import com.proyecto.supply_core.grupo.dto.GrupoDtos.EmpresaEntrableResponse;
+import com.proyecto.supply_core.empresa.entity.Empresa;
+import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
 import com.proyecto.supply_core.reporte.dto.GastoResponse;
 import com.proyecto.supply_core.reporte.dto.InventarioResumen;
 import com.proyecto.supply_core.reporte.dto.VentaReporte;
 import com.proyecto.supply_core.reporte.enums.AgrupacionVenta;
 import com.proyecto.supply_core.reporte.service.ReporteService;
 import com.proyecto.supply_core.reporte.service.VentaReporteService;
-import com.proyecto.supply_core.security.context.GrupoActual;
-import com.proyecto.supply_core.security.context.GrupoAutenticado;
+import com.proyecto.supply_core.security.dto.SedeDuenoResponse;
 
-/** El tablero del grupo suma lo que cada empresa calcula con sus propios reportes, cada una en su contexto (spec 035). */
+/** El tablero del dueño suma lo que cada sede calcula con sus propios reportes, cada una en su contexto (specs 035 y 065). */
 class GrupoTableroServiceTest {
 
-    private final GrupoEmpresaService empresas = mock(GrupoEmpresaService.class);
+    private final DuenoSedesService sedes = mock(DuenoSedesService.class);
+    private final EmpresaRepository empresas = mock(EmpresaRepository.class);
     private final VentaReporteService ventas = mock(VentaReporteService.class);
     private final ReporteService reportes = mock(ReporteService.class);
-    private final GrupoTableroService service = new GrupoTableroService(empresas, ventas, reportes);
+    private final GrupoTableroService service = new GrupoTableroService(sedes, empresas, ventas, reportes);
     private final LocalDate desde = LocalDate.of(2026, 11, 1);
     private final LocalDate hasta = LocalDate.of(2026, 11, 27);
 
     @BeforeEach
     void setUp() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setAttribute(GrupoActual.ATRIBUTO, new GrupoAutenticado(7L, 2L, "super@grupo.com", "Super"));
-        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
-        when(empresas.empresas()).thenReturn(List.of(new EmpresaEntrableResponse(10L, "A", "ACTIVA"),
-                new EmpresaEntrableResponse(11L, "B", "ACTIVA")));
+        when(sedes.misSedes()).thenReturn(List.of(new SedeDuenoResponse(10L, "A", "ACTIVA"),
+                new SedeDuenoResponse(11L, "B", "MOROSA")));
+        when(empresas.findById(10L)).thenReturn(Optional.of(empresa("Razón A S.A.S.")));
+        when(empresas.findById(11L)).thenReturn(Optional.empty()); // sin fila: cae al nombre comercial
         cifras();
     }
 
-    @AfterEach
-    void limpiar() {
-        RequestContextHolder.resetRequestAttributes();
+    private static Empresa empresa(String razonSocial) {
+        Empresa e = new Empresa();
+        e.setRazonSocial(razonSocial);
+        return e;
     }
 
     /** Configura lo que devuelven los reportes mientras el contexto es la empresa indicada. */
@@ -82,6 +80,8 @@ class GrupoTableroServiceTest {
         var t = service.tablero(desde, hasta);
 
         assertEquals(2, t.empresas().size());
+        assertEquals("Razón A S.A.S.", t.empresas().get(0).razonSocial());
+        assertEquals("B", t.empresas().get(1).razonSocial());
         assertEquals(new BigDecimal("1000.50"), t.empresas().get(0).ventasNetas());
         assertEquals(new BigDecimal("300.25"), t.empresas().get(0).compras());
         assertEquals(new BigDecimal("5000.00"), t.empresas().get(0).inventarioValorizado());

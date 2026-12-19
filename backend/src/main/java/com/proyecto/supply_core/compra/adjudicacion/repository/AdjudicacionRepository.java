@@ -62,7 +62,7 @@ public interface AdjudicacionRepository extends JpaRepository<Adjudicacion, Long
      *
      * @param roles     roles del aprobador
      * @param usuarioId aprobador (se excluyen sus adjudicaciones)
-     * @param esDueno   si la sesión es del Dueño (ADMIN_SISTEMA): incluye las propias
+     * @param esDueno   si la sesión es del dueño (usuario vinculado a una cuenta de dueño, D72): incluye las propias
      * @param pageable  página y orden
      * @return pendientes
      */

@@ -18,7 +18,7 @@ public class CorreoUnicoValidator implements ConstraintValidator<CorreoUnico, St
     }
 
     /**
-     * Comprueba que ningún usuario de ninguna empresa tenga ya el correo (el interno de un super administrador no cuenta).
+     * Comprueba que ni un usuario de alguna empresa ni una cuenta de dueño tengan ya el correo (el usuario interno de un dueño no cuenta: su correo es el de la cuenta).
      *
      * @param correo  valor recibido
      * @param context contexto de validación

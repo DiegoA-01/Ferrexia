@@ -109,7 +109,7 @@ describe('Adjudicaciones por aprobar: el Dueño (spec 056)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
     backend = TestBed.inject(HttpTestingController);
-    TestBed.inject(SesionService).usuario.set({ id: 14, nombre: 'Dueña', correo: 'd@x.co', roles: ['ADMIN_SISTEMA'] });
+    TestBed.inject(SesionService).usuario.set({ id: 14, nombre: 'Dueña', correo: 'd@x.co', roles: ['ADMIN_SISTEMA'], dueno: true });
     fixture = TestBed.createComponent(Adjudicaciones);
     fixture.detectChanges();
     backend.expectOne(r => r.url === '/api/adjudicaciones/pendientes').flush(pagina([adjudicacion({ id: 1, usuarioId: 14 })]));

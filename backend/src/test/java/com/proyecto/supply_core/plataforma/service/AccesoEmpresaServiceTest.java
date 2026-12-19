@@ -152,7 +152,7 @@ class AccesoEmpresaServiceTest {
     void elDuenoVeElVencimientoCuandoFaltanTresDiasOMenos() {
         suscripcion.setVenceEn(java.time.LocalDate.of(2027, 1, 10));
 
-        var v = conHoy("2027-01-08").vencimientoParaDueno(7L, Set.of("ADMIN_SISTEMA"));
+        var v = conHoy("2027-01-08").vencimientoParaDueno(7L, true);
 
         assertEquals(java.time.LocalDate.of(2027, 1, 10), v.venceEn());
         assertEquals(com.proyecto.supply_core.plataforma.enums.Situacion.POR_VENCER, v.situacion());
@@ -164,7 +164,7 @@ class AccesoEmpresaServiceTest {
     void enGraciaElDuenoTambienLoVe() {
         suscripcion.setVenceEn(java.time.LocalDate.of(2027, 1, 10));
 
-        var v = conHoy("2027-01-11").vencimientoParaDueno(7L, Set.of("ADMIN_SISTEMA", "CAJERO"));
+        var v = conHoy("2027-01-11").vencimientoParaDueno(7L, true);
 
         assertEquals(com.proyecto.supply_core.plataforma.enums.Situacion.EN_GRACIA, v.situacion());
         assertEquals(-1L, v.diasParaVencer());
@@ -174,10 +174,10 @@ class AccesoEmpresaServiceTest {
     void otrosRolesAlDiaOSinVencimientoNoLoVen() {
         suscripcion.setVenceEn(java.time.LocalDate.of(2027, 1, 10));
 
-        assertEquals(null, conHoy("2027-01-08").vencimientoParaDueno(7L, Set.of("CAJERO")));
-        assertEquals(null, conHoy("2027-01-01").vencimientoParaDueno(7L, Set.of("ADMIN_SISTEMA")));
+        assertEquals(null, conHoy("2027-01-08").vencimientoParaDueno(7L, false));
+        assertEquals(null, conHoy("2027-01-01").vencimientoParaDueno(7L, true));
         suscripcion.setVenceEn(null);
-        assertEquals(null, conHoy("2027-01-08").vencimientoParaDueno(7L, Set.of("ADMIN_SISTEMA")));
+        assertEquals(null, conHoy("2027-01-08").vencimientoParaDueno(7L, true));
     }
 
     private static EmpresaModulo excepcion(String modulo, boolean habilitado) {

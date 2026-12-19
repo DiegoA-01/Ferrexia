@@ -4,7 +4,7 @@ import { ROLES_DOMICILIOS } from './core/navegacion/menu';
 import { INTERNOS, ROLES_ORDENES, ROLES_PROVEEDORES, ROLES_REABASTECIMIENTO, ROLES_REPORTES, ROLES_RFQ, ROLES_ROTACION, ROLES_PAGOS, ROLES_DESPACHOS, ROLES_TABLERO, ROLES_PRECIOS, ROLES_CATALOGOS, ROLES_CLIENTES, ROLES_CAJA, ROLES_POS, ROLES_MI_TURNO, ROLES_VENTAS, ROLES_PEDIDOS_VENTA, ROLES_CARTERA, ROLES_RECEPCION, ROLES_REPORTES_VENTAS, ROLES_ANULACIONES, ROLES_INDICADORES_COMPRAS, ROLES_CLASIFICACION, ROLES_CONFIGURACION,
   ROLES_CATALOGOS_BASE, ROLES_USUARIOS, ROLES_AUDITORIA, ROLES_INFORMES, ROLES_NOTIFICACIONES, ROLES_EMPRESA, ROLES_IMPORTACION,
   ROLES_SOLICITAR, ROLES_SOLICITAR_DESDE_PEDIDO, ROLES_CREAR_RFQ, ROLES_EMITIR_ORDEN, ROLES_TRASLADOS_GRUPO } from './core/navegacion/menu';
-import { empresaGuard, invitadoGuard, grupoGuard, permisoGuard, plataformaGuard } from './core/sesion/guards';
+import { empresaGuard, invitadoGuard, permisoGuard, plataformaGuard } from './core/sesion/guards';
 
 /**
  * Una sola aplicación con dos zonas: {@code /app} (empresa) y {@code /plataforma} (dueño), más la página pública
@@ -37,6 +37,8 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       { path: 'inicio', title: 'Inicio · Supply-Core', loadComponent: () => import('./features/inicio/inicio').then(m => m.Inicio) },
+      // spec 065: cifras de todas las sedes del dueño; si la sesión no es de un dueño el servidor responde 404
+      { path: 'tablero-sedes', title: 'Tablero de mis sedes · Supply-Core', loadComponent: () => import('./features/dueno/tablero-sedes').then(m => m.TableroSedes) },
       {
         path: 'solicitudes/nueva',
         title: 'Nueva solicitud · Supply-Core',
@@ -462,18 +464,8 @@ export const routes: Routes = [
       { path: 'auditoria', title: 'Auditoría global · Plataforma', loadComponent: () => import('./features/plataforma/auditoria-global').then(m => m.AuditoriaGlobal) },
     ],
   },
-  {
-    path: 'grupo/ingreso',
-    title: 'Grupo de empresas · Supply-Core',
-    loadComponent: () => import('./features/grupo/ingreso-grupo').then(m => m.IngresoGrupo),
-  },
-  {
-    path: 'grupo',
-    canActivate: [grupoGuard],
-    loadComponent: () => import('./layout/grupo-shell/grupo-shell').then(m => m.GrupoShell),
-    children: [
-      { path: '', title: 'Tus empresas · Supply-Core', loadComponent: () => import('./features/grupo/grupo-inicio').then(m => m.GrupoInicio) },
-    ],
-  },
+  // spec 065 (D73): la zona del grupo se retiró; el dueño entra por /ingreso. Las direcciones viejas llevan allí.
+  { path: 'grupo/ingreso', redirectTo: 'ingreso', pathMatch: 'full' },
+  { path: 'grupo', redirectTo: 'ingreso', pathMatch: 'full' },
   { path: '**', redirectTo: 'ingreso' },
 ];

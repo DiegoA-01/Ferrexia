@@ -36,6 +36,9 @@ import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 @ExtendWith(MockitoExtension.class)
 class AutorizacionServiceTest {
 
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            com.proyecto.supply_core.grupo.service.DuenoDePrueba.conVinculoSiEsAdministrador();
+
     @Mock private AutorizacionSupervisorRepository autorizacionRepository;
     @Mock private TurnoCajaRepository turnoRepository;
     @Mock private UsuarioRepository usuarioRepository;
@@ -48,7 +51,7 @@ class AutorizacionServiceTest {
     @BeforeEach
     void crear() {
         servicio = new AutorizacionService(autorizacionRepository, turnoRepository, usuarioRepository, passwordEncoder,
-                auditoriaService);
+                auditoriaService, duenoVinculos);
     }
 
     /** Limpia la sesión del hilo. */
@@ -89,5 +92,16 @@ class AutorizacionServiceTest {
         }
         verify(auditoriaService, never()).exito(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 anyLong(), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    /** Un administrador sin vínculo a una cuenta de dueño no se autoriza solo (spec 065, D72). */
+    @Test
+    void unAdministradorSinVinculoDeDuenoNoSeAutorizaSolo() {
+        sesion("ADMIN_SISTEMA");
+        org.mockito.Mockito.when(duenoVinculos.sesionEsDueno()).thenReturn(false);
+
+        assertThatThrownBy(() -> servicio.consumir(null, AccionAutorizada.ANULAR_VENTA, 3L, 9L))
+                .isInstanceOfSatisfying(NegocioException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo("AUTORIZACION_REQUERIDA"));
     }
 }

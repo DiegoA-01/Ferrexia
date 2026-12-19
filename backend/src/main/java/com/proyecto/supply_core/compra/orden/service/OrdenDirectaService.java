@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
@@ -30,7 +31,6 @@ import com.proyecto.supply_core.contrato.service.ContratoService;
 import com.proyecto.supply_core.inventario.entity.Bodega;
 import com.proyecto.supply_core.inventario.repository.BodegaRepository;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
-import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 
@@ -41,7 +41,7 @@ import com.proyecto.supply_core.security.context.UsuarioAutenticado;
  * <p>Java valida todo y la persona decide emitir. La orden solo se emite si:</p>
  * <ul>
  *   <li>la solicitud está APROBADA y quien emite no es su solicitante (segregación de funciones), salvo el Dueño
- *       ({@code ADMIN_SISTEMA}, D36/spec 056), cuya excepción queda en la auditoría con {@code porDueno=true};</li>
+ *       (usuario vinculado a una cuenta de dueño, D36/D72), cuya excepción queda en la auditoría con {@code porDueno=true};</li>
  *   <li>el contrato es ACTIVO y está dentro de su vigencia hoy, y su proveedor sigue HABILITADO;</li>
  *   <li>el contrato incluye todos los productos de la solicitud;</li>
  *   <li>cada cantidad cabe en lo que queda del tope de su precio pactado;</li>
@@ -56,6 +56,7 @@ public class OrdenDirectaService {
 
     private static final Logger log = LoggerFactory.getLogger(OrdenDirectaService.class);
 
+    private final DuenoVinculos duenoVinculos;
     private final SolicitudCompraRepository solicitudRepository;
     private final ContratoRepository contratoRepository;
     private final ContratoService contratoService;
@@ -74,10 +75,13 @@ public class OrdenDirectaService {
      * @param bodegaRepository    bodega destino
      * @param consecutivos        números OC-000001
      * @param auditoriaService    registro de acciones
+     * @param duenoVinculos       quién es el dueño de la sesión: usuario vinculado a una cuenta de dueño (spec 065, D72)
      */
     public OrdenDirectaService(SolicitudCompraRepository solicitudRepository, ContratoRepository contratoRepository,
             ContratoService contratoService, OrdenCompraRepository ordenRepository, OrdenCompraService ordenService,
-            BodegaRepository bodegaRepository, ConsecutivoGenerator consecutivos, AuditoriaService auditoriaService) {
+            BodegaRepository bodegaRepository, ConsecutivoGenerator consecutivos, AuditoriaService auditoriaService,
+            DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.solicitudRepository = solicitudRepository;
         this.contratoRepository = contratoRepository;
         this.contratoService = contratoService;
@@ -110,7 +114,7 @@ public class OrdenDirectaService {
         UsuarioAutenticado sesion = SesionActual.usuario();
         boolean propia = s.getUsuarioSolicitanteId().equals(sesion.id());
         // D36/056: el Dueño emite la orden de su propia solicitud; queda marcado en la auditoría
-        boolean porDueno = propia && sesion.roles().contains(Roles.ADMIN_SISTEMA);
+        boolean porDueno = propia && duenoVinculos.sesionEsDueno();
         if (propia && !porDueno) {
             throw new AccesoDenegadoException("No puede emitir la orden de su propia solicitud (segregación de funciones)");
         }

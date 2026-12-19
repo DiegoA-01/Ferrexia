@@ -130,7 +130,7 @@ public interface SolicitudCompraRepository extends JpaRepository<SolicitudCompra
      *
      * @param roles     códigos de rol del aprobador
      * @param usuarioId aprobador (se excluyen sus propias solicitudes)
-     * @param esDueno   si la sesión es del Dueño (ADMIN_SISTEMA): incluye las propias
+     * @param esDueno   si la sesión es del dueño (usuario vinculado a una cuenta de dueño, D72): incluye las propias
      * @param pageable  página y orden
      * @return página de pendientes
      */

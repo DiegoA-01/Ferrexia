@@ -3,8 +3,8 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
-  AdminEmpresa, EmpresaCrear, EmpresaDetalle, EmpresaEditar, EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma, PagoSuscripcion,
-  SuscripcionEmpresa,
+  AdminEmpresa, DuenoResumen, EmpresaCrear, EmpresaDetalle, EmpresaEditar, EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma, PagoSuscripcion,
+  RestablecerDueno, SedeNueva, SuscripcionEmpresa,
 } from '../../core/api/modelos';
 import { mensajeError } from '../../core/http/api';
 import { Estado, etiqueta } from '../../core/formato/etiquetas';
@@ -14,6 +14,7 @@ import { Avisos } from '../../core/ui/avisos';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { coincideCon, EmpresaFormulario, EmpresaFormularioSalida } from './empresa-formulario';
 import { RegistroPago } from './registro-pago';
+import { RestablecerDuenoVentana } from './restablecer-dueno';
 
 /** Clave fuerte de quien administra la empresa (la misma regla del backend: 12 a 72, mayúscula, minúscula, número y símbolo). */
 const CLAVE_FUERTE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,72}$/;
@@ -31,7 +32,7 @@ type PestanaEmpresa = 'datos' | 'suscripcion' | 'modulos' | 'grupo';
  */
 @Component({
   selector: 'sc-empresas',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, PesosPipe, VentanaVidrio, EmpresaFormulario, RegistroPago],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, PesosPipe, VentanaVidrio, EmpresaFormulario, RegistroPago, RestablecerDuenoVentana],
   templateUrl: './empresas.html',
   styleUrl: './empresas.scss',
 })
@@ -59,6 +60,10 @@ export class Empresas implements OnInit {
   protected readonly ajustando = signal(false);
   /** Spec 060: ventana de restablecer la clave del administrador abierta. */
   protected readonly restableciendo = signal(false);
+  /** Spec 065: dueño al que se le restablece la clave (ventana abierta). */
+  protected readonly restableciendoDueno = signal<DuenoResumen | null>(null);
+  /** Spec 065: error del servidor dentro de la ventana de restablecer la clave del dueño. */
+  protected readonly errorDueno = signal<string | null>(null);
   protected readonly verClaveNueva = signal(false);
   protected readonly trabajando = signal(false);
   protected readonly etiqueta = etiqueta;
@@ -251,11 +256,10 @@ export class Empresas implements OnInit {
     return { ...(this.detalle()?.empresa ?? {}) } as Record<string, string | number | null | undefined>;
   }
 
-  /** @returns valores para una sede nueva: razón social, NIT y correo de la origen; nombre comercial y dirección vacíos;
-   * el nombre del grupo que se sugiere es el nombre comercial de la origen */
+  /** @returns valores para una sede nueva: razón social, NIT y correo de la origen; nombre comercial y dirección vacíos */
   protected datosParaSede(): Record<string, string | number | null | undefined> {
     const e = this.detalle()?.empresa;
-    return { razonSocial: e?.razonSocial, nit: e?.nit, correoEmpresa: e?.correoEmpresa, nombreComercial: '', grupoNombre: e?.nombreComercial };
+    return { razonSocial: e?.razonSocial, nit: e?.nit, correoEmpresa: e?.correoEmpresa, nombreComercial: '' };
   }
 
   /** @returns administradores que se pueden elegir al restablecer (todos los que lleguen en el detalle) */
@@ -273,7 +277,7 @@ export class Empresas implements OnInit {
         this.trabajando.set(false);
         this.creando.set(false);
         this.mostrar(d);
-        this.avisos.ok(`Empresa ${d.empresa?.nombreComercial ?? d.empresa?.razonSocial} creada con su administrador.`);
+        this.avisos.ok(`Empresa ${d.empresa?.nombreComercial ?? d.empresa?.razonSocial} creada con su dueño.`);
         this.cargar();
       },
       error: e => {
@@ -372,7 +376,7 @@ export class Empresas implements OnInit {
     });
   }
 
-  /** @param s lo que entrega el formulario de la sede nueva (la sede, y el grupo y su super administrador si hacen falta) */
+  /** @param s lo que entrega el formulario de la sede nueva (solo los datos de la sede; entran los dueños del grupo) */
   protected agregarSede(s: EmpresaFormularioSalida): void {
     const id = this.detalle()?.empresa?.id;
     if (!id) {
@@ -380,7 +384,7 @@ export class Empresas implements OnInit {
     }
     this.trabajando.set(true);
     this.errorSede.set(null);
-    this.servicio.agregarSede(id, { sede: s.datos as EmpresaCrear, grupoNombre: s.grupoNombre, superAdmin: s.superAdmin }).subscribe({
+    this.servicio.agregarSede(id, s.datos as SedeNueva).subscribe({
       next: r => {
         this.trabajando.set(false);
         this.agregandoSede.set(false);
@@ -392,7 +396,44 @@ export class Empresas implements OnInit {
       },
       error: e => {
         this.trabajando.set(false);
-        this.errorSede.set(mensajeError(e));
+        if (e?.error?.codigo === 'SIN_DUENO') {
+          // no se creó nada: se avisa arriba, sin el texto de "pudo quedar a medias"
+          this.avisos.error(e);
+        } else {
+          this.errorSede.set(mensajeError(e));
+        }
+      },
+    });
+  }
+
+  /** @param d dueño del grupo de la empresa abierta al que se le restablece la clave (abre la ventana) */
+  protected abrirRestablecerDueno(d: DuenoResumen): void {
+    this.errorDueno.set(null);
+    this.restableciendoDueno.set(d);
+  }
+
+  /**
+   * Restablece la clave del dueño elegido; corta sus sesiones en todas las sedes y la clave no se vuelve a mostrar.
+   *
+   * @param datos clave nueva con su confirmación y si se reinicia el segundo factor
+   */
+  protected restablecerDueno(datos: RestablecerDueno): void {
+    const grupoId = this.detalle()?.grupo?.id;
+    const dueno = this.restableciendoDueno();
+    if (!grupoId || !dueno?.id || this.trabajando()) {
+      return;
+    }
+    this.trabajando.set(true);
+    this.errorDueno.set(null);
+    this.servicio.restablecerDueno(grupoId, dueno.id, datos).subscribe({
+      next: () => {
+        this.trabajando.set(false);
+        this.restableciendoDueno.set(null);
+        this.avisos.ok('Clave del dueño restablecida. Díselo por un medio seguro.');
+      },
+      error: e => {
+        this.trabajando.set(false);
+        this.errorDueno.set(mensajeError(e));
       },
     });
   }
@@ -480,6 +521,7 @@ export class Empresas implements OnInit {
     this.abierta.set(true);
     this.fijando.set(false);
     this.restableciendo.set(false);
+    this.restableciendoDueno.set(null);
     this.registrandoPago.set(false);
     if (d.empresa?.id) {
       this.cargarSuscripcion(d.empresa.id);

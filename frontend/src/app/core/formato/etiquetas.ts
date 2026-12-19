@@ -131,8 +131,14 @@ export function tono(codigo: string | null | undefined): Tono {
   return (codigo && ETIQUETAS[codigo]?.[1]) || 'gris';
 }
 
-/** @param rol código del rol */
-export function nombreRol(rol: string | null | undefined): string {
+/**
+ * @param rol   código del rol
+ * @param dueno {@code true} si el usuario es el dueño (spec 065): ADMIN_SISTEMA se muestra como "Dueño"
+ */
+export function nombreRol(rol: string | null | undefined, dueno = false): string {
+  if (dueno && rol === 'ADMIN_SISTEMA') {
+    return 'Dueño';
+  }
   return rol ? (ROLES[rol] ?? etiqueta(rol)) : '';
 }
 

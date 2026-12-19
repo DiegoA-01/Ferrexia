@@ -24,7 +24,7 @@ import com.proyecto.supply_core.usuario.service.CentroCostoUsuario;
  * administrador de grupo trabaja en ella. Está en un bean aparte porque cada método debe abrir su transacción ya dentro
  * de la empresa: se llama siempre dentro de {@code EmpresaContexto.como(empresaId, ...)}.
  * <p>Ese usuario nunca entra por el login normal: su clave es aleatoria y nadie la conoce, y la recuperación de clave
- * lo ignora. Solo se llega a él desde {@code /api/grupo/entrar/{empresaId}}.</p>
+ * lo ignora. Solo se llega a él desde la cuenta de dueño ({@code /api/auth/login} y {@code /api/auth/sedes}, spec 065).</p>
  */
 @Service
 public class GrupoVinculoService {

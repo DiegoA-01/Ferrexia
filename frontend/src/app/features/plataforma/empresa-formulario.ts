@@ -1,31 +1,25 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 
-import { EmpresaCrear, EmpresaEditar, GrupoDeEmpresa, ModuloPlataforma, SuperAdminDeSede } from '../../core/api/modelos';
+import { EmpresaCrear, EmpresaEditar, GrupoDeEmpresa, ModuloPlataforma, SedeNueva } from '../../core/api/modelos';
 
 /** Para qué se usa el formulario: dar de alta una empresa, agregar una sede a un cliente o editar los datos de una. */
 export type ModoEmpresa = 'alta' | 'sede' | 'editar';
 
 /** Lo que el formulario entrega al padre cuando todo está bien. */
 export interface EmpresaFormularioSalida {
-  /** Alta o sede: el alta completa. Editar: solo los datos que se pueden cambiar. */
-  datos: EmpresaCrear | EmpresaEditar;
-  /** Solo en modo sede y cuando la empresa de origen no tiene grupo: nombre del grupo nuevo. */
-  grupoNombre?: string;
-  /** Solo en modo sede y cuando el grupo no tiene super administrador activo. */
-  superAdmin?: SuperAdminDeSede;
+  /** Alta: el alta completa con el dueño. Sede: solo los datos de la sede. Editar: solo los datos que se pueden cambiar. */
+  datos: EmpresaCrear | SedeNueva | EmpresaEditar;
 }
 
 /** Nombre de cada campo para la lista de lo que falta (spec 036). */
 const ETIQUETAS: Record<string, string> = {
   razonSocial: 'Razón social', nombreComercial: 'Nombre comercial', nit: 'NIT', correoEmpresa: 'Correo de la empresa',
   direccionPrincipal: 'Dirección', subdominio: 'Subdominio', correoEmergencia: 'Correo de emergencia',
-  adminNombre: 'Nombre del administrador', adminTelefono: 'Teléfono del administrador', adminCorreo: 'Correo del administrador',
-  adminCorreoConfirmacion: 'Confirmar correo', adminPassword: 'Contraseña inicial', adminPasswordConfirmacion: 'Confirmar contraseña',
+  adminNombre: 'Nombre del dueño', adminTelefono: 'Teléfono del dueño', adminCorreo: 'Correo del dueño',
+  adminCorreoConfirmacion: 'Confirmar correo del dueño', adminPassword: 'Contraseña del dueño',
+  adminPasswordConfirmacion: 'Confirmar contraseña del dueño',
   estadoInicial: 'Estado inicial', diasPrueba: 'Días de prueba',
-  grupoNombre: 'Nombre del grupo', nombre: 'Nombre del super administrador', correo: 'Correo del super administrador',
-  correoConfirmacion: 'Confirmar correo del super administrador', password: 'Clave del super administrador',
-  passwordConfirmacion: 'Confirmar clave del super administrador',
 };
 
 /** Qué decir cuando un patrón falla, según el campo. */
@@ -34,11 +28,10 @@ const PATRONES: Record<string, string> = {
   subdominio: 'solo letras, números y guiones, sin empezar ni terminar con guion',
   adminTelefono: 'entre 7 y 20 caracteres: números, +, ( ), - y espacios',
   adminPassword: 'mínimo 8 caracteres, con al menos una letra y un número',
-  password: 'debe tener al menos una letra y un número',
 };
 
 /** Campos cuyo nombre es femenino ("es obligatoria"). */
-const FEMENINOS = new Set(['razonSocial', 'direccionPrincipal', 'adminPassword', 'adminPasswordConfirmacion', 'password', 'passwordConfirmacion']);
+const FEMENINOS = new Set(['razonSocial', 'direccionPrincipal', 'adminPassword', 'adminPasswordConfirmacion']);
 
 const NIT = /^\d{6,15}(-\d)?$/;
 const SUBDOMINIO = /^$|^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
@@ -61,9 +54,9 @@ export function coincideCon(otro: string, sinMayusculas: boolean): ValidatorFn {
 }
 
 /**
- * Formulario de empresa de la consola, reutilizable (spec 060): el alta en tres grupos (empresa, administrador,
- * suscripción), la sede nueva de un cliente (con el grupo y el super administrador cuando hacen falta) y la edición de
- * los datos. Las confirmaciones de correo y clave se comparan aquí solo como ayuda; el servidor las vuelve a validar. Las
+ * Formulario de empresa de la consola, reutilizable (spec 060, cambiado por la 065): el alta en tres grupos (empresa, dueño,
+ * suscripción), la sede nueva de un cliente (solo los datos de la sede: entran los dueños que ya tiene el grupo) y la
+ * edición de los datos. Las confirmaciones de correo y clave se comparan aquí solo como ayuda; el servidor las vuelve a validar. Las
  * fechas del servidor se muestran, nunca se calculan: la fecha de inicio vacía significa "hoy" y el fin de la prueba lo
  * devuelve el detalle.
  */
@@ -96,14 +89,14 @@ export class EmpresaFormulario implements OnInit {
 
   protected readonly intento = signal(false);
   protected readonly verClave = signal(false);
-  protected readonly verClaveSuper = signal(false);
   protected readonly marcados = signal<string[]>([]);
 
   protected readonly form = this.fb.group({
     nombreComercial: ['', [Validators.required, Validators.maxLength(150)]],
     razonSocial: ['', [Validators.required, Validators.maxLength(200)]],
     nit: ['', [Validators.required, Validators.pattern(NIT)]],
-    correoEmpresa: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
+    // spec 065: el correo de la empresa es opcional
+    correoEmpresa: ['', [Validators.email, Validators.maxLength(150)]],
     direccionPrincipal: ['', [Validators.required, Validators.maxLength(250)]],
     subdominio: ['', [Validators.maxLength(63), Validators.pattern(SUBDOMINIO)]],
     correoEmergencia: ['', [Validators.email, Validators.maxLength(150)]],
@@ -119,23 +112,12 @@ export class EmpresaFormulario implements OnInit {
     diasPrueba: [15, [Validators.min(1), Validators.max(90)]],
   });
 
-  /** Grupo y super administrador de la sede (solo modo sede). */
-  protected readonly grupoForm = this.fb.group({
-    grupoNombre: ['', Validators.maxLength(150)],
-    nombre: ['', [Validators.required, Validators.maxLength(150)]],
-    correo: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
-    correoConfirmacion: ['', [Validators.required, coincideCon('correo', true)]],
-    // la misma regla del backend para el super administrador: 12 a 72 con letra y número
-    password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(72), Validators.pattern(LETRA_Y_NUMERO)]],
-    passwordConfirmacion: ['', [Validators.required, coincideCon('password', false)]],
-  });
-
-  /** En modo sede sin grupo: hay que crear el grupo. */
-  protected readonly pideGrupo = computed(() => this.modo() === 'sede' && !this.grupo());
-  /** En modo sede: hay que crear al super administrador (no hay grupo o no tiene ninguno activo). */
-  protected readonly pideSuperAdmin = computed(() => this.modo() === 'sede' && !(this.grupo()?.superAdmins?.length));
-  /** En modo sede con super administrador activo: correos con los que entrará. */
-  protected readonly superExistentes = computed(() => (this.modo() === 'sede' ? this.grupo()?.superAdmins ?? [] : []));
+  /** En modo sede: dueños activos del grupo, que entrarán a la sede nueva con su misma cuenta. */
+  protected readonly duenosActivos = computed(() => (this.modo() === 'sede' ? (this.grupo()?.duenos ?? []).filter(d => d.activo) : []));
+  /** Correos de los dueños activos, separados por coma (para mostrarlos). */
+  protected readonly correosDuenos = computed(() => this.duenosActivos().map(d => d.correo).join(', '));
+  /** En modo sede: el grupo no tiene ningún dueño activo; el servidor respondería 409 SIN_DUENO. */
+  protected readonly sinDueno = computed(() => this.modo() === 'sede' && !this.duenosActivos().length);
 
   ngOnInit(): void {
     const modo = this.modo();
@@ -144,22 +126,17 @@ export class EmpresaFormulario implements OnInit {
     // las confirmaciones se revisan otra vez cuando cambia el campo que confirman
     this.reRevisar(this.form, 'adminCorreo', 'adminCorreoConfirmacion');
     this.reRevisar(this.form, 'adminPassword', 'adminPasswordConfirmacion');
-    this.reRevisar(this.grupoForm, 'correo', 'correoConfirmacion');
-    this.reRevisar(this.grupoForm, 'password', 'passwordConfirmacion');
     if (modo === 'editar') {
       for (const k of ['adminNombre', 'adminCorreo', 'adminCorreoConfirmacion', 'adminPassword', 'adminPasswordConfirmacion',
         'estadoInicial', 'inicioPeriodo', 'diasPrueba'] as const) {
         this.form.controls[k].disable();
       }
     }
-    if (modo !== 'sede') {
-      this.grupoForm.disable();
-    } else {
-      this.grupoForm.controls.grupoNombre.setValue(String(this.inicial()['grupoNombre'] ?? ''));
-      if (!this.pideSuperAdmin()) {
-        this.grupoForm.disable();
-      } else if (!this.pideGrupo()) {
-        this.grupoForm.controls.grupoNombre.disable();
+    if (modo === 'sede') {
+      // la sede no crea a nadie: los dueños del grupo ya existen (spec 065)
+      for (const k of ['adminNombre', 'adminTelefono', 'adminCorreo', 'adminCorreoConfirmacion', 'adminPassword',
+        'adminPasswordConfirmacion'] as const) {
+        this.form.controls[k].disable();
       }
     }
   }
@@ -189,19 +166,16 @@ export class EmpresaFormulario implements OnInit {
    * @param campo          nombre del control
    * @returns qué tiene mal ({@code null} si está bien o aún no se ha tocado)
    */
-  protected problema(grupoControles: 'form' | 'grupoForm', campo: string): string | null {
-    const c = (this[grupoControles] as FormGroup).get(campo);
+  protected problema(grupoControles: 'form', campo: string): string | null {
+    const c = this[grupoControles].get(campo);
     return c && c.invalid && (c.touched || c.dirty || this.intento()) ? this.texto(campo, c.errors ?? {}) : null;
   }
 
   /** @returns lo que impide guardar, en el orden del formulario (spec 036) */
   protected pendientes(): string[] {
-    const de = (nombre: 'form' | 'grupoForm') => {
-      const g = this[nombre] as FormGroup;
-      return Object.keys(g.controls).filter(k => g.get(k)!.invalid)
-        .map(k => `${ETIQUETAS[k] ?? k}: ${this.texto(k, g.get(k)!.errors ?? {})}`);
-    };
-    const lista = [...de('form'), ...de('grupoForm')];
+    const g = this.form;
+    const lista = Object.keys(g.controls).filter(k => g.get(k)!.invalid)
+      .map(k => `${ETIQUETAS[k] ?? k}: ${this.texto(k, g.get(k)!.errors ?? {})}`);
     if (this.modo() !== 'editar' && !this.marcados().length) {
       lista.push('Módulos: marca al menos uno');
     }
@@ -211,9 +185,8 @@ export class EmpresaFormulario implements OnInit {
   /** Revisa todo y, si está bien, entrega los datos; si no, dice qué falta. */
   protected guardar(): void {
     this.intento.set(true);
-    if (this.pendientes().length) {
+    if (this.sinDueno() || this.pendientes().length) {
       this.form.markAllAsTouched();
-      this.grupoForm.markAllAsTouched();
       return;
     }
     const v = this.form.getRawValue();
@@ -222,37 +195,31 @@ export class EmpresaFormulario implements OnInit {
       this.enviar.emit({
         datos: {
           nombreComercial: v.nombreComercial.trim(), razonSocial: v.razonSocial.trim(), nit: v.nit.trim(),
-          correoEmpresa: v.correoEmpresa.trim(), telefonoAdmin: v.adminTelefono.trim(), correoEmergencia: o(v.correoEmergencia),
+          correoEmpresa: o(v.correoEmpresa), telefonoAdmin: v.adminTelefono.trim(), correoEmergencia: o(v.correoEmergencia),
           subdominio: o(v.subdominio), direccionPrincipal: v.direccionPrincipal.trim(),
         },
       });
       return;
     }
-    const alta: EmpresaCrear = {
+    const comun = {
       nombreComercial: v.nombreComercial.trim(), razonSocial: v.razonSocial.trim(), nit: v.nit.trim(),
-      correoEmpresa: v.correoEmpresa.trim(), direccionPrincipal: v.direccionPrincipal.trim(),
+      correoEmpresa: o(v.correoEmpresa), direccionPrincipal: v.direccionPrincipal.trim(),
       subdominio: o(v.subdominio), correoEmergencia: o(v.correoEmergencia),
-      adminNombre: v.adminNombre.trim(), adminTelefono: v.adminTelefono.trim(), adminCorreo: v.adminCorreo.trim(),
-      adminCorreoConfirmacion: v.adminCorreoConfirmacion.trim(), adminPassword: v.adminPassword,
-      adminPasswordConfirmacion: v.adminPasswordConfirmacion, estadoInicial: v.estadoInicial,
-      inicioPeriodo: o(v.inicioPeriodo),
+      estadoInicial: v.estadoInicial, inicioPeriodo: o(v.inicioPeriodo),
       diasPrueba: v.estadoInicial === 'PRUEBA' ? v.diasPrueba : undefined,
       modulos: [...this.marcados()],
     };
-    const salida: EmpresaFormularioSalida = { datos: alta };
     if (this.modo() === 'sede') {
-      const g = this.grupoForm.getRawValue();
-      if (this.pideGrupo()) {
-        salida.grupoNombre = o(g.grupoNombre);
-      }
-      if (this.pideSuperAdmin()) {
-        salida.superAdmin = {
-          nombre: g.nombre.trim(), correo: g.correo.trim(), correoConfirmacion: g.correoConfirmacion.trim(),
-          password: g.password, passwordConfirmacion: g.passwordConfirmacion,
-        };
-      }
+      this.enviar.emit({ datos: comun satisfies SedeNueva });
+      return;
     }
-    this.enviar.emit(salida);
+    const alta: EmpresaCrear = {
+      ...comun,
+      adminNombre: v.adminNombre.trim(), adminTelefono: v.adminTelefono.trim(), adminCorreo: v.adminCorreo.trim(),
+      adminCorreoConfirmacion: v.adminCorreoConfirmacion.trim(), adminPassword: v.adminPassword,
+      adminPasswordConfirmacion: v.adminPasswordConfirmacion,
+    };
+    this.enviar.emit({ datos: alta });
   }
 
   /** Lleva el valor inicial al formulario (las claves del padre usan los nombres de la respuesta de la API). */

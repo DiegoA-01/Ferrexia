@@ -1,10 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { Grupos } from './grupos';
+import { RestablecerDuenoVentana } from './restablecer-dueno';
 
 const empresas = [
   { id: 1, razonSocial: 'Ferretería Norte S.A.S.', nombreComercial: 'Ferretería Norte', nit: '900111222-3', estado: 'ACTIVA', venceEn: '2027-01-10', grupoId: 10 },
@@ -305,6 +307,7 @@ describe('Consola: Grupos de empresas (specs 035 y 064)', () => {
     c()['pedirUnir'](grupo);
     backend.expectNone('/api/plataforma/empresas/2/grupo');
     expect(c()['confirmando']().texto).toContain('Grupo Sur');
+    expect(c()['confirmando']().texto).toContain('Sus dueños actuales perderán el acceso a ella y entrarán los de este grupo.');
     confirmar();
     const r = backend.expectOne('/api/plataforma/empresas/2/grupo');
     expect(r.request.body).toEqual({ grupoId: 10 });
@@ -315,6 +318,7 @@ describe('Consola: Grupos de empresas (specs 035 y 064)', () => {
   it('quitar una empresa pide confirmación y manda grupoId nulo', () => {
     c()['pedirQuitar'](grupo, 1);
     backend.expectNone('/api/plataforma/empresas/1/grupo');
+    expect(c()['confirmando']().texto).toContain('La sede pasará a un grupo propio y quedará sin dueño hasta que le agregues uno.');
     confirmar();
     const r = backend.expectOne('/api/plataforma/empresas/1/grupo');
     expect(r.request.body).toEqual({ grupoId: null });
@@ -357,6 +361,41 @@ describe('Consola: Grupos de empresas (specs 035 y 064)', () => {
     r.flush({ id: 51, nombre: 'Nuevo', correo: 'nuevo@x.co', activo: true });
     recargar();
     expect(c()['agregandoDueno']()).toBeNull();
+  });
+
+  it('la sección se llama "Dueños" (ya no "super administradores")', () => {
+    const t = html().querySelector('[data-grupo="10"]')!.textContent ?? '';
+    expect(t).toContain('Dueños');
+    expect(t).not.toContain('super administradores');
+  });
+
+  it('Restablecer clave abre la ventana y manda clave, confirmación y segundo factor a la ruta del dueño', () => {
+    const boton = Array.from(html().querySelectorAll('[data-grupo="10"] button')).find(b => b.textContent?.trim() === 'Restablecer clave') as HTMLButtonElement;
+    boton.click();
+    fixture.detectChanges();
+    expect(texto()).toContain('Restablecer clave del dueño');
+    const v = fixture.debugElement.query(By.directive(RestablecerDuenoVentana)).componentInstance as Record<string, any>;
+    v['form'].patchValue({ passwordNueva: 'Clave12345', passwordConfirmacion: 'Otra1234567' });
+    v['aceptar']();
+    backend.expectNone('/api/plataforma/grupos/10/super-admin/50/clave');
+    v['form'].patchValue({ passwordConfirmacion: 'Clave12345', reiniciarMfa: true });
+    v['aceptar']();
+    const r = backend.expectOne('/api/plataforma/grupos/10/super-admin/50/clave');
+    expect(r.request.method).toBe('POST');
+    expect(r.request.body).toEqual({ passwordNueva: 'Clave12345', passwordConfirmacion: 'Clave12345', reiniciarMfa: true });
+    r.flush(null, { status: 204, statusText: 'No Content' });
+    recargar();
+    expect(c()['restableciendo']()).toBeNull();
+  });
+
+  it('un error al restablecer la clave se muestra dentro de la ventana, que sigue abierta', () => {
+    c()['abrirRestablecerClave'](grupo, grupo.superAdmins[0]);
+    fixture.detectChanges();
+    c()['restablecerClave']({ passwordNueva: 'Clave12345', passwordConfirmacion: 'Distinta12345', reiniciarMfa: false });
+    backend.expectOne('/api/plataforma/grupos/10/super-admin/50/clave').flush({ mensaje: 'La confirmación no coincide' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(c()['restableciendo']()).not.toBeNull();
+    expect(html().querySelector('sc-restablecer-dueno [role="alert"]')?.textContent).toContain('no coincide');
   });
 
   it('desactivar un dueño y reiniciar su segundo factor piden confirmación; activar no', () => {

@@ -65,9 +65,11 @@ class UsuarioServiceTest {
     private final MfaUsuarioService mfa = mock(MfaUsuarioService.class);
     private final CorreoGlobal correoGlobal = mock(CorreoGlobal.class);
     private final CentroCostoGeneral general = mock(CentroCostoGeneral.class);
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            mock(com.proyecto.supply_core.grupo.service.DuenoVinculos.class);
     private final CentroCostoUsuario centroCostoUsuario = new CentroCostoUsuario(general, mock(JdbcTemplate.class));
     private final UsuarioService service = new UsuarioService(usuarios, roles, encoder, auditoria, sesiones, mfa, correoGlobal,
-            centroCostoUsuario);
+            centroCostoUsuario, duenoVinculos);
     private Usuario admin;
 
     @BeforeEach
@@ -382,5 +384,48 @@ class UsuarioServiceTest {
         u.setNombreCompleto(correo);
         u.getRoles().add(rol);
         return u;
+    }
+
+    // ------------------------------------------------------------- spec 065: marca "Dueño" y protección
+
+    /** Editar a un usuario interno de un dueño da 409 antes de tocar nada. */
+    @Test
+    void elUsuarioInternoDeUnDuenoNoSeEdita() {
+        Usuario interno = usuario(2L, "dueno@x.com", rol("ADMIN_SISTEMA"));
+        when(usuarios.findWithRolesById(2L)).thenReturn(Optional.of(interno));
+        when(usuarios.contarVinculosDeGrupo(2L)).thenReturn(1L);
+
+        var e = assertThrows(NegocioException.class, () -> service.actualizar(2L,
+                new com.proyecto.supply_core.usuario.dto.UsuarioUpdateRequest("Otro", "otro@x.com", Set.of("ADMIN_SISTEMA"),
+                        null, null)));
+
+        assertEquals("USUARIO_DE_GRUPO", e.getCodigo());
+        verify(usuarios, never()).save(any());
+    }
+
+    /** {@code obtener} marca al usuario interno de un dueño; los demás no llevan la marca. */
+    @Test
+    void obtenerMarcaAlDuenoYNoAlResto() {
+        Usuario interno = usuario(2L, "dueno@x.com", rol("ADMIN_SISTEMA"));
+        Usuario otro = usuario(3L, "otro@x.com", rol("CAJERO"));
+        when(usuarios.findWithRolesById(2L)).thenReturn(Optional.of(interno));
+        when(usuarios.findWithRolesById(3L)).thenReturn(Optional.of(otro));
+        when(duenoVinculos.usuariosDuenos(1L)).thenReturn(Set.of(2L));
+
+        assertTrue(service.obtener(2L).dueno());
+        assertFalse(service.obtener(3L).dueno());
+    }
+
+    /** El perfil del dueño trae el segundo factor de su cuenta, no el de su usuario interno. */
+    @Test
+    void elPerfilDelDuenoTraeElMfaDeSuCuenta() {
+        when(duenoVinculos.usuariosDuenos(1L)).thenReturn(Set.of(ADMIN_ID));
+        when(duenoVinculos.cuentaDe(ADMIN_ID, 1L)).thenReturn(Optional.of(7L));
+        when(duenoVinculos.mfaActivoDeCuenta(7L)).thenReturn(true);
+
+        var perfil = service.perfil();
+
+        assertTrue(perfil.dueno());
+        assertTrue(perfil.mfaActivo());
     }
 }

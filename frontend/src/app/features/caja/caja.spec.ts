@@ -19,9 +19,9 @@ const pendiente: Turno = {
     { id: 2, tipo: 'RETIRO', medioPago: 'EFECTIVO', monto: -20000, motivo: 'A la bóveda', autorizadoPor: 'Ana Supervisora', creadoEn: '2026-11-19T12:00:00' }],
 };
 const pagina = (l: Turno[]) => ({ contenido: l, pagina: 0, tamano: 20, totalElementos: l.length, totalPaginas: 1 });
-const sesion = (roles: string[], permisos: string[] = []) => ({ provide: SesionService,
+const sesion = (roles: string[], permisos: string[] = [], dueno = false) => ({ provide: SesionService,
   useValue: { tieneRol: (r: string[]) => r.some(x => roles.includes(x)), tienePermiso: (p: string) => permisos.includes(p),
-    soloLectura: () => false, empresa: signal(null),
+    soloLectura: () => false, empresa: signal(null), esDueno: () => dueno,
     usuario: signal({ id: 7, roles }) } });
 
 describe('Cajas y turnos', () => {
@@ -30,8 +30,8 @@ describe('Cajas y turnos', () => {
   const c = () => fixture.componentInstance as unknown as Record<string, any>;
   const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const crear = (roles: string[], permisos: string[] = []) => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), sesion(roles, permisos)] });
+  const crear = (roles: string[], permisos: string[] = [], dueno = false) => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), sesion(roles, permisos, dueno)] });
     backend = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CajasTurnos);
     fixture.detectChanges();
@@ -65,10 +65,18 @@ describe('Cajas y turnos', () => {
     expect(req.request.body).toEqual({ explicacion: 'Se pagó un domicilio sin registrarlo' });
     req.flush({ ...pendiente, estado: 'APROBADO', aprobadoPor: 'Ana Supervisora' });
     backend.expectOne(r => r.url === '/api/turnos').flush(pagina([]));
+  }, 15000); // con toda la suite en paralelo pasa de los 5 s (sola tarda ~1 s)
+
+  it('D72: un administrador que no es el dueño no ve el aviso de autoaprobación ni en su propio turno', () => {
+    crear(['ADMIN_SISTEMA']);
+    c()['ver'](pendiente);
+    backend.expectOne('/api/turnos/9').flush({ ...pendiente, cajeroId: 7 });
+    fixture.detectChanges();
+    expect(texto()).not.toContain('Es tu propio turno');
   });
 
   it('D23: el dueño ve el aviso de autoaprobación solo en su propio turno', () => {
-    crear(['ADMIN_SISTEMA']);
+    crear(['ADMIN_SISTEMA'], [], true);
     c()['ver'](pendiente);
     backend.expectOne('/api/turnos/9').flush({ ...pendiente, cajeroId: 7 });
     fixture.detectChanges();
@@ -301,9 +309,9 @@ describe('Autorización con PIN', () => {
 
 describe('Autorización con PIN según el rol (D24)', () => {
   /** @param roles roles de la sesión */
-  const crear = (roles: string[], permisos: string[] = []) => {
+  const crear = (roles: string[], dueno = false) => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
-      { provide: SesionService, useValue: { usuario: signal({ id: 7, roles }) } }] });
+      { provide: SesionService, useValue: { usuario: signal({ id: 7, roles, dueno }), esDueno: () => dueno } }] });
     const f = TestBed.createComponent(AutorizacionPin);
     f.componentRef.setInput('accion', 'ANULAR_VENTA');
     f.componentRef.setInput('turnoId', 9);
@@ -314,12 +322,19 @@ describe('Autorización con PIN según el rol (D24)', () => {
   };
 
   it('el dueño no ve correo ni PIN y entrega la autorización vacía sin llamar al servidor', async () => {
-    const { el, emitidos } = crear(['ADMIN_SISTEMA']);
+    const { el, emitidos } = crear(['ADMIN_SISTEMA'], true);
     await Promise.resolve();
     expect(el.querySelector('#ap-pin')).toBeNull();
     expect(el.textContent).toContain('Como dueño, lo autorizas tú.');
     expect(emitidos).toEqual([{ token: '', supervisor: 'Dueño' }]);
     TestBed.inject(HttpTestingController).expectNone('/api/autorizaciones');
+  });
+
+  it('D72: un administrador que no es el dueño sí pide el PIN y no autoriza solo', async () => {
+    const { el, emitidos } = crear(['ADMIN_SISTEMA']);
+    await Promise.resolve();
+    expect(el.querySelector('#ap-pin')).not.toBeNull();
+    expect(emitidos).toEqual([]);
   });
 
   it('otro rol sigue viendo el PIN y no autoriza solo', async () => {

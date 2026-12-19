@@ -67,6 +67,62 @@ describe('SesionService + authInterceptor', () => {
     expect(sessionStorage.getItem('sc.refresh')).toBe('r-2');
   });
 
+  it('esDueno sigue lo que marca el servidor en el usuario (spec 065)', () => {
+    expect(sesion.esDueno()).toBe(false);
+    sesion.ingresar('ana@x.co', 'secreta').subscribe();
+    backend.expectOne('/api/auth/login').flush(respuesta('jwt-1', 'r-1'));
+    expect(sesion.esDueno()).toBe(false);
+    sesion.usuario.set({ id: 7, nombre: 'Ana', correo: 'ana@x.co', roles: ['ADMIN_SISTEMA'], dueno: true });
+    expect(sesion.esDueno()).toBe(true);
+  });
+
+  it('un ingreso con eleccionSede no abre sesión; elegirSede canjea el comprobante y la abre', () => {
+    sesion.ingresar('dueno@x.co', 'secreta').subscribe();
+    backend.expectOne('/api/auth/login').flush({ eleccionSede: { comprobante: 'c-1', sedes: [{ id: 5, nombreComercial: 'Norte', estado: 'ACTIVA' }] } });
+    expect(sesion.autenticado()).toBe(false);
+
+    sesion.elegirSede('c-1', 5).subscribe();
+    const r = backend.expectOne('/api/auth/sedes/elegir');
+    expect(r.request.body).toEqual({ comprobante: 'c-1', empresaId: 5 });
+    expect(r.request.headers.has('Authorization')).toBe(false);
+    r.flush({ ...respuesta('jwt-d', 'r-d'), usuario: { id: 9, nombre: 'Dueña', correo: 'd@x.co', roles: ['ADMIN_SISTEMA'], dueno: true } });
+    expect(sesion.esDueno()).toBe(true);
+    expect(sessionStorage.getItem('sc.refresh')).toBe('r-d');
+  });
+
+  it('cambiarSede manda el refresh actual, guarda la sesión nueva y recarga el contexto con sus sedes', () => {
+    const dueno = (token: string, refresh: string) => ({ ...respuesta(token, refresh), usuario: { id: 9, nombre: 'Dueña', correo: 'd@x.co', roles: ['ADMIN_SISTEMA'], dueno: true } });
+    sesion.ingresar('d@x.co', 'secreta').subscribe();
+    backend.expectOne('/api/auth/login').flush(dueno('jwt-1', 'r-1'));
+
+    sesion.cambiarSede(6).subscribe();
+    const r = backend.expectOne('/api/auth/sedes/6/entrar');
+    expect(r.request.method).toBe('POST');
+    expect(r.request.body).toEqual({ refreshToken: 'r-1' });
+    expect(r.request.headers.get('Authorization')).toBe('Bearer jwt-1');
+    r.flush(dueno('jwt-2', 'r-2'));
+
+    expect(sessionStorage.getItem('sc.refresh')).toBe('r-2');
+    expect(sesion.tokenActual()).toBe('jwt-2');
+    backend.expectOne('/api/empresa').flush({ id: 6 });
+    backend.expectOne('/api/empresa/modulos').flush({ estado: 'ACTIVA', modulos: [] });
+    backend.expectOne('/api/perfil/permisos').flush([]);
+    backend.expectOne('/api/auth/sedes').flush([{ id: 5, nombreComercial: 'Norte', estado: 'ACTIVA' }, { id: 6, nombreComercial: 'Sur', estado: 'ACTIVA' }]);
+    expect(sesion.sedes().length).toBe(2);
+  });
+
+  it('ya no existe la sesión "desde el grupo" y se borran sus restos del navegador', () => {
+    sessionStorage.setItem('sc.desdeGrupo', '1');
+    sessionStorage.setItem('sc.grupo', '{}');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const nueva = TestBed.inject(SesionService) as unknown as Record<string, unknown>;
+    expect(nueva['desdeGrupo']).toBeUndefined();
+    expect(nueva['volverAlGrupo']).toBeUndefined();
+    expect(sessionStorage.getItem('sc.desdeGrupo')).toBeNull();
+    expect(sessionStorage.getItem('sc.grupo')).toBeNull();
+  });
+
   it('refrescar() vuelve a leer los módulos de la empresa (spec 061)', () => {
     sesion.ingresar('ana@x.co', 'secreta').subscribe();
     backend.expectOne('/api/auth/login').flush(respuesta('jwt-1', 'r-1'));

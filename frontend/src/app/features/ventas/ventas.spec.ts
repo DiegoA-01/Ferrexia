@@ -19,10 +19,11 @@ const permisosDe = (roles: string[]) => new Set<string>([
   ...(roles.some(x => x === 'ADMIN_SISTEMA' || x === 'SUPERVISOR_VENTAS') ? ['VENTA_ANULAR_OTRO_TURNO', 'VENTA_CAMBIAR_PAGO'] : []),
   ...(roles.some(x => ['ADMIN_SISTEMA', 'SUPERVISOR_VENTAS', 'AUDITOR'].includes(x)) ? ['VENTA_VER_TODAS'] : []),
 ]);
-const sesion = (roles: string[], permisos?: string[]) => {
+/** @param dueno si la sesión es del dueño (D72); por defecto, quien tiene ADMIN_SISTEMA */
+const sesion = (roles: string[], permisos?: string[], dueno = roles.includes('ADMIN_SISTEMA')) => {
   const dados = permisos ? new Set(permisos) : permisosDe(roles);
   return { provide: SesionService,
-    useValue: { tieneRol: (r: string[]) => r.some(x => roles.includes(x)), soloLectura: () => false, empresa: signal(null),
+    useValue: { tieneRol: (r: string[]) => r.some(x => roles.includes(x)), soloLectura: () => false, empresa: signal(null), esDueno: () => dueno,
       tienePermiso: (p: string) => dados.has(p) } };
 };
 const limites = [{ rol: 'CAJERO', descuentoMaximoPct: 5 }, { rol: 'SUPERVISOR_VENTAS', descuentoMaximoPct: 15 }, { rol: 'VENDEDOR', descuentoMaximoPct: 5 }];
@@ -40,8 +41,8 @@ describe('Ventas', () => {
   const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   /** @param roles roles de la sesión; @param turno turno abierto de quien tiene caja */
-  const crear = (roles: string[], turno: object | null = null, permisos?: string[]) => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), sesion(roles, permisos)] });
+  const crear = (roles: string[], turno: object | null = null, permisos?: string[], dueno?: boolean) => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), sesion(roles, permisos, dueno)] });
     backend = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Ventas);
     fixture.detectChanges();
@@ -72,6 +73,15 @@ describe('Ventas', () => {
     expect(texto()).toContain('Ana Supervisora');
     // el supervisor ve los límites pero no los cambia
     expect(c()['esDueno']()).toBe(false);
+  });
+
+  it('D72: un administrador que no es el dueño anula y devuelve con PIN', () => {
+    crear(['ADMIN_SISTEMA'], null, ['VENTA_VER_TODAS'], false);
+    expect(c()['esDueno']()).toBe(false);
+    backend.verify();
+    TestBed.resetTestingModule();
+    crear(['ADMIN_SISTEMA'], null, ['VENTA_VER_TODAS']);
+    expect(c()['esDueno']()).toBe(true);
   });
 
   it('el detalle se abre en una ventana flotante (no en la fila) y se cierra con el botón y con Escape', () => {

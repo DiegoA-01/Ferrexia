@@ -30,7 +30,7 @@ describe('Mi turno', () => {
       providers: [
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
         { provide: SesionService, useValue: { tieneModulo: (m: string) => m === 'CARTERA' && opciones.cartera !== false,
-          tienePermiso: () => false, tieneRol: () => false } },
+          tienePermiso: () => false, tieneRol: () => false, esDueno: () => false } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(opciones.accion ? { accion: opciones.accion } : {}) } } },
       ],
     });

@@ -3,13 +3,14 @@ import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, Validat
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 
-import { EmpresaPlataforma, GrupoPlataforma, SuperAdmin } from '../../core/api/modelos';
+import { EmpresaPlataforma, GrupoPlataforma, RestablecerDueno, SuperAdmin } from '../../core/api/modelos';
 import { FechaPipe } from '../../core/formato/formato';
 import { Estado } from '../../core/formato/etiquetas';
 import { mensajeError } from '../../core/http/api';
 import { PlataformaService } from '../../core/servicios/plataforma.service';
 import { Avisos } from '../../core/ui/avisos';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
+import { RestablecerDuenoVentana } from './restablecer-dueno';
 
 /** Filtro de la lista: todos los grupos, los que tienen sedes o los vacíos. */
 export type FiltroGrupos = 'todos' | 'con' | 'vacios';
@@ -49,12 +50,12 @@ function confirmacionesIguales(g: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'sc-grupos',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, VentanaVidrio],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado, FechaPipe, VentanaVidrio, RestablecerDuenoVentana],
   template: `
     <div class="pagina">
       <div class="encabezado">
         <div><h1>Grupos de empresas</h1>
-          <p class="texto-2">Cada grupo reúne las sedes de un mismo dueño. Para abrir una sede nueva usa «Agregar sede» en la ficha de la empresa: el grupo se crea solo.</p></div>
+          <p class="texto-2">Cada grupo reúne las sedes de un mismo dueño. Para abrir una sede nueva usa «Agregar sede» en la ficha de la empresa: el grupo se crea solo, con cada empresa nueva.</p></div>
       </div>
 
       <div class="fila filtros-grupos">
@@ -115,7 +116,7 @@ function confirmacionesIguales(g: AbstractControl): ValidationErrors | null {
           }
 
           <hr class="separador">
-          <h3>Dueños (super administradores)</h3>
+          <h3>Dueños</h3>
           @for (s of g.superAdmins ?? []; track s.id) {
             <div class="linea">
               <div><strong>{{ s.nombre }}</strong> <span class="texto-chico texto-2">{{ s.correo }}</span>
@@ -126,6 +127,7 @@ function confirmacionesIguales(g: AbstractControl): ValidationErrors | null {
               <div class="fila">
                 <button type="button" class="boton chico" [disabled]="trabajando()" (click)="pedirCambiarEstado(g, s)">{{ s.activo ? 'Desactivar' : 'Activar' }}</button>
                 <button type="button" class="boton chico" [disabled]="trabajando()" (click)="pedirReiniciarMfa(g, s)">Reiniciar segundo factor</button>
+                <button type="button" class="boton chico" [disabled]="trabajando()" (click)="abrirRestablecerClave(g, s)">Restablecer clave</button>
               </div>
             </div>
           } @empty {
@@ -205,6 +207,11 @@ function confirmacionesIguales(g: AbstractControl): ValidationErrors | null {
       <button pie type="submit" form="form-dueno" class="boton primario" [disabled]="trabajando() || duenoForm.invalid">Crear dueño</button>
     </sc-ventana-vidrio>
 
+    @if (restableciendo(); as r) {
+      <sc-restablecer-dueno [nombre]="r.dueno.nombre ?? ''" [correo]="r.dueno.correo ?? ''" [trabajando]="trabajando()" [error]="errorVentana()"
+                            (confirmar)="restablecerClave($event)" (cancelar)="restableciendo.set(null)" />
+    }
+
     <sc-ventana-vidrio [abierta]="confirmando() !== null" [titulo]="confirmando()?.titulo ?? ''" [bloquearCierre]="trabajando()" [bloquearEscape]="trabajando()" (cerrar)="confirmando.set(null)">
       <p class="texto-confirmar">{{ confirmando()?.texto }}</p>
       <button pie type="button" class="boton" (click)="confirmando.set(null)">Cancelar</button>
@@ -261,6 +268,8 @@ export class Grupos implements OnInit {
   protected readonly uniendo = signal<GrupoPlataforma | null>(null);
   /** Grupo al que se agrega otro dueño (ventana abierta). */
   protected readonly agregandoDueno = signal<GrupoPlataforma | null>(null);
+  /** Dueño al que se le restablece la clave y su grupo (ventana abierta). */
+  protected readonly restableciendo = signal<{ grupo: GrupoPlataforma; dueno: SuperAdmin } | null>(null);
   /** Acción pendiente de confirmar (ventana de confirmación abierta). */
   protected readonly confirmando = signal<Confirmacion | null>(null);
 
@@ -390,7 +399,7 @@ export class Grupos implements OnInit {
   protected pedirQuitar(g: GrupoPlataforma, empresaId: number): void {
     this.confirmando.set({
       titulo: 'Quitar del grupo',
-      texto: `«${this.nombreSede(empresaId)}» saldrá de «${g.nombre}»: los dueños del grupo dejarán de entrar a ella con su cuenta de grupo.`,
+      texto: `«${this.nombreSede(empresaId)}» saldrá de «${g.nombre}». La sede pasará a un grupo propio y quedará sin dueño hasta que le agregues uno.`,
       boton: 'Quitar del grupo', peligro: true,
       accion: () => this.quitar(empresaId),
     });
@@ -421,7 +430,7 @@ export class Grupos implements OnInit {
     }
     this.confirmando.set({
       titulo: 'Unir empresa de otro grupo',
-      texto: `«${this.nombreSede(empresaId)}» hoy está en «${otro}». Al unirla a «${g.nombre}» sale de ese grupo y cambia de dueños.`,
+      texto: `«${this.nombreSede(empresaId)}» hoy está en «${otro}». Al unirla a «${g.nombre}» sale de ese grupo. Sus dueños actuales perderán el acceso a ella y entrarán los de este grupo.`,
       boton: 'Unir', peligro: false,
       accion: () => this.asignar(g.id!),
     });
@@ -496,6 +505,28 @@ export class Grupos implements OnInit {
   protected cambiarEstado(g: GrupoPlataforma, s: SuperAdmin): void {
     this.ejecutar(this.servicio.estadoSuperAdmin(g.id!, s.id!, !s.activo), () =>
       this.avisos.ok(s.activo ? 'Dueño desactivado.' : 'Dueño activado.'));
+  }
+
+  /** @param g grupo; @param s dueño al que se le restablece la clave (abre la ventana) */
+  protected abrirRestablecerClave(g: GrupoPlataforma, s: SuperAdmin): void {
+    this.errorVentana.set(null);
+    this.restableciendo.set({ grupo: g, dueno: s });
+  }
+
+  /**
+   * Restablece la clave del dueño de la ventana (corta sus sesiones en todas las sedes; la clave no se vuelve a mostrar).
+   *
+   * @param datos clave nueva con su confirmación y si se reinicia el segundo factor
+   */
+  protected restablecerClave(datos: RestablecerDueno): void {
+    const r = this.restableciendo();
+    if (!r || this.trabajando()) {
+      return;
+    }
+    this.ejecutar(this.servicio.restablecerDueno(r.grupo.id!, r.dueno.id!, datos), () => {
+      this.restableciendo.set(null);
+      this.avisos.ok('Clave del dueño restablecida. Díselo por un medio seguro.');
+    }, m => this.errorVentana.set(m));
   }
 
   /** @param g grupo; @param s dueño al que se le reinicia el segundo factor (corta sus sesiones, por eso pide confirmación) */

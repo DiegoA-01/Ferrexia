@@ -284,6 +284,25 @@ describe('Usuarios: centro de costo', () => {
     expect(dialogo()).toBeNull();
   });
 
+  it('spec 065: el dueño sale con el chip "Dueño" y sin botones; un administrador normal sigue con los suyos', () => {
+    montar([
+      { id: 1, nombreCompleto: 'Diana Dueña', correo: 'd@x.co', roles: ['ADMIN_SISTEMA'], activo: true, mfaActivo: true, dueno: true },
+      { id: 2, nombreCompleto: 'Adán Admin', correo: 'a@x.co', roles: ['ADMIN_SISTEMA'], activo: true, mfaActivo: true, dueno: false },
+    ]);
+    const filas = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')) as HTMLElement[];
+    const dueno = filas.find(f => f.textContent?.includes('Diana'))!;
+    const admin = filas.find(f => f.textContent?.includes('Adán'))!;
+    expect(dueno.querySelector('.roles')?.textContent).toContain('Dueño');
+    expect(dueno.querySelector('.roles')?.textContent).not.toContain('Administrador');
+    expect(dueno.querySelectorAll('button').length).toBe(0);
+    expect(admin.querySelector('.roles')?.textContent).toContain('Administrador');
+    expect(admin.querySelector('.roles')?.textContent).not.toContain('Dueño');
+    const botones = Array.from(admin.querySelectorAll('button')).map(b => b.textContent?.trim());
+    expect(botones).toContain('Editar');
+    expect(botones).toContain('Permisos');
+    expect(botones).toContain('Desactivar');
+  });
+
   it('el chip de la tabla sale solo si puede solicitar y no tiene centro', () => {
     montar([
       { id: 1, nombreCompleto: 'Sin', correo: 's@x.co', roles: ['COMPRADOR'], activo: true },

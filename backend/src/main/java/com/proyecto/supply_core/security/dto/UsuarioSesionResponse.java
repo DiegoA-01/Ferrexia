@@ -12,16 +12,20 @@ import com.proyecto.supply_core.security.context.UsuarioAutenticado;
  * @param correo      correo
  * @param roles       códigos de rol
  * @param proveedorId id del proveedor o {@code null} si es interno
+ * @param dueno       {@code true} si es el dueño del negocio (usuario vinculado a una cuenta de dueño activa); lo
+ *                    decide el servidor, no el rol (spec 065)
  */
-public record UsuarioSesionResponse(Long id, String nombre, String correo, Set<String> roles, Long proveedorId) {
+public record UsuarioSesionResponse(Long id, String nombre, String correo, Set<String> roles, Long proveedorId,
+        boolean dueno) {
 
     /**
      * Construye la respuesta a partir de la sesión.
      *
-     * @param u usuario autenticado
+     * @param u     usuario autenticado
+     * @param dueno si el usuario es un dueño vigente en su empresa
      * @return DTO de sesión
      */
-    public static UsuarioSesionResponse of(UsuarioAutenticado u) {
-        return new UsuarioSesionResponse(u.id(), u.nombre(), u.correo(), u.roles(), u.proveedorId());
+    public static UsuarioSesionResponse of(UsuarioAutenticado u, boolean dueno) {
+        return new UsuarioSesionResponse(u.id(), u.nombre(), u.correo(), u.roles(), u.proveedorId(), dueno);
     }
 }

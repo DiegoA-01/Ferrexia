@@ -86,4 +86,21 @@ class RateLimitFilterTest {
         filtro.doFilter(post("/api/publico/cotizar/8.xyz/enviar", "6.6.6.7"), new MockHttpServletResponse(), otroEnlace);
         assertEquals(true, otroEnlace.getRequest() != null);
     }
+
+    @Test
+    void elegirSedeSeLimitaPorIpYLaRutaDelGrupoYaNoFigura() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            filtro.doFilter(post("/api/auth/sedes/elegir", "7.7.7.7"), new MockHttpServletResponse(), new MockFilterChain());
+        }
+        MockFilterChain cadena = new MockFilterChain();
+        filtro.doFilter(post("/api/auth/sedes/elegir", "7.7.7.7"), new MockHttpServletResponse(), cadena);
+        assertNull(cadena.getRequest());
+
+        // /api/grupo/auth/login ya no existe (spec 065): no se limita
+        for (int i = 0; i < 6; i++) {
+            MockFilterChain libre = new MockFilterChain();
+            filtro.doFilter(post("/api/grupo/auth/login", "8.8.8.8"), new MockHttpServletResponse(), libre);
+            assertEquals(true, libre.getRequest() != null);
+        }
+    }
 }

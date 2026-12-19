@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
@@ -46,7 +47,6 @@ import com.proyecto.supply_core.empresa.repository.PoliticaAprobacionRepository;
 import com.proyecto.supply_core.empresa.service.PoliticaAprobacionService;
 import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
 import com.proyecto.supply_core.notificacion.service.NotificacionService;
-import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
@@ -60,7 +60,7 @@ import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
  *       APROBADA.</li>
  *   <li>Al aprobarse: ganadora SELECCIONADA, demás NO_SELECCIONADA, RFQ y solicitud ADJUDICADA, avisos al
  *       comprador y al proveedor ganador. Al rechazarse, la RFQ sigue CERRADA para adjudicar de nuevo.</li>
- *   <li>Nadie aprueba su propia adjudicación, salvo el Dueño ({@code ADMIN_SISTEMA}, D35/spec 056), que la decide
+ *   <li>Nadie aprueba su propia adjudicación, salvo el dueño (usuario vinculado a una cuenta de dueño, D35/D72), que la decide
  *       como autoaprobación con observación obligatoria y auditada; las filas se bloquean para evitar decisiones simultáneas.</li>
  * </ul>
  */
@@ -76,6 +76,7 @@ public class AdjudicacionService {
     /** Campos por los que se puede ordenar la bandeja. */
     private static final Set<String> CAMPOS_ORDENABLES = Set.of("decididoEn", "montoTotal");
 
+    private final DuenoVinculos duenoVinculos;
     private final AdjudicacionRepository adjudicacionRepository;
     private final AnalisisRepository analisisRepository;
     private final RfqRepository rfqRepository;
@@ -111,13 +112,16 @@ public class AdjudicacionService {
      * @param auditoriaService       registro de acciones
      * @param notificacionService    avisos
      * @param delegaciones           autoridad delegada para aprobar (18-c)
+     * @param duenoVinculos       quién es el dueño de la sesión: usuario vinculado a una cuenta de dueño (spec 065, D72)
      */
     public AdjudicacionService(AdjudicacionRepository adjudicacionRepository, AnalisisRepository analisisRepository,
             RfqRepository rfqRepository, SolicitudCompraRepository solicitudRepository,
             CotizacionRepository cotizacionRepository, PoliticaAprobacionService politicaService,
             PoliticaAprobacionRepository politicaRepository, UsuarioRepository usuarioRepository,
             AuditoriaService auditoriaService, NotificacionService notificacionService,
-            DelegacionService delegaciones) {
+            DelegacionService delegaciones,
+            DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.delegaciones = delegaciones;
         this.adjudicacionRepository = adjudicacionRepository;
         this.analisisRepository = analisisRepository;
@@ -219,7 +223,7 @@ public class AdjudicacionService {
         }
         boolean propia = a.getUsuarioId().equals(sesion.id());
         // D35/056: solo el Dueño decide lo suyo (autoaprobación), explicándolo; los demás siguen sin poder
-        boolean autoaprobacion = propia && sesion.roles().contains(Roles.ADMIN_SISTEMA);
+        boolean autoaprobacion = propia && duenoVinculos.sesionEsDueno();
         if (propia && !autoaprobacion) {
             throw new AccesoDenegadoException("No puede aprobar su propia adjudicación (segregación de funciones)");
         }
@@ -294,7 +298,7 @@ public class AdjudicacionService {
     public PageResponse<AdjudicacionResponse> pendientes(Pageable pageable) {
         UsuarioAutenticado sesion = SesionActual.usuario();
         return PageResponse.of(adjudicacionRepository.pendientesPara(delegaciones.rolesEfectivos(sesion), sesion.id(),
-                sesion.roles().contains(Roles.ADMIN_SISTEMA), Ordenamiento.validar(pageable, CAMPOS_ORDENABLES)), AdjudicacionResponse::of);
+                duenoVinculos.sesionEsDueno(), Ordenamiento.validar(pageable, CAMPOS_ORDENABLES)), AdjudicacionResponse::of);
     }
 
     // ----------------------------------------------------------------- apoyo

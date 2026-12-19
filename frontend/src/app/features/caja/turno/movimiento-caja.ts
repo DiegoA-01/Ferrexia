@@ -102,7 +102,7 @@ export class MovimientoCaja implements AfterViewInit {
 
   /** Spec 025 (D15): con el permiso del tipo, el movimiento no pide el PIN del supervisor. */
   /** D24: el Dueño no escribe PIN (el botón no lo anuncia). */
-  protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']));
+  protected readonly esDueno = computed(() => this.sesion.esDueno());
   protected readonly sinPin = computed(() => this.sesion.tienePermiso(PERMISO_SIN_PIN[this.tipo()]));
   protected readonly enviando = signal(false);
 

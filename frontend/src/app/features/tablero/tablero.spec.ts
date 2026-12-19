@@ -101,7 +101,7 @@ describe('Tablero', () => {
       expect(texto()).toContain('Se acaba antes de que llegue.');
       expect(texto()).toContain('ventas, ingresos y márgenes');
       expect(html().querySelector('[role="tablist"]')).toBeNull();
-    });
+    }, 15000); // con toda la suite en paralelo pasa de los 5 s (sola tarda ~1 s)
 
     it('sin el módulo de ventas no pide el medidor ni la gráfica, y conserva todos los bloques de compras e inventario', () => {
       montar(['ADMIN_COMPRAS'], [], ['VENTAS', 'COMPRAS', 'ORDENES_PAGOS']);
