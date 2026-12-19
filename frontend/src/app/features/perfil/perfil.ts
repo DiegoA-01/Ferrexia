@@ -81,7 +81,7 @@ export class Perfil implements OnInit {
 
   /** @param rol código del rol */
   protected rol(rol: string): string {
-    return nombreRol(rol);
+    return nombreRol(rol, this.perfil()?.dueno === true);
   }
 
   protected cambiar(): void {

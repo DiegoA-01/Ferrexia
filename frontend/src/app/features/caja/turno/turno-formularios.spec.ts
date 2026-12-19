@@ -83,6 +83,22 @@ describe('Formularios del turno', () => {
     expect((f.nativeElement as HTMLElement).textContent).toContain('Registrar (pide PIN)');
   });
 
+  it('D72: el botón dice "Registrar" solo para el dueño; un administrador sin vínculo sigue con "(pide PIN)"', () => {
+    preparar();
+    const sesion = TestBed.inject(SesionService);
+    sesion.usuario.set({ id: 7, nombre: 'Ana', correo: 'a@x.co', roles: ['ADMIN_SISTEMA'], dueno: false });
+    const f = TestBed.createComponent(MovimientoCaja);
+    f.componentRef.setInput('turnoId', 4);
+    f.componentRef.setInput('tipo', 'GASTO');
+    f.detectChanges();
+    backend.expectOne(r => r.url === '/api/cajas/categorias-movimiento').flush([]);
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Registrar (pide PIN)');
+
+    sesion.usuario.set({ id: 7, nombre: 'Ana', correo: 'a@x.co', roles: ['ADMIN_SISTEMA'], dueno: true });
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).not.toContain('Registrar (pide PIN)');
+  });
+
   it('sin monto o sin motivo no deja pedir el PIN', () => {
     preparar();
     const f = TestBed.createComponent(MovimientoCaja);

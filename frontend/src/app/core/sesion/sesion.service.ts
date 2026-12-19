@@ -1,14 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, finalize, firstValueFrom, forkJoin, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, firstValueFrom, forkJoin, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 
-import { ConfiguracionMfa, Empresa, LoginResponse, MensajeApi, ModulosEmpresa, UsuarioSesion } from '../api/modelos';
+import { ConfiguracionMfa, Empresa, LoginResponse, MensajeApi, ModulosEmpresa, SedeDueno, UsuarioSesion } from '../api/modelos';
 import { api } from '../http/api';
 import { Acceso } from './acceso';
 
 const CLAVE_REFRESH = 'sc.refresh';
-const CLAVE_DESDE_GRUPO = 'sc.desdeGrupo';
+/** Claves de la zona del grupo que se retiró (spec 065, D73): se borran para no dejar restos en el navegador. */
+const CLAVES_VIEJAS = ['sc.desdeGrupo', 'sc.grupo'];
 
 /**
  * Sesión de un usuario de empresa (internos y proveedores).
@@ -35,10 +36,12 @@ export class SesionService {
   /** Permisos efectivos de la sesión (spec 022); {@code null} mientras no se han cargado. */
   readonly permisos = signal<ReadonlySet<string> | null>(null);
 
-  /** La sesión de empresa se abrió desde la zona del grupo (spec 035): se ofrece "Cambiar de empresa". */
-  readonly desdeGrupo = signal(this.leer(sessionStorage, CLAVE_DESDE_GRUPO) === '1');
+  /** Sedes a las que el dueño puede entrar (spec 065); vacío si la sesión no es de un dueño. */
+  readonly sedes = signal<SedeDueno[]>([]);
 
   readonly autenticado = computed(() => this.usuario() !== null);
+  /** La sesión es de un dueño (usuario vinculado a una cuenta de dueño, spec 065); lo marca el servidor. */
+  readonly esDueno = computed(() => this.usuario()?.dueno === true);
   readonly esProveedor = computed(() => this.usuario()?.roles?.includes('PROVEEDOR') ?? false);
   /** Suscripción morosa: el backend solo deja leer. */
   readonly soloLectura = computed(() => this.modulos()?.estado === 'MOROSA');
@@ -48,9 +51,19 @@ export class SesionService {
     return this.token;
   }
 
+  constructor() {
+    try {
+      CLAVES_VIEJAS.forEach(c => sessionStorage.removeItem(c));
+    } catch {
+      // almacenamiento bloqueado: no hay nada que borrar
+    }
+  }
+
   /**
-   * Inicia sesión solo con el correo y la contraseña (o PIN); el backend encuentra la empresa por el correo. Si el usuario tiene MFA (o es administrador y debe configurarlo), la
-   * respuesta trae {@code desafioMfa} y todavía no hay sesión: falta {@link #confirmarMfa}.
+   * Inicia sesión solo con el correo y la contraseña (o PIN); el backend encuentra la empresa por el correo (o la
+   * cuenta de dueño). Si el usuario tiene MFA (o es administrador y debe configurarlo), la respuesta trae
+   * {@code desafioMfa} y todavía no hay sesión: falta {@link #confirmarMfa}. Un dueño con varias sedes recibe
+   * {@code eleccionSede} y tampoco hay sesión: falta {@link #elegirSede}.
    *
    * @param correo   correo del usuario
    * @param password contraseña
@@ -71,34 +84,37 @@ export class SesionService {
    * @param codigo  código de 6 dígitos
    */
   confirmarMfa(desafio: string, codigo: string): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(api('/api/auth/mfa'), { desafio, codigo: codigo.trim() }).pipe(tap(r => this.guardar(r)));
+    return this.http.post<LoginResponse>(api('/api/auth/mfa'), { desafio, codigo: codigo.trim() }).pipe(tap(r => {
+      if (r.token) {
+        this.guardar(r);
+      }
+    }));
   }
 
   /**
-   * Arranca la sesión de una empresa con la respuesta de {@code POST /api/grupo/entrar/{id}} (spec 035): es el mismo
-   * {@code LoginResponse} del ingreso normal, así que se guarda igual y se cargan empresa, módulos y permisos. Deja
-   * marcado que la sesión vino del grupo, para ofrecer "Cambiar de empresa".
+   * Último paso del ingreso de un dueño con varias sedes (spec 065): canjea el comprobante por la sesión de la sede
+   * elegida. El comprobante dura pocos minutos; si venció, el servidor responde 401.
    *
-   * @param r sesión de la empresa que entregó el backend
-   * @returns carga del contexto de la empresa (debe suscribirse quien llama)
+   * @param comprobante comprobante recibido en {@code eleccionSede}
+   * @param empresaId   sede elegida
    */
-  iniciarDesdeGrupo(r: LoginResponse): Observable<unknown> {
-    this.guardar(r);
-    this.desdeGrupo.set(true);
-    this.escribir(sessionStorage, CLAVE_DESDE_GRUPO, '1');
-    return this.cargarContexto();
+  elegirSede(comprobante: string, empresaId: number): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(api('/api/auth/sedes/elegir'), { comprobante, empresaId }).pipe(tap(r => this.guardar(r)));
   }
 
   /**
-   * Cierra la sesión de la empresa (sin tocar la del grupo) y vuelve a la lista de empresas del grupo.
+   * Cambia a otra sede del dueño sin pedir la clave: manda el refresh token actual (el servidor cierra esa sesión),
+   * guarda la sesión de la sede nueva y vuelve a cargar empresa, módulos y permisos.
+   *
+   * @param empresaId sede a la que se pasa
+   * @returns carga del contexto de la sede nueva (debe suscribirse quien llama)
    */
-  volverAlGrupo(): void {
+  cambiarSede(empresaId: number): Observable<unknown> {
     const refreshToken = this.leer(sessionStorage, CLAVE_REFRESH);
-    if (refreshToken && this.token) {
-      this.http.post(api('/api/auth/logout'), { refreshToken }).subscribe({ error: () => undefined });
-    }
-    this.limpiar();
-    void this.router.navigateByUrl('/grupo');
+    return this.http.post<LoginResponse>(api(`/api/auth/sedes/${empresaId}/entrar`), { refreshToken }).pipe(
+      tap(r => this.guardar(r)),
+      switchMap(() => this.cargarContexto()),
+    );
   }
 
   /** Pide el secreto para vincular la app autenticadora del usuario de la sesión (MFA voluntario). */
@@ -166,12 +182,16 @@ export class SesionService {
     }
   }
 
-  /** Carga la empresa y sus módulos para el encabezado y el menú (no aplica al proveedor). */
+  /**
+   * Carga la empresa y sus módulos para el encabezado y el menú (no aplica al proveedor). Si la sesión es de un dueño
+   * también lee sus sedes ({@code GET /api/auth/sedes}) para ofrecer "Cambiar de sede".
+   */
   cargarContexto(): Observable<unknown> {
     if (this.esProveedor()) {
       return of(null);
     }
     return forkJoin({
+      sedes: this.esDueno() ? this.http.get<SedeDueno[]>(api('/api/auth/sedes')).pipe(catchError(() => of([] as SedeDueno[]))) : of([] as SedeDueno[]),
       empresa: this.http.get<Empresa>(api('/api/empresa')).pipe(catchError(() => of(null))),
       modulos: this.http.get<ModulosEmpresa>(api('/api/empresa/modulos')).pipe(catchError(() => of(null))),
       permisos: this.http.get<string[]>(api('/api/perfil/permisos')).pipe(catchError(() => of(null))),
@@ -179,6 +199,7 @@ export class SesionService {
       this.empresa.set(r.empresa);
       this.modulos.set(r.modulos);
       this.permisos.set(r.permisos ? new Set(r.permisos) : null);
+      this.sedes.set(r.sedes);
     }));
   }
 
@@ -279,9 +300,8 @@ export class SesionService {
     this.empresa.set(null);
     this.modulos.set(null);
     this.permisos.set(null);
-    this.desdeGrupo.set(false);
+    this.sedes.set([]);
     try {
-      sessionStorage.removeItem(CLAVE_DESDE_GRUPO);
       sessionStorage.removeItem(CLAVE_REFRESH);
     } catch {
       // almacenamiento bloqueado: no hay nada que borrar

@@ -63,6 +63,8 @@ import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 
 class OrdenDirectaServiceTest {
 
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            com.proyecto.supply_core.grupo.service.DuenoDePrueba.conVinculoSiEsAdministrador();
     private final SolicitudCompraRepository solicitudes = mock(SolicitudCompraRepository.class);
     private final ContratoRepository contratos = mock(ContratoRepository.class);
     private final UnidadMedidaService unidades = mock(UnidadMedidaService.class);
@@ -74,7 +76,7 @@ class OrdenDirectaServiceTest {
     private final ConsecutivoGenerator consecutivos = mock(ConsecutivoGenerator.class);
     private final AuditoriaService auditoria = mock(AuditoriaService.class);
     private final OrdenDirectaService service = new OrdenDirectaService(solicitudes, contratos, contratoService,
-            ordenes, ordenService, bodegas, consecutivos, auditoria);
+            ordenes, ordenService, bodegas, consecutivos, auditoria, duenoVinculos);
 
     private final LocalDate hoy = LocalDate.now();
     private MockHttpServletRequest request;
@@ -329,5 +331,15 @@ class OrdenDirectaServiceTest {
         l.setUnidadMedida(producto.getUnidadMedida());
         l.setCantidad(new BigDecimal(cantidad));
         return l;
+    }
+
+    /** Un administrador sin vínculo a una cuenta de dueño no emite la orden de su propia solicitud (spec 065, D72). */
+    @Test
+    void unAdministradorSinVinculoDeDuenoNoEmiteLaOrdenDeSuPropiaSolicitud() {
+        sesion(10L, "ADMIN_SISTEMA");
+        org.mockito.Mockito.when(duenoVinculos.sesionEsDueno()).thenReturn(false);
+
+        assertThrows(AccesoDenegadoException.class, this::emitir);
+        verify(ordenes, never()).save(any());
     }
 }

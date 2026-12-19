@@ -69,11 +69,11 @@ export class Aprobaciones implements OnInit {
   protected readonly ofertaEmitible = computed(() => this.ofertas()?.find(o => o.puedeEmitirse) ?? null);
   /** La ruta sugerida solo se muestra con la solicitud aprobada y las ofertas ya cargadas. */
   protected readonly mostrarRuta = computed(() => this.seleccionada()?.estado === 'APROBADA' && this.ofertas() !== null);
-  /** Quien mira puede emitir la orden directa: rol, módulo, no solo lectura y no es su propia solicitud (D36, salvo ADMIN_SISTEMA). */
+  /** Quien mira puede emitir la orden directa: rol, módulo, no solo lectura y no es su propia solicitud (D36, salvo el dueño, D72). */
   protected readonly puedeEmitirOrden = computed(() => this.sesion.tieneRol(ROLES_EMITIR_ORDEN) && this.sesion.tieneModulo('ORDENES_PAGOS')
-    && !this.sesion.soloLectura() && !(this.esMia() && !this.sesion.tieneRol(['ADMIN_SISTEMA'])));
+    && !this.sesion.soloLectura() && !(this.esMia() && !this.sesion.esDueno()));
   /** La orden por contrato existe pero la emite otra persona (la solicitud es de quien mira). */
-  protected readonly laEmiteOtro = computed(() => this.esMia() && !this.sesion.tieneRol(['ADMIN_SISTEMA']));
+  protected readonly laEmiteOtro = computed(() => this.esMia() && !this.sesion.esDueno());
   private abiertaPorTexto = false;
   private readonly centros = signal<Map<number, CentroCosto>>(new Map());
   private readonly politicas = signal<Map<number, Politica>>(new Map());
@@ -88,7 +88,7 @@ export class Aprobaciones implements OnInit {
   protected readonly esMia = computed(() => this.seleccionada()?.usuarioSolicitanteId === this.sesion.usuario()?.id);
   /** D30 (spec 050): es del Dueño de la sesión y está pendiente; la decide él mismo como autoaprobación. */
   protected readonly esAutoaprobacion = computed(() => this.seleccionada()?.estado === 'PENDIENTE_APROBACION'
-    && this.esMia() && this.sesion.tieneRol(['ADMIN_SISTEMA']));
+    && this.esMia() && this.sesion.esDueno());
   protected readonly puedeDecidir = computed(() => this.seleccionada()?.estado === 'PENDIENTE_APROBACION'
     && (!this.esMia() || this.esAutoaprobacion()) && !this.sesion.soloLectura());
   /** En la autoaprobación toda decisión exige observación: el botón queda deshabilitado hasta escribirla. */

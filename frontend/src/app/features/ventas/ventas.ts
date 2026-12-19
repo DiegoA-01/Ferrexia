@@ -105,7 +105,7 @@ export class Ventas implements OnInit {
   protected readonly forma = signal<FormaReembolso>('EFECTIVO');
   protected readonly enviando = signal(false);
 
-  protected readonly esDueno = computed(() => this.sesion.tieneRol(['ADMIN_SISTEMA']) && !this.sesion.soloLectura());
+  protected readonly esDueno = computed(() => this.sesion.esDueno() && !this.sesion.soloLectura());
   /** Spec 053: guardar los límites de descuento por rol. */
   protected readonly puedeLimites = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA'], 'VENTA_LIMITES_GESTIONAR')) && !this.sesion.soloLectura());
   protected readonly veLimites = computed(() => this.sesion.tieneRol(conPermiso(['ADMIN_SISTEMA', 'SUPERVISOR_VENTAS', 'AUDITOR'], 'VENTA_LIMITES_VER')));

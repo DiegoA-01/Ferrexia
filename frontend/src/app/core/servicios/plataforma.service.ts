@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  AdminRestablecer, AuditoriaPlataforma, EmpresaCrear, EmpresaEditar, PruebaAjuste, SedeAgregada, SedeNueva, EmpresaDetalle, GrupoPlataforma, SuperAdmin, SuperAdminNuevo,
+  AdminRestablecer, AuditoriaPlataforma, EmpresaCrear, EmpresaEditar, PruebaAjuste, RestablecerDueno, SedeAgregada, SedeNueva, EmpresaDetalle, GrupoPlataforma, SuperAdmin, SuperAdminNuevo,
   EmpresaPlataforma, EstadoSuscripcion, ModuloPlataforma, Pagina, Plan,
   PlanCambios, PlanNuevo, PagoSuscripcion, PagoSuscripcionNuevo, EstadoPagoSuscripcion, VistaPreviaPago, ResumenPagosSuscripcion,
   SuscripcionEmpresa, VencimientoFijar,
@@ -68,10 +68,11 @@ export class PlataformaService {
   }
 
   /**
-   * Agrega una sede al cliente: crea otra empresa en su grupo (y el grupo y su super administrador si hacen falta).
+   * Agrega una sede al cliente (spec 065): crea otra empresa en su grupo, vinculada a todos los dueños activos del grupo.
+   * Responde 409 {@code SIN_DUENO} si el grupo no tiene dueño activo.
    *
    * @param origenId empresa a la que se le agrega la sede
-   * @param datos    la sede, y el grupo y el super administrador cuando el servidor los pide
+   * @param datos    solo los datos de la sede (no lleva dueño ni grupo)
    */
   agregarSede(origenId: number, datos: SedeNueva): Observable<SedeAgregada> {
     return this.http.post<SedeAgregada>(api(`/api/plataforma/empresas/${origenId}/sedes`), datos);
@@ -265,5 +266,16 @@ export class PlataformaService {
    */
   reiniciarMfaSuperAdmin(grupoId: number, id: number): Observable<SuperAdmin> {
     return this.http.post<SuperAdmin>(api(`/api/plataforma/grupos/${grupoId}/super-admin/${id}/reiniciar-mfa`), {});
+  }
+
+  /**
+   * Restablece la clave de un dueño (spec 065; 204, la clave nunca vuelve): corta sus sesiones en todas las sedes.
+   *
+   * @param grupoId grupo
+   * @param id      dueño
+   * @param datos   clave nueva con su confirmación y si se reinicia el segundo factor
+   */
+  restablecerDueno(grupoId: number, id: number, datos: RestablecerDueno): Observable<void> {
+    return this.http.post<void>(api(`/api/plataforma/grupos/${grupoId}/super-admin/${id}/clave`), datos);
   }
 }

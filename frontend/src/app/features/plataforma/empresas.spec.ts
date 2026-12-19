@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmpresaFormulario } from './empresa-formulario';
 import { Empresas } from './empresas';
 import { RegistroPago } from './registro-pago';
+import { RestablecerDuenoVentana } from './restablecer-dueno';
 
 /** Detalle que devuelve el alta. */
 const creada = { empresa: { id: 9, razonSocial: 'Ferrecentro S.A.S.' }, modulos: [] };
@@ -23,7 +24,7 @@ const detalleConGrupo = {
   administrador: { nombre: 'Laura', correo: 'laura@norte.co' },
   administradores: [{ nombre: 'Laura', correo: 'laura@norte.co' }, { nombre: 'Pedro', correo: 'pedro@norte.co' }],
   grupo: {
-    id: 3, nombre: 'Grupo Norte', superAdmins: ['dueno@norte.co'],
+    id: 3, nombre: 'Grupo Norte', duenos: [{ id: 60, nombre: 'Don Norte', correo: 'dueno@norte.co', activo: true }],
     sedes: [{ id: 1, nombreComercial: 'Norte', nit: '900123456-7', estado: 'PRUEBA' }, { id: 2, nombreComercial: 'Sur', nit: '900123456-7', estado: 'ACTIVA' }],
   },
 };
@@ -290,10 +291,12 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       fixture.detectChanges();
     };
 
-    it('muestra los tres grupos (Empresa, Administrador, Suscripción) y el sufijo del subdominio', () => {
+    it('muestra los tres grupos (Empresa, Dueño de la empresa, Suscripción) y el sufijo del subdominio', () => {
       const t = raiz().textContent ?? '';
       expect(t).toContain('Empresa');
-      expect(t).toContain('Administrador');
+      expect(t).toContain('Dueño de la empresa');
+      expect(t).toContain('Nombre del dueño');
+      expect(t).not.toContain('Nombre del administrador');
       expect(t).toContain('Suscripción');
       expect(t).toContain('.ferrexia.com');
       expect(raiz().querySelector('#ef-acc')).not.toBeNull();   // confirmar correo
@@ -371,7 +374,7 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       fixture.detectChanges();
       backend.expectNone(q => q.method === 'POST');
       const aviso = raiz().querySelector('[role=alert]')?.textContent ?? '';
-      expect(aviso).toContain('Contraseña inicial: mínimo 8 caracteres, con al menos una letra y un número');
+      expect(aviso).toContain('Contraseña del dueño: mínimo 8 caracteres, con al menos una letra y un número');
       expect(aviso).toContain('NIT: solo números');
       expect(aviso).toContain('Módulos: marca al menos uno');
       expect(aviso).not.toContain('Razón social');
@@ -388,6 +391,21 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       expect(r.request.body.estadoInicial).toBe('ACTIVA');
       r.flush(creada);
       backend.expectOne('/api/plataforma/empresas').flush([]);
+    });
+
+    it('el correo de la empresa es opcional: vacío no bloquea y no se envía; mal escrito sí bloquea (spec 065)', () => {
+      llenar({ correoEmpresa: '' });
+      formulario()['guardar']();
+      const r = backend.expectOne(q => q.url === '/api/plataforma/empresas' && q.method === 'POST');
+      expect(r.request.body.correoEmpresa).toBeUndefined();
+      r.flush(creada);
+      backend.expectOne('/api/plataforma/empresas').flush([]);
+    });
+
+    it('un correo de la empresa mal escrito no sale al servidor', () => {
+      llenar({ correoEmpresa: 'no-es-correo' });
+      formulario()['guardar']();
+      backend.expectNone(q => q.method === 'POST');
     });
 
     it('el formulario no pide ni muestra ningún código de ingreso', () => {
@@ -512,26 +530,20 @@ describe('Consola: empresas (spec 037 y 060)', () => {
     });
   });
 
-  describe('agregar sede', () => {
+  describe('agregar sede (spec 065: sin dueño ni grupo en el formulario)', () => {
     /** Abre el formulario de sede y devuelve el que quedó a la vista. */
     const abrir = (detalle: object) => {
       montar(detalle);
       c()['agregandoSede'].set(true);
       fixture.detectChanges();
     };
-    /** Datos válidos de la sede (administrador con correo propio). */
+    /** Datos válidos de la sede. */
     const sede = () => formulario()['form'].patchValue({
-      nombreComercial: 'Norte Sur', direccionPrincipal: 'Cll 5 # 6-7', subdominio: '',
-      adminNombre: 'Ana', adminTelefono: '3109876543', adminCorreo: 'ana@norte.co', adminCorreoConfirmacion: 'ana@norte.co',
-      adminPassword: 'Clave12345', adminPasswordConfirmacion: 'Clave12345', estadoInicial: 'ACTIVA',
-    });
-    const superAdmin = (cambios: Record<string, string> = {}) => formulario()['grupoForm'].patchValue({
-      nombre: 'Don Norte', correo: 'dueno@norte.co', correoConfirmacion: 'dueno@norte.co',
-      password: 'ClaveDelDueno12', passwordConfirmacion: 'ClaveDelDueno12', ...cambios,
+      nombreComercial: 'Norte Sur', direccionPrincipal: 'Cll 5 # 6-7', subdominio: '', estadoInicial: 'ACTIVA',
     });
 
     it('precarga razón social, NIT y correo de la origen y los módulos activos; nombre comercial y dirección vacíos', () => {
-      abrir(detalleSinGrupo);
+      abrir(detalleConGrupo);
       const f = formulario()['form'];
       expect(f.controls.razonSocial.value).toBe('Ferretería Norte S.A.S.');
       expect(f.controls.nit.value).toBe('900123456-7');
@@ -539,85 +551,113 @@ describe('Consola: empresas (spec 037 y 060)', () => {
       expect(f.controls.nombreComercial.value).toBe('');
       expect(f.controls.direccionPrincipal.value).toBe('');
       expect(formulario()['marcados']()).toEqual(['VENTAS']);
-      expect(raiz().textContent).toContain('El administrador de la sede necesita un correo propio');
     });
 
-    it('sin grupo pide el nombre del grupo (por defecto el nombre comercial de la origen) y al super administrador', () => {
-      abrir(detalleSinGrupo);
-      expect(raiz().querySelector<HTMLInputElement>('#ef-gn')?.value).toBe('Norte');
-      expect(raiz().querySelector('#ef-sn')).not.toBeNull();
-      expect(raiz().textContent).toContain('/grupo/ingreso');
-    });
-
-    it('con grupo y super administrador activo no pide ni el grupo ni al super administrador; dice con qué correo entrará', () => {
+    it('no pide dueño, grupo ni super administrador; dice con qué cuenta entrarán los dueños del grupo', () => {
       abrir(detalleConGrupo);
+      expect(raiz().querySelector('#ef-an')).toBeNull();
+      expect(raiz().querySelector('#ef-ac')).toBeNull();
+      expect(raiz().querySelector('#ef-ap')).toBeNull();
       expect(raiz().querySelector('#ef-gn')).toBeNull();
       expect(raiz().querySelector('#ef-sn')).toBeNull();
-      expect(raiz().textContent).toContain('Entrará a esta sede con: dueno@norte.co');
+      expect(raiz().textContent).not.toContain('/grupo/ingreso');
+      expect(raiz().textContent).toContain('Entrarán con su cuenta: dueno@norte.co');
+    });
+
+    it('envía solo los datos de la sede (SedeNueva), sin ningún campo del dueño', () => {
+      abrir(detalleConGrupo);
       sede();
       formulario()['guardar']();
       const r = backend.expectOne(q => q.url === '/api/plataforma/empresas/1/sedes' && q.method === 'POST');
+      expect(r.request.body).toMatchObject({ nombreComercial: 'Norte Sur', nit: '900123456-7', modulos: ['VENTAS'], estadoInicial: 'ACTIVA' });
+      expect(r.request.body.sede).toBeUndefined();
       expect(r.request.body.superAdmin).toBeUndefined();
       expect(r.request.body.grupoNombre).toBeUndefined();
-      expect(r.request.body.sede).toMatchObject({ nombreComercial: 'Norte Sur', nit: '900123456-7', modulos: ['VENTAS'] });
-      r.flush({ sede: { empresa: { id: 7, razonSocial: 'Ferretería Norte S.A.S.', nombreComercial: 'Norte Sur' }, modulos: [] }, grupoId: 3, grupoCreado: false });
+      expect(Object.keys(r.request.body).filter(k => k.startsWith('admin'))).toEqual([]);
+      r.flush({ sede: { empresa: { id: 7, razonSocial: 'Ferretería Norte S.A.S.', nombreComercial: 'Norte Sur' }, modulos: [] }, grupoId: 3, duenosVinculados: ['dueno@norte.co'] });
       backend.expectOne('/api/plataforma/empresas').flush([fila]);
       fixture.detectChanges();
       expect(c()['detalle']().empresa.id).toBe(7);
       expect(c()['agregandoSede']()).toBe(false);
     });
 
-    it('con grupo sin super administrador activo pide solo al super administrador', () => {
-      abrir({ ...detalleConGrupo, grupo: { ...detalleConGrupo.grupo, superAdmins: [] } });
-      expect(raiz().querySelector('#ef-gn')).toBeNull();
-      expect(raiz().querySelector('#ef-sn')).not.toBeNull();
-    });
-
-    it('sin grupo envía el nombre del grupo y al super administrador', () => {
-      abrir(detalleSinGrupo);
+    it('sin dueño activo avisa que lo agreguen en Grupos y no deja guardar', () => {
+      abrir({ ...detalleConGrupo, grupo: { ...detalleConGrupo.grupo, duenos: [{ id: 60, nombre: 'Ex dueño', correo: 'ex@norte.co', activo: false }] } });
+      expect(raiz().textContent).toContain('Esta empresa no tiene dueño activo: agrégalo primero en Grupos');
+      const guardar = Array.from(raiz().querySelectorAll<HTMLButtonElement>('sc-empresa-formulario button')).find(b => b.textContent?.includes('Agregar sede'))!;
+      expect(guardar.disabled).toBe(true);
       sede();
-      superAdmin();
       formulario()['guardar']();
-      const r = backend.expectOne(q => q.url === '/api/plataforma/empresas/1/sedes' && q.method === 'POST');
-      expect(r.request.body.grupoNombre).toBe('Norte');
-      expect(r.request.body.superAdmin).toEqual({
-        nombre: 'Don Norte', correo: 'dueno@norte.co', correoConfirmacion: 'dueno@norte.co',
-        password: 'ClaveDelDueno12', passwordConfirmacion: 'ClaveDelDueno12',
-      });
-      r.flush({ sede: { empresa: { id: 7 }, modulos: [] }, grupoId: 3, grupoCreado: true, superAdminId: 5 });
-      backend.expectOne('/api/plataforma/empresas').flush([fila]);
-    });
-
-    it('no envía si las confirmaciones del super administrador no coinciden', () => {
-      abrir(detalleSinGrupo);
-      sede();
-      superAdmin({ correoConfirmacion: 'otro@norte.co', passwordConfirmacion: 'ClaveDistinta12' });
-      formulario()['guardar']();
-      fixture.detectChanges();
       backend.expectNone(q => q.method === 'POST');
-      expect(raiz().querySelector('#ef-scc')?.closest('.campo')?.querySelector('.error')?.textContent).toContain('no coincide');
-      expect(raiz().querySelector('#ef-spc')?.closest('.campo')?.querySelector('.error')?.textContent).toContain('no coincide');
     });
 
-    it('la clave del super administrador pide 12 caracteres como mínimo', () => {
+    it('una empresa sin grupo tampoco tiene dueño: mismo aviso', () => {
       abrir(detalleSinGrupo);
+      expect(raiz().textContent).toContain('no tiene dueño activo');
+    });
+
+    it('un 409 SIN_DUENO del servidor se muestra como aviso y no como "sede a medias"', () => {
+      abrir(detalleConGrupo);
       sede();
-      superAdmin({ password: 'Corta123', passwordConfirmacion: 'Corta123' });
       formulario()['guardar']();
+      backend.expectOne(q => q.url === '/api/plataforma/empresas/1/sedes')
+        .flush({ codigo: 'SIN_DUENO', mensaje: 'Primero agrega el dueño en Grupos' }, { status: 409, statusText: 'Conflict' });
       fixture.detectChanges();
-      backend.expectNone(q => q.method === 'POST');
-      expect(raiz().querySelector('#ef-sp')?.closest('.campo')?.querySelector('.error')?.textContent).toContain('mínimo 12');
+      expect(c()['errorSede']()).toBeNull();
+      expect(c()['agregandoSede']()).toBe(true);
     });
 
-    it('si el servidor falla muestra el mensaje con el enlace a Grupos y deja el formulario abierto', () => {
-      abrir(detalleSinGrupo);
+    it('si el servidor falla por otra causa muestra el mensaje con el enlace a Grupos y deja el formulario abierto', () => {
+      abrir(detalleConGrupo);
       sede();
-      superAdmin();
       formulario()['guardar']();
       backend.expectOne(q => q.url === '/api/plataforma/empresas/1/sedes').flush({ mensaje: 'No se pudo vincular' }, { status: 409, statusText: 'Conflict' });
       fixture.detectChanges();
       expect(c()['agregandoSede']()).toBe(true);
       expect(raiz().querySelector('[role=alert] a')?.getAttribute('href')).toBe('/plataforma/grupos');
+    });
+  });
+
+  describe('dueños del grupo (spec 065)', () => {
+    it('la pestaña Grupo y sedes lista a los dueños con su estado y ofrece "Restablecer clave del dueño"', () => {
+      montar(detalleConGrupo);
+      c()['pestana'].set('grupo');
+      fixture.detectChanges();
+      const filas = Array.from(raiz().querySelectorAll('[data-dueno]')) as HTMLElement[];
+      expect(filas.length).toBe(1);
+      expect(filas[0].textContent).toContain('Don Norte');
+      expect(filas[0].textContent).toContain('dueno@norte.co');
+      expect(filas[0].textContent).toContain('Activo');
+      expect(filas[0].textContent).toContain('Restablecer clave del dueño');
+    });
+
+    it('Restablecer clave del dueño manda la clave, la confirmación y el segundo factor a la ruta del grupo', () => {
+      montar(detalleConGrupo);
+      c()['pestana'].set('grupo');
+      fixture.detectChanges();
+      (raiz().querySelector('[data-dueno] button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const v = fixture.debugElement.query(By.directive(RestablecerDuenoVentana)).componentInstance as Record<string, any>;
+      v['form'].patchValue({ passwordNueva: 'Clave12345', passwordConfirmacion: 'Clave12345', reiniciarMfa: true });
+      v['aceptar']();
+      const r = backend.expectOne('/api/plataforma/grupos/3/super-admin/60/clave');
+      expect(r.request.method).toBe('POST');
+      expect(r.request.body).toEqual({ passwordNueva: 'Clave12345', passwordConfirmacion: 'Clave12345', reiniciarMfa: true });
+      r.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(c()['restableciendoDueno']()).toBeNull();
+    });
+
+    it('una clave distinta a su confirmación o débil no sale al servidor', () => {
+      montar(detalleConGrupo);
+      c()['abrirRestablecerDueno'](detalleConGrupo.grupo.duenos[0]);
+      fixture.detectChanges();
+      const v = fixture.debugElement.query(By.directive(RestablecerDuenoVentana)).componentInstance as Record<string, any>;
+      v['form'].patchValue({ passwordNueva: 'Clave12345', passwordConfirmacion: 'Otra123456' });
+      v['aceptar']();
+      v['form'].patchValue({ passwordNueva: 'corta', passwordConfirmacion: 'corta' });
+      v['aceptar']();
+      backend.expectNone(q => q.method === 'POST');
     });
   });
 });

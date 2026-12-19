@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
@@ -48,6 +49,7 @@ public class AprobacionSolicitudService {
     /** Campos por los que se puede ordenar la bandeja. */
     private static final Set<String> CAMPOS_ORDENABLES = Set.of("enviadoEn", "fechaRequerida", "montoEstimado");
 
+    private final DuenoVinculos duenoVinculos;
     private final SolicitudService solicitudService;
     private final SolicitudCompraRepository solicitudRepository;
     private final AprobacionSolicitudRepository aprobacionRepository;
@@ -66,11 +68,14 @@ public class AprobacionSolicitudService {
      * @param notificacionService  avisos al solicitante y a compras
      * @param delegaciones         autoridad delegada para decidir (18-c)
      * @param pedidoInternoService pedidos ligados, que vuelven a pendiente si se rechaza (spec 038)
+     * @param duenoVinculos       quién es el dueño de la sesión: usuario vinculado a una cuenta de dueño (spec 065, D72)
      */
     public AprobacionSolicitudService(SolicitudService solicitudService, SolicitudCompraRepository solicitudRepository,
             AprobacionSolicitudRepository aprobacionRepository, PoliticaAprobacionRepository politicaRepository,
             AuditoriaService auditoriaService, NotificacionService notificacionService,
-            DelegacionService delegaciones, PedidoInternoService pedidoInternoService) {
+            DelegacionService delegaciones, PedidoInternoService pedidoInternoService,
+            DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.pedidoInternoService = pedidoInternoService;
         this.delegaciones = delegaciones;
         this.solicitudService = solicitudService;
@@ -103,7 +108,7 @@ public class AprobacionSolicitudService {
         }
         boolean propia = s.getUsuarioSolicitanteId().equals(sesion.id());
         // D30: solo el Dueño decide lo suyo (autoaprobación), explicándolo; los demás siguen sin poder
-        boolean autoaprobacion = propia && sesion.roles().contains(Roles.ADMIN_SISTEMA);
+        boolean autoaprobacion = propia && duenoVinculos.sesionEsDueno();
         if (propia && !autoaprobacion) {
             throw new AccesoDenegadoException("No puede aprobar su propia solicitud (segregación de funciones)");
         }
@@ -157,7 +162,7 @@ public class AprobacionSolicitudService {
     public PageResponse<SolicitudResumenResponse> pendientes(Pageable pageable) {
         UsuarioAutenticado sesion = SesionActual.usuario();
         return PageResponse.of(solicitudRepository.pendientesPara(delegaciones.rolesEfectivos(sesion), sesion.id(),
-                sesion.roles().contains(Roles.ADMIN_SISTEMA),
+                duenoVinculos.sesionEsDueno(),
                 Ordenamiento.validar(pageable, CAMPOS_ORDENABLES)), SolicitudResumenResponse::of);
     }
 }

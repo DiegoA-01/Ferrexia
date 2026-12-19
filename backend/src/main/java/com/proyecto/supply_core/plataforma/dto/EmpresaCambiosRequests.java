@@ -2,11 +2,9 @@ package com.proyecto.supply_core.plataforma.dto;
 
 import java.time.LocalDate;
 
-import com.proyecto.supply_core.grupo.dto.GrupoDtos;
 import com.proyecto.supply_core.plataforma.enums.EstadoSuscripcion;
 import com.proyecto.supply_core.usuario.validation.ReglasPassword;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -65,7 +63,7 @@ public final class EmpresaCambiosRequests {
      * @param nombreComercial    marca que ve el cliente
      * @param razonSocial        nombre legal
      * @param nit                NIT
-     * @param correoEmpresa      correo de contacto de la empresa
+     * @param correoEmpresa      correo de contacto de la empresa (opcional; vacío = sin correo)
      * @param telefonoAdmin      teléfono del administrador
      * @param correoEmergencia   correo de emergencia (opcional)
      * @param subdominio         subdominio del POS (opcional)
@@ -85,7 +83,6 @@ public final class EmpresaCambiosRequests {
                     message = "solo números, con dígito de verificación opcional (ej. 900123456-7)")
             String nit,
 
-            @NotBlank(message = "es obligatorio")
             @Email(message = "no es un correo válido")
             @Size(max = 150, message = "máximo 150 caracteres")
             String correoEmpresa,
@@ -150,76 +147,91 @@ public final class EmpresaCambiosRequests {
     }
 
     /**
-     * Super administrador que se crea al agregar la sede (spec 060, D55): mismas reglas que
-     * {@link GrupoDtos.SuperAdminCrearRequest} más la confirmación del correo y de la clave.
+     * Agregar una sede a un cliente (spec 060, D54; spec 065): una sede es una empresa más del grupo del cliente y
+     * <b>solo trae los datos de la sede</b>. El grupo y su dueño ya existen (se crean al dar de alta la primera empresa
+     * del cliente) y la sede queda vinculada a todos los dueños activos del grupo; no se crea ningún administrador.
+     * Mismas validaciones que {@link EmpresaCrearRequest}.
      *
-     * @param nombre               nombre completo
-     * @param correo               correo de login
-     * @param correoConfirmacion   el mismo correo, escrito otra vez
-     * @param password             clave fuerte de 12 a 72 caracteres
-     * @param passwordConfirmacion la misma clave, escrita otra vez
+     * @param razonSocial        nombre legal
+     * @param nombreComercial    marca que ve el cliente
+     * @param nit                NIT; puede repetirse con el de las empresas del mismo grupo
+     * @param correoEmpresa      correo de contacto de la sede (opcional)
+     * @param direccionPrincipal dirección de la sede; también es la de su sede principal
+     * @param subdominio         subdominio del POS (opcional)
+     * @param correoEmergencia   correo de emergencia (opcional)
+     * @param planCodigo         plan guardado como dato (vacío = el plan por defecto)
+     * @param estadoInicial      PRUEBA o ACTIVA ({@code null} = PRUEBA)
+     * @param inicioPeriodo      inicio del periodo ({@code null} = hoy)
+     * @param diasPrueba         días de prueba de 1 a 90, solo si empieza en PRUEBA ({@code null} = 15)
+     * @param modulos            módulos habilitados ({@code null} = todos)
      */
-    public record SuperAdminNuevo(
-            @NotBlank(message = "es obligatorio")
-            @Size(max = 150, message = "máximo 150 caracteres")
-            String nombre,
+    public record SedeNueva(
+            @NotBlank(message = "es obligatoria")
+            @Size(max = 200, message = "máximo 200 caracteres")
+            String razonSocial,
 
             @NotBlank(message = "es obligatorio")
+            @Size(max = 150, message = "máximo 150 caracteres")
+            String nombreComercial,
+
+            @NotBlank(message = "es obligatorio")
+            @Pattern(regexp = "^\\d{6,15}(-\\d)?$",
+                    message = "solo números, con dígito de verificación opcional (ej. 900123456-7)")
+            String nit,
+
             @Email(message = "no es un correo válido")
             @Size(max = 150, message = "máximo 150 caracteres")
-            String correo,
-
-            @NotBlank(message = "es obligatorio")
-            String correoConfirmacion,
+            String correoEmpresa,
 
             @NotBlank(message = "es obligatoria")
-            @Size(min = GrupoDtos.CLAVE_MINIMA, max = ReglasPassword.MAXIMO,
-                    message = "debe tener entre 12 y 72 caracteres")
-            @Pattern(regexp = ReglasPassword.PATRON, message = ReglasPassword.MENSAJE_PATRON)
-            String password,
+            @Size(max = 250, message = "máximo 250 caracteres")
+            String direccionPrincipal,
 
-            @NotBlank(message = "es obligatoria")
-            String passwordConfirmacion) {
+            @Size(max = 63, message = "máximo 63 caracteres")
+            @Pattern(regexp = "^$|^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$",
+                    message = "solo letras, números y guiones, sin empezar ni terminar con guion")
+            String subdominio,
+
+            @Email(message = "no es un correo válido")
+            @Size(max = 150, message = "máximo 150 caracteres")
+            String correoEmergencia,
+
+            @Size(max = 30, message = "máximo 30 caracteres")
+            String planCodigo,
+
+            EstadoSuscripcion estadoInicial,
+
+            LocalDate inicioPeriodo,
+
+            @Min(value = 1, message = "mínimo 1 día")
+            @Max(value = 90, message = "máximo 90 días")
+            Integer diasPrueba,
+
+            @Size(max = 40, message = "demasiados módulos")
+            java.util.List<String> modulos) {
 
         /**
-         * @return la solicitud de alta del super administrador de la spec 035
+         * Arma el alta interna de la empresa de la sede: los campos del administrador van en {@code null} (la sede no
+         * crea ninguno; el alta de la base nunca los lee) salvo el teléfono, que es el de la empresa de origen. Lo arma
+         * Java y no pasa por {@code @Valid}.
+         *
+         * @param telefono teléfono de contacto de la empresa de origen (puede ser {@code null})
+         * @return alta interna sin administrador
          */
-        public GrupoDtos.SuperAdminCrearRequest aCrear() {
-            return new GrupoDtos.SuperAdminCrearRequest(nombre, correo, password, correoConfirmacion,
-                    passwordConfirmacion);
+        public EmpresaCrearRequest aAlta(String telefono) {
+            return new EmpresaCrearRequest(razonSocial, nombreComercial, nit, correoEmpresa, direccionPrincipal,
+                    subdominio, correoEmergencia, null, planCodigo, estadoInicial, null, telefono, null, null, null,
+                    null, inicioPeriodo, diasPrueba, modulos);
         }
-    }
-
-    /**
-     * Agregar una sede a un cliente (spec 060, D54 = c): una sede es una empresa más del grupo del cliente.
-     *
-     * @param sede        alta de la empresa nueva (nombre comercial, dirección, su administrador, suscripción...)
-     * @param grupoNombre nombre del grupo si hay que crearlo (opcional; por defecto el nombre comercial de la empresa
-     *                    de origen)
-     * @param superAdmin  super administrador del grupo; obligatorio si el grupo no existe o no tiene uno activo,
-     *                    y no debe venir si ya tiene uno
-     */
-    public record AgregarSede(
-            @NotNull(message = "es obligatorio")
-            @Valid
-            EmpresaCrearRequest sede,
-
-            @Size(max = 150, message = "máximo 150 caracteres")
-            String grupoNombre,
-
-            @Valid
-            SuperAdminNuevo superAdmin) {
     }
 
     /**
      * Resultado de agregar una sede.
      *
-     * @param sede         detalle de la empresa nueva
-     * @param grupoId      grupo al que quedó la sede
-     * @param grupoCreado  si el grupo se creó en este paso
-     * @param superAdminId super administrador creado en este paso ({@code null} si no se creó ninguno)
+     * @param sede             detalle de la empresa nueva
+     * @param grupoId          grupo al que quedó la sede
+     * @param duenosVinculados correos de los dueños activos del grupo a los que quedó vinculada la sede
      */
-    public record SedeAgregadaResponse(EmpresaDetalleResponse sede, Long grupoId, boolean grupoCreado,
-            Long superAdminId) {
+    public record SedeAgregadaResponse(EmpresaDetalleResponse sede, Long grupoId, java.util.List<String> duenosVinculados) {
     }
 }

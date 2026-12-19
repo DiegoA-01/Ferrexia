@@ -133,7 +133,7 @@ export class CajasTurnos implements OnInit {
    */
   protected esPropio(t: Turno): boolean {
     const yo = this.sesion.usuario()?.id;
-    return yo != null && t.cajeroId === yo && this.sesion.tieneRol(['ADMIN_SISTEMA']);
+    return yo != null && t.cajeroId === yo && this.sesion.esDueno();
   }
 
   /**

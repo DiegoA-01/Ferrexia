@@ -2082,6 +2082,7 @@ class AislamientoEmpresasTest {
         String duenoA = token(empresaA, usuarioA, "SOLICITANTE", "ADMIN_SISTEMA");
         String duenoB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
         String comprasA = token(empresaA, usuarioA2, "ADMIN_COMPRAS");
+        Long[] vinculoA = vincularComoDueno("solicitudA", empresaA, usuarioA);
         try {
             jdbc.update("UPDATE producto SET costo_referencia = 1000 WHERE id = ?", productoA);
             jdbc.update("UPDATE usuario SET centro_costo_id = ? WHERE id = ?", centroA, usuarioA);
@@ -2130,6 +2131,7 @@ class AislamientoEmpresasTest {
                             .contentType(json).content(decision("APROBADA")))
                     .andExpect(status().isForbidden());
         } finally {
+            desvincularDueno(vinculoA);
             jdbc.update("UPDATE politica_aprobacion SET activo = 0 WHERE empresa_id = ?", empresaA);
             jdbc.update("UPDATE solicitud_compra SET estado = 'CANCELADA' WHERE centro_costo_id = ? "
                     + "AND estado IN ('PENDIENTE_APROBACION', 'APROBADA', 'ADJUDICADA')", centroA);
@@ -2199,6 +2201,8 @@ class AislamientoEmpresasTest {
         String duenoA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
         String duenoB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
         String compradorA = token(empresaA, usuarioA, "COMPRADOR", "APROBADOR");
+        Long[] vinculoA = vincularComoDueno("bandejaA", empresaA, usuarioA);
+        Long[] vinculoB = vincularComoDueno("bandejaB", empresaB, usuarioB);
         try {
             mvc.perform(get("/api/adjudicaciones/pendientes").header(HttpHeaders.AUTHORIZATION, duenoA))
                     .andExpect(status().isOk())
@@ -2215,6 +2219,8 @@ class AislamientoEmpresasTest {
                             .contentType(MediaType.APPLICATION_JSON).content("{\"aprobar\":true,\"observaciones\":\"Aprobada\"}"))
                     .andExpect(status().isNotFound());
         } finally {
+            desvincularDueno(vinculoA);
+            desvincularDueno(vinculoB);
             // la adjudicación referencia la cotización y viceversa en el orden de borrado: se borra sin revisar llaves foráneas
             jdbc.execute((ConnectionCallback<Void>) con -> {
                 try (Statement st = con.createStatement()) {
@@ -3539,6 +3545,7 @@ class AislamientoEmpresasTest {
             jdbc.update(insertarCerrado, empresaA, cajaId, usuarioA);
             long turnoDueno = jdbc.queryForObject("SELECT MAX(id) FROM turno_caja WHERE empresa_id = ? AND cajero_usuario_id = ?",
                     Long.class, empresaA, usuarioA);
+            Long[] vinculoDueno = vincularComoDueno("turno", empresaA, usuarioA);
             mvc.perform(post("/api/turnos/" + turnoDueno + "/aprobar").header(HttpHeaders.AUTHORIZATION, duenoA)
                             .contentType(json).content("{\"explicacion\":\"\"}"))
                     .andExpect(status().isBadRequest());
@@ -3547,6 +3554,7 @@ class AislamientoEmpresasTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("APROBADO"));
             assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? AND accion = 'TURNO_APROBAR' "
                     + "AND detalle LIKE '%autoaprobación del dueño%'", Integer.class, empresaA) == 1);
+            desvincularDueno(vinculoDueno);
             // quien no es Dueño sigue sin aprobar lo suyo
             jdbc.update(insertarCerrado, empresaA, cajaId, usuarioA2);
             long turnoSup = jdbc.queryForObject("SELECT MAX(id) FROM turno_caja WHERE empresa_id = ? AND cajero_usuario_id = ?",
@@ -6055,7 +6063,13 @@ class AislamientoEmpresasTest {
         jdbc.update("DELETE FROM usuario_plataforma WHERE correo = ?", correo);
     }
 
+    /**
+     * Borra una empresa de prueba y lo suyo. Si su grupo se queda sin empresas, borra también las cuentas de dueño y el
+     * grupo (spec 065: el alta de la consola los crea).
+     */
     private void borrarEmpresaDePrueba(Long id) {
+        List<Long> grupoDeLaEmpresa = jdbc.queryForList("SELECT grupo_id FROM empresa WHERE id = ? AND grupo_id IS NOT NULL", Long.class, id);
+        jdbc.update("DELETE FROM usuario_grupo_empresa WHERE empresa_id = ?", id);
         String deLaEmpresa = "(SELECT id FROM usuario WHERE empresa_id = ?)";
         jdbc.update("DELETE FROM refresh_token WHERE usuario_id IN " + deLaEmpresa, id);
         jdbc.update("DELETE FROM notificacion WHERE usuario_id IN " + deLaEmpresa, id);
@@ -6075,6 +6089,22 @@ class AislamientoEmpresasTest {
         jdbc.update("DELETE FROM checklist_negociacion WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM suscripcion WHERE empresa_id = ?", id);
         jdbc.update("DELETE FROM empresa WHERE id = ?", id);
+        for (Long g : grupoDeLaEmpresa) {
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM empresa WHERE grupo_id = ?", Integer.class, g) == 0) {
+                borrarCuentasYGrupo(g);
+            }
+        }
+    }
+
+    /** Borra las cuentas de dueño de un grupo (con sus vínculos y usuarios internos) y el grupo. */
+    private void borrarCuentasYGrupo(Long grupo) {
+        for (Long u : jdbc.queryForList("SELECT uge.usuario_id FROM usuario_grupo_empresa uge JOIN usuario_grupo ug "
+                + "ON ug.id = uge.usuario_grupo_id WHERE ug.grupo_id = ?", Long.class, grupo)) {
+            jdbc.update("DELETE FROM usuario_grupo_empresa WHERE usuario_id = ?", u);
+            borrarUsuarioDePrueba(u);
+        }
+        jdbc.update("DELETE FROM usuario_grupo WHERE grupo_id = ?", grupo);
+        jdbc.update("DELETE FROM grupo_empresa WHERE id = ?", grupo);
     }
 
     @Test
@@ -6500,8 +6530,8 @@ class AislamientoEmpresasTest {
                                     + "\"adminCorreo\":\"Admin@D.com\",\"adminPassword\":\"ClaveDeD2026\"}")))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.empresa.codigoPublico").doesNotExist())
-                    .andExpect(jsonPath("$.administrador.nombre").value("Martín Pérez"))
-                    .andExpect(jsonPath("$.administrador.correo").value("admin@d.com"))
+                    .andExpect(jsonPath("$.grupo.duenos[0].nombre").value("Martín Pérez"))
+                    .andExpect(jsonPath("$.grupo.duenos[0].correo").value("admin@d.com"))
                     .andReturn().getResponse().getContentAsString();
             empresaD = json.readTree(alta).get("empresa").get("id").asLong();
             // el código no se muestra, pero se guarda como se escribió (lo usa el enlace de registro de proveedores)
@@ -6535,7 +6565,8 @@ class AislamientoEmpresasTest {
 
             // la consola muestra el administrador de cada empresa, sin mezclarlos
             mvc.perform(get("/api/plataforma/empresas/" + empresaD).header(HttpHeaders.AUTHORIZATION, plataforma))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.administrador.correo").value("admin@d.com"));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.grupo.duenos[0].correo").value("admin@d.com"))
+                    .andExpect(jsonPath("$.administrador").doesNotExist());
             mvc.perform(get("/api/plataforma/empresas/" + empresaA).header(HttpHeaders.AUTHORIZATION, plataforma))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.administrador.correo").value("admin@mismo.com"));
         } finally {
@@ -6705,31 +6736,6 @@ class AislamientoEmpresasTest {
 
     private static final String CLAVE_GRUPO = "ClaveDelGrupo2026";
 
-    /**
-     * Entra por el ingreso del grupo con contraseña y un código de MFA real (la primera vez configura el MFA) y devuelve
-     * el header Authorization de la sesión de grupo.
-     */
-    private String entrarAlGrupo(String correo) throws Exception {
-        var json = new com.fasterxml.jackson.databind.ObjectMapper();
-        String paso1 = mvc.perform(post("/api/grupo/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"correo\":\"" + correo + "\",\"password\":\"" + CLAVE_GRUPO + "\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mfaConfigurado").value(false))
-                .andReturn().getResponse().getContentAsString();
-        String secreto = json.readTree(paso1).get("secretoMfa").asText();
-        String desafio = json.readTree(paso1).get("desafio").asText();
-        String codigo = totp.codigo(secreto, totp.paso(java.time.Instant.now()));
-        String sesion = mvc.perform(post("/api/grupo/auth/mfa").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"desafio\":\"" + desafio + "\",\"codigo\":\"" + codigo + "\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        // el mismo código no se acepta dos veces
-        mvc.perform(post("/api/grupo/auth/mfa").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"desafio\":\"" + desafio + "\",\"codigo\":\"" + codigo + "\"}"))
-                .andExpect(status().isUnauthorized());
-        return "Bearer " + json.readTree(sesion).get("token").asText();
-    }
-
     /** Valor numérico de un campo de una respuesta JSON, por su ruta (por ejemplo {@code totales.neto}). */
     private static java.math.BigDecimal numero(String cuerpo, String ruta) throws Exception {
         com.fasterxml.jackson.databind.JsonNode n = new com.fasterxml.jackson.databind.ObjectMapper().readTree(cuerpo);
@@ -6742,6 +6748,12 @@ class AislamientoEmpresasTest {
     /** Borra todo lo que crea la prueba de grupos para que las demás pruebas de la clase no lo vean. */
     private void limpiarGrupos(String dueno, List<String> correos, List<Long> empresasDelGrupo, List<Long> grupos,
             Long empresaC) {
+        correos = new java.util.ArrayList<>(correos);
+        for (Long g : grupos) {
+            if (g != null) {
+                correos.addAll(jdbc.queryForList("SELECT correo FROM usuario_grupo WHERE grupo_id = ?", String.class, g));
+            }
+        }
         String marcas = String.join(",", java.util.Collections.nCopies(correos.size(), "?"));
         List<Long> usuariosVinculados = jdbc.queryForList("SELECT usuario_id FROM usuario_grupo_empresa WHERE usuario_grupo_id IN "
                 + "(SELECT id FROM usuario_grupo WHERE correo IN (" + marcas + "))", Long.class, correos.toArray());
@@ -6773,7 +6785,49 @@ class AislamientoEmpresasTest {
         borrarDuenoDePrueba(dueno);
     }
 
-    // ------------------------------------------------------------------ empresas y sedes desde la plataforma (spec 060)
+    // ------------------------------------------------------------------ dueño y sedes (spec 065)
+
+    /** Entra por el ingreso único con el correo y la clave y devuelve el cuerpo de la respuesta (200). */
+    private String loginDueno(String correo, String clave) throws Exception {
+        return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"" + correo + "\",\"password\":\"" + clave + "\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    /** Elige una sede con el comprobante de la elección y devuelve la sesión (200). */
+    private String elegirSede(String comprobante, Long empresa) throws Exception {
+        return mvc.perform(post("/api/auth/sedes/elegir").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comprobante\":\"" + comprobante + "\",\"empresaId\":" + empresa + "}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    /** El header Authorization de una sesión (el campo {@code token} de la respuesta de ingreso). */
+    private static String bearer(String sesion) throws Exception {
+        return "Bearer " + new com.fasterxml.jackson.databind.ObjectMapper().readTree(sesion).get("token").asText();
+    }
+
+    /** El comprobante de elección de una respuesta de ingreso con varias sedes. */
+    private static String comprobante(String respuestaLogin) throws Exception {
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(respuestaLogin).get("eleccionSede")
+                .get("comprobante").asText();
+    }
+
+    /** Crea una empresa suelta (sin grupo) con suscripción activa, solo para pruebas; se borra con borrarEmpresaDePrueba. */
+    private Long empresaSuelta(String codigo, String nit) {
+        jdbc.update("INSERT INTO empresa (razon_social, nombre_comercial, nit, moneda_base, codigo_publico) VALUES (?, ?, ?, 'COP', ?)",
+                "Empresa " + codigo, "Empresa " + codigo, nit, codigo);
+        Long id = jdbc.queryForObject("SELECT id FROM empresa WHERE codigo_publico = ?", Long.class, codigo);
+        jdbc.update("INSERT INTO suscripcion (empresa_id, plan_id, estado) SELECT ?, id, 'ACTIVA' FROM plan WHERE codigo = 'EMPRESARIAL'", id);
+        return id;
+    }
+
+    /** Valor numérico del reporte de una empresa leído como su administrador de compras. */
+    private java.math.BigDecimal reporteDe(Long empresa, Long usuario, String ruta, String campo) throws Exception {
+        return numero(mvc.perform(get(ruta).header(HttpHeaders.AUTHORIZATION, token(empresa, usuario, "ADMIN_COMPRAS")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), campo);
+    }
+
+    // ------------------------------------------------------------------ empresas y sedes desde la plataforma (spec 060, 065)
 
     private static final String CLAVE_ADMIN_SEDE = "ClaveDeSede2026";
 
@@ -6792,25 +6846,21 @@ class AislamientoEmpresasTest {
         });
     }
 
-    /** Cuerpo del alta de una empresa de prueba de la spec 060 (ACTIVA salvo que el estado se cambie después). */
+    /** Cuerpo del alta de una empresa de prueba (ACTIVA salvo que el estado se cambie después); el administrador es el dueño. */
     private static String cuerpoAlta(String razon, String nombreComercial, String nit, String correoAdmin, String estado) {
         return alta("{\"razonSocial\":\"" + razon + "\",\"nombreComercial\":\"" + nombreComercial + "\",\"nit\":\"" + nit
-                + "\",\"estadoInicial\":\"" + estado + "\",\"adminNombre\":\"Admin " + nombreComercial
+                + "\",\"estadoInicial\":\"" + estado + "\",\"adminNombre\":\"Dueño " + nombreComercial
                 + "\",\"adminCorreo\":\"" + correoAdmin + "\",\"adminPassword\":\"" + CLAVE_ADMIN_SEDE + "\"}");
     }
 
-    /** Cuerpo de "Agregar sede": la sede (con su administrador) y el super administrador del grupo cuando se pide. */
-    private static String cuerpoSede(String razon, String nombreComercial, String nit, String correoAdmin,
-            String correoSuper) {
-        String sede = cuerpoAlta(razon, nombreComercial, nit, correoAdmin, "PRUEBA");
-        String superAdmin = correoSuper == null ? "null" : "{\"nombre\":\"Dueño del grupo\",\"correo\":\"" + correoSuper
-                + "\",\"correoConfirmacion\":\"" + correoSuper + "\",\"password\":\"" + CLAVE_GRUPO
-                + "\",\"passwordConfirmacion\":\"" + CLAVE_GRUPO + "\"}";
-        return "{\"sede\":" + sede + ",\"superAdmin\":" + superAdmin + "}";
+    /** Cuerpo de "Agregar sede" (spec 065): solo los datos de la sede; el dueño es el del grupo. */
+    private static String cuerpoSede(String razon, String nombreComercial, String nit) {
+        return "{\"razonSocial\":\"" + razon + "\",\"nombreComercial\":\"" + nombreComercial + "\",\"nit\":\"" + nit
+                + "\",\"direccionPrincipal\":\"Calle 9 # 8-7\",\"estadoInicial\":\"PRUEBA\"}";
     }
 
-    /** Borra todo lo que crean las pruebas de esta spec: super administradores, grupos, empresas y sus productos. */
-    private void limpiarEmpresasDeSedes(String dueno, List<String> correosSuper, String... nits) {
+    /** Borra todo lo que crean las pruebas de esta spec: dueños, grupos, empresas y sus productos. */
+    private void limpiarEmpresasDeSedes(String dueno, List<String> correosDueno, String... nits) {
         List<Long> empresasDePrueba = new java.util.ArrayList<>();
         List<Long> gruposDePrueba = new java.util.ArrayList<>();
         for (String nit : nits) {
@@ -6818,41 +6868,45 @@ class AislamientoEmpresasTest {
             gruposDePrueba.addAll(jdbc.queryForList("SELECT DISTINCT grupo_id FROM empresa WHERE nit = ? AND grupo_id IS NOT NULL",
                     Long.class, nit));
         }
-        limpiarGrupos(dueno, correosSuper, empresasDePrueba, gruposDePrueba, null);
+        limpiarGrupos(dueno, correosDueno, empresasDePrueba, gruposDePrueba, null);
         for (Long e : empresasDePrueba) {
             borrarEmpresaDePrueba(e);
         }
     }
 
     @Test
-    void agregarSedeCreaUnaEmpresaAisladaEnElGrupoYLaClaveDelAdminSeRestableceSinLeerLaClave() throws Exception {
+    void agregarSedeCreaUnaEmpresaAisladaEnElGrupoYElDuenoEntraALasDosConSuClave() throws Exception {
         String dueno = "dueno-sede@plataforma.test";
-        String correoSuper = "super-sede@grupo.test";
-        String correoAdminO = "admin@origen-sede.test";
-        String correoAdminS = "admin@norte-sede.test";
+        String correoDueno = "admin@origen-sede.test";
         String nit = "902100100-1";
         String ct = MediaType.APPLICATION_JSON_VALUE;
         var json = new com.fasterxml.jackson.databind.ObjectMapper();
         try {
             String plataforma = entrarALaPlataforma(dueno);
-            // alta con los datos nuevos: marca, subdominio, correos, dirección; crea la sede principal
+            // alta con los datos nuevos: marca, subdominio, correos, dirección; crea la sede principal y al dueño
             String origenJson = mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)
                             .contentType(ct).content(alta("{\"razonSocial\":\"Ferretería Sede S.A.S.\","
                                     + "\"nombreComercial\":\"Ferretería Sede\",\"nit\":\"" + nit + "\","
                                     + "\"correoEmpresa\":\"info@sede.test\",\"direccionPrincipal\":\"Carrera 7 # 1-2\","
                                     + "\"subdominio\":\"Ferre-Sede\",\"correoEmergencia\":\"urgencia@sede.test\","
-                                    + "\"estadoInicial\":\"PRUEBA\",\"diasPrueba\":7,\"adminNombre\":\"Admin Origen\","
-                                    + "\"adminTelefono\":\"3105550000\",\"adminCorreo\":\"" + correoAdminO + "\","
+                                    + "\"estadoInicial\":\"PRUEBA\",\"diasPrueba\":7,\"adminNombre\":\"Dueño Origen\","
+                                    + "\"adminTelefono\":\"3105550000\",\"adminCorreo\":\"" + correoDueno + "\","
                                     + "\"adminPassword\":\"" + CLAVE_ADMIN_SEDE + "\"}")))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.empresa.nombreComercial").value("Ferretería Sede"))
                     .andExpect(jsonPath("$.empresa.subdominio").value("ferre-sede"))
                     .andExpect(jsonPath("$.empresa.diasPrueba").value(7))
                     .andExpect(jsonPath("$.empresa.venceEn").value(java.time.LocalDate.now().plusDays(7).toString()))
+                    .andExpect(jsonPath("$.grupo.duenos.length()").value(1))
                     .andReturn().getResponse().getContentAsString();
             Long origen = json.readTree(origenJson).get("empresa").get("id").asLong();
             assertEquals("Sede principal", jdbc.queryForObject("SELECT nombre FROM sede WHERE empresa_id = ?", String.class, origen));
             assertEquals("Carrera 7 # 1-2", jdbc.queryForObject("SELECT direccion FROM sede WHERE empresa_id = ?", String.class, origen));
+            // el alta dejó el grupo, la cuenta del dueño y su vínculo; el usuario interno no tiene correo de ingreso
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM usuario_grupo ug JOIN usuario_grupo_empresa uge "
+                    + "ON uge.usuario_grupo_id = ug.id WHERE ug.correo = ? AND uge.empresa_id = ?", Integer.class, correoDueno, origen));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM usuario WHERE empresa_id = ? AND correo_login IS NOT NULL",
+                    Integer.class, origen));
             // subdominio repetido (sin distinguir mayúsculas) o reservado: se rechaza y no crea nada
             Integer empresasAntes = jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class);
             mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
@@ -6869,48 +6923,48 @@ class AislamientoEmpresasTest {
                                     + "\"adminCorreo\":\"x@otra-sede.test\",\"adminPassword\":\"ClaveDeSede2026\","
                                     + "\"adminPasswordConfirmacion\":\"ClaveDeSede2027\"}")))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("CONFIRMACION_NO_COINCIDE"));
+            // el correo del dueño ya registrado no se repite en otra empresa: 409 y no crea nada
+            mvc.perform(post("/api/plataforma/empresas").header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(alta("{\"razonSocial\":\"Otra\",\"nit\":\"902100999-1\",\"adminNombre\":\"X\","
+                                    + "\"adminCorreo\":\"" + correoDueno + "\",\"adminPassword\":\"ClaveDeSede2026\"}")))
+                    .andExpect(status().isConflict());
             assertEquals(empresasAntes, jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class));
 
-            // agregar sede a una empresa sin grupo: sin super administrador se rechaza y no crea nada
+            // agregar sede a una empresa sin grupo ni dueño: 409 SIN_DUENO y no crea nada
+            mvc.perform(post("/api/plataforma/empresas/" + empresaA + "/sedes").header(HttpHeaders.AUTHORIZATION, plataforma)
+                            .contentType(ct).content(cuerpoSede("Ferretería Sede S.A.S.", "Ferretería Sin Dueño", "902100777-1")))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("SIN_DUENO"));
+            assertEquals(empresasAntes, jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class));
+
             String rutaSedes = "/api/plataforma/empresas/" + origen + "/sedes";
-            mvc.perform(post(rutaSedes).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoSede("Ferretería Sede S.A.S.", "Ferretería Sede Norte", nit, correoAdminS, null)))
-                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("FALTA_SUPER_ADMIN"));
-            // el administrador de la sede no puede usar el correo del super administrador
-            mvc.perform(post(rutaSedes).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoSede("Ferretería Sede S.A.S.", "Ferretería Sede Norte", nit, correoSuper, correoSuper)))
-                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_EN_USO_EMPRESA"));
-            assertEquals(empresasAntes, jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class));
-
             String sedeJson = mvc.perform(post(rutaSedes).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoSede("Ferretería Sede S.A.S.", "Ferretería Sede Norte", nit, correoAdminS, correoSuper)))
+                            .content(cuerpoSede("Ferretería Sede S.A.S.", "Ferretería Sede Norte", nit)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.grupoCreado").value(true))
                     .andExpect(jsonPath("$.sede.empresa.nit").value(nit))
                     .andExpect(jsonPath("$.sede.grupo.sedes.length()").value(2))
-                    .andExpect(jsonPath("$.sede.grupo.superAdmins[0]").value(correoSuper))
+                    .andExpect(jsonPath("$.duenosVinculados[0]").value(correoDueno))
                     .andReturn().getResponse().getContentAsString();
             Long sede = json.readTree(sedeJson).get("sede").get("empresa").get("id").asLong();
             Long grupo = json.readTree(sedeJson).get("grupoId").asLong();
             assertEquals(grupo, jdbc.queryForObject("SELECT grupo_id FROM empresa WHERE id = ?", Long.class, origen));
             assertEquals(grupo, jdbc.queryForObject("SELECT grupo_id FROM empresa WHERE id = ?", Long.class, sede));
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM sede WHERE empresa_id = ?", Integer.class, sede));
+            // la sede nueva quedó con el dueño vinculado, sin que nadie le pida correo ni clave
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM usuario_grupo_empresa uge JOIN usuario_grupo ug "
+                    + "ON ug.id = uge.usuario_grupo_id WHERE ug.correo = ?", Integer.class, correoDueno));
 
-            // la consola ve a los administradores de verdad, no al usuario interno del super administrador
+            // la consola ve al dueño del grupo y ningún administrador (el usuario interno del dueño no cuenta)
             mvc.perform(get("/api/plataforma/empresas/" + origen).header(HttpHeaders.AUTHORIZATION, plataforma))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.administradores.length()").value(1))
-                    .andExpect(jsonPath("$.administradores[0].correo").value(correoAdminO))
-                    .andExpect(jsonPath("$.administrador.correo").value(correoAdminO))
+                    .andExpect(jsonPath("$.grupo.duenos[0].correo").value(correoDueno))
+                    .andExpect(jsonPath("$.administrador").doesNotExist())
                     .andExpect(jsonPath("$.grupo.sedes.length()").value(2));
-            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM usuario u JOIN usuario_rol ur ON ur.usuario_id = u.id "
-                    + "JOIN rol r ON r.id = ur.rol_id WHERE u.empresa_id = ? AND r.codigo = 'ADMIN_SISTEMA'", Integer.class, origen));
 
             // cada empresa solo ve lo suyo: producto con el mismo código en cada una, sedes físicas propias
-            Long adminO = jdbc.queryForObject("SELECT id FROM usuario WHERE empresa_id = ? AND correo = ?", Long.class, origen, correoAdminO);
-            Long adminS = jdbc.queryForObject("SELECT id FROM usuario WHERE empresa_id = ? AND correo = ?", Long.class, sede, correoAdminS);
-            String tokenO = token(origen, adminO, "ADMIN_SISTEMA");
-            String tokenS = token(sede, adminS, "ADMIN_SISTEMA");
+            Long internoO = jdbc.queryForObject("SELECT usuario_id FROM usuario_grupo_empresa WHERE empresa_id = ?", Long.class, origen);
+            Long internoS = jdbc.queryForObject("SELECT usuario_id FROM usuario_grupo_empresa WHERE empresa_id = ?", Long.class, sede);
+            String tokenO = token(origen, internoO, "ADMIN_SISTEMA");
+            String tokenS = token(sede, internoS, "ADMIN_SISTEMA");
             Long productoO = productoEn(origen, "P-SEDE", "Cable de la matriz");
             Long productoS = productoEn(sede, "P-SEDE", "Cable de la sede norte");
             mvc.perform(get("/api/productos/" + productoO).header(HttpHeaders.AUTHORIZATION, tokenS)).andExpect(status().isNotFound());
@@ -6922,8 +6976,7 @@ class AislamientoEmpresasTest {
                     .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(sedeFisicaO));
             mvc.perform(get("/api/sedes").header(HttpHeaders.AUTHORIZATION, tokenS)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(sedeFisicaS));
-            // la sede creada con "Agregar sede" guarda sus datos y su administrador edita su perfil; la razón social y
-            // el NIT solo los cambia la consola (D58, spec 062): aunque los mande, no cambian
+            // la razón social y el NIT solo los cambia la consola (D58, spec 062): aunque los mande, no cambian
             assertEquals("Ferretería Sede Norte",
                     jdbc.queryForObject("SELECT nombre_comercial FROM empresa WHERE id = ?", String.class, sede));
             String razonAntes = jdbc.queryForObject("SELECT razon_social FROM empresa WHERE id = ?", String.class, sede);
@@ -6943,45 +6996,51 @@ class AislamientoEmpresasTest {
                             .content("{\"nombre\":\"Nueva\"}"))
                     .andExpect(status().isMethodNotAllowed());
 
-            // el super administrador entra a las dos y en cada una actúa como Dueño
-            String grupoToken = entrarAlGrupo(correoSuper);
-            mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, grupoToken))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+            // el dueño entra con el mismo correo y clave: elige entre las dos sedes y en cada una actúa como administrador
+            String login = loginDueno(correoDueno, CLAVE_ADMIN_SEDE);
+            assertEquals(2, json.readTree(login).get("eleccionSede").get("sedes").size());
+            assertTrue(json.readTree(login).get("token").isNull());
             for (Long e : new Long[] { origen, sede }) {
-                String sesion = mvc.perform(post("/api/grupo/entrar/" + e).header(HttpHeaders.AUTHORIZATION, grupoToken))
-                        .andExpect(status().isOk()).andExpect(jsonPath("$.usuario.roles[0]").value("ADMIN_SISTEMA"))
-                        .andReturn().getResponse().getContentAsString();
+                String sesion = elegirSede(comprobante(login), e);
                 assertEquals(e, jwtUtil.validar(json.readTree(sesion).get("token").asText()).empresaId());
+                assertEquals("ADMIN_SISTEMA", json.readTree(sesion).get("usuario").get("roles").get(0).asText());
+                assertTrue(json.readTree(sesion).get("usuario").get("dueno").asBoolean());
             }
 
-            // ---- restablecer la clave del administrador (spec 060)
-            String rutaClave = "/api/plataforma/empresas/" + origen + "/administrador/clave";
+            // ---- restablecer la clave de un administrador común de la sede (spec 060): el usuario del dueño no se toca
+            jdbc.update("INSERT INTO usuario (empresa_id, nombre_completo, correo, correo_login, hash_password) VALUES (?, ?, ?, ?, ?)",
+                    sede, "Admin Norte", "admin@norte-sede.test", "admin@norte-sede.test", passwordEncoder.encode(CLAVE_ADMIN_SEDE));
+            Long adminS = jdbc.queryForObject("SELECT id FROM usuario WHERE empresa_id = ? AND correo = ?", Long.class, sede,
+                    "admin@norte-sede.test");
+            jdbc.update("INSERT INTO usuario_rol (usuario_id, rol_id) SELECT ?, id FROM rol WHERE codigo = 'ADMIN_SISTEMA'", adminS);
+            String rutaClave = "/api/plataforma/empresas/" + sede + "/administrador/clave";
             String nueva = "Clave#Nueva2026!";
             String cuerpoClave = "{\"correo\":\"%s\",\"passwordNueva\":\"%s\",\"passwordConfirmacion\":\"%s\",\"reiniciarMfa\":false}";
             mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoClave.formatted(correoAdminO, nueva, "Clave#Otra2026!")))
+                            .content(cuerpoClave.formatted("admin@norte-sede.test", nueva, "Clave#Otra2026!")))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("CONFIRMACION_NO_COINCIDE"));
             mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoClave.formatted(correoAdminO, "debil1234", "debil1234")))
+                            .content(cuerpoClave.formatted("admin@norte-sede.test", "debil1", "debil1")))
                     .andExpect(status().isBadRequest());
-            // el usuario interno del super administrador no se restablece por aquí
+            // el usuario interno del dueño no se restablece por aquí (se hace en Grupos)
             mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoClave.formatted(correoSuper, nueva, nueva)))
+                            .content(cuerpoClave.formatted(correoDueno, nueva, nueva)))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("USUARIO_DE_GRUPO"));
-            // el administrador de la OTRA sede no es de esta empresa: 404
-            mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoClave.formatted(correoAdminS, nueva, nueva)))
+            // el administrador de la OTRA empresa no es de esta: 404
+            mvc.perform(post("/api/plataforma/empresas/" + origen + "/administrador/clave")
+                            .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
+                            .content(cuerpoClave.formatted("admin@norte-sede.test", nueva, nueva)))
                     .andExpect(status().isNotFound());
-            String hashS = jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, adminS);
+            String hashDueno = jdbc.queryForObject("SELECT hash_password FROM usuario_grupo WHERE correo = ?", String.class, correoDueno);
             mvc.perform(post(rutaClave).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoClave.formatted(correoAdminO, nueva, nueva)))
+                            .content(cuerpoClave.formatted("admin@norte-sede.test", nueva, nueva)))
                     .andExpect(status().isNoContent());
-            assertEquals(hashS, jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, adminS));
+            assertEquals(hashDueno, jdbc.queryForObject("SELECT hash_password FROM usuario_grupo WHERE correo = ?", String.class, correoDueno));
             mvc.perform(post("/api/auth/login").contentType(ct)
-                            .content("{\"correo\":\"" + correoAdminO + "\",\"password\":\"" + nueva + "\"}"))
+                            .content("{\"correo\":\"admin@norte-sede.test\",\"password\":\"" + nueva + "\"}"))
                     .andExpect(status().isOk());
             mvc.perform(post("/api/auth/login").contentType(ct)
-                            .content("{\"correo\":\"" + correoAdminO + "\",\"password\":\"" + CLAVE_ADMIN_SEDE + "\"}"))
+                            .content("{\"correo\":\"admin@norte-sede.test\",\"password\":\"" + CLAVE_ADMIN_SEDE + "\"}"))
                     .andExpect(status().isUnauthorized());
             // la clave no queda en ninguna auditoría
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria_plataforma WHERE detalle LIKE ?", Integer.class,
@@ -6989,16 +7048,15 @@ class AislamientoEmpresasTest {
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE detalle LIKE ?", Integer.class,
                     "%" + nueva + "%"));
             assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? AND accion = 'USUARIO_RESTABLECER_PASSWORD' "
-                    + "AND detalle LIKE '%por la plataforma%'", Integer.class, origen) >= 1);
+                    + "AND detalle LIKE '%por la plataforma%'", Integer.class, sede) >= 1);
         } finally {
-            limpiarEmpresasDeSedes(dueno, List.of(correoSuper), nit);
+            limpiarEmpresasDeSedes(dueno, List.of(correoDueno), nit);
         }
     }
 
     @Test
     void laSedePuedeRepetirElNitSoloDentroDelGrupoYLaPruebaSeAjustaSoloEnPrueba() throws Exception {
         String dueno = "dueno-nit@plataforma.test";
-        String correoSuper = "super-nit@grupo.test";
         String nitO = "902200200-1";
         String nitX = "902200300-1";
         String ct = MediaType.APPLICATION_JSON_VALUE;
@@ -7015,7 +7073,7 @@ class AislamientoEmpresasTest {
             // la sede repite el NIT de su cliente
             String sedeJson = mvc.perform(post("/api/plataforma/empresas/" + origen + "/sedes")
                             .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content(cuerpoSede("Cliente Nit S.A.S.", "Cliente Nit Sur", nitO, "admin@nit-s.test", correoSuper)))
+                            .content(cuerpoSede("Cliente Nit S.A.S.", "Cliente Nit Sur", nitO)))
                     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
             Long sede = json.readTree(sedeJson).get("sede").get("empresa").get("id").asLong();
             assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM empresa WHERE nit = ?", Integer.class, nitO));
@@ -7027,11 +7085,9 @@ class AislamientoEmpresasTest {
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_DUPLICADO"));
             // agregar sede a otro cliente con el NIT de ese cliente: 409 y no se crea la empresa
             mvc.perform(post("/api/plataforma/empresas/" + otra + "/sedes").header(HttpHeaders.AUTHORIZATION, plataforma)
-                            .contentType(ct)
-                            .content(cuerpoSede("Cliente Nit S.A.S.", "Cliente Nit Robada", nitO, "admin@nit-r.test", "super-otro@grupo.test")))
+                            .contentType(ct).content(cuerpoSede("Cliente Nit S.A.S.", "Cliente Nit Robada", nitO)))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("NIT_DUPLICADO"));
             assertEquals(empresasAntes, jdbc.queryForObject("SELECT COUNT(*) FROM empresa", Integer.class));
-            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM usuario_grupo WHERE correo = 'super-otro@grupo.test'", Integer.class));
 
             // editar: con el NIT de otro grupo se rechaza; dentro del grupo se conserva; la auditoría guarda el cambio
             String edicion = "{\"nombreComercial\":\"%s\",\"razonSocial\":\"Otro Cliente S.A.S.\",\"nit\":\"%s\","
@@ -7059,9 +7115,10 @@ class AislamientoEmpresasTest {
                             .contentType(ct).content("{\"inicioPeriodo\":\"2020-01-01\",\"diasPrueba\":30}"))
                     .andExpect(status().isBadRequest());
         } finally {
-            limpiarEmpresasDeSedes(dueno, List.of(correoSuper, "super-otro@grupo.test"), "902200200-1", "902200300-1");
+            limpiarEmpresasDeSedes(dueno, List.of(), "902200200-1", "902200300-1");
         }
     }
+
 
     @Test
     void unTokenDeEmpresaNoEntraALasRutasNuevasDeLaConsola() throws Exception {
@@ -7123,7 +7180,7 @@ class AislamientoEmpresasTest {
     }
 
     @Test
-    void elSuperAdministradorEntraASusEmpresasSinVolverAIngresarYNadieVeLoDeOtroGrupo() throws Exception {
+    void elDuenoEntraASusSedesSinVolverAIngresarYNadieVeLoDeOtroGrupo() throws Exception {
         String dueno = "dueno-grupo@plataforma.test";
         String correoS1 = "super1@grupo.test";
         String correoS2 = "super2@grupo.test";
@@ -7148,11 +7205,7 @@ class AislamientoEmpresasTest {
         try {
             jdbc.update("UPDATE producto SET costo_referencia = 50 WHERE id IN (?, ?)", productoA, productoB);
             String plataforma = entrarALaPlataforma(dueno);
-            jdbc.update("INSERT INTO empresa (razon_social, nombre_comercial, nit, moneda_base, codigo_publico) VALUES (?, ?, ?, 'COP', ?)",
-                    "Empresa C Grupo S.A.S.", "Empresa C Grupo S.A.S.", "900000777-7", "empresa-c-grupo");
-            empresaC = jdbc.queryForObject("SELECT id FROM empresa WHERE codigo_publico = 'empresa-c-grupo'", Long.class);
-            jdbc.update("INSERT INTO suscripcion (empresa_id, plan_id, estado) SELECT ?, id, 'ACTIVA' FROM plan "
-                    + "WHERE codigo = 'EMPRESARIAL'", empresaC);
+            empresaC = empresaSuelta("empresa-c-grupo", "900000777-7");
 
             // ---- la plataforma arma dos grupos: {A, B} con S1, y {C} con S2
             grupo1 = json.readTree(mvc.perform(post("/api/plataforma/grupos").header(HttpHeaders.AUTHORIZATION, plataforma)
@@ -7171,18 +7224,18 @@ class AislamientoEmpresasTest {
                             .content("{\"nombre\":\"S1\",\"correo\":\"" + correoS1 + "\",\"password\":\"Corta123\"}"))
                     .andExpect(status().isBadRequest());
             String s1 = mvc.perform(post(ruta1).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"nombre\":\"Super Uno\",\"correo\":\"" + correoS1.toUpperCase() + "\",\"confirmarCorreo\":\"" + correoS1 + "\",\"password\":\""
-                                    + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
+                            .content("{\"nombre\":\"Dueño Uno\",\"correo\":\"" + correoS1.toUpperCase() + "\",\"confirmarCorreo\":\""
+                                    + correoS1 + "\",\"password\":\"" + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isCreated()).andExpect(jsonPath("$.correo").value(correoS1))
                     .andExpect(jsonPath("$.hashPassword").doesNotExist())
                     .andReturn().getResponse().getContentAsString();
             Long idS1 = json.readTree(s1).get("id").asLong();
             mvc.perform(post(ruta1).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"nombre\":\"Otro\",\"correo\":\"" + correoS1 + "\",\"confirmarCorreo\":\"" + correoS1 + "\",\"password\":\"" + CLAVE_GRUPO
-                                    + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
+                            .content("{\"nombre\":\"Otro\",\"correo\":\"" + correoS1 + "\",\"confirmarCorreo\":\"" + correoS1
+                                    + "\",\"password\":\"" + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_DUPLICADO"));
 
-            // al asignar las empresas queda un usuario Dueño vinculado en cada una (el de C sigue sin existir)
+            // al asignar las empresas queda un usuario vinculado en cada una (el de C sigue sin existir)
             for (Long e : new Long[] { empresaA, empresaB }) {
                 mvc.perform(put("/api/plataforma/empresas/" + e + "/grupo").header(HttpHeaders.AUTHORIZATION, plataforma)
                                 .contentType(ct).content("{\"grupoId\":" + grupo1 + "}"))
@@ -7192,7 +7245,7 @@ class AislamientoEmpresasTest {
                             .contentType(ct).content("{\"grupoId\":" + grupo2 + "}"))
                     .andExpect(status().isOk());
             mvc.perform(post("/api/plataforma/grupos/" + grupo2 + "/super-admin").header(HttpHeaders.AUTHORIZATION, plataforma)
-                            .contentType(ct).content("{\"nombre\":\"Super Dos\",\"correo\":\"" + correoS2 + "\",\"confirmarCorreo\":\"" + correoS2
+                            .contentType(ct).content("{\"nombre\":\"Dueño Dos\",\"correo\":\"" + correoS2 + "\",\"confirmarCorreo\":\"" + correoS2
                                     + "\",\"password\":\"" + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isCreated());
             String vinculado = "SELECT COUNT(*) FROM usuario u JOIN usuario_rol ur ON ur.usuario_id = u.id JOIN rol r ON r.id = ur.rol_id "
@@ -7202,58 +7255,42 @@ class AislamientoEmpresasTest {
             assertEquals(0, jdbc.queryForObject(vinculado, Integer.class, empresaC, correoS1));
             assertEquals(1, jdbc.queryForObject(vinculado, Integer.class, empresaC, correoS2));
             assertEquals(0, jdbc.queryForObject(vinculado, Integer.class, empresaA, correoS2));
-            // un correo que ya usa otro usuario de la empresa no se puede vincular (A ya tiene a admin@mismo.com)
+            // un correo que ya usa otro usuario (de cualquier empresa) no sirve para un dueño: el mismo 409 genérico
             mvc.perform(post(ruta1).header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"nombre\":\"Choca\",\"correo\":\"admin@mismo.com\",\"confirmarCorreo\":\"admin@mismo.com\",\"password\":\"" + CLAVE_GRUPO
-                                    + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
-                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_EN_USO_EMPRESA"));
+                            .content("{\"nombre\":\"Choca\",\"correo\":\"admin@mismo.com\",\"confirmarCorreo\":\"admin@mismo.com\",\"password\":\""
+                                    + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_DUPLICADO"));
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM usuario_grupo WHERE correo = 'admin@mismo.com'", Integer.class));
-            // la consola lista el grupo con sus empresas y su super administrador
+            // la consola lista el grupo con sus empresas y su dueño
             mvc.perform(get("/api/plataforma/grupos").header(HttpHeaders.AUTHORIZATION, plataforma))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[?(@.id==" + grupo1 + ")].empresas.length()").value(2))
                     .andExpect(jsonPath("$[?(@.id==" + grupo1 + ")].superAdmins[0].correo").value(correoS1));
 
-            // ---- nadie entra por el login normal con ese usuario: ni con la clave del grupo ni recuperándola
-            mvc.perform(post("/api/auth/login").contentType(ct).content("{\"correo\":\"" + correoS1
-                            + "\",\"password\":\"" + CLAVE_GRUPO + "\"}"))
-                    .andExpect(status().isUnauthorized());
-            org.mockito.Mockito.clearInvocations(emailClient);
-            mvc.perform(post("/api/auth/recuperar").contentType(ct)
-                            .content("{\"correo\":\"" + correoS1 + "\"}"))
-                    .andExpect(status().isAccepted());
-            org.mockito.Mockito.verifyNoInteractions(emailClient);
-            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM recuperacion_password WHERE usuario_id IN "
-                    + "(SELECT usuario_id FROM usuario_grupo_empresa)", Integer.class));
-
-            // ---- ingreso del grupo (con MFA) y empresas del grupo
-            String grupoS1 = entrarAlGrupo(correoS1);
-            String grupoS2 = entrarAlGrupo(correoS2);
-            mvc.perform(post("/api/grupo/auth/login").contentType(ct)
+            // ---- ingreso único: una clave equivocada da 401; con dos sedes hay que elegir; con una entra directo
+            mvc.perform(post("/api/auth/login").contentType(ct)
                             .content("{\"correo\":\"" + correoS1 + "\",\"password\":\"otraClave123\"}"))
                     .andExpect(status().isUnauthorized());
-            mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, grupoS1))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
-                    .andExpect(jsonPath("$[?(@.id==" + empresaA + ")]").isNotEmpty())
-                    .andExpect(jsonPath("$[?(@.id==" + empresaB + ")]").isNotEmpty())
-                    .andExpect(jsonPath("$[?(@.id==" + empresaC + ")]").isEmpty());
-            mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, grupoS2))
+            String loginS1 = loginDueno(correoS1, CLAVE_GRUPO);
+            assertTrue(json.readTree(loginS1).get("token").isNull());
+            assertEquals(2, json.readTree(loginS1).get("eleccionSede").get("sedes").size());
+            String sesionC = loginDueno(correoS2, CLAVE_GRUPO);
+            String tokenC = bearer(sesionC);
+            assertEquals(empresaC, jwtUtil.validar(tokenC.substring(7)).empresaId());
+            assertTrue(json.readTree(sesionC).get("usuario").get("dueno").asBoolean());
+            mvc.perform(get("/api/auth/sedes").header(HttpHeaders.AUTHORIZATION, tokenC))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                     .andExpect(jsonPath("$[0].id").value(empresaC));
 
-            // ---- entrar a cada empresa sin volver a escribir la clave: sesión normal de esa empresa, auditada
-            String sesionA = mvc.perform(post("/api/grupo/entrar/" + empresaA).header(HttpHeaders.AUTHORIZATION, grupoS1))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.usuario.roles[0]").value("ADMIN_SISTEMA"))
-                    .andReturn().getResponse().getContentAsString();
-            String sesionB = mvc.perform(post("/api/grupo/entrar/" + empresaB).header(HttpHeaders.AUTHORIZATION, grupoS1))
-                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-            String tokenA = "Bearer " + json.readTree(sesionA).get("token").asText();
-            String tokenB = "Bearer " + json.readTree(sesionB).get("token").asText();
+            // ---- entrar a cada sede sin volver a escribir la clave: sesión normal de esa sede
+            String sesionA = elegirSede(comprobante(loginS1), empresaA);
+            String sesionB = elegirSede(comprobante(loginS1), empresaB);
+            String tokenA = bearer(sesionA);
+            String tokenB = bearer(sesionB);
             String refreshA = json.readTree(sesionA).get("refreshToken").asText();
             assertEquals(empresaA, jwtUtil.validar(tokenA.substring(7)).empresaId());
             assertEquals(empresaB, jwtUtil.validar(tokenB.substring(7)).empresaId());
-            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE empresa_id = ? AND accion = 'GRUPO_ENTRAR'",
-                    Integer.class, empresaA));
+            assertEquals("ADMIN_SISTEMA", json.readTree(sesionA).get("usuario").get("roles").get(0).asText());
             // dentro de A solo se ve lo de A (y su propio usuario vinculado), nunca lo de B ni el vínculo de C
             mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, tokenA)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.contenido[?(@.correo=='" + correoS1 + "')]").isNotEmpty())
@@ -7264,45 +7301,47 @@ class AislamientoEmpresasTest {
             // la sesión normal se renueva con su refresh token
             mvc.perform(post("/api/auth/refresh").contentType(ct).content("{\"refreshToken\":\"" + refreshA + "\"}"))
                     .andExpect(status().isOk());
+            mvc.perform(get("/api/auth/sedes").header(HttpHeaders.AUTHORIZATION, tokenA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
 
-            // ---- una empresa de otro grupo, o inexistente, da 404 (en las dos direcciones)
-            mvc.perform(post("/api/grupo/entrar/" + empresaC).header(HttpHeaders.AUTHORIZATION, grupoS1))
+            // ---- una sede de otro grupo, o inexistente, da 404 (en las dos direcciones)
+            mvc.perform(post("/api/auth/sedes/" + empresaC + "/entrar").header(HttpHeaders.AUTHORIZATION, tokenA)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
                     .andExpect(status().isNotFound());
-            mvc.perform(post("/api/grupo/entrar/999999").header(HttpHeaders.AUTHORIZATION, grupoS1))
+            mvc.perform(post("/api/auth/sedes/999999/entrar").header(HttpHeaders.AUTHORIZATION, tokenA)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
                     .andExpect(status().isNotFound());
-            mvc.perform(post("/api/grupo/entrar/" + empresaA).header(HttpHeaders.AUTHORIZATION, grupoS2))
+            mvc.perform(post("/api/auth/sedes/" + empresaA + "/entrar").header(HttpHeaders.AUTHORIZATION, tokenC)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
                     .andExpect(status().isNotFound());
-            mvc.perform(post("/api/grupo/entrar/" + empresaB).header(HttpHeaders.AUTHORIZATION, grupoS2))
+            mvc.perform(post("/api/auth/sedes/" + empresaB + "/entrar").header(HttpHeaders.AUTHORIZATION, tokenC)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
                     .andExpect(status().isNotFound());
-            mvc.perform(post("/api/grupo/entrar/" + empresaC).header(HttpHeaders.AUTHORIZATION, grupoS2))
-                    .andExpect(status().isOk());
 
-            // ---- un usuario normal de A no ve nada del grupo ni de B
+            // ---- un administrador normal de A no ve nada del grupo ni de B
             String normalA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
-            mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, normalA)).andExpect(status().isUnauthorized());
-            mvc.perform(get("/api/grupo/tablero").header(HttpHeaders.AUTHORIZATION, normalA)).andExpect(status().isUnauthorized());
-            mvc.perform(post("/api/grupo/entrar/" + empresaB).header(HttpHeaders.AUTHORIZATION, normalA))
-                    .andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/auth/sedes").header(HttpHeaders.AUTHORIZATION, normalA)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/dueno/tablero").header(HttpHeaders.AUTHORIZATION, normalA)).andExpect(status().isNotFound());
+            mvc.perform(post("/api/auth/sedes/" + empresaB + "/entrar").header(HttpHeaders.AUTHORIZATION, normalA)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
+                    .andExpect(status().isNotFound());
             mvc.perform(put("/api/plataforma/empresas/" + empresaB + "/grupo").header(HttpHeaders.AUTHORIZATION, normalA)
                             .contentType(ct).content("{\"grupoId\":null}"))
                     .andExpect(status().isUnauthorized());
 
-            // ---- los tokens no se cruzan: grupo, empresa y plataforma
-            for (String ruta : new String[] { "/api/productos", "/api/usuarios", "/api/plataforma/empresas",
-                    "/api/plataforma/grupos" }) {
-                mvc.perform(get(ruta).header(HttpHeaders.AUTHORIZATION, grupoS1)).andExpect(status().isUnauthorized());
-            }
-            for (String ruta : new String[] { "/api/grupo/empresas", "/api/grupo/tablero", "/api/plataforma/grupos" }) {
-                mvc.perform(get(ruta).header(HttpHeaders.AUTHORIZATION, tokenA)).andExpect(status().isUnauthorized());
-            }
-            mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, plataforma)).andExpect(status().isUnauthorized());
+            // ---- los tokens no se cruzan: el de plataforma no entra al dueño y el de empresa no abre la consola
+            mvc.perform(get("/api/dueno/tablero").header(HttpHeaders.AUTHORIZATION, plataforma)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/auth/sedes").header(HttpHeaders.AUTHORIZATION, plataforma)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/plataforma/grupos").header(HttpHeaders.AUTHORIZATION, tokenA)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/dueno/tablero")).andExpect(status().isUnauthorized());
+            // las rutas viejas del grupo ya no existen: sin token, 401 igual que cualquier ruta protegida
             mvc.perform(get("/api/grupo/empresas")).andExpect(status().isUnauthorized());
 
             // ---- el tablero suma lo que cada empresa ve en sus propios reportes
             String hoy = java.time.LocalDate.now().toString();
             String inicio = java.time.LocalDate.now().withDayOfMonth(1).toString();
-            String tablero = mvc.perform(get("/api/grupo/tablero?desde=" + inicio + "&hasta=" + hoy)
-                            .header(HttpHeaders.AUTHORIZATION, grupoS1))
+            String tablero = mvc.perform(get("/api/dueno/tablero?desde=" + inicio + "&hasta=" + hoy)
+                            .header(HttpHeaders.AUTHORIZATION, tokenA))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.empresas.length()").value(2))
                     .andReturn().getResponse().getContentAsString();
             var filas = json.readTree(tablero).get("empresas");
@@ -7313,7 +7352,7 @@ class AislamientoEmpresasTest {
                 Long id = fila.get("empresaId").asLong();
                 String tokenEmpresa = id.equals(empresaA) ? tokenA : tokenB;
                 String consulta = "?desde=" + inicio + "&hasta=" + hoy;
-                // el Dueño no tiene los permisos de reportes de compras e inventario de la empresa: se leen con el jefe de compras
+                // el dueño no tiene los permisos de reportes de compras e inventario de la empresa: se leen con el jefe de compras
                 String comprador = id.equals(empresaA) ? token(empresaA, usuarioA, "ADMIN_COMPRAS") : token(empresaB, usuarioB, "ADMIN_COMPRAS");
                 java.math.BigDecimal ventas = numero(mvc.perform(get("/api/reportes/ventas" + consulta)
                         .header(HttpHeaders.AUTHORIZATION, tokenEmpresa)).andExpect(status().isOk()).andReturn()
@@ -7337,8 +7376,8 @@ class AislamientoEmpresasTest {
             assertEquals(0, sumaVentas.compareTo(new java.math.BigDecimal(total.get("ventasNetas").asText())));
             assertEquals(0, sumaCompras.compareTo(new java.math.BigDecimal(total.get("compras").asText())));
             assertEquals(0, sumaInventario.compareTo(new java.math.BigDecimal(total.get("inventarioValorizado").asText())));
-            // el otro grupo solo ve su empresa (vacía): nada de A ni de B
-            mvc.perform(get("/api/grupo/tablero?desde=" + inicio + "&hasta=" + hoy).header(HttpHeaders.AUTHORIZATION, grupoS2))
+            // el otro dueño solo ve su sede (vacía): nada de A ni de B
+            mvc.perform(get("/api/dueno/tablero?desde=" + inicio + "&hasta=" + hoy).header(HttpHeaders.AUTHORIZATION, tokenC))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.empresas.length()").value(1))
                     .andExpect(jsonPath("$.empresas[0].empresaId").value(empresaC))
                     .andExpect(jsonPath("$.total.compras").value(0.0));
@@ -7349,24 +7388,24 @@ class AislamientoEmpresasTest {
                     .andExpect(status().isOk());
             assertEquals(0, jdbc.queryForObject(vinculado, Integer.class, empresaB, correoS1));
             mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, tokenB)).andExpect(status().isUnauthorized());
-            mvc.perform(post("/api/grupo/entrar/" + empresaB).header(HttpHeaders.AUTHORIZATION, grupoS1))
+            mvc.perform(post("/api/auth/sedes/" + empresaB + "/entrar").header(HttpHeaders.AUTHORIZATION, tokenA)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
                     .andExpect(status().isNotFound());
-            mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, grupoS1))
+            mvc.perform(get("/api/auth/sedes").header(HttpHeaders.AUTHORIZATION, tokenA))
                     .andExpect(jsonPath("$.length()").value(1));
 
-            // ---- desactivar al super administrador corta su sesión de grupo y la de sus empresas, y no puede volver a entrar
+            // ---- desactivar al dueño corta su sesión y la de sus sedes, y no puede volver a entrar
             mvc.perform(patch("/api/plataforma/grupos/" + grupo1 + "/super-admin/" + idS1)
                             .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct).content("{\"activo\":false}"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(false));
-            mvc.perform(get("/api/grupo/empresas").header(HttpHeaders.AUTHORIZATION, grupoS1)).andExpect(status().isUnauthorized());
             mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, tokenA)).andExpect(status().isUnauthorized());
             mvc.perform(post("/api/auth/refresh").contentType(ct).content("{\"refreshToken\":\"" + refreshA + "\"}"))
                     .andExpect(status().isUnauthorized());
             assertEquals(0, jdbc.queryForObject(vinculado, Integer.class, empresaA, correoS1));
-            mvc.perform(post("/api/grupo/auth/login").contentType(ct)
+            mvc.perform(post("/api/auth/login").contentType(ct)
                             .content("{\"correo\":\"" + correoS1 + "\",\"password\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isUnauthorized());
-            // reactivarlo devuelve el acceso a las empresas que siguen en su grupo (con el mismo usuario, sin duplicarlo)
+            // reactivarlo devuelve el acceso a las sedes que siguen en su grupo (con el mismo usuario, sin duplicarlo)
             mvc.perform(patch("/api/plataforma/grupos/" + grupo1 + "/super-admin/" + idS1)
                             .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct).content("{\"activo\":true}"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(true));
@@ -7385,18 +7424,21 @@ class AislamientoEmpresasTest {
                             stockPrevio.get(i), filasStock[i][0], filasStock[i][1]);
                 }
             }
+            List<Long> grupos = new java.util.ArrayList<>(java.util.Arrays.asList(grupo1, grupo2));
+            grupos.addAll(jdbc.queryForList("SELECT DISTINCT grupo_id FROM empresa WHERE id IN (?, ?, ?) AND grupo_id IS NOT NULL",
+                    Long.class, empresaA, empresaB, empresaC == null ? -1L : empresaC));
             limpiarGrupos(dueno, List.of(correoS1, correoS2), List.of(empresaA, empresaB, empresaC == null ? -1L : empresaC),
-                    java.util.Arrays.asList(grupo1, grupo2), empresaC);
+                    grupos, empresaC);
         }
     }
 
     /**
-     * El usuario Dueño vinculado a un super administrador lo administra solo el grupo: el admin de la empresa no puede
-     * cambiarle clave, datos, estado, MFA ni permisos (409), el login normal da 401 aun con una clave conocida, y al
-     * reiniciar el MFA del super administrador se cortan sus sesiones de empresa (token y refresh).
+     * El usuario interno de un dueño lo administra solo el grupo: el admin de la empresa no puede cambiarle clave,
+     * datos, estado, MFA ni permisos (409), el login normal no lo acepta aun con una clave conocida puesta en la base, y
+     * al reiniciar el MFA del dueño se cortan sus sesiones de sede (token y refresh).
      */
     @Test
-    void elUsuarioVinculadoDelSuperAdministradorNoSeToca_NiSeEntraPorLoginNormal_YReiniciarMfaCortaSusSesiones() throws Exception {
+    void elUsuarioInternoDelDuenoNoSeTocaNiSeEntraPorSuClaveYReiniciarMfaCortaSusSesiones() throws Exception {
         String dueno = "dueno-guardas@plataforma.test";
         String correoS = "super-guardas@grupo.test";
         String ct = MediaType.APPLICATION_JSON_VALUE;
@@ -7409,7 +7451,7 @@ class AislamientoEmpresasTest {
                     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
             String respuestaS = mvc.perform(post("/api/plataforma/grupos/" + grupo + "/super-admin")
                             .header(HttpHeaders.AUTHORIZATION, plataforma).contentType(ct)
-                            .content("{\"nombre\":\"Super Guardas\",\"correo\":\"" + correoS + "\",\"confirmarCorreo\":\"" + correoS
+                            .content("{\"nombre\":\"Dueño Guardas\",\"correo\":\"" + correoS + "\",\"confirmarCorreo\":\"" + correoS
                                     + "\",\"password\":\"" + CLAVE_GRUPO + "\",\"confirmarPassword\":\"" + CLAVE_GRUPO + "\"}"))
                     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
             Long idS = json.readTree(respuestaS).get("id").asLong();
@@ -7441,7 +7483,7 @@ class AislamientoEmpresasTest {
             assertEquals(hashAntes, jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, vinculadoId));
             assertEquals(correoS, jdbc.queryForObject("SELECT correo FROM usuario WHERE id = ?", String.class, vinculadoId));
 
-            // ---- login normal: 401 con cualquier clave, incluso una conocida puesta directo en la base
+            // ---- la clave del usuario interno no sirve: el ingreso único compara con la cuenta del dueño
             jdbc.update("UPDATE usuario SET hash_password = ? WHERE id = ?", passwordEncoder.encode("ClaveConocida-2026"), vinculadoId);
             for (String clave : new String[] { "ClaveConocida-2026", "otra-clave-cualquiera" }) {
                 mvc.perform(post("/api/auth/login").contentType(ct).content("{\"correo\":\"" + correoS
@@ -7449,11 +7491,9 @@ class AislamientoEmpresasTest {
                         .andExpect(status().isUnauthorized());
             }
 
-            // ---- la sesión de empresa abierta por el grupo se renueva... hasta que se reinicia el MFA del super administrador
-            String grupoS = entrarAlGrupo(correoS);
-            String sesion = mvc.perform(post("/api/grupo/entrar/" + empresaA).header(HttpHeaders.AUTHORIZATION, grupoS))
-                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-            String tokenEmpresa = "Bearer " + json.readTree(sesion).get("token").asText();
+            // ---- la sesión de sede abierta por el dueño se renueva... hasta que se reinicia su MFA
+            String sesion = loginDueno(correoS, CLAVE_GRUPO);
+            String tokenEmpresa = bearer(sesion);
             String refresh = json.readTree(sesion).get("refreshToken").asText();
             mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, tokenEmpresa)).andExpect(status().isOk());
 
@@ -7466,9 +7506,193 @@ class AislamientoEmpresasTest {
             // el usuario vinculado sigue activo (solo se cortaron sus sesiones)
             assertEquals(1, jdbc.queryForObject("SELECT activo FROM usuario WHERE id = ?", Integer.class, vinculadoId));
         } finally {
-            limpiarGrupos(dueno, List.of(correoS), List.of(empresaA), java.util.Arrays.asList(grupo), null);
+            List<Long> grupos = new java.util.ArrayList<>(java.util.Arrays.asList(grupo));
+            grupos.addAll(jdbc.queryForList("SELECT DISTINCT grupo_id FROM empresa WHERE id = ? AND grupo_id IS NOT NULL",
+                    Long.class, empresaA));
+            limpiarGrupos(dueno, List.of(correoS), List.of(empresaA), grupos, null);
         }
     }
+
+    // ------------------------------------------------------------------ pruebas de fuga del dueño (spec 065, §5)
+
+    /** Fuga 1 y 4: el dueño no elige ni cambia a una sede de otro grupo, ni con su comprobante ni con su sesión. */
+    @Test
+    void duenoNoEligeNiCambiaASedeDeOtroGrupo() throws Exception {
+        Long extra = empresaSuelta("fuga065-extra1", "900065001-1");
+        Long[] x = sembrarDueno("unoX", "dueno-fuga1x@a.com", empresaA, extra);
+        Long[] y = sembrarDueno("unoY", "dueno-fuga1y@b.com", empresaB);
+        String ct = MediaType.APPLICATION_JSON_VALUE;
+        try {
+            String login = loginDueno("dueno-fuga1x@a.com", CLAVE);
+            String comprobante = comprobante(login);
+            // el comprobante de X con la sede de Y (otro grupo): 404
+            mvc.perform(post("/api/auth/sedes/elegir").contentType(ct)
+                            .content("{\"comprobante\":\"" + comprobante + "\",\"empresaId\":" + empresaB + "}"))
+                    .andExpect(status().isNotFound());
+            // un comprobante alterado: 401
+            mvc.perform(post("/api/auth/sedes/elegir").contentType(ct)
+                            .content("{\"comprobante\":\"" + comprobante.substring(0, comprobante.length() - 3)
+                                    + "abc\",\"empresaId\":" + empresaA + "}"))
+                    .andExpect(status().isUnauthorized());
+            // la de su grupo sí
+            String sesionX = elegirSede(comprobante, empresaA);
+            String tokenX = bearer(sesionX);
+            String refreshX = new com.fasterxml.jackson.databind.ObjectMapper().readTree(sesionX).get("refreshToken").asText();
+            // con su sesión: cambiar a la sede de Y da 404; a su otra sede, 200
+            mvc.perform(post("/api/auth/sedes/" + empresaB + "/entrar").header(HttpHeaders.AUTHORIZATION, tokenX)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/auth/sedes/" + extra + "/entrar").header(HttpHeaders.AUTHORIZATION, tokenX)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"" + refreshX + "\"}"))
+                    .andExpect(status().isOk());
+            // y el dueño de Y tampoco entra a las de X
+            String tokenY = bearer(loginDueno("dueno-fuga1y@b.com", CLAVE));
+            mvc.perform(post("/api/auth/sedes/" + empresaA + "/entrar").header(HttpHeaders.AUTHORIZATION, tokenY)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/auth/sedes/" + extra + "/entrar").header(HttpHeaders.AUTHORIZATION, tokenY)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
+                    .andExpect(status().isNotFound());
+        } finally {
+            borrarDueno(x);
+            borrarDueno(y);
+            borrarEmpresaDePrueba(extra);
+        }
+    }
+
+    /** Fuga 2: una sede con el vínculo (usuario interno) desactivado no aparece ni deja entrar. */
+    @Test
+    void duenoNoEntraASedeConVinculoInactivo() throws Exception {
+        Long extra = empresaSuelta("fuga065-extra2", "900065002-2");
+        Long[] x = sembrarDueno("dosX", "dueno-fuga2@a.com", empresaA, extra);
+        try {
+            jdbc.update("UPDATE usuario SET activo = 0 WHERE id = ?", x[3]);
+            // con una sola sede activa entra directo a ella
+            String token = bearer(loginDueno("dueno-fuga2@a.com", CLAVE));
+            assertEquals(empresaA, jwtUtil.validar(token.substring(7)).empresaId());
+            mvc.perform(get("/api/auth/sedes").header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(empresaA));
+            mvc.perform(post("/api/auth/sedes/" + extra + "/entrar").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
+                    .andExpect(status().isNotFound());
+        } finally {
+            borrarDueno(x);
+            borrarEmpresaDePrueba(extra);
+        }
+    }
+
+    /** Fuga 3: un ADMIN_SISTEMA sin vínculo a una cuenta de dueño no ve ni cambia sedes ni abre el tablero. */
+    @Test
+    void administradorSinVinculoNoVeNiCambiaSedes() throws Exception {
+        String admin = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        mvc.perform(get("/api/auth/sedes").header(HttpHeaders.AUTHORIZATION, admin)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/auth/sedes/" + empresaB + "/entrar").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/auth/sedes/" + empresaA + "/entrar").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"x\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/dueno/tablero").header(HttpHeaders.AUTHORIZATION, admin)).andExpect(status().isNotFound());
+    }
+
+    /** Fuga 5: el tablero del dueño suma solo sus sedes con vínculo activo; ni la sede con vínculo inactivo ni otra empresa. */
+    @Test
+    void tableroDelDuenoSumaSoloSusSedesActivas() throws Exception {
+        Long[] x = sembrarDueno("cincoX", "dueno-fuga5@a.com", empresaA, empresaB);
+        java.math.BigDecimal costoA = jdbc.queryForObject("SELECT costo_referencia FROM producto WHERE id = ?",
+                java.math.BigDecimal.class, productoA);
+        java.math.BigDecimal costoB = jdbc.queryForObject("SELECT costo_referencia FROM producto WHERE id = ?",
+                java.math.BigDecimal.class, productoB);
+        List<java.math.BigDecimal> stockPrevio = new java.util.ArrayList<>();
+        for (Object[] par : new Object[][] { { empresaA, productoA, bodegaA }, { empresaB, productoB, bodegaB } }) {
+            List<java.math.BigDecimal> previo = jdbc.queryForList("SELECT cantidad FROM stock_producto_bodega "
+                    + "WHERE producto_id = ? AND bodega_id = ?", java.math.BigDecimal.class, par[1], par[2]);
+            stockPrevio.add(previo.isEmpty() ? null : previo.get(0));
+            jdbc.update("INSERT INTO stock_producto_bodega (empresa_id, producto_id, bodega_id, cantidad) VALUES (?, ?, ?, 4) "
+                    + "ON DUPLICATE KEY UPDATE cantidad = 4", par[0], par[1], par[2]);
+        }
+        try {
+            jdbc.update("UPDATE producto SET costo_referencia = 50 WHERE id IN (?, ?)", productoA, productoB);
+            jdbc.update("UPDATE usuario SET activo = 0 WHERE id = ?", x[3]);     // el vínculo con B queda inactivo
+            String hoy = java.time.LocalDate.now().toString();
+            String inicio = java.time.LocalDate.now().withDayOfMonth(1).toString();
+            String tokenX = bearer(loginDueno("dueno-fuga5@a.com", CLAVE));
+            String tablero = mvc.perform(get("/api/dueno/tablero?desde=" + inicio + "&hasta=" + hoy)
+                            .header(HttpHeaders.AUTHORIZATION, tokenX))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.empresas.length()").value(1))
+                    .andExpect(jsonPath("$.empresas[0].empresaId").value(empresaA))
+                    .andReturn().getResponse().getContentAsString();
+            java.math.BigDecimal inventarioA = reporteDe(empresaA, usuarioA, "/api/reportes/inventario", "valorTotal");
+            java.math.BigDecimal inventarioB = reporteDe(empresaB, usuarioB, "/api/reportes/inventario", "valorTotal");
+            assertTrue(inventarioA.signum() > 0 && inventarioB.signum() > 0, "la prueba necesita inventario en las dos");
+            assertEquals(0, inventarioA.compareTo(numero(tablero, "total.inventarioValorizado")));
+            assertTrue(inventarioA.add(inventarioB).compareTo(numero(tablero, "total.inventarioValorizado")) != 0,
+                    "el total no suma la sede con vínculo inactivo");
+        } finally {
+            jdbc.update("UPDATE producto SET costo_referencia = ? WHERE id = ?", costoA, productoA);
+            jdbc.update("UPDATE producto SET costo_referencia = ? WHERE id = ?", costoB, productoB);
+            Object[][] filasStock = { { productoA, bodegaA }, { productoB, bodegaB } };
+            for (int i = 0; i < filasStock.length; i++) {
+                if (stockPrevio.get(i) == null) {
+                    jdbc.update("DELETE FROM stock_producto_bodega WHERE producto_id = ? AND bodega_id = ?", filasStock[i]);
+                } else {
+                    jdbc.update("UPDATE stock_producto_bodega SET cantidad = ? WHERE producto_id = ? AND bodega_id = ?",
+                            stockPrevio.get(i), filasStock[i][0], filasStock[i][1]);
+                }
+            }
+            borrarDueno(x);
+        }
+    }
+
+    /** Fuga 7: recuperar la clave del dueño crea una sola fila en la empresa de su sede y no toca nada de otras empresas. */
+    @Test
+    void recuperarDelDuenoNoTocaOtraEmpresa() throws Exception {
+        String correo = "dueno-fuga7@a.com";
+        String ct = MediaType.APPLICATION_JSON_VALUE;
+        Long[] x = sembrarDueno("sieteX", correo, empresaA);
+        String hashDeOtros = jdbc.queryForObject("SELECT GROUP_CONCAT(hash_password ORDER BY id) FROM usuario WHERE id <> ?",
+                String.class, x[2]);
+        Integer versionesDeOtros = jdbc.queryForObject("SELECT COALESCE(SUM(version_sesion), 0) FROM usuario WHERE id <> ?",
+                Integer.class, x[2]);
+        Integer filasAntes = jdbc.queryForObject("SELECT COUNT(*) FROM recuperacion_password", Integer.class);
+        org.mockito.Mockito.clearInvocations(emailClient);
+        try {
+            mvc.perform(post("/api/auth/recuperar").contentType(ct).content("{\"correo\":\"" + correo + "\"}"))
+                    .andExpect(status().isAccepted());
+            assertEquals(filasAntes + 1, jdbc.queryForObject("SELECT COUNT(*) FROM recuperacion_password", Integer.class));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM recuperacion_password WHERE usuario_id = ? AND empresa_id = ?",
+                    Integer.class, x[2], empresaA));
+            org.mockito.ArgumentCaptor<String> cuerpo = org.mockito.ArgumentCaptor.forClass(String.class);
+            org.mockito.Mockito.verify(emailClient, org.mockito.Mockito.times(1))
+                    .enviar(org.mockito.ArgumentMatchers.eq(correo), org.mockito.ArgumentMatchers.anyString(), cuerpo.capture());
+            String texto = cuerpo.getValue();
+            int desde = texto.indexOf("es: ") + 4;
+            String token = texto.substring(desde, texto.indexOf(" .", desde));
+
+            String hashCuentaAntes = jdbc.queryForObject("SELECT hash_password FROM usuario_grupo WHERE id = ?", String.class, x[1]);
+            String hashInternoAntes = jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, x[2]);
+            String nueva = "Dueno#Nuevo2026!";
+            mvc.perform(post("/api/auth/restablecer").contentType(ct)
+                            .content("{\"token\":\"" + token + "\",\"passwordNueva\":\"" + nueva + "\"}"))
+                    .andExpect(status().is2xxSuccessful());
+            // cambia la clave de la cuenta, no la del usuario interno ni la de nadie más
+            assertTrue(!hashCuentaAntes.equals(
+                    jdbc.queryForObject("SELECT hash_password FROM usuario_grupo WHERE id = ?", String.class, x[1])));
+            assertEquals(hashInternoAntes, jdbc.queryForObject("SELECT hash_password FROM usuario WHERE id = ?", String.class, x[2]));
+            assertEquals(hashDeOtros, jdbc.queryForObject("SELECT GROUP_CONCAT(hash_password ORDER BY id) FROM usuario WHERE id <> ?",
+                    String.class, x[2]));
+            assertEquals(versionesDeOtros, jdbc.queryForObject("SELECT COALESCE(SUM(version_sesion), 0) FROM usuario WHERE id <> ?",
+                    Integer.class, x[2]));
+            loginDueno(correo, nueva);
+            mvc.perform(post("/api/auth/login").contentType(ct).content("{\"correo\":\"" + correo + "\",\"password\":\"" + CLAVE + "\"}"))
+                    .andExpect(status().isUnauthorized());
+        } finally {
+            jdbc.update("DELETE FROM recuperacion_password WHERE usuario_id = ?", x[2]);
+            borrarDueno(x);
+        }
+    }
+
 
     // ------------------------------------------------------------------ traslados entre empresas del grupo (spec 035)
 
@@ -8441,6 +8665,8 @@ class AislamientoEmpresasTest {
         java.time.LocalDate hoy = java.time.LocalDate.now();
         jdbc.update("UPDATE suscripcion SET vence_en = ? WHERE empresa_id = ?", hoy.plusDays(2), empresaA);
         jdbc.update("UPDATE suscripcion SET vence_en = ? WHERE empresa_id = ?", hoy.plusDays(60), empresaB);
+        Long[] vinculoA = vincularComoDueno("vencimientoA", empresaA, usuarioA);
+        Long[] vinculoB = vincularComoDueno("vencimientoB", empresaB, usuarioB);
         try {
             // el Dueño de A ve la fecha de A
             mvc.perform(get("/api/empresa/modulos").header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA, "ADMIN_SISTEMA")))
@@ -8457,6 +8683,8 @@ class AislamientoEmpresasTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.vencimiento").doesNotExist());
         } finally {
+            desvincularDueno(vinculoA);
+            desvincularDueno(vinculoB);
             jdbc.update("UPDATE suscripcion SET vence_en = NULL WHERE empresa_id IN (?, ?)", empresaA, empresaB);
         }
     }
@@ -8946,6 +9174,143 @@ class AislamientoEmpresasTest {
             assertNull(EmpresaContexto.como(empresaA, () -> centroCostoUsuario.ajusteSolicitar(usuarioB)));
         } finally {
             jdbc.update("DELETE FROM usuario_permiso WHERE usuario_id = ? AND permiso_id = ?", usuarioB, permiso);
+        }
+    }
+
+    // ------------------------------------------------------------------ un solo dueño (spec 065)
+
+    @Autowired private com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos;
+
+    /** Prefijo de los grupos y correos de las pruebas de la spec 065 (así se borran). */
+    private static final String PREFIJO_065 = "fuga065";
+
+    /**
+     * Siembra un dueño: un grupo, su cuenta de dueño (clave {@link #CLAVE}) y, en cada empresa dada, un usuario interno
+     * ADMIN_SISTEMA vinculado a ella (sin {@code correo_login}, como los deja la V81).
+     *
+     * @param nombre    sufijo del grupo (el grupo se llama {@code fuga065 <nombre>})
+     * @param correo    correo de la cuenta de dueño
+     * @param empresas  empresas donde queda vinculado
+     * @return {@code [grupoId, cuentaId, usuarioInterno1, usuarioInterno2...]}
+     */
+    private Long[] sembrarDueno(String nombre, String correo, Long... empresas) {
+        jdbc.update("INSERT INTO grupo_empresa (nombre, activo) VALUES (?, 1)", PREFIJO_065 + " " + nombre);
+        Long grupo = jdbc.queryForObject("SELECT id FROM grupo_empresa WHERE nombre = ?", Long.class, PREFIJO_065 + " " + nombre);
+        jdbc.update("INSERT INTO usuario_grupo (grupo_id, nombre, correo, hash_password) VALUES (?, ?, ?, ?)", grupo,
+                "Dueño " + nombre, correo, passwordEncoder.encode(CLAVE));
+        Long cuenta = jdbc.queryForObject("SELECT id FROM usuario_grupo WHERE correo = ?", Long.class, correo);
+        Long[] ids = new Long[2 + empresas.length];
+        ids[0] = grupo;
+        ids[1] = cuenta;
+        int i = 2;
+        for (Long e : empresas) {
+            jdbc.update("INSERT INTO usuario (empresa_id, nombre_completo, correo, correo_login, hash_password) "
+                    + "VALUES (?, ?, ?, NULL, ?)", e, "Dueño " + nombre, correo, passwordEncoder.encode("!interno-" + nombre));
+            Long usuario = jdbc.queryForObject("SELECT id FROM usuario WHERE empresa_id = ? AND correo = ?", Long.class, e, correo);
+            jdbc.update("INSERT INTO usuario_rol (usuario_id, rol_id) SELECT ?, id FROM rol WHERE codigo = 'ADMIN_SISTEMA'", usuario);
+            jdbc.update("INSERT INTO usuario_grupo_empresa (usuario_grupo_id, empresa_id, usuario_id) VALUES (?, ?, ?)", cuenta, e, usuario);
+            ids[i++] = usuario;
+        }
+        return ids;
+    }
+
+    /**
+     * Vuelve dueño a un usuario que ya existe (spec 065, D72): crea un grupo y una cuenta y los vincula. Solo para pruebas
+     * que necesitan la excepción del dueño sobre el usuario de siempre; se deshace con {@link #desvincularDueno}.
+     *
+     * @param nombre  sufijo del grupo y del correo
+     * @param empresa empresa del usuario
+     * @param usuario usuario que queda como dueño
+     * @return {@code [grupoId, cuentaId]}
+     */
+    private Long[] vincularComoDueno(String nombre, Long empresa, Long usuario) {
+        jdbc.update("INSERT INTO grupo_empresa (nombre, activo) VALUES (?, 1)", PREFIJO_065 + " " + nombre);
+        Long grupo = jdbc.queryForObject("SELECT id FROM grupo_empresa WHERE nombre = ?", Long.class, PREFIJO_065 + " " + nombre);
+        String correo = "vinculo-" + nombre + "@fuga065.test";
+        jdbc.update("INSERT INTO usuario_grupo (grupo_id, nombre, correo, hash_password) VALUES (?, ?, ?, ?)", grupo,
+                "Dueño " + nombre, correo, passwordEncoder.encode(CLAVE));
+        Long cuenta = jdbc.queryForObject("SELECT id FROM usuario_grupo WHERE correo = ?", Long.class, correo);
+        jdbc.update("INSERT INTO usuario_grupo_empresa (usuario_grupo_id, empresa_id, usuario_id) VALUES (?, ?, ?)", cuenta, empresa, usuario);
+        return new Long[] { grupo, cuenta };
+    }
+
+    /** Deshace {@link #vincularComoDueno}: el usuario vuelve a ser un administrador común. */
+    private void desvincularDueno(Long[] vinculo) {
+        jdbc.update("DELETE FROM usuario_grupo_empresa WHERE usuario_grupo_id = ?", vinculo[1]);
+        jdbc.update("DELETE FROM usuario_grupo WHERE id = ?", vinculo[1]);
+        jdbc.update("DELETE FROM grupo_empresa WHERE id = ?", vinculo[0]);
+    }
+
+    /** Borra un dueño sembrado con {@link #sembrarDueno}: vínculos, usuarios internos, cuenta y grupo. */
+    private void borrarDueno(Long[] dueno) {
+        jdbc.update("DELETE FROM usuario_grupo_empresa WHERE usuario_grupo_id = ?", dueno[1]);
+        for (int i = 2; i < dueno.length; i++) {
+            borrarUsuarioDePrueba(dueno[i]);
+        }
+        jdbc.update("DELETE FROM usuario_grupo WHERE id = ?", dueno[1]);
+        jdbc.update("DELETE FROM grupo_empresa WHERE id = ?", dueno[0]);
+    }
+
+    /** Spec 065, fuga 6: el correo de un dueño no sirve para un usuario de otra empresa (alta, edición ni registro). */
+    @Test
+    void correoDeDuenoNoSirveParaUnUsuarioDeOtraEmpresa() throws Exception {
+        String ct = MediaType.APPLICATION_JSON_VALUE;
+        String correoDueno = "dueno-fuga6@b.com";
+        Long[] dueno = sembrarDueno("seis", correoDueno, empresaB);
+        String adminA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        try {
+            // alta como admin de A: 400 de validación (@CorreoUnico) que no revela de quién es el correo
+            String alta = mvc.perform(post("/api/usuarios").header(HttpHeaders.AUTHORIZATION, adminA).contentType(ct)
+                            .content("{\"nombreCompleto\":\"Intruso\",\"correo\":\"" + correoDueno.toUpperCase()
+                                    + "\",\"password\":\"Secreta123\",\"roles\":[\"COMPRADOR\"]}"))
+                    .andExpect(status().is4xxClientError()).andReturn().getResponse().getContentAsString();
+            sinPistas(alta);
+            // edición de un usuario de A: 409 CORREO_DUPLICADO con el mensaje genérico
+            String edicion = mvc.perform(put("/api/usuarios/" + usuarioA2).header(HttpHeaders.AUTHORIZATION, adminA)
+                            .contentType(ct).content("{\"nombreCompleto\":\"Segundo\",\"correo\":\"" + correoDueno
+                                    + "\",\"roles\":[\"ADMIN_COMPRAS\"]}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CORREO_DUPLICADO"))
+                    .andReturn().getResponse().getContentAsString();
+            sinPistas(edicion);
+            // registro público de proveedores en la empresa A
+            String registro = mvc.perform(post("/api/portal/registro/{empresa}", "demo").contentType(ct)
+                            .content("{\"razonSocial\":\"Nuevo SAS\",\"nit\":\"810000333-4\",\"telefono\":\"+57 300 123 4567\","
+                                    + "\"categoriaIds\":[" + categoriaA + "],\"nombreContacto\":\"Laura\",\"correo\":\""
+                                    + correoDueno + "\",\"password\":\"Clave1234\"}"))
+                    .andExpect(status().is4xxClientError()).andReturn().getResponse().getContentAsString();
+            sinPistas(registro);
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM usuario WHERE empresa_id = ? AND LOWER(correo) = ?",
+                    Integer.class, empresaA, correoDueno));
+        } finally {
+            borrarDueno(dueno);
+        }
+    }
+
+    /** La respuesta de un correo repetido no menciona grupos, dueños ni a la otra empresa. */
+    private static void sinPistas(String cuerpo) {
+        String minusculas = cuerpo.toLowerCase();
+        assertFalse(minusculas.contains("grupo"), cuerpo);
+        assertFalse(minusculas.contains("dueño"), cuerpo);
+        assertFalse(minusculas.contains("empresa b"), cuerpo);
+    }
+
+    /** Spec 065, fuga 8: la marca "dueño" y la excepción de D72 solo cuentan dentro de su empresa. */
+    @Test
+    void marcaDuenoYExcepcionesSoloEnSuEmpresa() {
+        Long[] duenoA = sembrarDueno("ochoA", "dueno-fuga8a@a.com", empresaA);
+        Long[] duenoB = sembrarDueno("ochoB", "dueno-fuga8b@b.com", empresaB);
+        try {
+            assertEquals(Set.of(duenoA[2]), duenoVinculos.usuariosDuenos(empresaA));
+            assertEquals(Set.of(duenoB[2]), duenoVinculos.usuariosDuenos(empresaB));
+            assertTrue(duenoVinculos.esDuenoActivo(duenoA[2], empresaA));
+            assertFalse(duenoVinculos.esDuenoActivo(duenoB[2], empresaA));
+            assertFalse(duenoVinculos.esDuenoActivo(duenoA[2], empresaB));
+            assertFalse(duenoVinculos.esDuenoActivo(usuarioA, empresaA));
+            assertTrue(duenoVinculos.cuentaDe(duenoB[2], empresaA).isEmpty());
+            assertEquals(duenoB[1], duenoVinculos.cuentaDe(duenoB[2], empresaB).orElseThrow());
+        } finally {
+            borrarDueno(duenoA);
+            borrarDueno(duenoB);
         }
     }
 }

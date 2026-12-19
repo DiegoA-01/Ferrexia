@@ -12,10 +12,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +26,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.proyecto.supply_core.common.exception.NoAutenticadoException;
 import com.proyecto.supply_core.common.web.WebTestBase;
+import com.proyecto.supply_core.grupo.service.DuenoAuthService;
+import com.proyecto.supply_core.grupo.service.DuenoSedesService;
+import com.proyecto.supply_core.security.dto.SedeDuenoResponse;
+import com.proyecto.supply_core.security.jwt.JwtUtil;
 import com.proyecto.supply_core.security.dto.LoginResponse;
 import com.proyecto.supply_core.security.dto.UsuarioSesionResponse;
 import com.proyecto.supply_core.security.dto.ConfiguracionMfaResponse;
@@ -33,6 +39,7 @@ import com.proyecto.supply_core.security.service.MfaUsuarioService;
 import com.proyecto.supply_core.security.service.RecuperacionPasswordService;
 
 @WebMvcTest(AuthController.class)
+@org.springframework.test.context.TestPropertySource(properties = "app.sesion.limite-por-minuto=500") // muchas peticiones desde la misma IP
 class AuthControllerTest extends WebTestBase {
 
     @MockitoBean
@@ -44,6 +51,18 @@ class AuthControllerTest extends WebTestBase {
     @MockitoBean
     private MfaUsuarioService mfaService;
 
+    @MockitoBean
+    private com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos;
+
+    @MockitoBean
+    private DuenoAuthService duenoAuth;
+
+    @MockitoBean
+    private DuenoSedesService duenoSedes;
+
+    @MockitoBean
+    private com.proyecto.supply_core.grupo.service.DuenoCuentaService duenoCuenta;
+
     @BeforeEach
     void empresaDemo() {
         when(correoGlobal.empresaDe(any())).thenReturn(Optional.of(1L));
@@ -53,7 +72,7 @@ class AuthControllerTest extends WebTestBase {
     @Test
     void loginEsPublicoYDevuelveToken() throws Exception {
         when(authService.login(any())).thenReturn(new LoginResponse("tok", "Bearer", 3600,
-                new UsuarioSesionResponse(1L, "Ana", "ana@x.com", Set.of("COMPRADOR"), null), "ref"));
+                new UsuarioSesionResponse(1L, "Ana", "ana@x.com", Set.of("COMPRADOR"), null, false), "ref"));
 
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -67,7 +86,7 @@ class AuthControllerTest extends WebTestBase {
     @Test
     void refreshEsPublicoYEntregaTokensNuevos() throws Exception {
         when(authService.refrescar("viejo")).thenReturn(new LoginResponse("tok2", "Bearer", 900,
-                new UsuarioSesionResponse(1L, "Ana", "ana@x.com", Set.of("COMPRADOR"), null), "ref2"));
+                new UsuarioSesionResponse(1L, "Ana", "ana@x.com", Set.of("COMPRADOR"), null, false), "ref2"));
 
         mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -108,9 +127,9 @@ class AuthControllerTest extends WebTestBase {
     }
 
     @Test
-    void loginConCorreoDesconocidoDevuelve401SinLlamarAlLoginNormal() throws Exception {
+    void loginConCorreoDesconocidoDevuelve401SinLlamarAlLoginNormalNiAbrirSedes() throws Exception {
         when(correoGlobal.empresaDe("no-existe@x.com")).thenReturn(Optional.empty());
-        when(authService.loginCorreoDesconocido(any())).thenThrow(new NoAutenticadoException("Credenciales inválidas"));
+        when(duenoAuth.login(any())).thenThrow(new NoAutenticadoException("Credenciales inválidas"));
 
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -118,6 +137,7 @@ class AuthControllerTest extends WebTestBase {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.mensaje").value("Credenciales inválidas"));
         verify(authService, never()).login(any());
+        verify(duenoSedes, never()).abrir(any());
     }
 
     @Test
@@ -250,7 +270,7 @@ class AuthControllerTest extends WebTestBase {
         when(authService.login(any())).thenReturn(LoginResponse.conDesafio("desafio-jwt", false, "SECRETO", "otpauth://x"));
         when(authService.leerDesafio("desafio-jwt")).thenReturn(new DesafioMfaEmpresa(5L, 1L));
         when(authService.verificarMfa(5L, "123456")).thenReturn(new LoginResponse("tok", "Bearer", 900,
-                new UsuarioSesionResponse(5L, "Ana", "ana@x.com", Set.of("ADMIN_SISTEMA"), null), "ref"));
+                new UsuarioSesionResponse(5L, "Ana", "ana@x.com", Set.of("ADMIN_SISTEMA"), null, false), "ref"));
 
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -302,5 +322,156 @@ class AuthControllerTest extends WebTestBase {
                                 {"codigo":"123456"}"""))
                 .andExpect(status().isNoContent());
         verify(mfaService).activar("123456");
+    }
+
+    @Test
+    void recuperarDeUnCorreoSinEmpresaLoIntentaComoDueno() throws Exception {
+        when(correoGlobal.empresaDe("dueno@x.com")).thenReturn(Optional.empty());
+
+        mvc.perform(post("/api/auth/recuperar").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correo":"dueno@x.com"}"""))
+                .andExpect(status().isAccepted());
+        verify(duenoCuenta).solicitarRecuperacion("dueno@x.com");
+        verifyNoInteractions(recuperacionService);
+    }
+
+    @Test
+    void restablecerConTokenDeDuenoFijaLaClaveEnSuCuenta() throws Exception {
+        when(recuperacionService.restablecer("abc", "NuevaClave1")).thenReturn(9L);
+
+        mvc.perform(post("/api/auth/restablecer").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"abc","passwordNueva":"NuevaClave1"}"""))
+                .andExpect(status().isOk());
+        verify(duenoCuenta).fijarClave(9L, "NuevaClave1");
+    }
+
+    @Test
+    void elSegundoFactorDelDuenoVaPorSuCuenta() throws Exception {
+        when(duenoCuenta.esDueno()).thenReturn(true);
+        when(duenoCuenta.configurarMfa()).thenReturn(new ConfiguracionMfaResponse("SECRETO-D", "otpauth://d"));
+
+        mvc.perform(post("/api/auth/mfa/configurar").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.secretoMfa").value("SECRETO-D"));
+        mvc.perform(post("/api/auth/mfa/activar").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"codigo":"123456"}"""))
+                .andExpect(status().isNoContent());
+        verify(duenoCuenta).activarMfa("123456");
+        verify(mfaService, never()).configurar();
+        verify(mfaService, never()).activar(any());
+    }
+
+    // ------------------------------------------------------------------ dueño (spec 065)
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    @Test
+    void loginDeUnCorreoQueNoEsDeUsuarioPruebaLaCuentaDeDuenoYEntraASuUnicaSede() throws Exception {
+        when(correoGlobal.empresaDe("dueno@x.com")).thenReturn(Optional.empty());
+        when(duenoAuth.login(any())).thenReturn(new DuenoAuthService.ResultadoDueno(7L, null));
+        when(duenoSedes.abrir(7L)).thenReturn(new LoginResponse("tok", "Bearer", 900,
+                new UsuarioSesionResponse(5L, "Dueño", "dueno@x.com", Set.of("ADMIN_SISTEMA"), null, true), "ref"));
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correo":"dueno@x.com","password":"Clave1234"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("tok"))
+                .andExpect(jsonPath("$.usuario.dueno").value(true));
+        verify(authService, never()).login(any());
+        verify(duenoSedes).abrir(7L);
+    }
+
+    @Test
+    void loginDeUnDuenoConVariasSedesDaLaEleccionSinToken() throws Exception {
+        when(correoGlobal.empresaDe("dueno@x.com")).thenReturn(Optional.empty());
+        when(duenoAuth.login(any())).thenReturn(new DuenoAuthService.ResultadoDueno(7L, null));
+        when(duenoSedes.abrir(7L)).thenReturn(LoginResponse.conEleccion("comprobante",
+                List.of(new SedeDuenoResponse(10L, "Norte", "ACTIVA"), new SedeDuenoResponse(20L, "Sur", "MOROSA"))));
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correo":"dueno@x.com","password":"Clave1234"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").doesNotExist())
+                .andExpect(jsonPath("$.eleccionSede.comprobante").value("comprobante"))
+                .andExpect(jsonPath("$.eleccionSede.sedes[1].nombreComercial").value("Sur"));
+    }
+
+    @Test
+    void loginDeUnDuenoConSegundoFactorDevuelveElDesafio() throws Exception {
+        when(correoGlobal.empresaDe("dueno@x.com")).thenReturn(Optional.empty());
+        when(duenoAuth.login(any())).thenReturn(new DuenoAuthService.ResultadoDueno(null,
+                LoginResponse.conDesafio("desafio", true, null, null)));
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correo":"dueno@x.com","password":"Clave1234"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.desafioMfa").value("desafio"));
+        verify(duenoSedes, never()).abrir(any());
+    }
+
+    @Test
+    void mfaConUnDesafioDeDuenoVaPorLaCuentaDeDuenoYNoPorLaEmpresa() throws Exception {
+        String desafio = jwtUtil.generarDesafioMfaGrupo(7L);
+        when(duenoAuth.verificarMfa(desafio, "123456")).thenReturn(7L);
+        when(duenoSedes.abrir(7L)).thenReturn(new LoginResponse("tok", "Bearer", 900, null, "ref"));
+
+        mvc.perform(post("/api/auth/mfa").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"desafio\":\"" + desafio + "\",\"codigo\":\"123456\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("tok"));
+        verify(authService, never()).verificarMfa(any(), any());
+    }
+
+    @Test
+    void elegirSedeEsPublicoYValidaElCuerpo() throws Exception {
+        when(duenoSedes.elegir(any())).thenReturn(new LoginResponse("tok", "Bearer", 900, null, "ref"));
+
+        mvc.perform(post("/api/auth/sedes/elegir").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comprobante\":\"c\",\"empresaId\":10}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("tok"));
+        mvc.perform(post("/api/auth/sedes/elegir").contentType(MediaType.APPLICATION_JSON).content("{\"comprobante\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detalles", hasItems("comprobante: es obligatorio", "empresaId: es obligatorio")));
+    }
+
+    @Test
+    void sedesYEntrarASedeExigenSesion() throws Exception {
+        mvc.perform(get("/api/auth/sedes")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/sedes/20/entrar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"r\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(duenoSedes);
+    }
+
+    @Test
+    void sedesYEntrarASedeConSesionLlamanAlServicio() throws Exception {
+        when(duenoSedes.misSedes()).thenReturn(List.of(new SedeDuenoResponse(10L, "Norte", "ACTIVA")));
+        when(duenoSedes.cambiar(20L, "r")).thenReturn(new LoginResponse("tok20", "Bearer", 900, null, "ref20"));
+
+        mvc.perform(get("/api/auth/sedes").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(10));
+        mvc.perform(post("/api/auth/sedes/20/entrar").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"r\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("tok20"));
+    }
+
+    @Test
+    void meTraeLaMarcaDeDueno() throws Exception {
+        when(duenoVinculos.esDuenoActivo(1L, 1L)).thenReturn(true);
+
+        mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueno").value(true));
     }
 }

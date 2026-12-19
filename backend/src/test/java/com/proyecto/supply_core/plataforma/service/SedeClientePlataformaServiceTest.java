@@ -1,14 +1,13 @@
 package com.proyecto.supply_core.plataforma.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -29,18 +28,15 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.proyecto.supply_core.common.exception.NegocioException;
-import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
+import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
-import com.proyecto.supply_core.grupo.dto.GrupoDtos;
 import com.proyecto.supply_core.grupo.entity.GrupoEmpresa;
 import com.proyecto.supply_core.grupo.entity.UsuarioGrupo;
 import com.proyecto.supply_core.grupo.repository.GrupoEmpresaRepository;
 import com.proyecto.supply_core.grupo.repository.UsuarioGrupoRepository;
 import com.proyecto.supply_core.grupo.service.GrupoPlataformaService;
-import com.proyecto.supply_core.grupo.service.GrupoVinculoService;
-import com.proyecto.supply_core.plataforma.dto.EmpresaCambiosRequests.AgregarSede;
-import com.proyecto.supply_core.plataforma.dto.EmpresaCambiosRequests.SuperAdminNuevo;
+import com.proyecto.supply_core.plataforma.dto.EmpresaCambiosRequests.SedeNueva;
 import com.proyecto.supply_core.plataforma.dto.EmpresaCrearRequest;
 import com.proyecto.supply_core.plataforma.dto.EmpresaDetalleResponse;
 import com.proyecto.supply_core.plataforma.dto.EmpresaPlataformaResponse;
@@ -49,18 +45,17 @@ import com.proyecto.supply_core.plataforma.enums.EstadoSuscripcion;
 import com.proyecto.supply_core.security.context.PlataformaActual;
 import com.proyecto.supply_core.security.context.PlataformaAutenticada;
 
-/** "Agregar sede" (spec 060): todo se valida antes de crear, y el orden de los pasos es el del plan. */
+/** "Agregar sede" (spec 060, spec 065): sin administrador, vinculada a los dueños del grupo, todo validado antes de crear. */
 class SedeClientePlataformaServiceTest {
 
     private final EmpresaPlataformaService empresaService = mock(EmpresaPlataformaService.class);
     private final GrupoPlataformaService grupoService = mock(GrupoPlataformaService.class);
     private final EmpresaRepository empresas = mock(EmpresaRepository.class);
     private final GrupoEmpresaRepository grupos = mock(GrupoEmpresaRepository.class);
-    private final UsuarioGrupoRepository superAdmins = mock(UsuarioGrupoRepository.class);
-    private final GrupoVinculoService vinculos = mock(GrupoVinculoService.class);
+    private final UsuarioGrupoRepository duenos = mock(UsuarioGrupoRepository.class);
     private final PlataformaAuditoriaService auditoria = mock(PlataformaAuditoriaService.class);
     private final SedeClientePlataformaService service = new SedeClientePlataformaService(empresaService, grupoService,
-            empresas, grupos, superAdmins, vinculos, auditoria);
+            empresas, grupos, duenos, auditoria);
 
     private Empresa origen;
 
@@ -73,13 +68,10 @@ class SedeClientePlataformaServiceTest {
         origen.setId(8L);
         origen.setNombreComercial("Ferretería XYZ");
         origen.setNit("900456789-1");
+        origen.setTelefonoAdmin("3109998877");
         when(empresas.findById(8L)).thenReturn(java.util.Optional.of(origen));
-        when(empresaService.crear(any(), any())).thenReturn(detalle(20L));
+        when(empresaService.crearSede(any(), any())).thenReturn(detalle(20L));
         when(empresaService.obtener(20L)).thenReturn(detalle(20L));
-        when(grupoService.crear(anyString())).thenReturn(new GrupoDtos.GrupoResponse(3L, "Ferretería XYZ", true,
-                List.of(), List.of(), false));
-        when(grupoService.crearSuperAdmin(anyLong(), any())).thenReturn(new GrupoDtos.SuperAdminResponse(11L, "Dueño",
-                "dueno@xyz.co", true, false));
     }
 
     @AfterEach
@@ -93,14 +85,9 @@ class SedeClientePlataformaServiceTest {
                 "3001234567", null, null, "Calle 1", null, null, null, null, null), List.of());
     }
 
-    private static EmpresaCrearRequest sede(String adminCorreo) {
-        return new EmpresaCrearRequest("Ferretería XYZ S.A.S.", "Ferretería XYZ Norte", "900456789-1", "info@xyz.co",
-                "Calle 1 # 2-3", null, null, null, "BASICO", null, "Pedro Ruiz", "3001234567", adminCorreo, adminCorreo,
-                "Clave12345", "Clave12345", null, null, null);
-    }
-
-    private static SuperAdminNuevo superNuevo(String correo, String confirmacion, String claveConfirmacion) {
-        return new SuperAdminNuevo("Dueño XYZ", correo, confirmacion, "Clave#Super1234", claveConfirmacion);
+    private static SedeNueva sede() {
+        return new SedeNueva("Ferretería XYZ S.A.S.", "Ferretería XYZ Norte", "900456789-1", null, "Calle 1 # 2-3", null,
+                null, "BASICO", null, null, null, null);
     }
 
     private GrupoEmpresa grupo(boolean activo) {
@@ -111,165 +98,105 @@ class SedeClientePlataformaServiceTest {
         return g;
     }
 
-    private UsuarioGrupo superActivo(String correo) {
+    private UsuarioGrupo dueno(Long id, String correo, boolean activo) {
         UsuarioGrupo u = new UsuarioGrupo();
-        u.setId(11L);
+        u.setId(id);
         u.setGrupoId(3L);
         u.setCorreo(correo);
-        u.setActivo(true);
+        u.setActivo(activo);
         return u;
     }
 
-    private void conGrupo(boolean activo, UsuarioGrupo... supers) {
+    private void conGrupo(boolean activo, UsuarioGrupo... lista) {
         origen.setGrupoId(3L);
         when(grupos.findById(3L)).thenReturn(java.util.Optional.of(grupo(activo)));
-        when(superAdmins.findByGrupoIdOrderByIdAsc(3L)).thenReturn(List.of(supers));
-        when(empresas.findByGrupoIdOrderByIdAsc(3L)).thenReturn(List.of(origen));
+        when(duenos.findByGrupoIdOrderByIdAsc(3L)).thenReturn(List.of(lista));
     }
 
     private void sinCrearNada() {
-        verify(empresaService, never()).crear(any(), any());
+        verify(empresaService, never()).crearSede(any(), any());
         verifyNoInteractions(grupoService);
     }
 
-    /** Sin grupo y sin super administrador: 400 y no se crea la empresa. */
     @Test
-    void sinGrupoYSinSuperAdminSeRechaza() {
-        var e = assertThrows(ParametroInvalidoException.class,
-                () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null, null)));
-        assertEquals("FALTA_SUPER_ADMIN", e.getCodigo());
+    void sinGrupoDa409SinDuenoYNoCreaNada() {
+        var e = assertThrows(NegocioException.class, () -> service.agregar(8L, sede()));
+
+        assertEquals("SIN_DUENO", e.getCodigo());
+        assertEquals("Primero agrega el dueño en Grupos", e.getMessage());
         sinCrearNada();
     }
 
-    /** Sin grupo: alta, crear grupo, asignar origen, asignar sede, crear super administrador; auditoría con grupoCreado. */
     @Test
-    void sinGrupoCreaElGrupoYElSuperAdministradorEnOrden() {
-        var r = service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null,
-                superNuevo("Dueno@xyz.co", "dueno@xyz.co", "Clave#Super1234")));
+    void conGrupoSinDuenosActivosDa409SinDuenoYNoCreaNada() {
+        conGrupo(true, dueno(11L, "uno@xyz.co", false));
 
+        assertEquals("SIN_DUENO", assertThrows(NegocioException.class, () -> service.agregar(8L, sede())).getCodigo());
+        sinCrearNada();
+    }
+
+    @Test
+    void conGrupoInactivoDa409YNoCreaNada() {
+        conGrupo(false, dueno(11L, "uno@xyz.co", true));
+
+        assertEquals("GRUPO_INACTIVO", assertThrows(NegocioException.class, () -> service.agregar(8L, sede())).getCodigo());
+        sinCrearNada();
+    }
+
+    @Test
+    void laEmpresaDeOrigenInexistenteDa404() {
+        assertThrows(NoEncontradoException.class, () -> service.agregar(99L, sede()));
+        sinCrearNada();
+    }
+
+    @Test
+    void creaLaSedeSinAdministradorConElNitCompartidoYLaVinculaATodosLosDuenosActivos() {
+        conGrupo(true, dueno(11L, "uno@xyz.co", true), dueno(12L, "dos@xyz.co", true), dueno(13L, "off@xyz.co", false));
+
+        var r = service.agregar(8L, sede());
+
+        ArgumentCaptor<EmpresaCrearRequest> alta = ArgumentCaptor.forClass(EmpresaCrearRequest.class);
+        ArgumentCaptor<EmpresaPlataformaService.NitCompartido> nit = ArgumentCaptor.forClass(
+                EmpresaPlataformaService.NitCompartido.class);
+        verify(empresaService).crearSede(alta.capture(), nit.capture());
+        assertEquals(3L, nit.getValue().grupoId());
+        assertEquals(8L, nit.getValue().origenId());
+        assertNull(alta.getValue().adminNombre());
+        assertNull(alta.getValue().adminCorreo());
+        assertNull(alta.getValue().adminPassword());
+        assertEquals("3109998877", alta.getValue().adminTelefono()); // el de la empresa de origen
         InOrder orden = inOrder(empresaService, grupoService);
-        orden.verify(empresaService).crear(any(), eq(new EmpresaPlataformaService.NitCompartido(null, 8L)));
-        orden.verify(grupoService).crear("Ferretería XYZ");
-        orden.verify(grupoService).asignarEmpresa(8L, 3L);
+        orden.verify(empresaService).crearSede(any(), any());
         orden.verify(grupoService).asignarEmpresa(20L, 3L);
-        orden.verify(grupoService).crearSuperAdmin(eq(3L), any());
-        assertTrue(r.grupoCreado());
+        verify(grupoService, never()).crearDueno(anyLong(), anyString(), anyString(), anyString());
+        assertEquals(20L, r.sede().empresa().id());
         assertEquals(3L, r.grupoId());
-        assertEquals(11L, r.superAdminId());
-        var detalle = ArgumentCaptor.forClass(String.class);
+        assertEquals(List.of("uno@xyz.co", "dos@xyz.co"), r.duenosVinculados());
         verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_SEDE_AGREGAR), eq(20L), eq(true),
-                detalle.capture());
-        assertEquals("origen=8; sede=20; grupo=3; grupoCreado=true; superAdmin=dueno@xyz.co", detalle.getValue());
+                org.mockito.ArgumentMatchers.argThat(d -> d.contains("duenos=[uno@xyz.co, dos@xyz.co]")));
     }
 
-    /** Un nombre de grupo escrito se respeta; repetido da 409 sin alta. */
     @Test
-    void elNombreDelGrupoRepetidoSeRechazaSinAlta() {
-        when(grupos.existsByNombreIgnoreCase("Mi Grupo")).thenReturn(true);
-        var e = assertThrows(NegocioException.class, () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"),
-                "  Mi   Grupo ", superNuevo("dueno@xyz.co", "dueno@xyz.co", "Clave#Super1234"))));
-        assertEquals("GRUPO_DUPLICADO", e.getCodigo());
-        sinCrearNada();
-    }
+    void siFallaVincularLaSedeQuedaCreadaYSeAuditaElPasoQueFalto() {
+        conGrupo(true, dueno(11L, "uno@xyz.co", true));
+        doThrow(new IllegalStateException("falla")).when(grupoService).asignarEmpresa(20L, 3L);
 
-    /** Con grupo y super administrador activo: no crea grupo ni super; si llega superAdmin da 409. */
-    @Test
-    void conGrupoYSuperActivoSoloAsignaLaSede() {
-        conGrupo(true, superActivo("dueno@xyz.co"));
+        assertThrows(IllegalStateException.class, () -> service.agregar(8L, sede()));
 
-        var r = service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null, null));
-
-        verify(grupoService, never()).crear(anyString());
-        verify(grupoService, never()).crearSuperAdmin(anyLong(), any());
-        verify(grupoService).asignarEmpresa(20L, 3L);
-        verify(empresaService).crear(any(), eq(new EmpresaPlataformaService.NitCompartido(3L, 8L)));
-        assertEquals(false, r.grupoCreado());
-        assertEquals(null, r.superAdminId());
-
-        var e = assertThrows(NegocioException.class, () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"),
-                null, superNuevo("otro@xyz.co", "otro@xyz.co", "Clave#Super1234"))));
-        assertEquals("GRUPO_CON_SUPER_ADMIN", e.getCodigo());
-        verify(empresaService, org.mockito.Mockito.times(1)).crear(any(), any());
-    }
-
-    /** Con grupo sin super administrador activo y sin superAdmin: 400. Con superAdmin, lo crea y no crea grupo. */
-    @Test
-    void conGrupoSinSuperActivoLoPide() {
-        conGrupo(true);
-        assertEquals("FALTA_SUPER_ADMIN", assertThrows(ParametroInvalidoException.class,
-                () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null, null))).getCodigo());
-        sinCrearNada();
-
-        service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null,
-                superNuevo("dueno@xyz.co", "dueno@xyz.co", "Clave#Super1234")));
-        verify(grupoService, never()).crear(anyString());
-        verify(grupoService).crearSuperAdmin(eq(3L), any());
-    }
-
-    /** El correo del administrador de la sede no puede ser el de un super administrador (activo o nuevo). */
-    @Test
-    void elAdminDeLaSedeNoPuedeUsarElCorreoDelSuperAdmin() {
-        conGrupo(true, superActivo("Dueno@xyz.co"));
-        assertEquals("CORREO_EN_USO_EMPRESA", assertThrows(NegocioException.class,
-                () -> service.agregar(8L, new AgregarSede(sede("dueno@XYZ.co"), null, null))).getCodigo());
-        sinCrearNada();
-
-        origen.setGrupoId(null);
-        assertEquals("CORREO_EN_USO_EMPRESA", assertThrows(NegocioException.class, () -> service.agregar(8L,
-                new AgregarSede(sede("dueno@xyz.co"), null,
-                        superNuevo("dueno@xyz.co", "dueno@xyz.co", "Clave#Super1234")))).getCodigo());
-        sinCrearNada();
-    }
-
-    /** Confirmación del super administrador distinta, o su correo ya usado: se rechaza sin alta. */
-    @Test
-    void lasConfirmacionesYElCorreoDelSuperAdminSeValidanAntes() {
-        assertEquals("CONFIRMACION_NO_COINCIDE", assertThrows(ParametroInvalidoException.class,
-                () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null,
-                        superNuevo("dueno@xyz.co", "otro@xyz.co", "Clave#Super1234")))).getCodigo());
-        assertEquals("CONFIRMACION_NO_COINCIDE", assertThrows(ParametroInvalidoException.class,
-                () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null,
-                        superNuevo("dueno@xyz.co", "dueno@xyz.co", "Clave#Super9999")))).getCodigo());
-        when(superAdmins.existsByCorreoIgnoreCase("dueno@xyz.co")).thenReturn(true);
-        assertEquals("CORREO_DUPLICADO", assertThrows(NegocioException.class,
-                () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null,
-                        superNuevo("dueno@xyz.co", "dueno@xyz.co", "Clave#Super1234")))).getCodigo());
-        sinCrearNada();
-    }
-
-    /** Un correo del super administrador que ya usa un usuario de la empresa de origen se rechaza antes del alta. */
-    @Test
-    void elCorreoDelSuperAdminDebeEstarLibreEnLaEmpresa() {
-        doThrow(new NegocioException("CORREO_EN_USO_EMPRESA", "en uso")).when(vinculos)
-                .exigirCorreoLibre(isNull(), eq(8L), eq("dueno@xyz.co"));
-        assertEquals("CORREO_EN_USO_EMPRESA", assertThrows(NegocioException.class,
-                () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null,
-                        superNuevo("dueno@xyz.co", "dueno@xyz.co", "Clave#Super1234")))).getCodigo());
-        sinCrearNada();
-    }
-
-    /** Un grupo inactivo da 409 sin alta. */
-    @Test
-    void elGrupoInactivoSeRechaza() {
-        conGrupo(false);
-        assertEquals("GRUPO_INACTIVO", assertThrows(NegocioException.class,
-                () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null, null))).getCodigo());
-        sinCrearNada();
-    }
-
-    /** Si falla asignar la sede, se relanza, se audita el fallo y la sede no se borra. */
-    @Test
-    void siFallaAsignarLaSedeSeAuditaYNoSeBorra() {
-        conGrupo(true, superActivo("dueno@xyz.co"));
-        doThrow(new NegocioException("CORREO_EN_USO_EMPRESA", "en uso")).when(grupoService).asignarEmpresa(20L, 3L);
-
-        assertThrows(NegocioException.class, () -> service.agregar(8L, new AgregarSede(sede("pedro@xyz.co"), null, null)));
-
-        var detalle = ArgumentCaptor.forClass(String.class);
         verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_SEDE_AGREGAR), eq(20L), eq(false),
-                detalle.capture());
-        assertTrue(detalle.getValue().contains("sede=20 creada") && detalle.getValue().contains("reparar en Grupos"));
-        verify(auditoria, never()).registrar(anyLong(), any(), anyLong(), eq(true), anyString());
-        verify(empresaService, never()).obtener(anyLong());
+                org.mockito.ArgumentMatchers.argThat(d -> d.contains("reparar en Grupos")));
+        verify(auditoria, never()).registrar(anyLong(), eq(AccionPlataforma.EMPRESA_SEDE_AGREGAR), anyLong(), eq(true),
+                anyString());
+    }
+
+    @Test
+    void siElAltaDeLaSedeFallaNoSeTocaElGrupo() {
+        conGrupo(true, dueno(11L, "uno@xyz.co", true));
+        when(empresaService.crearSede(any(), any())).thenThrow(new NegocioException("NIT_DUPLICADO", "ya existe"));
+
+        assertEquals("NIT_DUPLICADO", assertThrows(NegocioException.class, () -> service.agregar(8L, sede())).getCodigo());
+
+        verify(grupoService, never()).asignarEmpresa(anyLong(), anyLong());
+        assertTrue(true);
     }
 }

@@ -153,9 +153,12 @@ export class Usuarios implements OnInit {
     });
   }
 
-  /** @param codigo rol */
-  protected nombre(codigo: string): string {
-    return this.roles().find(r => r.codigo === codigo)?.nombre ?? nombreRol(codigo);
+  /**
+   * @param codigo rol
+   * @param dueno  {@code true} si la persona es el dueño (spec 065): ADMIN_SISTEMA se muestra como "Dueño"
+   */
+  protected nombre(codigo: string, dueno = false): string {
+    return dueno && codigo === 'ADMIN_SISTEMA' ? nombreRol(codigo, true) : this.roles().find(r => r.codigo === codigo)?.nombre ?? nombreRol(codigo);
   }
 
   /** @param id centro de costo */
@@ -342,7 +345,7 @@ export class Usuarios implements OnInit {
   /** @returns nombres de los roles de la persona de la ficha abierta, para el subtítulo */
   protected rolesDeFicha(): string {
     const p = this.panel();
-    return p.tipo === 'permisos' ? (p.usuario.roles ?? []).map(r => this.nombre(r)).join(', ') : '';
+    return p.tipo === 'permisos' ? (p.usuario.roles ?? []).map(r => this.nombre(r, p.usuario.dueno)).join(', ') : '';
   }
 
   protected guardarPermisos(): void {

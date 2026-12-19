@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
@@ -82,6 +83,7 @@ public class TurnoService {
     /** Referencia de los movimientos que pertenecen a una venta (la misma que escribe VentaService). */
     private static final String REFERENCIA_VENTA = "VENTA";
 
+    private final DuenoVinculos duenoVinculos;
     private final VentaRepository ventaRepository;
     private final TurnoCajaRepository turnoRepository;
     private final CajaRepository cajaRepository;
@@ -109,13 +111,16 @@ public class TurnoService {
      * @param categoriaRepository  nombres de las categorías en el libro de caja
      * @param cajaUsuarioRepository cajas asignadas a cada persona (spec 025)
      * @param ventaRepository      ventas a las que apuntan los movimientos (consecutivo y total)
+     * @param duenoVinculos       quién es el dueño de la sesión: usuario vinculado a una cuenta de dueño (spec 065, D72)
      */
     public TurnoService(TurnoCajaRepository turnoRepository, CajaRepository cajaRepository,
             MovimientoCajaRepository movimientoRepository, EmpresaRepository empresaRepository,
             UsuarioRepository usuarioRepository, AutorizacionService autorizacionService,
             NotificacionService notificacionService, AuditoriaService auditoriaService,
             CategoriaMovimientoCajaService categoriaService, CategoriaMovimientoCajaRepository categoriaRepository,
-            CajaUsuarioRepository cajaUsuarioRepository, VentaRepository ventaRepository) {
+            CajaUsuarioRepository cajaUsuarioRepository, VentaRepository ventaRepository,
+            DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.cajaUsuarioRepository = cajaUsuarioRepository;
         this.ventaRepository = ventaRepository;
         this.turnoRepository = turnoRepository;
@@ -323,7 +328,7 @@ public class TurnoService {
 
     /**
      * Un supervisor explica y aprueba la diferencia de un turno cerrado. Nadie aprueba su propio turno, salvo el Dueño
-     * (ADMIN_SISTEMA, D23), cuya autoaprobación queda marcada en auditoría.
+     * (usuario vinculado a una cuenta de dueño, D23/D72), cuya autoaprobación queda marcada en auditoría.
      *
      * @param turnoId turno
      * @param req     explicación
@@ -339,7 +344,7 @@ public class TurnoService {
         Long supervisor = SesionActual.usuario().id();
         boolean propio = t.getCajeroUsuarioId().equals(supervisor);
         // D23: solo el Dueño aprueba lo suyo; la explicación (obligatoria siempre) es su observación
-        if (propio && !SesionActual.usuario().roles().contains(Roles.ADMIN_SISTEMA)) {
+        if (propio && !duenoVinculos.sesionEsDueno()) {
             throw new NegocioException("APRUEBA_LO_SUYO", "Nadie aprueba la diferencia de su propio turno");
         }
         t.setEstado(EstadoTurno.APROBADO);

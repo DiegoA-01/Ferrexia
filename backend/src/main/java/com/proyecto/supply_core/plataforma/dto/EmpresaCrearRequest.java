@@ -14,15 +14,18 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Alta de una empresa cliente con su administrador inicial. La plataforma crea la empresa, su suscripción, su sede
- * principal y a la persona que luego crea los demás usuarios; no crea ningún dato de negocio más. Sirve también para
- * "Agregar sede" (spec 060): una sede es una empresa más del grupo del cliente.
+ * Alta de una empresa cliente con su dueño (spec 065). La plataforma crea el grupo propio de la empresa, la empresa, su
+ * suscripción, su sede principal y la cuenta del dueño del negocio (los campos {@code admin*}: el JSON conserva ese
+ * nombre para no romper clientes, pero la persona es el dueño, no un administrador cualquiera); el dueño crea luego a
+ * su equipo. No crea ningún dato de negocio más. Para "Agregar sede" se usa {@link EmpresaCambiosRequests.SedeNueva}
+ * (sin dueño: la sede queda vinculada al dueño del grupo).
  *
  * @param razonSocial               nombre legal
  * @param nombreComercial           marca que ve el cliente (spec 060)
  * @param nit                       NIT sin puntos, con dígito de verificación opcional; único salvo entre empresas del
  *                                  mismo grupo
- * @param correoEmpresa             correo de contacto de la empresa (distinto del de ingreso del administrador)
+ * @param correoEmpresa             correo de contacto de la empresa (opcional; vacío = sin correo; distinto del de ingreso
+ *                                  del dueño)
  * @param direccionPrincipal        dirección de la empresa; también es la de su sede principal
  * @param subdominio                subdominio del POS, opcional (solo se guarda y valida); letras, números y guiones
  * @param correoEmergencia          correo de emergencia, opcional
@@ -34,11 +37,11 @@ import jakarta.validation.constraints.Size;
  * @param planCodigo                plan guardado como dato (opcional desde la spec 024: ya no decide los módulos; vacío
  *                                  = el plan por defecto)
  * @param estadoInicial             PRUEBA o ACTIVA ({@code null} = PRUEBA)
- * @param adminNombre               nombre del administrador de la empresa
- * @param adminTelefono             teléfono del administrador, se guarda como contacto de la empresa
- * @param adminCorreo               correo del administrador de la empresa
+ * @param adminNombre               nombre del dueño de la empresa
+ * @param adminTelefono             teléfono del dueño, se guarda como contacto de la empresa
+ * @param adminCorreo               correo con el que entra el dueño (único en todo el sistema)
  * @param adminCorreoConfirmacion   el mismo correo, escrito otra vez (D55); el servidor lo compara
- * @param adminPassword             contraseña inicial del administrador (8 a 72, con letra y número)
+ * @param adminPassword             contraseña inicial del dueño (8 a 72, con letra y número)
  * @param adminPasswordConfirmacion la misma contraseña, escrita otra vez; el servidor la compara
  * @param inicioPeriodo             inicio del periodo de la suscripción ({@code null} = hoy)
  * @param diasPrueba                días de prueba de 1 a 90, solo si empieza en PRUEBA ({@code null} = 15)
@@ -59,7 +62,6 @@ public record EmpresaCrearRequest(
                 message = "solo números, con dígito de verificación opcional (ej. 900123456-7)")
         String nit,
 
-        @NotBlank(message = "es obligatorio")
         @Email(message = "no es un correo válido")
         @Size(max = 150, message = "máximo 150 caracteres")
         String correoEmpresa,

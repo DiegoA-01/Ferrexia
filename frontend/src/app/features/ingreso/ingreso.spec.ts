@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { authInterceptor } from '../../core/http/auth.interceptor';
 import { SesionService } from '../../core/sesion/sesion.service';
@@ -112,6 +112,85 @@ describe('Ingreso con segundo factor', () => {
     backend.match('/api/perfil/permisos').forEach(r => r.flush([]));
 
     expect(TestBed.inject(SesionService).autenticado()).toBe(true);
+  });
+
+  describe('dueño con varias sedes (spec 065)', () => {
+    const eleccion = {
+      eleccionSede: { comprobante: 'comp-1', sedes: [
+        { id: 5, nombreComercial: 'Ferretería Norte', estado: 'ACTIVA' },
+        { id: 6, nombreComercial: 'Eléctricos Sur', estado: 'PRUEBA' },
+      ] },
+    };
+    const sesionDueno = { ...sesionCompleta, usuario: { ...sesionCompleta.usuario, dueno: true } };
+    const cargarContexto = () => {
+      backend.match('/api/empresa').forEach(r => r.flush({}));
+      backend.match('/api/empresa/modulos').forEach(r => r.flush({ modulos: [] }));
+      backend.match('/api/perfil/permisos').forEach(r => r.flush([]));
+      backend.match('/api/auth/sedes').forEach(r => r.flush(eleccion.eleccionSede.sedes));
+    };
+
+    it('si la clave trae eleccionSede muestra "¿A qué sede entras?" con las sedes y no abre sesión', () => {
+      escribirYEnviar();
+      backend.expectOne('/api/auth/login').flush(eleccion);
+      fixture.detectChanges();
+      expect(TestBed.inject(SesionService).autenticado()).toBe(false);
+      expect(texto()).toContain('¿A qué sede entras?');
+      expect(texto()).toContain('Ferretería Norte');
+      expect(texto()).toContain('Eléctricos Sur');
+    });
+
+    it('elegir una sede canjea el comprobante sin token y abre /app/inicio', () => {
+      const router = TestBed.inject(Router);
+      const ir = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      escribirYEnviar();
+      backend.expectOne('/api/auth/login').flush(eleccion);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.sede')[1].click();
+      const r = backend.expectOne('/api/auth/sedes/elegir');
+      expect(r.request.headers.has('Authorization')).toBe(false);
+      expect(r.request.body).toEqual({ comprobante: 'comp-1', empresaId: 6 });
+      r.flush(sesionDueno);
+      cargarContexto();
+
+      expect(TestBed.inject(SesionService).esDueno()).toBe(true);
+      expect(ir).toHaveBeenCalledWith('/app/inicio');
+    });
+
+    it('con segundo factor: primero el código y después la elección de sede', () => {
+      escribirYEnviar();
+      backend.expectOne('/api/auth/login').flush({ desafioMfa: 'desafio-jwt', mfaConfigurado: true });
+      fixture.componentInstance['codigo'].set('123456');
+      fixture.componentInstance['confirmar']();
+      backend.expectOne('/api/auth/mfa').flush(eleccion);
+      fixture.detectChanges();
+
+      expect(TestBed.inject(SesionService).autenticado()).toBe(false);
+      expect(texto()).toContain('¿A qué sede entras?');
+      expect(texto()).not.toContain('Código de verificación');
+    });
+
+    it('un 401 al elegir (comprobante vencido) vuelve al primer paso con el aviso', () => {
+      escribirYEnviar();
+      backend.expectOne('/api/auth/login').flush(eleccion);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.sede')!.click();
+      backend.expectOne('/api/auth/sedes/elegir').flush({ codigo: 'NO_AUTENTICADO' }, { status: 401, statusText: 'Unauthorized' });
+      fixture.detectChanges();
+
+      expect(texto()).toContain('Bienvenido de nuevo');
+      expect(texto()).toContain('Tu tiempo para elegir terminó. Ingresa de nuevo.');
+    });
+
+    it('"Volver" regresa a la contraseña', () => {
+      escribirYEnviar();
+      backend.expectOne('/api/auth/login').flush(eleccion);
+      fixture.detectChanges();
+      fixture.componentInstance['volver']();
+      fixture.detectChanges();
+      expect(texto()).toContain('Bienvenido de nuevo');
+    });
   });
 });
 

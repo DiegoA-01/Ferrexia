@@ -19,6 +19,7 @@ import com.proyecto.supply_core.grupo.dto.GrupoDtos.AsignarGrupoRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.GrupoCrearRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.GrupoRenombrarRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.GrupoResponse;
+import com.proyecto.supply_core.grupo.dto.GrupoDtos.RestablecerDueno;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.SuperAdminCrearRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.SuperAdminEstadoRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.SuperAdminResponse;
@@ -145,5 +146,21 @@ public class PlataformaGrupoController {
     public SuperAdminResponse reiniciarMfa(@PathVariable @Positive(message = "debe ser un id válido") Long id,
             @PathVariable @Positive(message = "debe ser un id válido") Long usuario) {
         return grupoService.reiniciarMfa(id, usuario);
+    }
+
+    /**
+     * Restablece la clave de un dueño (spec 065): la plataforma la escribe dos veces; se cortan sus sesiones en todas sus
+     * sedes y, si se pide, se reinicia su segundo factor. La ruta conserva "super-admin" para no romper la 064.
+     *
+     * @param id      id positivo del grupo
+     * @param usuario id positivo de la cuenta de dueño
+     * @param request clave nueva, su confirmación y si se reinicia el segundo factor
+     */
+    @PostMapping("/grupos/{id}/super-admin/{usuario}/clave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void restablecerClave(@PathVariable @Positive(message = "debe ser un id válido") Long id,
+            @PathVariable @Positive(message = "debe ser un id válido") Long usuario,
+            @Valid @RequestBody RestablecerDueno request) {
+        grupoService.restablecerClave(id, usuario, request);
     }
 }

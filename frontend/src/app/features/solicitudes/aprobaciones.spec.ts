@@ -13,13 +13,13 @@ describe('Solicitudes: lista de tarjetas y detalle en ventana (spec 033)', () =>
   afterEach(() => backend.verify());
 
   /** Monta la pantalla con una solicitud en la lista; el detalle no se pide hasta hacer clic. */
-  function montar(roles: string[], estado: string, usuarioId = 10, permisos: string[] = []) {
+  function montar(roles: string[], estado: string, usuarioId = 10, permisos: string[] = [], dueno = roles.includes('ADMIN_SISTEMA')) {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
         { provide: SesionService, useValue: {
           tieneRol: (r?: string[]) => !r?.length || r.some(x => roles.includes(x)),
           tienePermiso: (p: string) => ['SOLICITUD_GESTIONAR', 'SOLICITUD_CANCELAR', ...permisos].includes(p),
-          tieneModulo: () => true, soloLectura: () => false,
+          tieneModulo: () => true, soloLectura: () => false, esDueno: () => dueno,
           empresa: signal({ slaAprobacionHoras: 24 }), usuario: signal({ id: usuarioId, nombre: 'Sara' }),
         } }],
     });
@@ -167,6 +167,15 @@ describe('Solicitudes: lista de tarjetas y detalle en ventana (spec 033)', () =>
     expect([...dialogo.querySelectorAll('a')].some(a => a.getAttribute('href')?.includes('/app/ordenes/directa'))).toBe(false);
   });
 
+  it('D72: un administrador que no es el dueño no puede decidir lo suyo aunque tenga ADMIN_SISTEMA', () => {
+    const fixture = montar(['ADMIN_SISTEMA', 'APROBADOR'], 'PENDIENTE_APROBACION', 10, [], false);
+    abrirTarjeta(fixture, 'PENDIENTE_APROBACION');
+    backend.expectOne('/api/usuarios/10').flush({ id: 10, nombreCompleto: 'Sara' }); // quien administra consulta el nombre
+    fixture.detectChanges();
+    const dialogo = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialogo.textContent).not.toContain('Es tuya: al aprobarla queda como autoaprobación');
+  });
+
   it('quien no es el Dueño no ve acciones de decisión sobre lo suyo ni el aviso', () => {
     const fixture = montar(['APROBADOR'], 'PENDIENTE_APROBACION', 10);
     abrirTarjeta(fixture, 'PENDIENTE_APROBACION');
@@ -182,7 +191,7 @@ describe('Solicitudes: lista de tarjetas y detalle en ventana (spec 033)', () =>
         { provide: SesionService, useValue: {
           tieneRol: (r?: string[]) => !r?.length || r.some(x => roles.includes(x)),
           tienePermiso: (p: string) => roles.includes('SOLICITANTE') && ['SOLICITUD_GESTIONAR', 'SOLICITUD_CANCELAR'].includes(p),
-          tieneModulo: () => true, soloLectura: () => false,
+          tieneModulo: () => true, soloLectura: () => false, esDueno: () => false,
           empresa: signal({ slaAprobacionHoras: 24 }), usuario: signal({ id: 10, nombre: 'Sara' }),
         } }],
     });

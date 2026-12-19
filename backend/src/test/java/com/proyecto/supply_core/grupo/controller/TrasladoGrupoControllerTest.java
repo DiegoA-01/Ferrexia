@@ -69,7 +69,7 @@ class TrasladoGrupoControllerTest extends WebTestBase {
     @Test
     void sinTokenOConElTokenDelGrupoONoSeEntra() throws Exception {
         mvc.perform(get("/api/traslados-grupo")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/traslados-grupo").header(HttpHeaders.AUTHORIZATION, bearerGrupo()))
+        mvc.perform(get("/api/traslados-grupo").header(HttpHeaders.AUTHORIZATION, bearerComprobante()))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/traslados-grupo/destinos").header(HttpHeaders.AUTHORIZATION, bearerPlataforma()))
                 .andExpect(status().isUnauthorized());

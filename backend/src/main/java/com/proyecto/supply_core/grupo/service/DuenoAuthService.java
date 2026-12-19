@@ -7,38 +7,38 @@ import java.util.OptionalLong;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.proyecto.supply_core.common.exception.NoAutenticadoException;
-import com.proyecto.supply_core.grupo.dto.GrupoDtos.LoginGrupoRequest;
-import com.proyecto.supply_core.grupo.dto.GrupoDtos.MfaGrupoRequest;
-import com.proyecto.supply_core.grupo.dto.GrupoDtos.SesionGrupoResponse;
 import com.proyecto.supply_core.grupo.entity.GrupoEmpresa;
 import com.proyecto.supply_core.grupo.entity.UsuarioGrupo;
 import com.proyecto.supply_core.grupo.repository.GrupoEmpresaRepository;
 import com.proyecto.supply_core.grupo.repository.UsuarioGrupoRepository;
-import com.proyecto.supply_core.plataforma.dto.DesafioMfaResponse;
 import com.proyecto.supply_core.plataforma.enums.AccionPlataforma;
 import com.proyecto.supply_core.plataforma.service.PlataformaAuditoriaService;
 import com.proyecto.supply_core.plataforma.service.TotpService;
-import com.proyecto.supply_core.security.context.GrupoAutenticado;
+import com.proyecto.supply_core.security.dto.LoginRequest;
+import com.proyecto.supply_core.security.dto.LoginResponse;
 import com.proyecto.supply_core.security.jwt.JwtUtil;
 import com.proyecto.supply_core.security.jwt.SesionProperties;
 
 /**
- * Login del super administrador de un grupo en dos pasos, con MFA obligatorio (mismo molde que el de la plataforma):
- * contraseña (que entrega un desafío de 5 minutos y, la primera vez, el secreto para vincular la app) y código de MFA
- * (que entrega la sesión de grupo). Un correo inexistente, una clave mala, una cuenta bloqueada o un grupo inactivo
- * responden igual y tardan igual; los fallos suman a un contador que bloquea la cuenta. Todo queda en la auditoría
- * global (sin usuario de plataforma: el super administrador va en el detalle).
+ * Ingreso de la cuenta de dueño por {@code /api/auth/login} (spec 065, D68): clave y, si corresponde, código del segundo
+ * factor. La cuenta de dueño es la de {@code usuario_grupo}; con ella se entra a las sedes (ver {@link DuenoSedesService}).
+ * <p>El segundo factor es obligatorio mientras {@code app.sesion.mfa-admin-obligatorio} sea {@code true} (D68, como para
+ * el administrador); si se apaga, solo lo exige quien ya lo activó. Un correo inexistente, una clave mala, una cuenta
+ * bloqueada o inactiva o un grupo inactivo responden igual y tardan igual (un solo BCrypt); los fallos suman a un
+ * contador que bloquea la cuenta. Todo queda en la auditoría global (el dueño va en el detalle). Es transaccional sin
+ * empresa: la ruta es pública y no llama a {@code EmpresaContexto.como}.</p>
  */
 @Service
-public class GrupoAuthService {
+public class DuenoAuthService {
 
-    private static final Logger log = LoggerFactory.getLogger(GrupoAuthService.class);
-    /** Mensaje único para correo inexistente, clave errada, cuenta bloqueada o grupo inactivo. */
+    private static final Logger log = LoggerFactory.getLogger(DuenoAuthService.class);
+    /** Mensaje único para correo inexistente, clave errada, cuenta bloqueada o grupo inactivo (igual al del login de usuarios). */
     static final String CREDENCIALES_INVALIDAS = "Credenciales inválidas";
     /** Mensaje para un código de MFA que no sirve. */
     static final String CODIGO_INVALIDO = "Código inválido";
@@ -50,21 +50,33 @@ public class GrupoAuthService {
     private final TotpService totpService;
     private final PlataformaAuditoriaService auditoria;
     private final SesionProperties sesionProperties;
+    private final boolean mfaObligatorio;
     /** Hash de relleno: se compara aunque el correo no exista para que ambos casos tarden igual. */
     private final String hashFicticio;
 
     /**
-     * @param usuarioRepository super administradores
+     * Resultado del primer paso del ingreso del dueño.
+     *
+     * @param usuarioGrupoId cuenta que quedó autenticada (sin segundo factor pendiente), o {@code null} si falta el código
+     * @param desafio        desafío de segundo factor, o {@code null} si la cuenta ya quedó autenticada
+     */
+    public record ResultadoDueno(Long usuarioGrupoId, LoginResponse desafio) {
+    }
+
+    /**
+     * @param usuarioRepository cuentas de dueño
      * @param grupoRepository   grupos
      * @param passwordEncoder   verificador BCrypt
-     * @param jwtUtil           emisor de desafíos y sesiones
+     * @param jwtUtil           emisor de desafíos
      * @param totpService       códigos de un solo uso
      * @param auditoria         auditoría global
      * @param sesionProperties  intentos máximos y duración del bloqueo
+     * @param mfaObligatorio    {@code app.sesion.mfa-admin-obligatorio}: segundo factor obligatorio para el dueño (D68)
      */
-    public GrupoAuthService(UsuarioGrupoRepository usuarioRepository, GrupoEmpresaRepository grupoRepository,
+    public DuenoAuthService(UsuarioGrupoRepository usuarioRepository, GrupoEmpresaRepository grupoRepository,
             PasswordEncoder passwordEncoder, JwtUtil jwtUtil, TotpService totpService,
-            PlataformaAuditoriaService auditoria, SesionProperties sesionProperties) {
+            PlataformaAuditoriaService auditoria, SesionProperties sesionProperties,
+            @Value("${app.sesion.mfa-admin-obligatorio:true}") boolean mfaObligatorio) {
         this.usuarioRepository = usuarioRepository;
         this.grupoRepository = grupoRepository;
         this.passwordEncoder = passwordEncoder;
@@ -72,18 +84,20 @@ public class GrupoAuthService {
         this.totpService = totpService;
         this.auditoria = auditoria;
         this.sesionProperties = sesionProperties;
-        this.hashFicticio = passwordEncoder.encode("supply-core-relleno-de-tiempo-grupo");
+        this.mfaObligatorio = mfaObligatorio;
+        this.hashFicticio = passwordEncoder.encode("supply-core-relleno-de-tiempo-dueno");
     }
 
     /**
-     * Primer paso: verifica la contraseña y entrega el desafío de MFA.
+     * Primer paso: verifica la clave. Con segundo factor entrega el desafío (y, la primera vez, el secreto para vincular
+     * la app); sin él, deja la cuenta autenticada.
      *
-     * @param req correo y contraseña ya validados en formato
-     * @return desafío y, si falta vincular la app, el secreto para hacerlo
+     * @param req correo y clave ya validados en formato
+     * @return desafío o cuenta lista
      * @throws NoAutenticadoException si las credenciales no sirven o la cuenta está bloqueada o inactiva
      */
     @Transactional(noRollbackFor = NoAutenticadoException.class) // el contador de fallos debe quedar guardado
-    public DesafioMfaResponse login(LoginGrupoRequest req) {
+    public ResultadoDueno login(LoginRequest req) {
         String correo = req.correo().trim().toLowerCase(Locale.ROOT);
         UsuarioGrupo u = usuarioRepository.findByCorreoIgnoreCase(correo).orElse(null);
         LocalDateTime ahora = LocalDateTime.now();
@@ -94,7 +108,7 @@ public class GrupoAuthService {
             Long id = u == null ? null : u.getId();
             String motivo = u == null ? "correo no registrado" : !claveCorrecta ? "contraseña incorrecta"
                     : estaBloqueado(u, ahora) ? "cuenta bloqueada" : !u.isActivo() ? "cuenta inactiva" : "grupo inactivo";
-            log.info("Login de grupo fallido para {} ({})", correo, motivo);
+            log.info("Login de dueño fallido para {} ({})", correo, motivo);
             auditoria.registrar(null, AccionPlataforma.GRUPO_LOGIN, null, false,
                     "usuarioGrupo=" + id + "; correo=" + correo + "; motivo=" + motivo);
             if (u != null && !claveCorrecta && !estaBloqueado(u, ahora)) {
@@ -102,28 +116,39 @@ public class GrupoAuthService {
             }
             throw new NoAutenticadoException(CREDENCIALES_INVALIDAS);
         }
-        boolean configurado = u.isMfaActivo();
-        if (u.getMfaSecreto() == null) {
-            u.setMfaSecreto(totpService.nuevoSecreto());
+        if (mfaObligatorio || u.isMfaActivo()) {
+            boolean configurado = u.isMfaActivo();
+            if (u.getMfaSecreto() == null) {
+                u.setMfaSecreto(totpService.nuevoSecreto());
+            }
+            auditoria.registrar(null, AccionPlataforma.GRUPO_LOGIN, null, true,
+                    "usuarioGrupo=" + u.getId() + "; correo=" + correo + "; mfaConfigurado=" + configurado);
+            String desafio = jwtUtil.generarDesafioMfaGrupo(u.getId());
+            LoginResponse respuesta = configurado ? LoginResponse.conDesafio(desafio, true, null, null)
+                    : LoginResponse.conDesafio(desafio, false, u.getMfaSecreto(),
+                            totpService.uri(u.getCorreo(), u.getMfaSecreto()));
+            return new ResultadoDueno(null, respuesta);
         }
+        u.setUltimoAcceso(ahora);
+        u.setIntentosFallidos(0);
+        u.setBloqueadoHasta(null);
         auditoria.registrar(null, AccionPlataforma.GRUPO_LOGIN, null, true,
-                "usuarioGrupo=" + u.getId() + "; correo=" + correo + "; mfaConfigurado=" + configurado);
-        String desafio = jwtUtil.generarDesafioMfaGrupo(u.getId());
-        return configurado ? new DesafioMfaResponse(desafio, true, null, null)
-                : new DesafioMfaResponse(desafio, false, u.getMfaSecreto(), totpService.uri(u.getCorreo(), u.getMfaSecreto()));
+                "usuarioGrupo=" + u.getId() + "; correo=" + correo + "; sin segundo factor");
+        return new ResultadoDueno(u.getId(), null);
     }
 
     /**
-     * Segundo paso: verifica el código de MFA y entrega la sesión de grupo. El primer código válido confirma el MFA; un
-     * código no se acepta dos veces.
+     * Segundo paso: verifica el código del segundo factor. El primer código válido confirma el segundo factor; un código
+     * no se acepta dos veces.
      *
-     * @param req desafío y código ya validados en formato
-     * @return sesión de grupo
+     * @param desafio desafío del primer paso
+     * @param codigo  código de 6 dígitos
+     * @return id de la cuenta de dueño autenticada
      * @throws NoAutenticadoException si el desafío o el código no sirven, o la cuenta o el grupo no están disponibles
      */
     @Transactional(noRollbackFor = NoAutenticadoException.class)
-    public SesionGrupoResponse verificarMfa(MfaGrupoRequest req) {
-        Long id = jwtUtil.validarDesafioMfaGrupo(req.desafio());
+    public Long verificarMfa(String desafio, String codigo) {
+        Long id = jwtUtil.validarDesafioMfaGrupo(desafio);
         UsuarioGrupo u = usuarioRepository.findById(id).orElse(null);
         LocalDateTime ahora = LocalDateTime.now();
         GrupoEmpresa grupo = u == null ? null : grupoRepository.findById(u.getGrupoId()).orElse(null);
@@ -133,7 +158,7 @@ public class GrupoAuthService {
                     "usuarioGrupo=" + id + "; motivo=cuenta no disponible");
             throw new NoAutenticadoException(CODIGO_INVALIDO);
         }
-        OptionalLong paso = totpService.verificar(u.getMfaSecreto(), req.codigo(), u.getMfaUltimoPaso(), Instant.now());
+        OptionalLong paso = totpService.verificar(u.getMfaSecreto(), codigo, u.getMfaUltimoPaso(), Instant.now());
         if (paso.isEmpty()) {
             auditoria.registrar(null, AccionPlataforma.GRUPO_MFA, null, false,
                     "usuarioGrupo=" + id + "; motivo=código incorrecto o ya usado");
@@ -147,16 +172,13 @@ public class GrupoAuthService {
         u.setBloqueadoHasta(null);
         auditoria.registrar(null, AccionPlataforma.GRUPO_MFA, null, true,
                 "usuarioGrupo=" + id + "; correo=" + u.getCorreo());
-        String token = jwtUtil.generarGrupo(new GrupoAutenticado(u.getId(), u.getGrupoId(), u.getCorreo(), u.getNombre()),
-                u.getVersionSesion());
-        return new SesionGrupoResponse(token, "Bearer", jwtUtil.getExpiracionSegundos(), u.getId(), u.getCorreo(),
-                u.getNombre(), grupo.getId(), grupo.getNombre());
+        return u.getId();
     }
 
     /**
      * Indica si la cuenta sigue bloqueada.
      *
-     * @param u     super administrador
+     * @param u     cuenta de dueño
      * @param ahora momento actual
      * @return {@code true} si el bloqueo no ha terminado
      */
@@ -165,9 +187,9 @@ public class GrupoAuthService {
     }
 
     /**
-     * Suma un fallo (de contraseña o de código) y bloquea la cuenta al llegar al máximo de intentos seguidos.
+     * Suma un fallo (de clave o de código) y bloquea la cuenta al llegar al máximo de intentos seguidos.
      *
-     * @param u     super administrador que falló
+     * @param u     cuenta que falló
      * @param ahora momento del intento
      */
     private void registrarFallo(UsuarioGrupo u, LocalDateTime ahora) {

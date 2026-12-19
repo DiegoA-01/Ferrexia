@@ -22,6 +22,7 @@ import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.common.exception.NoAutenticadoException;
 import com.proyecto.supply_core.common.tenant.EmpresaContexto;
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.notificacion.email.EmailClient;
 import com.proyecto.supply_core.security.entity.RecuperacionPassword;
 import com.proyecto.supply_core.security.repository.RecuperacionPasswordRepository;
@@ -49,6 +50,7 @@ public class RecuperacionPasswordService {
     private final SesionUsuarioService sesiones;
     private final AuditoriaService auditoriaService;
     private final EmailClient emailClient;
+    private final DuenoVinculos duenoVinculos;
     private final PlatformTransactionManager transactionManager;
     private final long vigenciaMinutos;
     private final SecureRandom azar = new SecureRandom();
@@ -60,12 +62,13 @@ public class RecuperacionPasswordService {
      * @param sesiones           corte de las sesiones al cambiar la clave
      * @param auditoriaService   registro de lo pedido y lo usado
      * @param emailClient        envío del token
+     * @param duenoVinculos      si el usuario del token es el interno de un dueño (spec 065)
      * @param transactionManager transacciones para el job de limpieza
      * @param vigenciaMinutos    minutos que sirve un token ({@code app.sesion.recuperacion-minutos})
      */
     public RecuperacionPasswordService(RecuperacionPasswordRepository repository, UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder, SesionUsuarioService sesiones, AuditoriaService auditoriaService,
-            EmailClient emailClient, PlatformTransactionManager transactionManager,
+            EmailClient emailClient, DuenoVinculos duenoVinculos, PlatformTransactionManager transactionManager,
             @Value("${app.sesion.recuperacion-minutos:30}") long vigenciaMinutos) {
         this.repository = repository;
         this.usuarioRepository = usuarioRepository;
@@ -73,6 +76,7 @@ public class RecuperacionPasswordService {
         this.sesiones = sesiones;
         this.auditoriaService = auditoriaService;
         this.emailClient = emailClient;
+        this.duenoVinculos = duenoVinculos;
         this.transactionManager = transactionManager;
         this.vigenciaMinutos = vigenciaMinutos;
     }
@@ -94,9 +98,9 @@ public class RecuperacionPasswordService {
             return;
         }
         if (usuarioRepository.contarVinculosDeGrupo(usuario.getId()) > 0) {
-            // el Dueño vinculado a un super administrador de grupo solo se entra desde el ingreso del grupo (spec 035)
+            // el usuario interno de un dueño no tiene clave propia: su recuperación va por la cuenta de dueño (spec 065)
             auditoriaService.fallo(null, AccionAuditoria.PASSWORD_RECUPERAR_PEDIR, EntidadAuditada.USUARIO, usuario.getId(),
-                    "correo=" + limpio + "; motivo=usuario de super administrador de grupo");
+                    "correo=" + limpio + "; motivo=usuario interno de un dueño");
             return;
         }
         if (usuario.getTipoCredencial() == com.proyecto.supply_core.usuario.enums.TipoCredencial.PIN) {
@@ -131,14 +135,53 @@ public class RecuperacionPasswordService {
     }
 
     /**
-     * Cambia la clave con el token recibido por correo. Debe correr dentro de la empresa del código recibido.
+     * "Olvidé mi contraseña" de un dueño (spec 065): crea el token con el usuario interno de la sede (que es el que lleva
+     * la empresa) y lo manda al correo de la cuenta de dueño. La cuenta ya la verificó quien llama (existe, está activa y
+     * su grupo también). Guarda la misma espera entre pedidos que {@link #solicitar}. Debe correr dentro de la empresa de
+     * esa sede.
+     *
+     * @param usuarioInternoId usuario interno del dueño en la sede (dueño del token)
+     * @param correo           correo de la cuenta de dueño (destino del mensaje)
+     * @param nombre           nombre de la cuenta de dueño (para el saludo)
+     */
+    @Transactional
+    public void solicitarParaDueno(Long usuarioInternoId, String correo, String nombre) {
+        LocalDateTime ahora = LocalDateTime.now();
+        if (repository.existsByUsuarioIdAndCreadoEnAfter(usuarioInternoId,
+                ahora.minusSeconds(ESPERA_ENTRE_PEDIDOS_SEGUNDOS))) {
+            return; // acaba de pedirlo: no se manda otro correo
+        }
+        repository.cerrarPendientes(usuarioInternoId, ahora);
+        byte[] bytes = new byte[32];
+        azar.nextBytes(bytes);
+        String valor = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        RecuperacionPassword r = new RecuperacionPassword();
+        r.setUsuarioId(usuarioInternoId);
+        r.setTokenHash(RefreshTokenService.hash(valor));
+        r.setExpiraEn(ahora.plusMinutes(vigenciaMinutos));
+        repository.save(r);
+        auditoriaService.exitoDe(usuarioInternoId, AccionAuditoria.PASSWORD_RECUPERAR_PEDIR, EntidadAuditada.USUARIO,
+                usuarioInternoId, "correo=" + correo + "; cuenta de dueño");
+        String texto = "Hola " + nombre + ", recibimos una solicitud para restablecer tu "
+                + "contraseña de Supply-Core. Tu código de recuperación (sirve una sola vez y vence en "
+                + vigenciaMinutos + " minutos) es: " + valor + " . Si no fuiste tú, ignora este mensaje: "
+                + "tu contraseña sigue igual.";
+        despuesDelCommit(() -> enviar(correo, texto));
+    }
+
+    /**
+     * Cambia la clave con el token recibido por correo. Debe correr dentro de la empresa del código recibido. Si el
+     * token es de un dueño (su usuario interno está vinculado a una cuenta), valida y consume el token pero <b>no</b> toca
+     * la clave del usuario interno (no tiene): devuelve el id de la cuenta para que quien llama fije su clave y corte
+     * las sesiones de todas sus sedes, fuera de esta transacción.
      *
      * @param token         valor recibido por correo
      * @param passwordNueva contraseña nueva ya validada
+     * @return el id de la cuenta de dueño si el token era de un dueño; {@code null} si era de un usuario normal
      * @throws NoAutenticadoException si el token no existe, ya se usó, venció o la cuenta está inactiva
      */
     @Transactional
-    public void restablecer(String token, String passwordNueva) {
+    public Long restablecer(String token, String passwordNueva) {
         LocalDateTime ahora = LocalDateTime.now();
         RecuperacionPassword r = repository.findByTokenHash(RefreshTokenService.hash(token.trim()))
                 .orElseThrow(() -> new NoAutenticadoException(TOKEN_INVALIDO));
@@ -148,6 +191,17 @@ public class RecuperacionPasswordService {
         Usuario usuario = usuarioRepository.findWithRolesById(r.getUsuarioId()).orElse(null);
         if (usuario == null || !usuario.isActivo()) {
             throw new NoAutenticadoException(TOKEN_INVALIDO);
+        }
+        Long cuentaDueno = duenoVinculos.cuentaDe(usuario.getId(), usuario.getEmpresaId()).orElse(null);
+        if (cuentaDueno != null) {
+            if (!com.proyecto.supply_core.usuario.validation.ReglasCredencial.esFuerte(passwordNueva)) {
+                throw new com.proyecto.supply_core.common.exception.ParametroInvalidoException(
+                        com.proyecto.supply_core.usuario.validation.ReglasCredencial.MENSAJE_FUERTE);
+            }
+            repository.cerrarPendientes(usuario.getId(), ahora);
+            auditoriaService.exitoDe(usuario.getId(), AccionAuditoria.PASSWORD_RECUPERAR_USAR, EntidadAuditada.USUARIO,
+                    usuario.getId(), "correo=" + usuario.getCorreo() + "; cuenta de dueño");
+            return cuentaDueno;
         }
         if (com.proyecto.supply_core.usuario.validation.ReglasCredencial.administra(usuario.codigosRoles(), usuario.getId(),
                 usuario.getEmpresaId()) && !com.proyecto.supply_core.usuario.validation.ReglasCredencial.esFuerte(passwordNueva)) {
@@ -163,6 +217,7 @@ public class RecuperacionPasswordService {
         // nunca se audita la contraseña ni el token, solo el hecho
         auditoriaService.exitoDe(usuario.getId(), AccionAuditoria.PASSWORD_RECUPERAR_USAR, EntidadAuditada.USUARIO,
                 usuario.getId(), "correo=" + usuario.getCorreo());
+        return null;
     }
 
     /** Borra cada noche los tokens vencidos hace más de un día. */

@@ -138,6 +138,34 @@ class PlataformaConsolaControllerTest extends WebTestBase {
         }
     }
 
+
+    /** El alta no pide correo de la empresa (opcional); "Agregar sede" recibe solo los datos de la sede, sin administrador. */
+    @Test
+    void elCorreoDeLaEmpresaEsOpcionalYLaSedeNoTraeAdministrador() throws Exception {
+        when(empresaService.crear(any())).thenReturn(detalle());
+        when(sedeClienteService.agregar(eq(8L), any())).thenReturn(
+                new com.proyecto.supply_core.plataforma.dto.EmpresaCambiosRequests.SedeAgregadaResponse(detalle(), 3L,
+                        List.of("dueno@xyz.co")));
+        String auth = bearerPlataforma();
+        String sinCorreoEmpresa = ALTA.replaceAll("\"correoEmpresa\":\"[^\"]*\",?", "");
+        String sede = """
+                {"razonSocial":"XYZ S.A.S.","nombreComercial":"XYZ Norte","nit":"900456789-1","direccionPrincipal":"Calle 1"}""";
+
+        mvc.perform(post("/api/plataforma/empresas").contentType(MediaType.APPLICATION_JSON).content(sinCorreoEmpresa)
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/plataforma/empresas/8/sedes").contentType(MediaType.APPLICATION_JSON).content(sede)
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.grupoId").value(3))
+                .andExpect(jsonPath("$.duenosVinculados[0]").value("dueno@xyz.co"));
+        mvc.perform(post("/api/plataforma/empresas/8/sedes").contentType(MediaType.APPLICATION_JSON)
+                        .content(sede.replace("\"nit\":\"900456789-1\",", "")).header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/plataforma/empresas/8/sedes").contentType(MediaType.APPLICATION_JSON).content(sede)
+                        .header(HttpHeaders.AUTHORIZATION, bearer("ADMIN_SISTEMA")))
+                .andExpect(status().isUnauthorized());
+    }
     @Test
     void planModulosYEstadoDeUnaEmpresa() throws Exception {
         when(empresaService.cambiarPlan(eq(8L), any())).thenReturn(detalle());

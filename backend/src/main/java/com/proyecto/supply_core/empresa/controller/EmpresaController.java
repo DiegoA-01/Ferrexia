@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.common.tenant.EmpresaContexto;
 import com.proyecto.supply_core.empresa.dto.EmpresaRequest;
 import com.proyecto.supply_core.empresa.dto.ModulosEmpresaResponse;
@@ -39,14 +40,17 @@ public class EmpresaController {
     private final EmpresaService empresaService;
     private final AccesoEmpresaService accesoEmpresa;
     private final LogoEmpresaService logoService;
+    private final DuenoVinculos duenoVinculos;
 
     /**
      * @param empresaService lógica de la empresa
      * @param accesoEmpresa  suscripción y módulos de la empresa
      * @param logoService    logo de la empresa
+     * @param duenoVinculos  si la sesión es la de un dueño: solo él ve el aviso de vencimiento (spec 065, D72)
      */
     public EmpresaController(EmpresaService empresaService, AccesoEmpresaService accesoEmpresa,
-            LogoEmpresaService logoService) {
+            LogoEmpresaService logoService, DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.logoService = logoService;
         this.empresaService = empresaService;
         this.accesoEmpresa = accesoEmpresa;
@@ -55,13 +59,13 @@ public class EmpresaController {
     /**
      * Estado de la suscripción y módulos que la empresa puede usar hoy (los decide el dueño de la plataforma).
      *
-     * @return estado, plan, módulos activos y, solo para el Dueño, el vencimiento si está por vencer o en gracia
+     * @return estado, plan, módulos activos y, solo para el dueño, el vencimiento si está por vencer o en gracia
      */
     @GetMapping("/modulos")
     public ModulosEmpresaResponse modulos() {
         AccesoEmpresaService.Resumen r = accesoEmpresa.resumen(SesionActual.usuario().empresaId());
         var vencimiento = accesoEmpresa.vencimientoParaDueno(EmpresaContexto.requerida(),
-                SesionActual.usuario().roles());
+                duenoVinculos.sesionEsDueno());
         return new ModulosEmpresaResponse(r.estado(), r.plan(), r.modulos().stream().sorted().toList(), vencimiento);
     }
 

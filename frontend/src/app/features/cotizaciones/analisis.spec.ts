@@ -22,11 +22,11 @@ describe('AnalisisRfq: autoaprobación del Dueño', () => {
   });
 
   /** Monta la pantalla con la sesión dada y responde las lecturas iniciales con la adjudicación indicada. */
-  const montar = (usuarioId: number, roles: string[], adj: Adjudicacion) => {
+  const montar = (usuarioId: number, roles: string[], adj: Adjudicacion, dueno = roles.includes('ADMIN_SISTEMA')) => {
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()] });
     backend = TestBed.inject(HttpTestingController);
     const sesion = TestBed.inject(SesionService);
-    sesion.usuario.set({ id: usuarioId, nombre: 'Prueba', correo: 'p@x.co', roles });
+    sesion.usuario.set({ id: usuarioId, nombre: 'Prueba', correo: 'p@x.co', roles, dueno });
     sesion.permisos.set(new Set(['RFQ_VER', 'ORDEN_GESTIONAR']));
     fixture = TestBed.createComponent(AnalisisRfq);
     fixture.componentRef.setInput('rfqId', '7');
@@ -91,6 +91,13 @@ describe('AnalisisRfq: autoaprobación del Dueño', () => {
 
   it('quien no es el Dueño ve el aviso de hoy y no el atajo', () => {
     montar(14, ['COMPRADOR'], adjudicacion());
+
+    expect(texto()).toContain('un aprobador debe confirmar');
+    expect(texto()).not.toContain('Aprobarla yo');
+  });
+
+  it('D72: un administrador que no es el dueño no ve el atajo ni en su propia adjudicación', () => {
+    montar(14, ['ADMIN_SISTEMA'], adjudicacion(), false);
 
     expect(texto()).toContain('un aprobador debe confirmar');
     expect(texto()).not.toContain('Aprobarla yo');

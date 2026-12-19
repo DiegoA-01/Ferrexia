@@ -79,6 +79,8 @@ class PagoServiceTest {
     private static final Long COMPRADOR = 30L;
     private static final Long ADMINISTRATIVO = 60L;
 
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            com.proyecto.supply_core.grupo.service.DuenoDePrueba.conVinculoSiEsAdministrador();
     private final PagoRepository pagos = mock(PagoRepository.class);
     private final OrdenCompraRepository ordenes = mock(OrdenCompraRepository.class);
     private final AdjudicacionRepository adjudicaciones = mock(AdjudicacionRepository.class);
@@ -91,7 +93,7 @@ class PagoServiceTest {
     private final FacturaService facturas = mock(FacturaService.class);
     private final PagoService service = new PagoService(pagos, ordenes, adjudicaciones, aprobaciones, usuarios,
             documentos, auditoria, notificaciones, empresas, facturas, mock(SolicitudCompraRepository.class),
-            mock(EmailClient.class));
+            mock(EmailClient.class), duenoVinculos);
 
     private MockHttpServletRequest request;
     private OrdenCompra orden;
@@ -372,5 +374,14 @@ class PagoServiceTest {
 
         assertEquals("PAGO_EXCEDE_SALDO", assertThrows(NegocioException.class,
                 () -> registrar("100.01", TipoPago.PAGO_FINAL)).getCodigo());
+    }
+
+    /** Un administrador sin vínculo a una cuenta de dueño no registra el pago de una compra en la que participó (spec 065, D72). */
+    @Test
+    void unAdministradorSinVinculoDeDuenoNoRegistraElPagoSiParticipo() {
+        sesion(COMPRADOR, "ADMIN_SISTEMA", null);
+        org.mockito.Mockito.when(duenoVinculos.sesionEsDueno()).thenReturn(false);
+
+        assertThrows(com.proyecto.supply_core.common.exception.AccesoDenegadoException.class, () -> registrar("400.00"));
     }
 }

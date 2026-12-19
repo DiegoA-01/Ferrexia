@@ -64,6 +64,8 @@ class FacturaServiceTest {
     private static final Long ADMINISTRATIVO = 60L;
     private static final Long COMPRAS = 21L;
 
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            com.proyecto.supply_core.grupo.service.DuenoDePrueba.conVinculoSiEsAdministrador();
     private final FacturaProveedorRepository facturas = mock(FacturaProveedorRepository.class);
     private final OrdenCompraService ordenService = mock(OrdenCompraService.class);
     private final OrdenCompraRepository ordenes = mock(OrdenCompraRepository.class);
@@ -74,7 +76,7 @@ class FacturaServiceTest {
     private final AuditoriaService auditoria = mock(AuditoriaService.class);
     private final NotificacionService notificaciones = mock(NotificacionService.class);
     private final FacturaService service = new FacturaService(facturas, ordenService, ordenes, recepciones, empresas,
-            pagos, documentos, auditoria, notificaciones);
+            pagos, documentos, auditoria, notificaciones, duenoVinculos);
 
     private OrdenCompra orden;
     private Empresa empresa;
@@ -389,5 +391,15 @@ class FacturaServiceTest {
         MockHttpServletRequest req = new MockHttpServletRequest();
         req.setAttribute(SesionActual.ATRIBUTO, new UsuarioAutenticado(id, "u@x.com", "U", Set.of(rol), proveedorId, 1L));
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(req));
+    }
+
+    /** Un administrador sin vínculo a una cuenta de dueño no aprueba la factura que registró (spec 065, D72). */
+    @Test
+    void unAdministradorSinVinculoDeDuenoNoAutoapruebaLaFactura() {
+        sesion(ADMINISTRATIVO, "ADMIN_SISTEMA", null);
+        org.mockito.Mockito.when(duenoVinculos.sesionEsDueno()).thenReturn(false);
+        service.registrar(11L, factura("1100.00", "190.00", "1290.00"));
+
+        assertThrows(AccesoDenegadoException.class, () -> service.aprobar(70L, "Me autorizo yo mismo"));
     }
 }

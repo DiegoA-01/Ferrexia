@@ -8,9 +8,11 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
-import { Notificacion, Proveedor } from '../../core/api/modelos';
+import { Notificacion, Proveedor, SedeDueno } from '../../core/api/modelos';
 import { FechaPipe, iniciales } from '../../core/formato/formato';
-import { nombreRol } from '../../core/formato/etiquetas';
+import { Estado, nombreRol } from '../../core/formato/etiquetas';
+import { mensajeError } from '../../core/http/api';
+import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { SeccionMenu, seccionDeRuta, seccionesVisibles } from '../../core/navegacion/menu';
 import { ComprasService } from '../../core/servicios/compras.service';
 import { InventarioService } from '../../core/servicios/inventario.service';
@@ -27,7 +29,7 @@ const CLAVE_FIJO = 'sc.menu.fijo';
 /** Marco de la empresa: menú lateral según roles y módulos, buscador, notificaciones y usuario. */
 @Component({
   selector: 'sc-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, MatMenuModule, MatTooltipModule, FechaPipe, NgTemplateOutlet],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, MatMenuModule, MatTooltipModule, FechaPipe, NgTemplateOutlet, VentanaVidrio, Estado],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
@@ -127,8 +129,54 @@ export class Shell implements OnInit {
   protected readonly iniciales = computed(() => iniciales(this.sesion.usuario()?.nombre));
   protected readonly rolPrincipal = computed(() => {
     const roles = this.sesion.usuario()?.roles ?? [];
-    return roles.length ? `${nombreRol(roles[0])} · ${roles[0]}` : '';
+    return roles.length ? `${nombreRol(roles[0], this.sesion.esDueno())} · ${roles[0]}` : '';
   });
+
+  /** El dueño con más de una sede ve "Cambiar de sede" y "Tablero de mis sedes" (spec 065). */
+  protected readonly variasSedes = computed(() => this.sesion.esDueno() && this.sesion.sedes().length > 1);
+  /** Ventana con la lista de sedes del dueño. */
+  protected readonly eligiendoSede = signal(false);
+  /** Sede a la que se está pasando (bloquea los demás botones). */
+  protected readonly cambiandoSede = signal<number | null>(null);
+  protected readonly errorSede = signal<string | null>(null);
+
+  /** Abre la lista de sedes del dueño. */
+  protected abrirSedes(): void {
+    this.errorSede.set(null);
+    this.cerrarPanel();
+    this.eligiendoSede.set(true);
+  }
+
+  /**
+   * Pasa a otra sede sin pedir la clave y abre su inicio; si ya está en el inicio lo vuelve a crear para que lea los datos
+   * de la sede nueva.
+   *
+   * @param s sede elegida (no la actual)
+   */
+  protected cambiarSede(s: SedeDueno): void {
+    if (s.id === undefined || s.id === this.sesion.empresa()?.id) {
+      return;
+    }
+    this.cambiandoSede.set(s.id);
+    this.errorSede.set(null);
+    this.sesion.cambiarSede(s.id).subscribe({
+      next: () => {
+        this.cambiandoSede.set(null);
+        this.eligiendoSede.set(false);
+        const recargar = this.router.url.startsWith('/app/inicio');
+        const destino = () => void this.router.navigateByUrl('/app/inicio');
+        if (recargar) {
+          void this.router.navigateByUrl('/app/perfil', { skipLocationChange: true }).then(destino);
+        } else {
+          destino();
+        }
+      },
+      error: e => {
+        this.cambiandoSede.set(null);
+        this.errorSede.set(mensajeError(e));
+      },
+    });
+  }
 
   ngOnInit(): void {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed(this.destruir))

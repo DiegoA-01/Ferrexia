@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -33,6 +35,7 @@ import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
 import com.proyecto.supply_core.common.exception.ParametroInvalidoException;
 import com.proyecto.supply_core.empresa.entity.Empresa;
+import com.proyecto.supply_core.grupo.entity.GrupoEmpresa;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
 import com.proyecto.supply_core.grupo.repository.GrupoEmpresaRepository;
 import com.proyecto.supply_core.grupo.repository.UsuarioGrupoRepository;
@@ -72,8 +75,10 @@ class EmpresaPlataformaServiceTest {
     private final GrupoEmpresaRepository grupos = mock(GrupoEmpresaRepository.class);
     private final UsuarioGrupoRepository usuariosGrupo = mock(UsuarioGrupoRepository.class);
     private final UsuarioService usuariosService = mock(UsuarioService.class);
+    private final com.proyecto.supply_core.grupo.service.GrupoPlataformaService grupoService =
+            mock(com.proyecto.supply_core.grupo.service.GrupoPlataformaService.class);
     private final EmpresaPlataformaService service = new EmpresaPlataformaService(empresas, suscripciones, planes,
-            modulos, excepciones, alta, acceso, auditoria, refresh, usuarios, correoGlobal, grupos, usuariosGrupo, usuariosService,
+            modulos, excepciones, alta, acceso, auditoria, refresh, usuarios, correoGlobal, grupos, usuariosGrupo, usuariosService, grupoService,
             Clock.fixed(Instant.parse("2026-12-10T15:00:00Z"), ZoneId.of("America/Bogota")));
 
     private Plan basico;
@@ -107,6 +112,10 @@ class EmpresaPlataformaServiceTest {
         List<Modulo> catalogo = List.of(modulo("COMPRAS"), modulo("INVENTARIO"), modulo("REPORTES"));
         when(modulos.findAllByOrderByCodigoAsc()).thenReturn(catalogo);
         when(modulos.existsById(anyString())).thenAnswer(i -> Set.of("COMPRAS", "INVENTARIO", "REPORTES").contains(i.getArgument(0)));
+        GrupoEmpresa propio = new GrupoEmpresa();
+        propio.setId(5L);
+        propio.setNombre("Ferrecentro");
+        when(grupoService.crearParaEmpresa(anyString())).thenReturn(propio);
     }
 
     @AfterEach
@@ -203,7 +212,7 @@ class EmpresaPlataformaServiceTest {
     }
 
     @Test
-    void altaCreaLaEmpresaSiembraAlAdministradorYAudita() {
+    void altaCreaElGrupoLaEmpresaYElDuenoYAudita() {
         Empresa nueva = new Empresa();
         nueva.setId(9L);
         nueva.setRazonSocial("Ferrecentro");
@@ -222,8 +231,59 @@ class EmpresaPlataformaServiceTest {
 
         assertEquals(9L, r.empresa().id());
         assertEquals("PROFESIONAL", r.empresa().plan());
-        verify(alta).sembrarAdministrador("Laura Gómez", "Laura@Ferrecentro.co", "Clave12345", "Sin dirección"); // la normalización del correo la hace el alta
-        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_CREAR), eq(9L), eq(true), anyString());
+        verify(alta).sembrarEmpresa("Sin dirección");
+        org.mockito.InOrder orden = org.mockito.Mockito.inOrder(grupoService, alta);
+        orden.verify(grupoService).crearParaEmpresa("Ferrecentro S.A.S.");
+        orden.verify(alta).sembrarEmpresa(anyString());
+        orden.verify(grupoService).asignarEmpresa(9L, 5L);
+        // la normalización del correo la hace el servicio de grupos
+        orden.verify(grupoService).crearDueno(5L, "Laura Gómez", "Laura@Ferrecentro.co", "Clave12345");
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_CREAR), eq(9L), eq(true),
+                org.mockito.ArgumentMatchers.argThat(d -> d.contains("grupo=5") && d.contains("dueno=laura@ferrecentro.co")
+                        && !d.contains("Clave12345")));
+    }
+
+    /** El correo del dueño ya registrado como usuario o como dueño: 409 y no se crea ni el grupo ni la empresa. */
+    @Test
+    void elAltaConUnCorreoYaRegistradoDa409SinCrearNada() {
+        when(correoGlobal.enUso("Laura@Ferrecentro.co", null)).thenReturn(true);
+
+        assertEquals("CORREO_DUPLICADO", codigo(() -> service.crear(solicitud("901223114-5", "ferrecentro", "BASICO", null))));
+
+        verifyNoInteractions(grupoService);
+        verify(alta, never()).crearEmpresa(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    /** Si falla el dueño, la empresa queda en su grupo y la auditoría dice que se repara desde Grupos. */
+    @Test
+    void siFallaLaCuentaDelDuenoLaEmpresaQuedaEnSuGrupoYSeAudita() {
+        Empresa nueva = nuevaEmpresa();
+        when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
+        when(alta.crearEmpresa(any(), any(), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
+        doThrow(new IllegalStateException("falla")).when(grupoService).crearDueno(anyLong(), anyString(), anyString(), anyString());
+
+        assertThrows(IllegalStateException.class, () -> service.crear(solicitud("901223114-5", null, "BASICO", null)));
+
+        verify(grupoService).asignarEmpresa(9L, 5L);
+        verify(alta, never()).deshacer(anyLong());
+        verify(grupoService, never()).eliminar(anyLong());
+        verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_CREAR), eq(9L), eq(true),
+                org.mockito.ArgumentMatchers.argThat(d -> d.contains("reparar en Grupos")));
+    }
+
+    /** La sede no crea grupo ni dueño: solo la empresa con su sede principal. */
+    @Test
+    void crearSedeNoCreaGrupoNiDueno() {
+        Empresa nueva = nuevaEmpresa();
+        when(empresas.idPorCodigoPublico(anyString())).thenReturn(Optional.empty());
+        when(alta.crearEmpresa(any(), any(), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
+
+        var r = service.crearSede(solicitud("901223114-5", null, "BASICO", null), null);
+
+        assertEquals(9L, r.empresa().id());
+        verify(alta).sembrarEmpresa(anyString());
+        verifyNoInteractions(grupoService);
+        verify(correoGlobal, never()).enUso(anyString(), any());
     }
 
     @Test
@@ -320,15 +380,17 @@ class EmpresaPlataformaServiceTest {
     }
 
     @Test
-    void siFallaElAdministradorSeDeshaceLaEmpresaYQuedaElFalloAuditado() {
+    void siFallaElSembradoSeDeshaceLaEmpresaYElGrupoYQuedaElFalloAuditado() {
         Empresa nueva = new Empresa();
         nueva.setId(9L);
         when(alta.crearEmpresa(any(), any(), eq(basico), any(), any(), any(), any())).thenReturn(nueva);
-        doThrow(new IllegalStateException("falta el rol")).when(alta).sembrarAdministrador(anyString(), anyString(), anyString(), anyString());
+        doThrow(new IllegalStateException("falta el rol")).when(alta).sembrarEmpresa(anyString());
 
         assertThrows(IllegalStateException.class, () -> service.crear(solicitud("901000111", "nueva", "BASICO", null)));
 
         verify(alta).deshacer(9L);
+        verify(grupoService).eliminar(5L); // el grupo vacío recién creado también se borra
+        verify(grupoService, never()).crearDueno(anyLong(), anyString(), anyString(), anyString());
         verify(auditoria).registrar(eq(3L), eq(AccionPlataforma.EMPRESA_CREAR), isNull(), eq(false), anyString());
     }
 
@@ -630,11 +692,11 @@ class EmpresaPlataformaServiceTest {
         var req = completa("901223114-5", null, null, null, null, "laura@ferrecentro.co", "Clave12345");
 
         assertEquals("NIT_DUPLICADO", codigo(() -> service.crear(req)));
-        assertEquals("NIT_DUPLICADO", codigo(() -> service.crear(req,
+        assertEquals("NIT_DUPLICADO", codigo(() -> service.crearSede(req,
                 new EmpresaPlataformaService.NitCompartido(5L, 99L))));
-        service.crear(req, new EmpresaPlataformaService.NitCompartido(null, 8L));
+        service.crearSede(req, new EmpresaPlataformaService.NitCompartido(null, 8L));
         when(empresas.findByNitIgnoreCase("901223114-5")).thenReturn(List.of(origen, hermana));
-        service.crear(req, new EmpresaPlataformaService.NitCompartido(5L, 8L));
+        service.crearSede(req, new EmpresaPlataformaService.NitCompartido(5L, 8L));
         verify(alta, org.mockito.Mockito.times(2)).crearEmpresa(any(), any(), any(), any(), any(), any(), any());
     }
 

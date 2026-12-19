@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.proyecto.supply_core.grupo.service.DuenoVinculos;
 import com.proyecto.supply_core.notificacion.email.EmailClient;
 import com.proyecto.supply_core.auditoria.enums.AccionAuditoria;
 import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
@@ -53,7 +54,6 @@ import com.proyecto.supply_core.pago.entity.Pago;
 import com.proyecto.supply_core.pago.enums.EstadoPago;
 import com.proyecto.supply_core.pago.enums.TipoPago;
 import com.proyecto.supply_core.pago.repository.PagoRepository;
-import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.security.context.UsuarioAutenticado;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
@@ -67,7 +67,7 @@ import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
  *   <li>Sin comprobante el pago queda con evidencia pendiente; el comprobante se adjunta una sola vez.</li>
  *   <li>Segregación de funciones: no registra el pago quien pidió la compra, quien la aprobó (solicitud o
  *       adjudicación), quien adjudicó ni quien emitió alguna versión de la orden. Excepción del Dueño
- *       ({@code ADMIN_SISTEMA}, D36/spec 056): puede registrarlo aunque haya participado; la auditoría lo marca
+ *       (usuario vinculado a una cuenta de dueño, D36/D72): puede registrarlo aunque haya participado; la auditoría lo marca
  *       con {@code porDueno=true}.</li>
  *   <li>Un pago no se borra ni se edita: si fue un error se anula con motivo y deja de sumar.</li>
  *   <li>Hay dos tipos. El ANTICIPO se paga antes de recibir y la suma de anticipos no supera el tope de la empresa
@@ -90,6 +90,7 @@ public class PagoService {
     /** Campos por los que se puede ordenar. */
     private static final Set<String> CAMPOS_ORDENABLES = Set.of("fechaPago", "creadoEn", "valor", "estado");
 
+    private final DuenoVinculos duenoVinculos;
     private final PagoRepository pagoRepository;
     private final OrdenCompraRepository ordenRepository;
     private final AdjudicacionRepository adjudicacionRepository;
@@ -116,12 +117,15 @@ public class PagoService {
      * @param facturaService         factura que respalda el pago final
      * @param solicitudRepository    solicitud de una orden directa de contrato (segregación)
      * @param emailClient            aviso por correo al proveedor (spec 031: ya no tiene portal)
+     * @param duenoVinculos       quién es el dueño de la sesión: usuario vinculado a una cuenta de dueño (spec 065, D72)
      */
     public PagoService(PagoRepository pagoRepository, OrdenCompraRepository ordenRepository,
             AdjudicacionRepository adjudicacionRepository, AprobacionSolicitudRepository aprobacionRepository,
             UsuarioRepository usuarioRepository, DocumentoService documentoService, AuditoriaService auditoriaService,
             NotificacionService notificacionService, EmpresaRepository empresaRepository,
-            FacturaService facturaService, SolicitudCompraRepository solicitudRepository, EmailClient emailClient) {
+            FacturaService facturaService, SolicitudCompraRepository solicitudRepository, EmailClient emailClient,
+            DuenoVinculos duenoVinculos) {
+        this.duenoVinculos = duenoVinculos;
         this.solicitudRepository = solicitudRepository;
         this.emailClient = emailClient;
         this.empresaRepository = empresaRepository;
@@ -164,7 +168,7 @@ public class PagoService {
         UsuarioAutenticado usuario = SesionActual.usuario();
         boolean participo = involucrados(o, versiones).contains(usuario.id());
         // D36/056: el Dueño registra el pago aunque haya participado; queda marcado en la auditoría
-        boolean porDueno = participo && usuario.roles().contains(Roles.ADMIN_SISTEMA);
+        boolean porDueno = participo && duenoVinculos.sesionEsDueno();
         if (participo && !porDueno) {
             throw new AccesoDenegadoException(
                     "No puede registrar el pago de una compra en la que participó (segregación de funciones)");

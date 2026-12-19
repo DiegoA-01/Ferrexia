@@ -2,8 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-
-import { LoginResponse } from '../../core/api/modelos';
+import { EleccionSede, LoginResponse, SedeDueno } from '../../core/api/modelos';
+import { Estado } from '../../core/formato/etiquetas';
 import { mensajeError } from '../../core/http/api';
 import { SesionService } from '../../core/sesion/sesion.service';
 
@@ -13,7 +13,7 @@ const CLAVE_CORREO = 'sc.ingreso.correo';
 /** Vista 1 · Ingreso con correo y contraseña (UC-01); el correo identifica a la empresa (spec 037). Internos y proveedores entran por aquí; el rol decide a dónde van. */
 @Component({
   selector: 'sc-ingreso',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, Estado],
   templateUrl: './ingreso.html',
   styleUrl: './ingreso.scss',
 })
@@ -32,6 +32,10 @@ export class Ingreso {
   /** Desafío del segundo paso (código de la app autenticadora); {@code null} mientras se pide la contraseña. */
   protected readonly desafio = signal<LoginResponse | null>(null);
   protected readonly codigo = signal('');
+  /** Sedes entre las que elige un dueño con varias (spec 065); {@code null} fuera de ese paso. */
+  protected readonly eleccion = signal<EleccionSede | null>(null);
+  /** Sede a la que se está entrando (bloquea los demás botones). */
+  protected readonly entrando = signal<number | null>(null);
   /** Muestra la contraseña para revisar que esté bien escrita. */
   protected readonly verClave = signal(false);
   /** Recordar el correo en este navegador para la próxima vez (solo el correo). */
@@ -55,16 +59,28 @@ export class Ingreso {
     this.enviando.set(true);
     this.error.set(null);
     this.sesion.ingresar(correo, password).subscribe({
-      next: r => {
-        if (r.desafioMfa) {
-          this.desafio.set(r);
-          this.enviando.set(false);
-          return;
-        }
-        this.entrar();
-      },
+      next: r => this.siguiente(r),
       error: e => this.fallo(e),
     });
+  }
+
+  /**
+   * Decide el paso que sigue según la respuesta del servidor: código de la app, elección de sede o entrar.
+   *
+   * @param r respuesta del ingreso o del código
+   */
+  private siguiente(r: LoginResponse): void {
+    if (r.desafioMfa) {
+      this.desafio.set(r);
+      this.enviando.set(false);
+    } else if (r.eleccionSede) {
+      this.desafio.set(null);
+      this.codigo.set('');
+      this.eleccion.set(r.eleccionSede);
+      this.enviando.set(false);
+    } else {
+      this.entrar();
+    }
   }
 
   /** Segundo paso: confirma el código de 6 dígitos de la app autenticadora. */
@@ -76,12 +92,39 @@ export class Ingreso {
     }
     this.enviando.set(true);
     this.error.set(null);
-    this.sesion.confirmarMfa(d.desafioMfa, this.codigo()).subscribe({ next: () => this.entrar(), error: e => this.fallo(e) });
+    this.sesion.confirmarMfa(d.desafioMfa, this.codigo()).subscribe({ next: r => this.siguiente(r), error: e => this.fallo(e) });
+  }
+
+  /**
+   * Tercer paso del dueño con varias sedes: entra a la sede elegida. Si el comprobante venció (401) vuelve al primer paso.
+   *
+   * @param s sede elegida
+   */
+  protected elegir(s: SedeDueno): void {
+    const e = this.eleccion();
+    if (!e?.comprobante || s.id === undefined) {
+      return;
+    }
+    this.entrando.set(s.id);
+    this.error.set(null);
+    this.sesion.elegirSede(e.comprobante, s.id).subscribe({
+      next: () => this.entrar(),
+      error: err => {
+        this.entrando.set(null);
+        if (err?.status === 401) {
+          this.volver();
+          this.error.set('Tu tiempo para elegir terminó. Ingresa de nuevo.');
+        } else {
+          this.error.set(mensajeError(err));
+        }
+      },
+    });
   }
 
   /** Vuelve a pedir la contraseña (por ejemplo, si el desafío venció). */
   protected volver(): void {
     this.desafio.set(null);
+    this.eleccion.set(null);
     this.codigo.set('');
     this.error.set(null);
   }
@@ -97,6 +140,7 @@ export class Ingreso {
     // El backend responde igual para clave errada, usuario inexistente o cuenta bloqueada (no revela cuál).
     this.error.set(mensajeError(e));
     this.enviando.set(false);
+    this.entrando.set(null);
   }
 
   /** @return correo recordado en este navegador, o vacío si no hay o no se puede leer */

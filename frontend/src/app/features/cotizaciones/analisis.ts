@@ -56,13 +56,13 @@ export class AnalisisRfq implements OnInit {
   protected readonly observacionesDueno = signal('');
 
   /**
-   * D35 (spec 056): la adjudicación pendiente es del usuario de la sesión y este es el Dueño (rol ADMIN_SISTEMA): puede
-   * aprobarla o rechazarla aquí mismo, como autoaprobación. Quién es el usuario lo decide el rol; la regla, el backend.
+   * D35 (spec 056): la adjudicación pendiente es del usuario de la sesión y este es el dueño (D72, spec 065): puede
+   * aprobarla o rechazarla aquí mismo, como autoaprobación. Quién es el dueño lo marca el servidor; la regla, el backend.
    */
   protected readonly puedeAutoaprobar = computed(() => {
     const a = this.adjudicacion();
     return a?.estado === 'PENDIENTE_APROBACION' && a.usuarioId === this.sesion.usuario()?.id
-      && this.sesion.tieneRol(['ADMIN_SISTEMA']) && !this.sesion.soloLectura();
+      && this.sesion.esDueno() && !this.sesion.soloLectura();
   });
 
   /** Spec 053: abrir, cerrar y editar la RFQ. */

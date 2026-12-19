@@ -2,10 +2,8 @@ package com.proyecto.supply_core.plataforma.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Locale;
 import java.util.Map;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,10 +21,6 @@ import com.proyecto.supply_core.plataforma.entity.Suscripcion;
 import com.proyecto.supply_core.plataforma.enums.EstadoSuscripcion;
 import com.proyecto.supply_core.plataforma.repository.SuscripcionRepository;
 import com.proyecto.supply_core.proveedor.calificacion.service.PesosCalificacionService;
-import com.proyecto.supply_core.security.context.Roles;
-import com.proyecto.supply_core.usuario.entity.Usuario;
-import com.proyecto.supply_core.usuario.repository.RolRepository;
-import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
 
 /**
  * Los pasos transaccionales del alta de una empresa. Están en un bean aparte porque cada paso necesita su propia
@@ -43,9 +37,6 @@ public class EmpresaAltaService {
 
     private final EmpresaRepository empresaRepository;
     private final SuscripcionRepository suscripcionRepository;
-    private final UsuarioRepository usuarioRepository;
-    private final RolRepository rolRepository;
-    private final PasswordEncoder passwordEncoder;
     private final PesosService pesosService;
     private final CategoriaMovimientoCajaService categoriaCajaService;
     private final SedeRepository sedeRepository;
@@ -56,9 +47,6 @@ public class EmpresaAltaService {
     /**
      * @param empresaRepository     empresas
      * @param suscripcionRepository suscripciones
-     * @param usuarioRepository     administrador inicial
-     * @param rolRepository         rol ADMIN_SISTEMA
-     * @param passwordEncoder       hash BCrypt de la contraseña inicial
      * @param pesosService          matriz de pesos inicial
      * @param categoriaCajaService  categorías de ingresos y egresos de caja por defecto (spec 021)
      * @param sedeRepository        sede principal de la empresa nueva (spec 060)
@@ -67,16 +55,12 @@ public class EmpresaAltaService {
      * @param centroCostoGeneral  centro de costo General de la empresa nueva (spec 063)
      */
     public EmpresaAltaService(EmpresaRepository empresaRepository, SuscripcionRepository suscripcionRepository,
-            UsuarioRepository usuarioRepository, RolRepository rolRepository, PasswordEncoder passwordEncoder,
             PesosService pesosService, CategoriaMovimientoCajaService categoriaCajaService,
             SedeRepository sedeRepository, PesosCalificacionService pesosCalificacionService,
             ChecklistNegociacionService checklistNegociacionService, CentroCostoGeneral centroCostoGeneral) {
         this.centroCostoGeneral = centroCostoGeneral;
         this.empresaRepository = empresaRepository;
         this.suscripcionRepository = suscripcionRepository;
-        this.usuarioRepository = usuarioRepository;
-        this.rolRepository = rolRepository;
-        this.passwordEncoder = passwordEncoder;
         this.pesosService = pesosService;
         this.categoriaCajaService = categoriaCajaService;
         this.sedeRepository = sedeRepository;
@@ -116,8 +100,8 @@ public class EmpresaAltaService {
         e.setRazonSocial(req.razonSocial().trim());
         e.setNombreComercial(req.nombreComercial().trim());
         e.setNit(req.nit().trim());
-        e.setCorreoEmpresa(req.correoEmpresa().trim());
-        e.setTelefonoAdmin(req.adminTelefono().trim());
+        e.setCorreoEmpresa(req.correoEmpresa() == null || req.correoEmpresa().isBlank() ? null : req.correoEmpresa().trim());
+        e.setTelefonoAdmin(req.adminTelefono() == null || req.adminTelefono().isBlank() ? null : req.adminTelefono().trim());
         e.setCorreoEmergencia(req.correoEmergencia() == null || req.correoEmergencia().isBlank() ? null
                 : req.correoEmergencia().trim());
         e.setSubdominio(subdominio);
@@ -137,27 +121,17 @@ public class EmpresaAltaService {
     }
 
     /**
-     * Paso 2: crea el centro de costo General (spec 063), el administrador de la empresa (en ese centro), su matriz
-     * de pesos inicial, las categorías de caja por defecto y la
-     * "Sede principal" (spec 060) con la dirección de la empresa. Todo en la misma transacción: si algo falla, no queda
-     * nada (ni la sede). Debe llamarse con el contexto de la empresa nueva ya fijado ({@code EmpresaContexto.como}),
-     * para que la transacción se abra dentro de ella.
+     * Paso 2: crea el centro de costo General (spec 063), la matriz de pesos inicial, los pesos de calificación, el
+     * checklist de negociación, las categorías de caja por defecto y la "Sede principal" (spec 060) con la dirección de la
+     * empresa. <b>No crea ningún usuario</b> (spec 065): el dueño es una cuenta de grupo que se crea aparte y se vincula a
+     * la empresa. Todo en la misma transacción: si algo falla, no queda nada (ni la sede). Debe llamarse con el contexto de
+     * la empresa nueva ya fijado ({@code EmpresaContexto.como}), para que la transacción se abra dentro de ella.
      *
-     * @param nombre    nombre del administrador
-     * @param correo    correo del administrador
-     * @param password  contraseña inicial
      * @param direccion dirección de la empresa, que también es la de su sede principal
      */
     @Transactional
-    public void sembrarAdministrador(String nombre, String correo, String password, String direccion) {
-        Usuario admin = new Usuario();
-        admin.setNombreCompleto(nombre.trim());
-        admin.setCorreo(correo.trim().toLowerCase(Locale.ROOT));
-        admin.setHashPassword(passwordEncoder.encode(password));
-        admin.setCentroCostoId(centroCostoGeneral.asegurar());
-        admin.getRoles().add(rolRepository.findByCodigo(Roles.ADMIN_SISTEMA)
-                .orElseThrow(() -> new IllegalStateException("Falta el rol ADMIN_SISTEMA (V2)")));
-        usuarioRepository.save(admin);
+    public void sembrarEmpresa(String direccion) {
+        centroCostoGeneral.asegurar();
         pesosService.cambiar(PESOS_INICIALES);
         pesosCalificacionService.sembrarIniciales();
         checklistNegociacionService.sembrarPorDefecto();
@@ -173,8 +147,8 @@ public class EmpresaAltaService {
     static final String SEDE_PRINCIPAL = "Sede principal";
 
     /**
-     * Deshace el paso 1 cuando el paso 2 falló, para no dejar una empresa sin administrador ocupando su NIT y su
-     * código. Solo borra la empresa y su suscripción: el paso 2 (administrador, pesos, categorías y sede principal) es todo
+     * Deshace el paso 1 cuando el paso 2 falló, para no dejar una empresa a medias ocupando su NIT y su
+     * código. Solo borra la empresa y su suscripción: el paso 2 (pesos, categorías y sede principal) es todo
      * o nada, así que si falló no dejó ninguna sede que borrar.
      *
      * @param empresaId empresa recién creada

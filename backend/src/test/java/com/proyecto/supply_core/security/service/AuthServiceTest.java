@@ -51,6 +51,8 @@ class AuthServiceTest {
     private final RefreshTokenService refreshTokens = mock(RefreshTokenService.class);
     private final AccesoEmpresaService accesoEmpresa = mock(AccesoEmpresaService.class);
     private final MfaUsuarioService mfa = mock(MfaUsuarioService.class);
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos =
+            mock(com.proyecto.supply_core.grupo.service.DuenoVinculos.class);
     private AuthService service;
     private Usuario usuario;
 
@@ -59,7 +61,7 @@ class AuthServiceTest {
         JwtUtil jwt = new JwtUtil(new JwtProperties("clave-de-prueba-de-al-menos-32-caracteres!!", 60));
         when(refreshTokens.emitir(5L)).thenReturn("refresh-1");
         service = new AuthService(repo, encoder, jwt, auditoria, proveedores, refreshTokens,
-                new SesionProperties(7, 3, 15, 20), accesoEmpresa, mfa);
+                new SesionProperties(7, 3, 15, 20), accesoEmpresa, mfa, duenoVinculos);
 
         Rol rol = new Rol();
         rol.setCodigo("COMPRADOR");
@@ -307,7 +309,7 @@ class AuthServiceTest {
     void elDesafioDeMfaSeLeeDelJwt() {
         JwtUtil jwt = new JwtUtil(new JwtProperties("clave-de-prueba-de-al-menos-32-caracteres!!", 60));
         AuthService conJwtPropio = new AuthService(repo, encoder, jwt, auditoria, proveedores, refreshTokens,
-                new SesionProperties(7, 3, 15, 20), accesoEmpresa, mfa);
+                new SesionProperties(7, 3, 15, 20), accesoEmpresa, mfa, duenoVinculos);
 
         DesafioMfaEmpresa d = conJwtPropio.leerDesafio(jwt.generarDesafioMfaEmpresa(5L, 1L));
 

@@ -23,6 +23,7 @@ import com.proyecto.supply_core.empresa.entity.Empresa;
 import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.AsignacionGrupoResponse;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.GrupoResponse;
+import com.proyecto.supply_core.grupo.dto.GrupoDtos.RestablecerDueno;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.SuperAdminCrearRequest;
 import com.proyecto.supply_core.grupo.dto.GrupoDtos.SuperAdminResponse;
 import com.proyecto.supply_core.grupo.entity.GrupoEmpresa;
@@ -35,6 +36,7 @@ import com.proyecto.supply_core.grupo.repository.UsuarioGrupoRepository;
 import com.proyecto.supply_core.plataforma.enums.AccionPlataforma;
 import com.proyecto.supply_core.plataforma.service.DatosEmpresa;
 import com.proyecto.supply_core.plataforma.service.PlataformaAuditoriaService;
+import com.proyecto.supply_core.usuario.service.CorreoGlobal;
 import com.proyecto.supply_core.security.context.PlataformaActual;
 
 /**
@@ -48,6 +50,10 @@ import com.proyecto.supply_core.security.context.PlataformaActual;
 public class GrupoPlataformaService {
 
     private static final Logger log = LoggerFactory.getLogger(GrupoPlataformaService.class);
+    /** Largo máximo del nombre de un grupo. */
+    private static final int TOPE_NOMBRE = 150;
+    /** Hasta qué número se prueba el sufijo del nombre repetido. */
+    private static final int TOPE_SUFIJO = 1000;
 
     private final GrupoEmpresaRepository grupoRepository;
     private final UsuarioGrupoRepository usuarioGrupoRepository;
@@ -57,6 +63,7 @@ public class GrupoPlataformaService {
     private final GrupoVinculoService vinculoService;
     private final PasswordEncoder passwordEncoder;
     private final PlataformaAuditoriaService auditoria;
+    private final CorreoGlobal correoGlobal;
 
     /**
      * @param grupoRepository        grupos
@@ -67,12 +74,14 @@ public class GrupoPlataformaService {
      * @param vinculoService         usuarios vinculados dentro de cada empresa
      * @param passwordEncoder        hash BCrypt de la clave del super administrador
      * @param auditoria              auditoría global
+     * @param correoGlobal           correo único entre usuarios y dueños (spec 065)
      */
     public GrupoPlataformaService(GrupoEmpresaRepository grupoRepository, UsuarioGrupoRepository usuarioGrupoRepository,
             UsuarioGrupoEmpresaRepository vinculoRepository, EmpresaRepository empresaRepository,
             TrasladoGrupoRepository trasladoRepository,
             GrupoVinculoService vinculoService, PasswordEncoder passwordEncoder,
-            PlataformaAuditoriaService auditoria) {
+            PlataformaAuditoriaService auditoria, CorreoGlobal correoGlobal) {
+        this.correoGlobal = correoGlobal;
         this.grupoRepository = grupoRepository;
         this.usuarioGrupoRepository = usuarioGrupoRepository;
         this.vinculoRepository = vinculoRepository;
@@ -119,6 +128,57 @@ public class GrupoPlataformaService {
         auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_CREAR, null, true,
                 "grupo=" + guardado.getId() + "; nombre=" + limpio);
         return GrupoResponse.of(guardado, List.of(), List.of(), false);
+    }
+
+    /**
+     * Primer nombre libre a partir de una base: la base limpia y recortada a 150 caracteres o, si ya existe un grupo así
+     * (sin distinguir mayúsculas), la base con " 2", " 3"... (spec 065, D70).
+     *
+     * @param base nombre deseado (por ejemplo, el nombre comercial de la empresa)
+     * @return nombre que ningún grupo usa todavía
+     * @throws NegocioException {@code GRUPO_DUPLICADO} si pasan de mil los grupos con esa base
+     */
+    public String nombreLibre(String base) {
+        String limpio = base.trim().replaceAll("\\s+", " ");
+        if (limpio.length() > TOPE_NOMBRE) {
+            limpio = limpio.substring(0, TOPE_NOMBRE).trim();
+        }
+        String candidato = limpio;
+        for (int n = 2; n <= TOPE_SUFIJO; n++) {
+            if (!grupoRepository.existsByNombreIgnoreCase(candidato)) {
+                return candidato;
+            }
+            String sufijo = " " + n;
+            String raiz = limpio.length() + sufijo.length() > TOPE_NOMBRE
+                    ? limpio.substring(0, TOPE_NOMBRE - sufijo.length()).trim() : limpio;
+            candidato = raiz + sufijo;
+        }
+        throw new NegocioException("GRUPO_DUPLICADO", "Ya hay demasiados grupos llamados " + limpio);
+    }
+
+    /**
+     * Crea el grupo propio de una empresa con el primer nombre libre a partir de su nombre comercial. Si dos altas
+     * simultáneas eligen el mismo nombre y la restricción única de la base salta, reintenta una vez con un nombre nuevo.
+     *
+     * @param base nombre comercial de la empresa
+     * @return el grupo creado (sin empresas ni dueños todavía)
+     * @throws NegocioException {@code GRUPO_DUPLICADO} si no se encuentra un nombre libre
+     */
+    public GrupoEmpresa crearParaEmpresa(String base) {
+        for (int intento = 1;; intento++) {
+            GrupoEmpresa g = new GrupoEmpresa();
+            g.setNombre(nombreLibre(base));
+            try {
+                GrupoEmpresa guardado = grupoRepository.saveAndFlush(g);
+                auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_CREAR, null, true,
+                        "grupo=" + guardado.getId() + "; nombre=" + guardado.getNombre() + "; propio de una empresa");
+                return guardado;
+            } catch (DataIntegrityViolationException e) {
+                if (intento >= 2) {
+                    throw new NegocioException("GRUPO_DUPLICADO", "Ya existe un grupo llamado " + g.getNombre());
+                }
+            }
+        }
     }
 
     /**
@@ -187,23 +247,25 @@ public class GrupoPlataformaService {
     }
 
     /**
-     * Asigna una empresa a un grupo, la cambia de grupo o la saca de él. Al entrar a un grupo, cada super administrador
+     * Asigna una empresa a un grupo, la cambia de grupo o la saca de él (con {@code null} pasa a un grupo propio nuevo, sin
+     * dueños: una empresa nunca queda sin grupo, D74). Al entrar a un grupo, cada super administrador
      * activo queda vinculado con un usuario Dueño dentro de la empresa; al salir (o cambiar), esos usuarios se
      * desactivan y sus sesiones se cortan. Repetir la asignación al mismo grupo repara los vínculos que falten.
      *
      * @param empresaId empresa
-     * @param grupoId   grupo nuevo; {@code null} la saca de su grupo
-     * @return la empresa y su grupo actual
+     * @param grupoSolicitado grupo nuevo; {@code null} la saca de su grupo y la pasa a uno propio
+     * @return la empresa y su grupo actual (con {@code null}, el grupo propio recién creado)
      * @throws NoEncontradoException si la empresa o el grupo no existen
      * @throws NegocioException      {@code TRASLADOS_EN_TRANSITO} si sale de su grupo con traslados en tránsito;
      *                               {@code CORREO_EN_USO_EMPRESA} si algún correo de super administrador ya lo usa otro
      *                               usuario de la empresa (no se cambia nada)
      */
-    public AsignacionGrupoResponse asignarEmpresa(Long empresaId, Long grupoId) {
+    public AsignacionGrupoResponse asignarEmpresa(Long empresaId, Long grupoSolicitado) {
         Empresa empresa = empresaRepository.findById(empresaId)
                 .orElseThrow(() -> new NoEncontradoException("Empresa", empresaId));
-        GrupoEmpresa nuevo = grupoId == null ? null : grupoRepository.findById(grupoId)
-                .orElseThrow(() -> new NoEncontradoException("Grupo", grupoId));
+        GrupoEmpresa nuevo = grupoSolicitado == null ? null : grupoRepository.findById(grupoSolicitado)
+                .orElseThrow(() -> new NoEncontradoException("Grupo", grupoSolicitado));
+        Long grupoId = grupoSolicitado;
         if (nuevo != null && !nuevo.isActivo()) {
             throw new NegocioException("GRUPO_INACTIVO", "El grupo " + nuevo.getNombre() + " está inactivo");
         }
@@ -212,7 +274,12 @@ public class GrupoPlataformaService {
             throw new NegocioException("TRASLADOS_EN_TRANSITO", "La empresa tiene traslados en tránsito como origen o destino: "
                     + "recíbalos o anúlelos antes de sacarla del grupo o pasarla a otro");
         }
-        List<UsuarioGrupo> entrantes = nuevo == null ? List.of() : usuarioGrupoRepository
+        if (nuevo == null) {
+            // "Quitar del grupo" (D74): la empresa nunca queda sin grupo; pasa a uno propio nuevo y sin dueños todavía
+            nuevo = crearParaEmpresa(empresa.getNombreComercial());
+            grupoId = nuevo.getId();
+        }
+        List<UsuarioGrupo> entrantes = usuarioGrupoRepository
                 .findByGrupoIdOrderByIdAsc(nuevo.getId()).stream().filter(UsuarioGrupo::isActivo).toList();
         // todo o nada: primero se comprueba que ningún correo choque dentro de la empresa
         if (nuevo != null) {
@@ -243,8 +310,7 @@ public class GrupoPlataformaService {
      * @throws NoEncontradoException si el grupo no existe
      * @throws ParametroInvalidoException 400 {@code CONFIRMACION_NO_COINCIDE} si el correo o la clave escritos otra vez
      *                                    no coinciden (no se crea nada)
-     * @throws NegocioException      {@code CORREO_DUPLICADO} si el correo ya es de otro super administrador, o
-     *                               {@code CORREO_EN_USO_EMPRESA} si algún usuario de las empresas ya lo usa
+     * @throws NegocioException      {@code CORREO_DUPLICADO} si el correo ya está registrado como usuario o como dueño
      */
     public SuperAdminResponse crearSuperAdmin(Long grupoId, SuperAdminCrearRequest req) {
         GrupoEmpresa grupo = grupoRepository.findById(grupoId).orElseThrow(() -> new NoEncontradoException("Grupo", grupoId));
@@ -253,32 +319,53 @@ public class GrupoPlataformaService {
         if (!grupo.isActivo()) {
             throw new NegocioException("GRUPO_INACTIVO", "El grupo " + grupo.getNombre() + " está inactivo");
         }
-        String correo = req.correo().trim().toLowerCase(Locale.ROOT);
-        if (usuarioGrupoRepository.existsByCorreoIgnoreCase(correo)) {
-            throw new NegocioException("CORREO_DUPLICADO", "Ya existe un super administrador con el correo " + correo);
+        return crearDueno(grupoId, req.nombre(), req.correo(), req.password());
+    }
+
+    /**
+     * Crea la cuenta de dueño de un grupo y la vincula, con un usuario interno, dentro de cada empresa del grupo. Sin las
+     * confirmaciones ni el mínimo del formulario (eso lo exige quien llama): lo reutilizan "Agregar dueño" y el alta de
+     * empresa. El correo debe estar libre en todo el sistema ({@code usuario.correo_login} y {@code usuario_grupo.correo},
+     * P2). Si vincular falla a mitad de camino, la cuenta queda desactivada y sin vínculos activos y se relanza el error.
+     *
+     * @param grupoId grupo (activo)
+     * @param nombre  nombre de la persona
+     * @param correo  correo de ingreso
+     * @param clave   clave en claro (se guarda con hash; nunca se audita)
+     * @return la cuenta creada
+     * @throws NoEncontradoException si el grupo no existe
+     * @throws NegocioException      {@code GRUPO_INACTIVO} si el grupo está inactivo; {@code CORREO_DUPLICADO} si el correo ya
+     *                               está registrado como usuario o como dueño
+     */
+    public SuperAdminResponse crearDueno(Long grupoId, String nombre, String correo, String clave) {
+        GrupoEmpresa grupo = grupoRepository.findById(grupoId).orElseThrow(() -> new NoEncontradoException("Grupo", grupoId));
+        if (!grupo.isActivo()) {
+            throw new NegocioException("GRUPO_INACTIVO", "El grupo " + grupo.getNombre() + " está inactivo");
+        }
+        String limpio = correo.trim().toLowerCase(Locale.ROOT);
+        if (correoGlobal.enUso(limpio, null)) {
+            throw new NegocioException("CORREO_DUPLICADO", "Ese correo ya está registrado");
         }
         List<Empresa> empresas = empresaRepository.findByGrupoIdOrderByIdAsc(grupoId);
-        empresas.forEach(e -> EmpresaContexto.como(e.getId(), () -> vinculoService.exigirCorreoLibre(null, e.getId(), correo)));
-
         UsuarioGrupo u = new UsuarioGrupo();
         u.setGrupoId(grupoId);
-        u.setNombre(req.nombre().trim());
-        u.setCorreo(correo);
-        u.setHashPassword(passwordEncoder.encode(req.password()));
+        u.setNombre(nombre.trim());
+        u.setCorreo(limpio);
+        u.setHashPassword(passwordEncoder.encode(clave));
         UsuarioGrupo guardado = usuarioGrupoRepository.saveAndFlush(u);
         try {
             empresas.forEach(e -> EmpresaContexto.como(e.getId(),
-                    () -> vinculoService.vincular(guardado.getId(), e.getId(), guardado.getNombre(), correo)));
+                    () -> vinculoService.vincular(guardado.getId(), e.getId(), guardado.getNombre(), limpio)));
         } catch (RuntimeException ex) {
             log.error("Falló la creación del super administrador {} del grupo {}; se desactiva: {}", guardado.getId(),
                     grupoId, ex.getMessage(), ex);
             desactivar(guardado, empresas);
             auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_SUPER_ADMIN_CREAR, null, false,
-                    "grupo=" + grupoId + "; correo=" + correo + "; motivo=" + ex.getMessage());
+                    "grupo=" + grupoId + "; correo=" + limpio + "; motivo=" + ex.getMessage());
             throw ex;
         }
         auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_SUPER_ADMIN_CREAR, null, true,
-                "grupo=" + grupoId + "; usuarioGrupo=" + guardado.getId() + "; correo=" + correo + "; empresas="
+                "grupo=" + grupoId + "; usuarioGrupo=" + guardado.getId() + "; correo=" + limpio + "; empresas="
                         + empresas.stream().map(Empresa::getId).toList());
         return SuperAdminResponse.of(guardado);
     }
@@ -299,8 +386,10 @@ public class GrupoPlataformaService {
                 .orElseThrow(() -> new NoEncontradoException("Super administrador", id));
         List<Empresa> empresas = empresaRepository.findByGrupoIdOrderByIdAsc(grupoId);
         if (activo) {
-            empresas.forEach(e -> EmpresaContexto.como(e.getId(), () -> vinculoService.exigirCorreoLibre(u.getId(), e.getId(),
-                    u.getCorreo())));
+            if (correoGlobal.enUsoPorUsuario(u.getCorreo())) {
+                // desde que se creó la cuenta, alguien registró un usuario con ese correo: no se pueden entrar dos veces
+                throw new NegocioException("CORREO_DUPLICADO", "Ese correo ya está registrado");
+            }
             u.setActivo(true);
             u.setIntentosFallidos(0);
             u.setBloqueadoHasta(null);
@@ -318,7 +407,7 @@ public class GrupoPlataformaService {
     /**
      * Reinicia el segundo factor de un super administrador (perdió el teléfono): borra el secreto, de modo que en su
      * siguiente ingreso vuelve a configurarlo, y sube su versión de sesión para cortar las que tenga abiertas, tanto las
-     * del grupo como las de empresa abiertas con {@code /api/grupo/entrar} (sin desactivar a sus usuarios vinculados).
+     * del grupo como las de empresa abiertas por el dueño al entrar o cambiar de sede (sin desactivar a sus usuarios vinculados).
      *
      * @param grupoId grupo al que debe pertenecer
      * @param id      super administrador
@@ -333,11 +422,45 @@ public class GrupoPlataformaService {
         u.setMfaUltimoPaso(null);
         u.setVersionSesion(u.getVersionSesion() + 1);
         usuarioGrupoRepository.save(u);
-        // también las sesiones de empresa abiertas con /api/grupo/entrar (sin desactivar al usuario vinculado)
+        // también las sesiones de empresa abiertas por el dueño al entrar o cambiar de sede (sin desactivar al usuario vinculado)
         vinculoRepository.findByUsuarioGrupoId(u.getId()).stream().map(UsuarioGrupoEmpresa::getEmpresaId)
                 .forEach(eid -> EmpresaContexto.como(eid, () -> vinculoService.cortarSesiones(u.getId(), eid)));
         auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_SUPER_ADMIN_REINICIAR_MFA, null, true,
                 "grupo=" + grupoId + "; usuarioGrupo=" + id + "; correo=" + u.getCorreo());
+        return SuperAdminResponse.of(u);
+    }
+
+    /**
+     * Restablece la clave de un dueño desde la consola (spec 065, punto 19): guarda el hash, sube la versión de sesión,
+     * levanta intentos y bloqueo y corta las sesiones de todas sus sedes. Con {@code reiniciarMfa} también borra su
+     * segundo factor para que lo configure de nuevo en el siguiente ingreso. Nunca audita ni devuelve la clave.
+     *
+     * @param grupoId grupo al que debe pertenecer la cuenta
+     * @param id      cuenta de dueño
+     * @param req     clave nueva escrita dos veces y si se reinicia el segundo factor
+     * @return la cuenta con su estado actual
+     * @throws NoEncontradoException si no existe o no es de ese grupo
+     * @throws ParametroInvalidoException 400 {@code CONFIRMACION_NO_COINCIDE} si las dos claves no coinciden
+     */
+    public SuperAdminResponse restablecerClave(Long grupoId, Long id, RestablecerDueno req) {
+        UsuarioGrupo u = usuarioGrupoRepository.findById(id).filter(x -> x.getGrupoId().equals(grupoId))
+                .orElseThrow(() -> new NoEncontradoException("Super administrador", id));
+        DatosEmpresa.exigirConfirmacion(req.passwordNueva(), req.passwordConfirmacion(), "passwordConfirmacion", false);
+        u.setHashPassword(passwordEncoder.encode(req.passwordNueva()));
+        u.setVersionSesion(u.getVersionSesion() + 1);
+        u.setIntentosFallidos(0);
+        u.setBloqueadoHasta(null);
+        if (req.reiniciarMfa()) {
+            u.setMfaSecreto(null);
+            u.setMfaActivo(false);
+            u.setMfaUltimoPaso(null);
+        }
+        usuarioGrupoRepository.save(u);
+        vinculoRepository.findByUsuarioGrupoId(u.getId()).stream().map(UsuarioGrupoEmpresa::getEmpresaId)
+                .forEach(eid -> EmpresaContexto.como(eid, () -> vinculoService.cortarSesiones(u.getId(), eid)));
+        auditoria.registrar(PlataformaActual.usuario().id(), AccionPlataforma.GRUPO_DUENO_CLAVE, null, true,
+                "grupo=" + grupoId + "; usuarioGrupo=" + id + "; correo=" + u.getCorreo() + "; mfaReiniciado="
+                        + req.reiniciarMfa());
         return SuperAdminResponse.of(u);
     }
 
