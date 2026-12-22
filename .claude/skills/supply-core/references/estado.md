@@ -2,7 +2,10 @@
 
 Actualizar al cerrar cada tarea (1–2 líneas, con fecha). Lo más reciente arriba en "Bitácora".
 
-## Fase actual: 1 — Migraciones + autenticación
+> **Esta página quedó como historia.** El estado vivo está en `PROGRESS.md`, sección 11 (al 2026-12-22: specs 000 a
+> 065 hechas salvo 055 y el cierre de la 057; próxima migración V82). Las tablas de fases de abajo son de octubre de 2026.
+
+## Fase actual (historia, 2026-10): 1 — Migraciones + autenticación
 
 | Fase | Contenido | Estado |
 |---|---|---|
@@ -18,11 +21,9 @@ Actualizar al cerrar cada tarea (1–2 líneas, con fecha). Lo más reciente arr
 | 9 | E2E, seguridad, docs, despliegue | ⏳ |
 
 ## Siguiente tarea
-Plan detallado por módulos: `plan-backend.md` (pasos 0–18 + 18-a a 18-d + SaaS 2 y 3 + 17-bis + 11-bis ✅ → sigue el paso 19, cierre del backend).
-
-1. ✅ Flyway V1–V3 aplicados (48 tablas). 2. ✅ `security/` (JwtUtil HMAC, AuthFilter `OncePerRequestFilter`, `@RequiereRol` + interceptor).
-3. `POST /auth/login` + `DataInitializer` que cree el admin con BCrypt.
-4. Angular: crear proyecto, login, interceptor de token, guard por rol.
+Ver `PROGRESS.md` › sección 11 › "Qué falta, en orden". Al 2026-12-22: revisión en Docker con la sesión de la persona
+(065 T18, 064 T7, 063 T9, y luego 035, 059, 060, 061, 062); después 058 T14, PR de Dependabot y la fase siguiente de la
+reunión 5. Toda tarea nueva parte de una spec en `agents/specs/` (flujo en `AGENTS.md`).
 
 ## Propuestas de la usuaria (lista viva, desde el 2026-11-18; actualizar en cada sesión)
 Ideas que ella propone, en orden, con su estado. Mostrarle la lista al responder.
@@ -54,6 +55,7 @@ Hallazgos al probar: los dos del 2026-11-18 quedaron resueltos (punto 9).
 1. ✅ JWT a jjwt. 2. Paso 3 `auditoria/`. 3. Adelantar del paso 9: autorregistro de proveedor (`POST /api/portal/registro`, público) → V4 `proveedor.estado` (PENDIENTE/HABILITADO/RECHAZADO/SUSPENDIDO) → ADMIN_COMPRAS habilita/rechaza; usuario PROVEEDOR inactivo hasta habilitar. 4. Cotizaciones del proveedor en paso 12 (requiere RFQ y `documento/`).
 
 ## Bitácora
+- 2026-12-22: Specs 063 (centro General, V80), 064 (Grupos de la consola) y 065 (un solo dueño para todas las sedes, V81) mezcladas (#108, #112, #114). Cambios de pantalla: registrar pago en diálogo, ventanas opción A, pestañas deslizables y ocultar la sede (#109 a #111). Detalle en `PROGRESS.md` sección 11.
 - 2026-11-20: Spec 010, endurecimiento (rama `feature/ventas-endurecimiento`, V39). `AlertaCajeroService`: al anular y al confirmar una venta con descuento o precio autorizado cuenta lo del cajero en el día; al llegar al umbral (`empresa.umbral_anulaciones_dia` 3 y `umbral_descuentos_dia` 5, en `/api/cajas/configuracion`) avisa `ALERTA_CAJERO` a ADMIN_SISTEMA y SUPERVISOR_VENTAS una vez por cajero, tipo y día (`alerta_cajero` + `INSERT IGNORE`). Playwright (1.65.0, solo desarrollo) en `e2e/` con el recorrido abrir turno → vender → anular con PIN → cerrar cuadrado; lee las cuentas de `credenciales-docker.local.json`, que ahora también escribe `scripts/sembrar_demo.py`. `scripts/env_de_prueba.py` genera un `.env` con claves aleatorias. Trabajo `e2e` en `ci.yml` y workflow manual `carga.yml`. `scripts/prueba_carga.py` (Python estándar): 50 ventas/min en 1 min, 0 errores. Cobertura de los Services de ventas, caja y cartera ≥ 90 % (prueba nueva de impuestos, listas, carga de precios, cajas y PIN). Arreglo: `@Schema` en los records anidados de `VentaReporte` y `CajaReporte` (009) para que el Swagger no los mezcle. Arreglo de la 001: la carga de precios con una unidad incompatible respondía 500 (validaba con `convertir`, transaccional); ahora compara la magnitud. Verificado en Docker local: Playwright pasa y la carga de 250 ventas en 5 min da 0 errores (la carga reintenta ante el 429 del límite de ingresos por IP). Pendiente: ver el `e2e` correr en GitHub.
 - 2026-11-20: Spec 008, costo promedio (V36): `producto.costo_promedio` (arranca con `costo_referencia`) y `movimiento_inventario.costo_unitario`. `CostoPromedioService` lo recalcula en cada recepción antes de la entrada (bloquea el producto con `refresh` y lee la existencia con `FOR UPDATE`; dos recepciones a la vez: 90 → 100 → 105). `Producto.costoVigente()` (promedio o último costo) para el margen de Precios y el costo de la línea de venta. Vender bajo el costo no se impide: aviso `PRECIO_BAJO_COSTO` a ADMIN_SISTEMA y SUPERVISOR_VENTAS con el cajero (decisión de la usuaria).
 - 2026-11-20: Spec 007, cartera (V37, paquete `cartera/`). Medios `CREDITO` (crea `cuenta_por_cobrar` con vencimiento = hoy + plazo; solo cliente identificado, cupo − saldo, sin cuentas vencidas) y `SALDO_FAVOR` (gasta `saldo_favor_cliente`); ninguno entra a la caja. Mora: rechazo `CLIENTE_EN_MORA` y aviso `CREDITO_BLOQUEADO` en transacción aparte (`AvisoCreditoService`, REQUIRES_NEW) para que quede aunque la venta se deshaga; excepción `cliente.credito_excepcion_hasta/motivo/por` (`PUT/DELETE /api/cartera/clientes/{id}/excepcion`, SUPERVISOR_VENTAS y ADMIN_SISTEMA), que no salta el cupo. Abonos `POST /api/abonos` (consecutivo AB, movimiento `ABONO_CARTERA`, a la cuenta más antigua, `abono_aplicacion`, recibo `GET /api/abonos/{id}/recibo`). Edades en `CalculoCartera` (al día, 1–30, 31–60, 61–90, +90; vence hoy = al día). Anular una venta a crédito anula su cuenta si no tiene abonos; devolver por el mismo medio rebaja la cuenta y el resto va a saldo a favor. Frontend: `/app/cartera`, abono en Mi turno, crédito y saldo a favor en el POS. 816 pruebas backend, 188 frontend.

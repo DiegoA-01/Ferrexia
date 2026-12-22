@@ -259,7 +259,7 @@ quitar una sede de un grupo con dueño; primero se desvincula a mano.
 - [ ] El dueño cambia su clave en el perfil, la recupera con "Olvidé mi contraseña" y la consola se la restablece; en
       los tres casos se cortan sus sesiones en todas sus sedes.
 - [ ] Las excepciones de "el Dueño" siguen D72.
-- [ ] `/grupo/ingreso` sigue D73; el tablero del grupo se ve dentro de la app para el dueño con varias sedes.
+- [ ] `/grupo/ingreso` se retira según D73 (lleva a `/ingreso`); el tablero del grupo se ve dentro de la app para el dueño con varias sedes.
 - [ ] Grupos (064) muestra "Dueños"; agregar dueño, quitar y unir empresa siguen D69 y D74.
 - [ ] La V81 deja un dueño en cada empresa que tenía candidato, con su misma clave, y se detiene ante un correo en
       conflicto.
