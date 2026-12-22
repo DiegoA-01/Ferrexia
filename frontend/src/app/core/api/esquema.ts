@@ -7217,7 +7217,7 @@ export interface components {
             cajeroId?: number;
             cajero?: string;
             /** @enum {string} */
-            estado?: "ABIERTO" | "CERRADO" | "APROBADO";
+            estado?: "ABIERTO" | "EN_ARQUEO" | "CERRADO" | "APROBADO";
             /** Format: date-time */
             abiertoEn?: string;
             baseApertura?: number;
@@ -7263,6 +7263,81 @@ export interface components {
             };
             observacion?: string;
             conteo?: components["schemas"]["ConteoDenominacion"][];
+        };
+        ArqueoFinalRequest: {
+            observacion?: string;
+            aceptoDiferencia: boolean;
+        };
+        MedioSemaforo: {
+            /** @enum {string} */
+            medio?: "EFECTIVO" | "TARJETA_DEBITO" | "TARJETA_CREDITO" | "TRANSFERENCIA" | "BILLETERA";
+            /** @enum {string} */
+            resultado?: "CUADRA" | "NO_CUADRA";
+            tieneSoporte?: boolean;
+        };
+        SemaforoArqueoResponse: {
+            /** Format: int64 */
+            turnoId?: number;
+            /** @enum {string} */
+            estadoTurno?: "ABIERTO" | "EN_ARQUEO" | "CERRADO" | "APROBADO";
+            /** Format: int32 */
+            intento?: number;
+            /** Format: int32 */
+            recuentosRestantes?: number;
+            todoCuadra?: boolean;
+            medios?: components["schemas"]["MedioSemaforo"][];
+        };
+        MedioArqueo: {
+            /** @enum {string} */
+            medio?: "EFECTIVO" | "TARJETA_DEBITO" | "TARJETA_CREDITO" | "TRANSFERENCIA" | "BILLETERA";
+            contado?: number;
+            esperado?: number;
+            diferencia?: number;
+            /** @enum {string} */
+            resultado?: "CUADRA" | "NO_CUADRA";
+            recontado?: boolean;
+        };
+        IntentoArqueo: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            origen?: "CAJERO" | "SUPERVISOR";
+            /** Format: int32 */
+            numero?: number;
+            contadoPor?: string;
+            /** Format: date-time */
+            creadoEn?: string;
+            observacion?: string;
+            todoCuadra?: boolean;
+            conteo?: components["schemas"]["ConteoDenominacion"][];
+            medios?: components["schemas"]["MedioArqueo"][];
+        };
+        SoporteArqueo: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            medio?: "EFECTIVO" | "TARJETA_DEBITO" | "TARJETA_CREDITO" | "TRANSFERENCIA" | "BILLETERA";
+            /** Format: int64 */
+            documentoId?: number;
+            nombreArchivo?: string;
+            subidoPor?: string;
+            /** Format: date-time */
+            creadoEn?: string;
+        };
+        ArqueoDetalleResponse: {
+            /** Format: int64 */
+            turnoId?: number;
+            /** @enum {string} */
+            estado?: "ABIERTO" | "EN_ARQUEO" | "CERRADO" | "APROBADO";
+            /** Format: date-time */
+            arqueoIniciadoEn?: string;
+            esperado?: {
+                [key: string]: number;
+            };
+            intentos?: components["schemas"]["IntentoArqueo"][];
+            soportes?: components["schemas"]["SoporteArqueo"][];
+            sinSoporte?: ("EFECTIVO" | "TARJETA_DEBITO" | "TARJETA_CREDITO" | "TRANSFERENCIA" | "BILLETERA")[];
+            tolerancia?: number;
         };
         AprobarTurnoRequest: {
             explicacion: string;
@@ -9011,7 +9086,7 @@ export interface components {
             /** Format: int64 */
             turnoId?: number;
             /** @enum {string} */
-            estado?: "ABIERTO" | "CERRADO" | "APROBADO";
+            estado?: "ABIERTO" | "EN_ARQUEO" | "CERRADO" | "APROBADO";
             esperado?: {
                 [key: string]: number;
             };
@@ -9030,6 +9105,8 @@ export interface components {
             abiertoEn?: string;
             baseApertura?: number;
             esperadoEfectivo?: number;
+            /** @enum {string} */
+            estado?: "ABIERTO" | "EN_ARQUEO" | "CERRADO" | "APROBADO";
         };
         PageResponseTrasladoResumenResponse: {
             contenido?: components["schemas"]["TrasladoResumenResponse"][];
@@ -10511,7 +10588,7 @@ export interface components {
             /** Format: int64 */
             entidadId?: number;
             /** @enum {string} */
-            accion?: "LOGIN" | "LOGOUT" | "REFRESH_REUTILIZADO" | "CUENTA_BLOQUEADA" | "USUARIO_CREAR" | "USUARIO_EDITAR" | "USUARIO_ACTIVAR" | "USUARIO_DESACTIVAR" | "USUARIO_RESTABLECER_PASSWORD" | "ROL_CREAR" | "ROL_EDITAR" | "ROL_ELIMINAR" | "USUARIO_PERMISOS_CAMBIAR" | "PASSWORD_CAMBIAR" | "PROVEEDOR_REGISTRAR" | "PROVEEDOR_HABILITAR" | "PROVEEDOR_RECHAZAR" | "PROVEEDOR_SUSPENDER" | "PROVEEDOR_EDITAR" | "PROVEEDOR_ELIMINAR" | "PROVEEDOR_RESTAURAR" | "EMPRESA_EDITAR" | "EMPRESA_LOGO" | "SEDE_CREAR" | "SEDE_EDITAR" | "SEDE_CAMBIAR_ESTADO" | "CENTRO_COSTO_CREAR" | "CENTRO_COSTO_EDITAR" | "CENTRO_COSTO_CAMBIAR_ESTADO" | "DELEGACION_CREAR" | "DELEGACION_REVOCAR" | "SOLICITUD_ESCALAR" | "REORDEN_GENERAR" | "PRODUCTO_CARGA_MASIVA" | "CONTRATO_CREAR" | "CONTRATO_EDITAR" | "CONTRATO_ANULAR" | "ORDEN_EMITIR_DIRECTA" | "PRESUPUESTO_CREAR" | "PRESUPUESTO_EDITAR" | "SOLICITUD_EXCEPCION" | "POLITICA_CREAR" | "POLITICA_EDITAR" | "POLITICA_CAMBIAR_ESTADO" | "CATEGORIA_CREAR" | "CATEGORIA_EDITAR" | "CATEGORIA_CAMBIAR_ESTADO" | "UNIDAD_CREAR" | "UNIDAD_EDITAR" | "UNIDAD_CAMBIAR_ESTADO" | "PRODUCTO_CREAR" | "PRODUCTO_EDITAR" | "PRODUCTO_CAMBIAR_ESTADO" | "PRODUCTO_ELIMINAR" | "PRODUCTO_RESTAURAR" | "BODEGA_CREAR" | "BODEGA_EDITAR" | "BODEGA_CAMBIAR_ESTADO" | "INVENTARIO_AJUSTE" | "INVENTARIO_LOTE" | "DOCUMENTO_SUBIR" | "CONFIG_NOTIFICACION_CAMBIAR" | "SOLICITUD_CREAR" | "SOLICITUD_EDITAR" | "SOLICITUD_ENVIAR" | "SOLICITUD_CANCELAR" | "SOLICITUD_DECIDIR" | "RFQ_CREAR" | "RFQ_EDITAR" | "RFQ_ABRIR" | "RFQ_CERRAR" | "RFQ_CANCELAR" | "ENLACE_COTIZACION_REGENERAR" | "DESPACHO_CREAR" | "DESPACHO_EDITAR" | "DESPACHO_CONFIRMAR" | "DESPACHO_ANULAR" | "COTIZACION_GUARDAR" | "COTIZACION_ENVIAR" | "EXTRACCION_CONFIRMAR" | "COTIZACION_DIGITAR" | "PESOS_CAMBIAR" | "META_COMPRAS_CAMBIAR" | "ANALISIS_GENERAR" | "ANALISIS_PUBLICAR" | "ADJUDICACION_CREAR" | "ADJUDICACION_DECIDIR" | "ORDEN_EMITIR" | "ORDEN_VERSIONAR" | "ORDEN_CANCELAR" | "ORDEN_PROVEEDOR" | "ORDEN_ENVIAR_PROVEEDOR" | "PAGO_REGISTRAR" | "PAGO_COMPROBANTE" | "PAGO_ANULAR" | "RECEPCION_REGISTRAR" | "RECEPCION_RESOLVER_EXCESO" | "RECEPCION_CERRAR" | "FACTURA_REGISTRAR" | "FACTURA_RECRUZAR" | "FACTURA_APROBAR" | "FACTURA_ANULAR" | "FACTURA_ARCHIVO" | "EXPORTAR_ARCHIVO" | "EXPORTAR_CORREO" | "PASSWORD_RECUPERAR_PEDIR" | "PASSWORD_RECUPERAR_USAR" | "MFA_ACTIVAR" | "MFA_DESACTIVAR" | "MFA_FALLO" | "INFORME_PEDIR" | "INFORME_ENVIAR" | "PEDIDO_INTERNO_CREAR" | "PEDIDO_INTERNO_GESTIONAR" | "PEDIDO_INTERNO_SOLICITUD" | "PRECIO_CONFIGURAR" | "PRECIO_CAMBIAR" | "CATALOGO_CARGAR" | "CATALOGO_EQUIVALENCIA" | "CLIENTE_CREAR" | "CLIENTE_EDITAR" | "CLIENTE_CUPO_CAMBIAR" | "CAJA_CREAR" | "CAJA_EDITAR" | "CAJA_CONFIGURAR" | "CATEGORIA_CAJA_CREAR" | "CATEGORIA_CAJA_EDITAR" | "TURNO_ABRIR" | "TURNO_MOVIMIENTO" | "TURNO_CERRAR" | "TURNO_APROBAR" | "AUTORIZACION_OTORGAR" | "AUTORIZACION_FALLO" | "PIN_CAMBIAR" | "VENTA_CONFIRMAR" | "PEDIDO_VENTA_CREAR" | "PEDIDO_VENTA_EDITAR" | "PEDIDO_VENTA_DESCARTAR" | "LIMITE_DESCUENTO_CAMBIAR" | "VENTA_IMPRIMIR" | "VENTA_REIMPRIMIR" | "VENTA_ANULAR" | "VENTA_CAMBIAR_PAGO" | "DOMICILIO_ESTADO" | "DOMICILIO_COBRAR" | "VENTA_DEVOLVER" | "CREDITO_EXCEPCION" | "ABONO_REGISTRAR" | "GRUPO_ENTRAR" | "TRASLADO_GRUPO_ENVIAR" | "TRASLADO_GRUPO_RECIBIR" | "TRASLADO_GRUPO_ANULAR" | "CLASIFICACION_RECALCULAR" | "CLASIFICACION_CORREGIR" | "CLASIFICACION_QUITAR_CORRECCION" | "CLASIFICACION_UMBRALES" | "PESOS_CALIFICACION_CAMBIAR" | "PUNTAJE_MINIMO_CAMBIAR" | "PLAN_MEJORA_ABRIR" | "PLAN_MEJORA_ACTUALIZAR" | "PLAN_MEJORA_COMUNICAR" | "PLAN_MEJORA_CERRAR" | "PROVEEDOR_OBSERVACION_MARCAR" | "PROVEEDOR_OBSERVACION_QUITAR" | "RFQ_INVITAR_OBSERVADO" | "PROVEEDOR_REVISION" | "RFQ_PRECIOS_INTERNOS" | "CHECKLIST_PLANTILLA_CAMBIAR";
+            accion?: "LOGIN" | "LOGOUT" | "REFRESH_REUTILIZADO" | "CUENTA_BLOQUEADA" | "USUARIO_CREAR" | "USUARIO_EDITAR" | "USUARIO_ACTIVAR" | "USUARIO_DESACTIVAR" | "USUARIO_RESTABLECER_PASSWORD" | "ROL_CREAR" | "ROL_EDITAR" | "ROL_ELIMINAR" | "USUARIO_PERMISOS_CAMBIAR" | "PASSWORD_CAMBIAR" | "PROVEEDOR_REGISTRAR" | "PROVEEDOR_HABILITAR" | "PROVEEDOR_RECHAZAR" | "PROVEEDOR_SUSPENDER" | "PROVEEDOR_EDITAR" | "PROVEEDOR_ELIMINAR" | "PROVEEDOR_RESTAURAR" | "EMPRESA_EDITAR" | "EMPRESA_LOGO" | "SEDE_CREAR" | "SEDE_EDITAR" | "SEDE_CAMBIAR_ESTADO" | "CENTRO_COSTO_CREAR" | "CENTRO_COSTO_EDITAR" | "CENTRO_COSTO_CAMBIAR_ESTADO" | "DELEGACION_CREAR" | "DELEGACION_REVOCAR" | "SOLICITUD_ESCALAR" | "REORDEN_GENERAR" | "PRODUCTO_CARGA_MASIVA" | "CONTRATO_CREAR" | "CONTRATO_EDITAR" | "CONTRATO_ANULAR" | "ORDEN_EMITIR_DIRECTA" | "PRESUPUESTO_CREAR" | "PRESUPUESTO_EDITAR" | "SOLICITUD_EXCEPCION" | "POLITICA_CREAR" | "POLITICA_EDITAR" | "POLITICA_CAMBIAR_ESTADO" | "CATEGORIA_CREAR" | "CATEGORIA_EDITAR" | "CATEGORIA_CAMBIAR_ESTADO" | "UNIDAD_CREAR" | "UNIDAD_EDITAR" | "UNIDAD_CAMBIAR_ESTADO" | "PRODUCTO_CREAR" | "PRODUCTO_EDITAR" | "PRODUCTO_CAMBIAR_ESTADO" | "PRODUCTO_ELIMINAR" | "PRODUCTO_RESTAURAR" | "BODEGA_CREAR" | "BODEGA_EDITAR" | "BODEGA_CAMBIAR_ESTADO" | "INVENTARIO_AJUSTE" | "INVENTARIO_LOTE" | "DOCUMENTO_SUBIR" | "CONFIG_NOTIFICACION_CAMBIAR" | "SOLICITUD_CREAR" | "SOLICITUD_EDITAR" | "SOLICITUD_ENVIAR" | "SOLICITUD_CANCELAR" | "SOLICITUD_DECIDIR" | "RFQ_CREAR" | "RFQ_EDITAR" | "RFQ_ABRIR" | "RFQ_CERRAR" | "RFQ_CANCELAR" | "ENLACE_COTIZACION_REGENERAR" | "DESPACHO_CREAR" | "DESPACHO_EDITAR" | "DESPACHO_CONFIRMAR" | "DESPACHO_ANULAR" | "COTIZACION_GUARDAR" | "COTIZACION_ENVIAR" | "EXTRACCION_CONFIRMAR" | "COTIZACION_DIGITAR" | "PESOS_CAMBIAR" | "META_COMPRAS_CAMBIAR" | "ANALISIS_GENERAR" | "ANALISIS_PUBLICAR" | "ADJUDICACION_CREAR" | "ADJUDICACION_DECIDIR" | "ORDEN_EMITIR" | "ORDEN_VERSIONAR" | "ORDEN_CANCELAR" | "ORDEN_PROVEEDOR" | "ORDEN_ENVIAR_PROVEEDOR" | "PAGO_REGISTRAR" | "PAGO_COMPROBANTE" | "PAGO_ANULAR" | "RECEPCION_REGISTRAR" | "RECEPCION_RESOLVER_EXCESO" | "RECEPCION_CERRAR" | "FACTURA_REGISTRAR" | "FACTURA_RECRUZAR" | "FACTURA_APROBAR" | "FACTURA_ANULAR" | "FACTURA_ARCHIVO" | "EXPORTAR_ARCHIVO" | "EXPORTAR_CORREO" | "PASSWORD_RECUPERAR_PEDIR" | "PASSWORD_RECUPERAR_USAR" | "MFA_ACTIVAR" | "MFA_DESACTIVAR" | "MFA_FALLO" | "INFORME_PEDIR" | "INFORME_ENVIAR" | "PEDIDO_INTERNO_CREAR" | "PEDIDO_INTERNO_GESTIONAR" | "PEDIDO_INTERNO_SOLICITUD" | "PRECIO_CONFIGURAR" | "PRECIO_CAMBIAR" | "CATALOGO_CARGAR" | "CATALOGO_EQUIVALENCIA" | "CLIENTE_CREAR" | "CLIENTE_EDITAR" | "CLIENTE_CUPO_CAMBIAR" | "CAJA_CREAR" | "CAJA_EDITAR" | "CAJA_CONFIGURAR" | "CATEGORIA_CAJA_CREAR" | "CATEGORIA_CAJA_EDITAR" | "TURNO_ABRIR" | "TURNO_MOVIMIENTO" | "TURNO_CERRAR" | "TURNO_PREARQUEO" | "TURNO_ARQUEO_SOPORTE" | "TURNO_RECUENTO" | "TURNO_APROBAR" | "AUTORIZACION_OTORGAR" | "AUTORIZACION_FALLO" | "PIN_CAMBIAR" | "VENTA_CONFIRMAR" | "PEDIDO_VENTA_CREAR" | "PEDIDO_VENTA_EDITAR" | "PEDIDO_VENTA_DESCARTAR" | "LIMITE_DESCUENTO_CAMBIAR" | "VENTA_IMPRIMIR" | "VENTA_REIMPRIMIR" | "VENTA_ANULAR" | "VENTA_CAMBIAR_PAGO" | "DOMICILIO_ESTADO" | "DOMICILIO_COBRAR" | "VENTA_DEVOLVER" | "CREDITO_EXCEPCION" | "ABONO_REGISTRAR" | "GRUPO_ENTRAR" | "TRASLADO_GRUPO_ENVIAR" | "TRASLADO_GRUPO_RECIBIR" | "TRASLADO_GRUPO_ANULAR" | "CLASIFICACION_RECALCULAR" | "CLASIFICACION_CORREGIR" | "CLASIFICACION_QUITAR_CORRECCION" | "CLASIFICACION_UMBRALES" | "PESOS_CALIFICACION_CAMBIAR" | "PUNTAJE_MINIMO_CAMBIAR" | "PLAN_MEJORA_ABRIR" | "PLAN_MEJORA_ACTUALIZAR" | "PLAN_MEJORA_COMUNICAR" | "PLAN_MEJORA_CERRAR" | "PROVEEDOR_OBSERVACION_MARCAR" | "PROVEEDOR_OBSERVACION_QUITAR" | "RFQ_INVITAR_OBSERVADO" | "PROVEEDOR_REVISION" | "RFQ_PRECIOS_INTERNOS" | "CHECKLIST_PLANTILLA_CAMBIAR";
             /** @enum {string} */
             resultado?: "EXITO" | "FALLO";
             /** Format: date-time */
@@ -13120,7 +13197,7 @@ export interface operations {
     buscar_2: {
         parameters: {
             query: {
-                estado?: "ABIERTO" | "CERRADO" | "APROBADO";
+                estado?: "ABIERTO" | "EN_ARQUEO" | "CERRADO" | "APROBADO";
                 pendientes?: boolean;
                 cajaId?: number;
                 pageable: components["schemas"]["Pageable"];

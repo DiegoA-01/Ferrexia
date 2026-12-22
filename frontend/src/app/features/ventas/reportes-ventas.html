@@ -118,7 +118,7 @@
       <thead><tr><th>Caja</th><th>Cajero</th><th>Abierto</th><th>Estado</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferencia</th></tr></thead>
       <tbody>@for (t of c.turnos; track t.id) {
         <tr><td>{{ t.caja }}</td><td>{{ t.cajero }}</td><td>{{ t.abiertoEn | fecha:'corta' }}</td>
-          <td>{{ t.estado }} @if (t.porAprobar) { <span class="chip ambar mini">Por aprobar</span> }</td>
+          <td>{{ t.estado | etiqueta }} @if (t.porAprobar) { <span class="chip ambar mini">Por aprobar</span> }</td>
           <td class="num">{{ t.esperadoEfectivo | pesos }}</td><td class="num">{{ t.contadoEfectivo | pesos }}</td>
           <td class="num" [class]="tono(t.diferencia)">{{ t.diferencia | pesos }}</td></tr>
       }</tbody>

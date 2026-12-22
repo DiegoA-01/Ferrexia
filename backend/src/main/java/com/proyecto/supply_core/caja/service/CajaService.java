@@ -75,7 +75,7 @@ public class CajaService {
      */
     @Transactional(readOnly = true)
     public List<CajaResponse> listar(Boolean activa) {
-        Map<Long, TurnoCaja> abiertos = turnoRepository.conCajaPorEstado(EstadoTurno.ABIERTO).stream()
+        Map<Long, TurnoCaja> abiertos = turnoRepository.conCajaPorEstados(EstadoTurno.VIGENTES).stream()
                 .collect(Collectors.toMap(t -> t.getCaja().getId(), Function.identity(), (a, b) -> a));
         Map<Long, String> nombres = usuarioRepository
                 .findAllById(abiertos.values().stream().map(TurnoCaja::getCajeroUsuarioId).distinct().toList()).stream()
@@ -111,15 +111,15 @@ public class CajaService {
      * @param id  caja
      * @param req datos nuevos
      * @return caja actualizada
-     * @throws NegocioException si se desactiva o se cambia de bodega con un turno abierto
+     * @throws NegocioException si se desactiva o se cambia de bodega con un turno abierto o en arqueo
      */
     @Transactional
     public CajaResponse editar(Long id, CajaRequest req) {
         Caja c = cajaRepository.conDetalle(id).orElseThrow(() -> new NoEncontradoException("Caja no encontrada"));
-        boolean abierta = turnoRepository.existsByCajaIdAndEstado(id, EstadoTurno.ABIERTO);
+        boolean abierta = turnoRepository.existsByCajaIdAndEstadoIn(id, EstadoTurno.VIGENTES);
         if (abierta && (Boolean.FALSE.equals(req.activa()) || !c.getBodega().getId().equals(req.bodegaId()))) {
             throw new NegocioException("CAJA_EN_USO",
-                    "La caja tiene un turno abierto: ciérrelo antes de desactivarla o cambiarle la bodega");
+                    "La caja tiene un turno abierto o en arqueo: ciérrelo antes de desactivarla o cambiarle la bodega");
         }
         String antes = describir(c);
         aplicar(c, req, id);

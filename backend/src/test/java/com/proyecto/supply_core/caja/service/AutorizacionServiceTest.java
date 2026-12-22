@@ -104,4 +104,19 @@ class AutorizacionServiceTest {
                 .isInstanceOfSatisfying(NegocioException.class,
                         e -> assertThat(e.getCodigo()).isEqualTo("AUTORIZACION_REQUERIDA"));
     }
+
+    /** Con el turno en arqueo (spec 066) no se otorga ninguna autorización: TURNO_EN_ARQUEO. */
+    @Test
+    void conElTurnoEnArqueoNoSeAutoriza() {
+        sesion("CAJERO");
+        com.proyecto.supply_core.caja.entity.TurnoCaja t = new com.proyecto.supply_core.caja.entity.TurnoCaja();
+        t.setId(3L);
+        t.setEstado(com.proyecto.supply_core.caja.enums.EstadoTurno.EN_ARQUEO);
+        org.mockito.Mockito.when(turnoRepository.findById(3L)).thenReturn(java.util.Optional.of(t));
+
+        assertThatThrownBy(() -> servicio.otorgar(new com.proyecto.supply_core.caja.dto.AutorizacionRequest("sup@x.com", "123456",
+                AccionAutorizada.RETIRO, 3L, null)))
+                .isInstanceOf(NegocioException.class).extracting(e -> ((NegocioException) e).getCodigo())
+                .isEqualTo("TURNO_EN_ARQUEO");
+    }
 }

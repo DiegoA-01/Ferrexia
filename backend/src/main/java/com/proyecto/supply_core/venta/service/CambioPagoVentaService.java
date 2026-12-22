@@ -125,6 +125,10 @@ public class CambioPagoVentaService {
         boolean conPermiso = SesionActual.usuario().tienePermiso(Permisos.VENTA_CAMBIAR_PAGO);
         TurnoCaja original = turnoRepository.bloquear(v.getTurnoId())
                 .orElseThrow(() -> new NoEncontradoException("Turno no encontrado"));
+        if (original.getEstado() == EstadoTurno.EN_ARQUEO) {
+            throw new NegocioException("TURNO_EN_ARQUEO",
+                    "El turno de la venta está en arqueo: el pago no se cambia hasta cerrarlo");
+        }
         boolean originalAbierto = original.getEstado() == EstadoTurno.ABIERTO;
         if (!conPermiso && !(originalAbierto && original.getCajeroUsuarioId().equals(yo))) {
             throw new AccesoDenegadoException(

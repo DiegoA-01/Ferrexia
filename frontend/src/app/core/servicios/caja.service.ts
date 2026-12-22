@@ -3,10 +3,18 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  AccionAutorizada, Autorizacion, Caja, CajaRequest, CategoriaMovimientoCaja, ConfiguracionCaja, ConteoDenominacion, EsperadoTurno, EstadoTurno, MedioPago,
-  Pagina, TipoCategoriaMovimiento, Turno, TurnoAbierto, UsuarioCaja,
+  AccionAutorizada, ArqueoDetalle, Autorizacion, Caja, CajaRequest, CategoriaMovimientoCaja, ConfiguracionCaja, ConteoDenominacion, EsperadoTurno, EstadoTurno, MedioPago,
+  Pagina, SemaforoArqueo, SoporteArqueo, TipoCategoriaMovimiento, Turno, TurnoAbierto, UsuarioCaja,
 } from '../api/modelos';
 import { api, parametros } from '../http/api';
+
+/** Conteo del prearqueo y del recuento (spec 066): efectivo por total o por billete, y los otros medios. */
+export interface ConteoArqueo {
+  readonly contadoEfectivo: number | null;
+  readonly contadoOtros: Partial<Record<MedioPago, number>>;
+  readonly observacion: string | null;
+  readonly conteo: ConteoDenominacion[] | null;
+}
 
 /** Cajas, turnos y autorizaciones con PIN (spec 003). Esperados y diferencias los calcula el backend. */
 @Injectable({ providedIn: 'root' })
@@ -113,7 +121,7 @@ export class CajaService {
   }
 
   /**
-   * Cierre ciego.
+   * Cierre en un solo paso (D83; la pantalla usa el prearqueo).
    *
    * @param turnoId         turno
    * @param contadoEfectivo efectivo contado
@@ -124,6 +132,67 @@ export class CajaService {
   cerrar(turnoId: number, contadoEfectivo: number | null, contadoOtros: Partial<Record<MedioPago, number>>, observacion: string | null,
     conteo: ConteoDenominacion[] | null = null): Observable<Turno> {
     return this.http.post<Turno>(api(`/api/turnos/${turnoId}/cerrar`), { contadoEfectivo, contadoOtros, observacion, conteo });
+  }
+
+  /**
+   * Prearqueo a ciegas (spec 066): manda el conteo y recibe solo el semáforo, sin montos. El primer envío pasa el turno a
+   * "En arqueo"; los siguientes son recuentos de los medios que no cuadraban.
+   *
+   * @param turnoId turno
+   * @param datos   efectivo (total o conteo), otros medios y nota
+   */
+  prearqueo(turnoId: number, datos: ConteoArqueo): Observable<SemaforoArqueo> {
+    return this.http.post<SemaforoArqueo>(api(`/api/turnos/${turnoId}/prearqueo`), datos);
+  }
+
+  /** @param turnoId turno @returns el semáforo actual (retomar un arqueo tras recargar) */
+  semaforo(turnoId: number): Observable<SemaforoArqueo> {
+    return this.http.get<SemaforoArqueo>(api(`/api/turnos/${turnoId}/prearqueo`));
+  }
+
+  /**
+   * Arqueo final: cierra el turno con el último conteo.
+   *
+   * @param turnoId          turno
+   * @param observacion      nota opcional
+   * @param aceptoDiferencia true si se cierra con medios que no cuadran (siempre se manda explícito)
+   */
+  confirmarArqueo(turnoId: number, observacion: string | null, aceptoDiferencia: boolean): Observable<Turno> {
+    return this.http.post<Turno>(api(`/api/turnos/${turnoId}/arqueo`), { observacion, aceptoDiferencia });
+  }
+
+  /**
+   * Adjunta el soporte de un medio (PDF o imagen).
+   *
+   * @param turnoId turno
+   * @param medio   medio al que pertenece
+   * @param archivo cierre del datáfono o reporte del banco
+   */
+  subirSoporte(turnoId: number, medio: MedioPago, archivo: File): Observable<SoporteArqueo> {
+    const datos = new FormData();
+    datos.append('medio', medio);
+    datos.append('archivo', archivo);
+    return this.http.post<SoporteArqueo>(api(`/api/turnos/${turnoId}/soportes`), datos);
+  }
+
+  /** @param documentoId documento de un soporte del arqueo @returns el archivo, para descargar */
+  contenidoSoporte(documentoId: number): Observable<Blob> {
+    return this.http.get(api(`/api/documentos/${documentoId}/contenido`), { responseType: 'blob' });
+  }
+
+  /** @param turnoId turno @returns intentos, esperado y soportes (cajero solo tras el arqueo final) */
+  arqueo(turnoId: number): Observable<ArqueoDetalle> {
+    return this.http.get<ArqueoDetalle>(api(`/api/turnos/${turnoId}/arqueo`));
+  }
+
+  /**
+   * Recuento del supervisor sobre un turno por aprobar (no cambia la diferencia oficial).
+   *
+   * @param turnoId turno
+   * @param datos   conteo completo (todos los medios)
+   */
+  recuento(turnoId: number, datos: ConteoArqueo): Observable<ArqueoDetalle> {
+    return this.http.post<ArqueoDetalle>(api(`/api/turnos/${turnoId}/recuento`), datos);
   }
 
   /**

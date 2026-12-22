@@ -22,6 +22,7 @@ import com.proyecto.supply_core.auditoria.enums.EntidadAuditada;
 import com.proyecto.supply_core.auditoria.service.AuditoriaService;
 import com.proyecto.supply_core.caja.dto.AbrirTurnoRequest;
 import com.proyecto.supply_core.caja.dto.AprobarTurnoRequest;
+import com.proyecto.supply_core.caja.dto.ArqueoFinalRequest;
 import com.proyecto.supply_core.caja.dto.CerrarTurnoRequest;
 import com.proyecto.supply_core.caja.dto.ConteoDenominacion;
 import com.proyecto.supply_core.caja.dto.EsperadoTurnoResponse;
@@ -48,12 +49,7 @@ import com.proyecto.supply_core.common.dto.PageResponse;
 import com.proyecto.supply_core.common.exception.AccesoDenegadoException;
 import com.proyecto.supply_core.common.exception.NegocioException;
 import com.proyecto.supply_core.common.exception.NoEncontradoException;
-import com.proyecto.supply_core.common.tenant.EmpresaContexto;
-import com.proyecto.supply_core.empresa.repository.EmpresaRepository;
-import com.proyecto.supply_core.notificacion.enums.EventoNotificacion;
-import com.proyecto.supply_core.notificacion.service.NotificacionService;
 import com.proyecto.supply_core.security.context.Permisos;
-import com.proyecto.supply_core.security.context.Roles;
 import com.proyecto.supply_core.security.context.SesionActual;
 import com.proyecto.supply_core.usuario.entity.Usuario;
 import com.proyecto.supply_core.usuario.repository.UsuarioRepository;
@@ -84,14 +80,14 @@ public class TurnoService {
     private static final String REFERENCIA_VENTA = "VENTA";
 
     private final DuenoVinculos duenoVinculos;
+    private final TurnoAcceso turnoAcceso;
+    private final ArqueoService arqueoService;
     private final VentaRepository ventaRepository;
     private final TurnoCajaRepository turnoRepository;
     private final CajaRepository cajaRepository;
     private final MovimientoCajaRepository movimientoRepository;
-    private final EmpresaRepository empresaRepository;
     private final UsuarioRepository usuarioRepository;
     private final AutorizacionService autorizacionService;
-    private final NotificacionService notificacionService;
     private final AuditoriaService auditoriaService;
     private final CategoriaMovimientoCajaService categoriaService;
     private final CategoriaMovimientoCajaRepository categoriaRepository;
@@ -102,34 +98,34 @@ public class TurnoService {
      * @param turnoRepository      turnos
      * @param cajaRepository       cajas
      * @param movimientoRepository libro de caja
-     * @param empresaRepository    tolerancia de diferencia
      * @param usuarioRepository    nombres de cajeros y supervisores
      * @param autorizacionService  autorizaciones de un solo uso
-     * @param notificacionService  aviso de diferencias por aprobar
      * @param auditoriaService     registro de cada acción
      * @param categoriaService     validación de la categoría de un ingreso o egreso (spec 021)
      * @param categoriaRepository  nombres de las categorías en el libro de caja
      * @param cajaUsuarioRepository cajas asignadas a cada persona (spec 025)
      * @param ventaRepository      ventas a las que apuntan los movimientos (consecutivo y total)
      * @param duenoVinculos       quién es el dueño de la sesión: usuario vinculado a una cuenta de dueño (spec 065, D72)
+     * @param turnoAcceso         quién opera un turno y qué ve de él (spec 048 y 066)
+     * @param arqueoService       prearqueo y arqueo final (spec 066): el cierre directo se apoya en él
      */
     public TurnoService(TurnoCajaRepository turnoRepository, CajaRepository cajaRepository,
-            MovimientoCajaRepository movimientoRepository, EmpresaRepository empresaRepository,
+            MovimientoCajaRepository movimientoRepository,
             UsuarioRepository usuarioRepository, AutorizacionService autorizacionService,
-            NotificacionService notificacionService, AuditoriaService auditoriaService,
+            AuditoriaService auditoriaService,
             CategoriaMovimientoCajaService categoriaService, CategoriaMovimientoCajaRepository categoriaRepository,
             CajaUsuarioRepository cajaUsuarioRepository, VentaRepository ventaRepository,
-            DuenoVinculos duenoVinculos) {
+            DuenoVinculos duenoVinculos, TurnoAcceso turnoAcceso, ArqueoService arqueoService) {
+        this.arqueoService = arqueoService;
         this.duenoVinculos = duenoVinculos;
+        this.turnoAcceso = turnoAcceso;
         this.cajaUsuarioRepository = cajaUsuarioRepository;
         this.ventaRepository = ventaRepository;
         this.turnoRepository = turnoRepository;
         this.cajaRepository = cajaRepository;
         this.movimientoRepository = movimientoRepository;
-        this.empresaRepository = empresaRepository;
         this.usuarioRepository = usuarioRepository;
         this.autorizacionService = autorizacionService;
-        this.notificacionService = notificacionService;
         this.auditoriaService = auditoriaService;
         this.categoriaService = categoriaService;
         this.categoriaRepository = categoriaRepository;
@@ -156,11 +152,11 @@ public class TurnoService {
         if (!asignadas.isEmpty() && !asignadas.contains(caja.getId())) {
             throw new AccesoDenegadoException("CAJA_NO_ASIGNADA", "No tiene asignada la caja " + caja.getNombre());
         }
-        turnoRepository.abiertoDe(cajero).ifPresent(t -> {
-            throw new NegocioException("TURNO_ABIERTO", "Ya tienes un turno abierto en " + t.getCaja().getNombre());
+        turnoRepository.vigenteDe(cajero).ifPresent(t -> {
+            throw new NegocioException("TURNO_ABIERTO", "Ya tienes un turno abierto o en arqueo en " + t.getCaja().getNombre());
         });
-        if (turnoRepository.existsByCajaIdAndEstado(caja.getId(), EstadoTurno.ABIERTO)) {
-            throw new NegocioException("CAJA_OCUPADA", "La caja " + caja.getNombre() + " ya tiene un turno abierto");
+        if (turnoRepository.existsByCajaIdAndEstadoIn(caja.getId(), EstadoTurno.VIGENTES)) {
+            throw new NegocioException("CAJA_OCUPADA", "La caja " + caja.getNombre() + " ya tiene un turno abierto o en arqueo");
         }
         TurnoCaja t = new TurnoCaja();
         t.setCaja(caja);
@@ -184,12 +180,12 @@ public class TurnoService {
     }
 
     /**
-     * @return el turno abierto de la sesión
+     * @return el turno abierto o en arqueo de la sesión (en arqueo, para que Mi turno lo retome)
      * @throws NoEncontradoException si no tiene uno
      */
     @Transactional(readOnly = true)
     public TurnoResponse actual() {
-        TurnoCaja t = turnoRepository.abiertoDe(SesionActual.usuario().id())
+        TurnoCaja t = turnoRepository.vigenteDe(SesionActual.usuario().id())
                 .orElseThrow(() -> new NoEncontradoException("No tienes un turno abierto"));
         return respuesta(t);
     }
@@ -199,24 +195,25 @@ public class TurnoService {
      */
     @Transactional(readOnly = true)
     public java.util.Optional<TurnoResponse> ultimoCerrado() {
-        return turnoRepository.findFirstByCajeroUsuarioIdAndEstadoNotOrderByCerradoEnDescIdDesc(SesionActual.usuario().id(),
-                EstadoTurno.ABIERTO).map(this::respuesta);
+        return turnoRepository.findFirstByCajeroUsuarioIdAndEstadoInOrderByCerradoEnDescIdDesc(SesionActual.usuario().id(),
+                EstadoTurno.CERRADOS).map(this::respuesta);
     }
 
     /**
-     * Cajas con turno abierto de la empresa, con su esperado en efectivo (spec 048). Las ve quien puede operar turnos
+     * Cajas con turno abierto o en arqueo de la empresa, con su esperado en efectivo (spec 048 y 066). Las ve quien puede operar turnos
      * de otros (lo exige el controlador).
      *
      * @return turnos abiertos, el más antiguo primero
      */
     @Transactional(readOnly = true)
     public List<TurnoAbiertoResponse> abiertos() {
-        List<TurnoCaja> turnos = turnoRepository.conCajaPorEstado(EstadoTurno.ABIERTO).stream()
+        List<TurnoCaja> turnos = turnoRepository.conCajaPorEstados(EstadoTurno.VIGENTES).stream()
                 .sorted(java.util.Comparator.comparing(TurnoCaja::getAbiertoEn)).toList();
         Map<Long, String> nombres = nombres(turnos.stream().map(TurnoCaja::getCajeroUsuarioId).toList());
         return turnos.stream().map(t -> new TurnoAbiertoResponse(t.getId(), t.getCaja().getId(), t.getCaja().getNombre(),
                 t.getCajeroUsuarioId(), nombres.get(t.getCajeroUsuarioId()), t.getAbiertoEn(), t.getBaseApertura(),
-                movimientoRepository.saldo(t.getId(), MedioPago.EFECTIVO))).toList();
+                turnoAcceso.veMontosVivos(t) ? movimientoRepository.saldo(t.getId(), MedioPago.EFECTIVO) : null,
+                t.getEstado())).toList();
     }
 
     /**
@@ -256,7 +253,7 @@ public class TurnoService {
         auditoriaService.exito(AccionAuditoria.TURNO_MOVIMIENTO, EntidadAuditada.TURNO_CAJA, t.getId(),
                 req.tipo() + " " + monto + "; movimiento=" + m.getId()
                         + (sinPin ? "; sinPin=true" : "; autorizó=" + supervisor)
-                        + (categoria == null ? "" : "; categoría=" + categoria.getNombre()) + notaAjeno(t));
+                        + (categoria == null ? "" : "; categoría=" + categoria.getNombre()) + TurnoAcceso.notaAjeno(t));
         return respuesta(t);
     }
 
@@ -273,57 +270,35 @@ public class TurnoService {
     }
 
     /**
-     * Cierre ciego: guarda lo contado, calcula el esperado y la diferencia por medio, y deja el turno cerrado. Si
-     * alguna diferencia pasa la tolerancia, avisa a los supervisores para que la aprueben. Si llega el conteo por
-     * billete y moneda (spec 023), Java suma el efectivo y guarda el conteo con el turno.
+     * Cierre directo, "arqueo directo" (D83): guarda lo contado como el intento 1 y hace el arqueo final en la misma
+     * petición, sin pasar por el semáforo. Solo desde un turno {@code ABIERTO}; el resultado guardado en el turno es el
+     * mismo del cierre ciego de la spec 003. Si alguna diferencia pasa la tolerancia, avisa a los supervisores. La
+     * pantalla usa el prearqueo; esto sirve a la demo, al e2e y a clientes viejos.
      *
      * @param turnoId turno
      * @param req     contado (total o conteo), otros medios y observación
      * @return turno cerrado con esperado, contado y diferencias (tiquete Z)
      * @throws NegocioException si falta el efectivo, el conteo no cuadra con el total escrito o trae una denominación
-     *                          que no existe o repetida
+     *                          que no existe o repetida, o el turno está en arqueo ({@code TURNO_EN_ARQUEO})
      */
     @Transactional
     public TurnoResponse cerrar(Long turnoId, CerrarTurnoRequest req) {
         TurnoCaja t = abiertoOperable(turnoId);
-        if (req.contadoOtros() != null) {
-            req.contadoOtros().forEach((medio, valor) -> {
-                if (valor != null && valor.signum() < 0) {
-                    throw new NegocioException("CONTADO_NEGATIVO", "Lo contado en " + medio + " no puede ser negativo");
-                }
-            });
-        }
-        BigDecimal efectivo = efectivoContado(req);
-        Map<MedioPago, BigDecimal> esperado = CalculoCaja.esperado(movimientoRepository.findByTurnoIdOrderByIdAsc(t.getId()));
-        Map<MedioPago, BigDecimal> contado = CalculoCaja.contado(efectivo, req.contadoOtros());
-        Map<MedioPago, BigDecimal> diferencias = CalculoCaja.diferencias(contado, esperado);
-        BigDecimal tolerancia = empresaRepository.findById(EmpresaContexto.requerida())
-                .orElseThrow(() -> new NoEncontradoException("Empresa no encontrada")).getToleranciaDiferenciaCaja();
-        boolean requiere = CalculoCaja.requiereAprobacion(diferencias, tolerancia);
-        t.setEstado(EstadoTurno.CERRADO);
-        t.setCerradoEn(LocalDateTime.now());
-        t.setCerradoPorUsuarioId(SesionActual.usuario().id());
-        t.setContadoEfectivo(contado.get(MedioPago.EFECTIVO));
-        t.setContadoOtros(aJson(sinEfectivo(contado)));
-        t.setConteoDenominaciones(req.conteo() == null || req.conteo().isEmpty() ? null
-                : json.writeValueAsString(conteoLimpio(req.conteo())));
-        t.setEsperadoEfectivo(esperado.get(MedioPago.EFECTIVO));
-        t.setEsperadoOtros(aJson(sinEfectivo(esperado)));
-        t.setDiferencias(aJson(diferencias));
-        t.setDiferencia(CalculoCaja.total(diferencias));
-        t.setRequiereAprobacion(requiere);
-        t.setObservacionCierre(req.observacion() == null || req.observacion().isBlank() ? null : req.observacion().trim());
-        turnoRepository.saveAndFlush(t);
-        auditoriaService.exito(AccionAuditoria.TURNO_CERRAR, EntidadAuditada.TURNO_CAJA, t.getId(),
-                "diferencia=" + t.getDiferencia() + "; porMedio=" + t.getDiferencias() + "; tolerancia=" + tolerancia
-                        + "; requiereAprobacion=" + requiere + notaAjeno(t));
-        if (requiere) {
-            String mensaje = "El turno " + t.getId() + " de " + t.getCaja().getNombre() + " cerró con una diferencia de $ "
-                    + t.getDiferencia().toPlainString() + ": revísala y apruébala en Cajas y turnos";
-            notificacionService.notificarRol(Roles.SUPERVISOR_VENTAS, EventoNotificacion.TURNO_DIFERENCIA, mensaje);
-            notificacionService.notificarRol(Roles.ADMIN_SISTEMA, EventoNotificacion.TURNO_DIFERENCIA, mensaje);
-        }
-        return respuesta(t);
+        arqueoService.registrarDirecto(t, req);
+        return respuesta(arqueoService.finalizar(t, new ArqueoFinalRequest(req.observacion(), true)));
+    }
+
+    /**
+     * Arqueo final (spec 066): cierra el turno con el último conteo del prearqueo.
+     *
+     * @param turnoId turno en arqueo
+     * @param req     nota del cierre y si acepta cerrar con diferencia
+     * @return turno cerrado con esperado, contado y diferencias
+     * @throws NegocioException {@code ARQUEO_NO_INICIADO}, {@code CONFIRMAR_DIFERENCIA} o {@code TURNO_NO_ABIERTO}
+     */
+    @Transactional
+    public TurnoResponse confirmarArqueo(Long turnoId, ArqueoFinalRequest req) {
+        return respuesta(arqueoService.arqueoFinal(turnoId, req));
     }
 
     /**
@@ -385,7 +360,7 @@ public class TurnoService {
     @Transactional(readOnly = true)
     public TurnoResponse obtener(Long turnoId) {
         TurnoCaja t = turnoRepository.conCaja(turnoId).orElseThrow(() -> new NoEncontradoException("Turno no encontrado"));
-        if (!supervisa() && !t.getCajeroUsuarioId().equals(SesionActual.usuario().id())) {
+        if (!TurnoAcceso.supervisa() && !t.getCajeroUsuarioId().equals(SesionActual.usuario().id())) {
             throw new NoEncontradoException("Turno no encontrado");
         }
         return respuesta(t);
@@ -397,12 +372,17 @@ public class TurnoService {
      *
      * @param turnoId turno
      * @return esperado por medio de pago y total; en un turno cerrado, el que se guardó al cerrar
-     * @throws NoEncontradoException si el turno no es de la empresa
+     * @throws NoEncontradoException si el turno no es de la empresa, o es el propio de quien supervisa y sigue vigente
+     *                               (el dueño sí lo ve)
      */
     @Transactional(readOnly = true)
     public EsperadoTurnoResponse esperado(Long turnoId) {
         TurnoCaja t = turnoRepository.conCaja(turnoId).orElseThrow(() -> new NoEncontradoException("Turno no encontrado"));
-        Map<MedioPago, BigDecimal> esperado = t.getEstado() == EstadoTurno.ABIERTO
+        if (t.getEstado().esVigente() && !turnoAcceso.veMontosVivos(t)) {
+            // P3 (spec 066): nadie cuadra su propio turno mirando lo esperado, salvo el dueño
+            throw new NoEncontradoException("Turno no encontrado");
+        }
+        Map<MedioPago, BigDecimal> esperado = t.getEstado().esVigente()
                 ? CalculoCaja.esperado(movimientoRepository.findByTurnoIdOrderByIdAsc(t.getId()))
                 : conEfectivo(t.getEsperadoEfectivo(), deJson(t.getEsperadoOtros()));
         return new EsperadoTurnoResponse(t.getId(), t.getEstado(), esperado, CalculoCaja.total(esperado));
@@ -431,40 +411,12 @@ public class TurnoService {
 
     /**
      * @param turnoId turno
-     * @return el turno bloqueado y abierto, que la sesión puede operar: el suyo, o el de otra persona si tiene el
-     *         permiso {@code TURNO_OPERAR_AJENO} (spec 048)
-     * @throws AccesoDenegadoException si es de otra persona y la sesión no tiene el permiso
-     * @throws NegocioException        {@code TURNO_NO_ABIERTO} si ya está cerrado
+     * @return el turno bloqueado y abierto, que la sesión puede operar (ver {@link TurnoAcceso#operable})
+     * @throws AccesoDenegadoException si es de otra persona y la sesión no tiene {@code TURNO_OPERAR_AJENO}
+     * @throws NegocioException        {@code TURNO_NO_ABIERTO} si ya está cerrado, {@code TURNO_EN_ARQUEO} si está en arqueo
      */
     private TurnoCaja abiertoOperable(Long turnoId) {
-        TurnoCaja t = turnoRepository.bloquear(turnoId).orElseThrow(() -> new NoEncontradoException("Turno no encontrado"));
-        if (esAjeno(t)) {
-            if (!SesionActual.usuario().tienePermiso(Permisos.TURNO_OPERAR_AJENO)) {
-                throw new AccesoDenegadoException("Solo el cajero del turno registra movimientos y lo cierra");
-            }
-        } else if (!SesionActual.usuario().tienePermiso(Permisos.TURNO_OPERAR)) {
-            throw new AccesoDenegadoException("PERMISO_REQUERIDO", "No tiene permisos para esta operación");
-        }
-        if (t.getEstado() != EstadoTurno.ABIERTO) {
-            throw new NegocioException("TURNO_NO_ABIERTO", "El turno ya está cerrado");
-        }
-        return t;
-    }
-
-    /**
-     * @param t turno
-     * @return {@code true} si el turno es de otra persona distinta de la sesión
-     */
-    private static boolean esAjeno(TurnoCaja t) {
-        return !t.getCajeroUsuarioId().equals(SesionActual.usuario().id());
-    }
-
-    /**
-     * @param t turno
-     * @return texto para la auditoría cuando la acción es sobre un turno ajeno; vacío si es el propio
-     */
-    private static String notaAjeno(TurnoCaja t) {
-        return esAjeno(t) ? "; turnoAjeno=true; cajero=" + t.getCajeroUsuarioId() : "";
+        return turnoAcceso.operable(turnoId, Set.of(EstadoTurno.ABIERTO));
     }
 
     /**
@@ -489,7 +441,7 @@ public class TurnoService {
         if (!idsCategoria.isEmpty()) {
             categoriaRepository.findAllById(idsCategoria).forEach(c -> categorias.put(c.getId(), c.getNombre()));
         }
-        boolean ocultar = t.getEstado() == EstadoTurno.ABIERTO && !supervisa();
+        boolean ocultar = t.getEstado().esVigente() && !turnoAcceso.veMontosVivos(t);
         List<MovimientoCaja> visibles = ocultar
                 ? movimientos.stream().filter(m -> VISIBLES_AL_CAJERO.contains(m.getTipo())).toList()
                 : movimientos;
@@ -533,7 +485,7 @@ public class TurnoService {
      */
     private TurnoResponse armar(TurnoCaja t, boolean debeRetirar, List<MovimientoCaja> movimientos,
             Map<Long, String> nombres, Map<Long, String> categorias, Map<Long, Venta> ventas) {
-        boolean cerrado = t.getEstado() != EstadoTurno.ABIERTO;
+        boolean cerrado = t.getEstado().esCerrado();
         Map<MedioPago, BigDecimal> esperado = null;
         Map<MedioPago, BigDecimal> contado = null;
         if (cerrado) {
@@ -582,13 +534,6 @@ public class TurnoService {
     }
 
     /**
-     * @return {@code true} si la sesión ve los turnos de todas las cajas (supervisor de ventas, dueño o auditor)
-     */
-    private static boolean supervisa() {
-        return SesionActual.usuario().tienePermiso(Permisos.TURNO_BUSCAR);
-    }
-
-    /**
      * @param ids usuarios ({@code null} se ignora)
      * @return nombre por id
      */
@@ -604,16 +549,6 @@ public class TurnoService {
     }
 
     /**
-     * @param mapa valores por medio
-     * @return el mismo mapa sin el efectivo
-     */
-    private static Map<MedioPago, BigDecimal> sinEfectivo(Map<MedioPago, BigDecimal> mapa) {
-        Map<MedioPago, BigDecimal> copia = new EnumMap<>(mapa);
-        copia.remove(MedioPago.EFECTIVO);
-        return copia;
-    }
-
-    /**
      * @param efectivo efectivo
      * @param otros    otros medios
      * @return mapa con todos los medios
@@ -626,14 +561,6 @@ public class TurnoService {
     }
 
     /**
-     * @param mapa valores por medio
-     * @return JSON
-     */
-    private String aJson(Map<MedioPago, BigDecimal> mapa) {
-        return json.writeValueAsString(mapa);
-    }
-
-    /**
      * @param texto JSON del conteo guardado
      * @return filas del conteo o {@code null} si el turno se cerró escribiendo solo el total
      */
@@ -642,39 +569,6 @@ public class TurnoService {
             return null;
         }
         return json.readValue(texto, new TypeReference<List<ConteoDenominacion>>() { });
-    }
-
-    /**
-     * @param req cierre pedido
-     * @return efectivo contado: la suma del conteo si viene, o el total escrito
-     * @throws NegocioException {@code CONTADO_OBLIGATORIO} si no viene ni el total ni el conteo, o
-     *                          {@code CONTEO_NO_CUADRA} si vienen los dos y no coinciden
-     */
-    private static BigDecimal efectivoContado(CerrarTurnoRequest req) {
-        if (req.conteo() == null || req.conteo().isEmpty()) {
-            if (req.contadoEfectivo() == null) {
-                throw new NegocioException("CONTADO_OBLIGATORIO", "Escriba el efectivo contado o cuente los billetes y monedas");
-            }
-            return req.contadoEfectivo();
-        }
-        BigDecimal suma = Denominaciones.total(req.conteo());
-        if (req.contadoEfectivo() != null && req.contadoEfectivo().compareTo(suma) != 0) {
-            throw new NegocioException("CONTEO_NO_CUADRA", "El conteo de billetes y monedas suma $ " + suma.toPlainString()
-                    + " y el efectivo escrito es $ " + req.contadoEfectivo().toPlainString());
-        }
-        return suma;
-    }
-
-    /**
-     * @param conteo filas del conteo
-     * @return conteo limpio (sin filas en cero, referencia recortada) para guardar
-     */
-    private static List<ConteoDenominacion> conteoLimpio(List<ConteoDenominacion> conteo) {
-        return conteo.stream().filter(f -> f.cantidad() != null && f.cantidad() > 0
-                || f.referencia() != null && !f.referencia().isBlank())
-                .map(f -> new ConteoDenominacion(f.tipo(), f.valor(), f.cantidad() == null ? 0 : f.cantidad(),
-                        f.referencia() == null || f.referencia().isBlank() ? null : f.referencia().trim()))
-                .toList();
     }
 
     /**

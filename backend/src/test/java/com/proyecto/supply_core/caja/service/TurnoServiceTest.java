@@ -3,6 +3,7 @@ package com.proyecto.supply_core.caja.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -73,14 +74,22 @@ class TurnoServiceTest {
     @Mock private CajaUsuarioRepository cajaUsuarioRepository;
     @Mock private com.proyecto.supply_core.venta.repository.VentaRepository ventaRepository;
 
+    @Mock private com.proyecto.supply_core.documento.repository.DocumentoRepository documentoRepository;
+
+    private ArqueoRepositoriosEnMemoria arqueos;
     private TurnoService servicio;
 
     /** Arma el servicio y deja un cajero en la sesión. */
     @BeforeEach
     void crear() {
-        servicio = new TurnoService(turnoRepository, cajaRepository, movimientoRepository, empresaRepository,
-                usuarioRepository, autorizacionService, notificacionService, auditoriaService, categoriaService,
-                categoriaRepository, cajaUsuarioRepository, ventaRepository, duenoVinculos);
+        TurnoAcceso acceso = new TurnoAcceso(turnoRepository, duenoVinculos);
+        arqueos = new ArqueoRepositoriosEnMemoria();
+        ArqueoService arqueo = new ArqueoService(acceso, turnoRepository, movimientoRepository, empresaRepository,
+                arqueos.intentoRepository, arqueos.medioRepository, arqueos.soporteRepository, documentoRepository,
+                usuarioRepository, auditoriaService, notificacionService);
+        servicio = new TurnoService(turnoRepository, cajaRepository, movimientoRepository, usuarioRepository,
+                autorizacionService, auditoriaService, categoriaService, categoriaRepository, cajaUsuarioRepository,
+                ventaRepository, duenoVinculos, acceso, arqueo);
         sesion("CAJERO");
     }
 
@@ -193,8 +202,8 @@ class TurnoServiceTest {
         caja.setNombre("Caja 1");
         caja.setActiva(true);
         when(cajaRepository.conDetalle(3L)).thenReturn(Optional.of(caja));
-        when(turnoRepository.abiertoDe(7L)).thenReturn(Optional.empty());
-        when(turnoRepository.existsByCajaIdAndEstado(3L, EstadoTurno.ABIERTO)).thenReturn(false);
+        when(turnoRepository.vigenteDe(7L)).thenReturn(Optional.empty());
+        lenient().when(turnoRepository.existsByCajaIdAndEstadoIn(3L, EstadoTurno.VIGENTES)).thenReturn(false);
     }
 
     /** Si MySQL resuelve la carrera con un interbloqueo, la respuesta es 409 TURNO_ABIERTO y no un error interno. */
@@ -366,7 +375,7 @@ class TurnoServiceTest {
     /** Los movimientos de una venta traen su id, consecutivo y total; un retiro no trae nada de venta. */
     @Test
     void losMovimientosDeUnaVentaTraenConsecutivoYTotal() {
-        sesion("SUPERVISOR_VENTAS");
+        sesionComo(8L, "SUPERVISOR_VENTAS");
         Caja caja = new Caja();
         caja.setId(3L);
         caja.setNombre("Caja 1");
@@ -537,7 +546,7 @@ class TurnoServiceTest {
     /** El último turno cerrado de la sesión sale del repositorio con quién lo cerró; sin ninguno, vacío. */
     @Test
     void elUltimoCerradoSaleDelRepositorio() {
-        when(turnoRepository.findFirstByCajeroUsuarioIdAndEstadoNotOrderByCerradoEnDescIdDesc(7L, EstadoTurno.ABIERTO))
+        when(turnoRepository.findFirstByCajeroUsuarioIdAndEstadoInOrderByCerradoEnDescIdDesc(7L, EstadoTurno.CERRADOS))
                 .thenReturn(Optional.empty());
 
         assertThat(servicio.ultimoCerrado()).isEmpty();
@@ -587,5 +596,172 @@ class TurnoServiceTest {
 
         assertThat(t.getEstado()).isEqualTo(EstadoTurno.APROBADO);
         verify(auditoriaService).exito(any(), any(), any(), org.mockito.ArgumentMatchers.contains("autoaprobación del dueño"));
+    }
+
+    // ------------------------------------------------------------------ turno en arqueo (spec 066)
+
+    /**
+     * @param estado estado del turno 5
+     * @param cajero cajero del turno
+     * @return turno 5 con su caja, bloqueable y con vista de detalle
+     */
+    private TurnoCaja turnoEn(EstadoTurno estado, long cajero) {
+        Caja caja = new Caja();
+        caja.setId(3L);
+        caja.setNombre("Caja 1");
+        caja.setTopeEfectivo(BigDecimal.ZERO);
+        TurnoCaja t = new TurnoCaja();
+        t.setId(5L);
+        t.setCaja(caja);
+        t.setCajeroUsuarioId(cajero);
+        t.setEstado(estado);
+        t.setBaseApertura(BigDecimal.ZERO);
+        lenient().when(turnoRepository.bloquear(5L)).thenReturn(Optional.of(t));
+        lenient().when(turnoRepository.conCaja(5L)).thenReturn(Optional.of(t));
+        return t;
+    }
+
+    /** Quien tiene un turno en arqueo no abre otro: el candado de abrir mira los dos estados vigentes. */
+    @Test
+    void conUnTurnoEnArqueoNoSeAbreOtro() {
+        cajaLibre();
+        when(cajaUsuarioRepository.findByUsuarioId(7L)).thenReturn(List.of());
+        TurnoCaja enArqueo = turnoEn(EstadoTurno.EN_ARQUEO, 7L);
+        when(turnoRepository.vigenteDe(7L)).thenReturn(Optional.of(enArqueo));
+
+        NegocioException e = catchThrowableOfType(NegocioException.class,
+                () -> servicio.abrir(new AbrirTurnoRequest(3L, BigDecimal.ZERO)));
+
+        assertThat(e.getCodigo()).isEqualTo("TURNO_ABIERTO");
+        verify(turnoRepository, never()).saveAndFlush(any());
+    }
+
+    /** Una caja con turno en arqueo está ocupada. */
+    @Test
+    void laCajaConTurnoEnArqueoEstaOcupada() {
+        cajaLibre();
+        when(cajaUsuarioRepository.findByUsuarioId(7L)).thenReturn(List.of());
+        when(turnoRepository.existsByCajaIdAndEstadoIn(3L, EstadoTurno.VIGENTES)).thenReturn(true);
+
+        NegocioException e = catchThrowableOfType(NegocioException.class,
+                () -> servicio.abrir(new AbrirTurnoRequest(3L, BigDecimal.ZERO)));
+
+        assertThat(e.getCodigo()).isEqualTo("CAJA_OCUPADA");
+    }
+
+    /** Mi turno recupera el turno en arqueo para retomarlo; el último cerrado nunca lo devuelve. */
+    @Test
+    void actualDevuelveElTurnoEnArqueoYUltimoCerradoNo() {
+        TurnoCaja t = turnoEn(EstadoTurno.EN_ARQUEO, 7L);
+        when(turnoRepository.vigenteDe(7L)).thenReturn(Optional.of(t));
+
+        assertThat(servicio.actual().estado()).isEqualTo(EstadoTurno.EN_ARQUEO);
+        assertThat(servicio.ultimoCerrado()).isEmpty();
+        assertThat(EstadoTurno.CERRADOS).doesNotContain(EstadoTurno.EN_ARQUEO);
+    }
+
+    /** Mover dinero con el turno en arqueo responde TURNO_EN_ARQUEO. */
+    @Test
+    void registrarMovimientoEnArqueoSeRechaza() {
+        turnoEn(EstadoTurno.EN_ARQUEO, 7L);
+
+        NegocioException e = catchThrowableOfType(NegocioException.class, () -> servicio.registrarMovimiento(5L,
+                new MovimientoCajaRequest(TipoMovimientoCaja.RETIRO, new BigDecimal("1000"), "Bóveda", null, null, null)));
+
+        assertThat(e.getCodigo()).isEqualTo("TURNO_EN_ARQUEO");
+        verify(movimientoRepository, never()).save(any());
+    }
+
+    /** En arqueo el cajero no ve las ventas ni columnas de cierre vacías. */
+    @Test
+    void enArqueoElCajeroNoVeVentasNiColumnasDeCierre() {
+        TurnoCaja t = turnoEn(EstadoTurno.EN_ARQUEO, 7L);
+        when(turnoRepository.vigenteDe(7L)).thenReturn(Optional.of(t));
+        when(movimientoRepository.findByTurnoIdOrderByIdAsc(5L)).thenReturn(List.of(
+                movimientoDeVenta(TipoMovimientoCaja.BASE, MedioPago.EFECTIVO, "50000", null, null),
+                movimientoDeVenta(TipoMovimientoCaja.VENTA, MedioPago.EFECTIVO, "120000", "VENTA", 9L)));
+
+        TurnoResponse r = servicio.actual();
+
+        assertThat(r.movimientos()).extracting(m -> m.tipo()).containsExactly(TipoMovimientoCaja.BASE);
+        assertThat(r.esperado()).isNull();
+        assertThat(r.contado()).isNull();
+        assertThat(r.diferencia()).isNull();
+        assertThat(r.debeRetirar()).isFalse();
+    }
+
+    /** P3: quien supervisa ve el turno de otra persona, pero no el suyo propio mientras está vigente. */
+    @Test
+    void elSupervisorNoVeLosMontosVivosDeSuPropioTurnoPeroElDuenoSi() {
+        sesionComo(7L, "SUPERVISOR_VENTAS");
+        TurnoCaja propio = turnoEn(EstadoTurno.ABIERTO, 7L);
+        when(movimientoRepository.findByTurnoIdOrderByIdAsc(5L)).thenReturn(List.of(
+                movimientoDeVenta(TipoMovimientoCaja.VENTA, MedioPago.EFECTIVO, "120000", null, null)));
+
+        assertThat(servicio.obtener(5L).movimientos()).isEmpty();
+        assertThat(catchThrowableOfType(com.proyecto.supply_core.common.exception.NoEncontradoException.class,
+                () -> servicio.esperado(5L))).isNotNull();
+
+        propio.setCajeroUsuarioId(8L);   // el mismo turno, visto como ajeno
+        assertThat(servicio.obtener(5L).movimientos()).hasSize(1);
+        assertThat(servicio.esperado(5L).esperado().get(MedioPago.EFECTIVO)).isEqualByComparingTo("120000");
+
+        propio.setCajeroUsuarioId(7L);   // y de nuevo propio, pero como dueño
+        sesionComo(7L, "ADMIN_SISTEMA");
+        assertThat(servicio.obtener(5L).movimientos()).hasSize(1);
+        assertThat(servicio.esperado(5L).esperado().get(MedioPago.EFECTIVO)).isEqualByComparingTo("120000");
+    }
+
+    /** Con el turno en arqueo, quien supervisa ve lo esperado en vivo de un turno ajeno. */
+    @Test
+    void elEsperadoDeUnTurnoEnArqueoAjenoSeCalculaEnVivo() {
+        sesionComo(8L, "SUPERVISOR_VENTAS");
+        turnoEn(EstadoTurno.EN_ARQUEO, 7L);
+        when(movimientoRepository.findByTurnoIdOrderByIdAsc(5L)).thenReturn(List.of(
+                movimientoDeVenta(TipoMovimientoCaja.VENTA, MedioPago.TARJETA_DEBITO, "80000", null, null)));
+
+        assertThat(servicio.esperado(5L).esperado().get(MedioPago.TARJETA_DEBITO)).isEqualByComparingTo("80000");
+    }
+
+    /** Cajas abiertas muestra también las que están en arqueo, con su estado. */
+    @Test
+    void abiertosIncluyeLasCajasEnArqueoConSuEstado() {
+        sesionComo(9L, "ADMIN_SISTEMA");
+        TurnoCaja t = turnoEn(EstadoTurno.EN_ARQUEO, 7L);
+        t.setAbiertoEn(java.time.LocalDateTime.of(2026, 12, 22, 8, 0));
+        when(turnoRepository.conCajaPorEstados(EstadoTurno.VIGENTES)).thenReturn(List.of(t));
+        when(movimientoRepository.saldo(5L, MedioPago.EFECTIVO)).thenReturn(new BigDecimal("10000"));
+
+        assertThat(servicio.abiertos()).extracting(a -> a.estado()).containsExactly(EstadoTurno.EN_ARQUEO);
+    }
+
+    /** D83: el cierre directo sigue cerrando en una petición y deja el intento 1 guardado. */
+    @Test
+    void elCierreDirectoDejaElIntentoUno() {
+        TurnoCaja t = turnoConBase();
+        try {
+            TurnoResponse r = servicio.cerrar(5L, new CerrarTurnoRequest(new BigDecimal("50000"), null, null));
+
+            assertThat(r.estado()).isEqualTo(EstadoTurno.CERRADO);
+            assertThat(t.getArqueoIniciadoEn()).isNotNull();
+            assertThat(arqueos.intentos).hasSize(1);
+            assertThat(arqueos.intentos.get(0).getNumero()).isEqualTo(1);
+            assertThat(arqueos.medios).hasSize(5);
+        } finally {
+            EmpresaContexto.limpiar();
+        }
+    }
+
+    /** D83: con el turno en arqueo, el cierre directo responde TURNO_EN_ARQUEO y no toca nada. */
+    @Test
+    void elCierreDirectoEnArqueoSeRechaza() {
+        TurnoCaja t = turnoEn(EstadoTurno.EN_ARQUEO, 7L);
+
+        NegocioException e = catchThrowableOfType(NegocioException.class,
+                () -> servicio.cerrar(5L, new CerrarTurnoRequest(new BigDecimal("50000"), null, null)));
+
+        assertThat(e.getCodigo()).isEqualTo("TURNO_EN_ARQUEO");
+        assertThat(t.getEstado()).isEqualTo(EstadoTurno.EN_ARQUEO);
+        assertThat(arqueos.intentos).isEmpty();
     }
 }

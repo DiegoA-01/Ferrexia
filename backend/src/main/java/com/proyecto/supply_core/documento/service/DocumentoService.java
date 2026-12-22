@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,7 +90,28 @@ public class DocumentoService {
     public DocumentoResponse subir(EntidadDocumento entidad, Long entidadId, MultipartFile archivo) {
         UsuarioAutenticado usuario = SesionActual.usuario();
         regla(entidad).validarSubida(entidadId, usuario);
-        return guardar(entidad, entidadId, archivo, usuario.id());
+        return guardar(entidad, entidadId, archivo, usuario.id(), null);
+    }
+
+    /**
+     * Adjunta un archivo a un registro con la lista de tipos que el llamador acepta (spec 066: soportes del arqueo,
+     * solo PDF e imágenes). <b>No valida el acceso</b> al registro: quien llama ya lo hizo; no exponerlo en un
+     * controller genérico. Si el tipo no está permitido se rechaza antes de guardar el archivo.
+     *
+     * @param entidad    tipo de registro (debe tener regla registrada)
+     * @param entidadId  id del registro
+     * @param archivo    archivo recibido
+     * @param permitidos tipos aceptados
+     * @return metadata del documento creado
+     * @throws ParametroInvalidoException si el archivo está vacío, es muy grande, su firma no corresponde o su tipo no
+     *                                    está entre los permitidos
+     * @throws NegocioException           si la entidad no admite documentos
+     */
+    @Transactional
+    public DocumentoResponse subirValidado(EntidadDocumento entidad, Long entidadId, MultipartFile archivo,
+            Set<TipoArchivo> permitidos) {
+        regla(entidad); // la entidad debe admitir documentos
+        return guardar(entidad, entidadId, archivo, SesionActual.usuario().id(), permitidos);
     }
 
     /**
@@ -105,7 +127,7 @@ public class DocumentoService {
     @Transactional
     public DocumentoResponse subirDesdeEnlace(EntidadDocumento entidad, Long entidadId, MultipartFile archivo) {
         regla(entidad); // la entidad debe admitir documentos
-        return guardar(entidad, entidadId, archivo, null);
+        return guardar(entidad, entidadId, archivo, null, null);
     }
 
     /**
@@ -115,11 +137,16 @@ public class DocumentoService {
      * @param entidadId id del registro
      * @param archivo   archivo recibido
      * @param usuarioId quien lo sube ({@code null} desde un enlace público)
+     * @param permitidos tipos aceptados ({@code null} = todos los que el sistema reconoce)
      * @return metadata del documento creado
      */
     private DocumentoResponse guardar(EntidadDocumento entidad, Long entidadId, MultipartFile archivo,
-            Long usuarioId) {
+            Long usuarioId, Set<TipoArchivo> permitidos) {
         TipoArchivo tipo = validarArchivo(archivo);
+        if (permitidos != null && !permitidos.contains(tipo)) {
+            throw new ParametroInvalidoException("Tipo de archivo no permitido. Se aceptan: " + permitidos.stream()
+                    .map(TipoArchivo::extensionPrincipal).sorted().collect(java.util.stream.Collectors.joining(", ")));
+        }
 
         String clave;
         try (InputStream in = archivo.getInputStream()) {

@@ -24,7 +24,6 @@ import com.proyecto.supply_core.caja.entity.Caja;
 import com.proyecto.supply_core.caja.entity.MovimientoCaja;
 import com.proyecto.supply_core.caja.entity.TurnoCaja;
 import com.proyecto.supply_core.caja.enums.AccionAutorizada;
-import com.proyecto.supply_core.caja.enums.EstadoTurno;
 import com.proyecto.supply_core.caja.enums.TipoMovimientoCaja;
 import com.proyecto.supply_core.caja.repository.CajaRepository;
 import com.proyecto.supply_core.caja.repository.MovimientoCajaRepository;
@@ -1018,7 +1017,7 @@ public class VentaService {
                 .collect(Collectors.toMap(DevolucionVentaRepository.Devuelto::ventaLineaId, Function.identity()));
         BigDecimal totalDevuelto = devuelto.values().stream().map(DevolucionVentaRepository.Devuelto::valor)
                 .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
-        boolean turnoAbierto = turnoRepository.findById(v.getTurnoId()).map(t -> t.getEstado() == EstadoTurno.ABIERTO)
+        boolean turnoAbierto = turnoRepository.findById(v.getTurnoId()).map(t -> t.getEstado().esVigente())
                 .orElse(false);
         List<VentaLineaResponse> lineas = v.getLineas().stream().map(l -> {
             Producto p = productos.get(l.getProductoId());

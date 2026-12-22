@@ -83,6 +83,20 @@ describe('Punto de venta', () => {
     expect(c()['listo']()).toBe(false);
   });
 
+  it('spec 066: con el turno en arqueo no deja vender y lleva a Mi turno', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), sesion(['CAJERO'])] });
+    const ir = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    backend = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PuntoDeVenta);
+    fixture.detectChanges();
+    backend.expectOne('/api/clientes/consumidor-final').flush({ id: 1, nombre: 'Consumidor final', esConsumidorFinal: true });
+    backend.expectOne('/api/ventas/categorias').flush([]);
+    backend.expectOne('/api/turnos/actual').flush({ ...turno, estado: 'EN_ARQUEO' });
+    expect(ir).toHaveBeenCalledWith(['/app/caja/mi-turno']);
+    expect(c()['listo']()).toBe(false);
+    expect(c()['turno']()).toBeNull();
+  });
+
   it('Enter en el lector agrega el producto y los totales son los del servidor', () => {
     crear(['CAJERO']);
     escanear();

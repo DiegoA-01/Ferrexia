@@ -59,6 +59,10 @@ public class TurnoCaja {
     @Column(name = "abierto_en", nullable = false, updatable = false)
     private LocalDateTime abiertoEn;
 
+    /** Momento del primer intento del prearqueo (spec 066); {@code null} si el turno no pasó por el prearqueo. */
+    @Column(name = "arqueo_iniciado_en")
+    private LocalDateTime arqueoIniciadoEn;
+
     @Column(name = "base_apertura", nullable = false, precision = 18, scale = 2, updatable = false)
     private BigDecimal baseApertura;
 

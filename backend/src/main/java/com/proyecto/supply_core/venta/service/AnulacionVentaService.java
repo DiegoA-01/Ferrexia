@@ -118,6 +118,10 @@ public class AnulacionVentaService {
         }
         TurnoCaja turno = turnoRepository.bloquear(v.getTurnoId())
                 .orElseThrow(() -> new NoEncontradoException("Turno no encontrado"));
+        if (turno.getEstado() == EstadoTurno.EN_ARQUEO) {
+            throw new NegocioException("TURNO_EN_ARQUEO",
+                    "El turno está en arqueo: las ventas no se anulan hasta cerrarlo");
+        }
         if (turno.getEstado() != EstadoTurno.ABIERTO) {
             throw new NegocioException("TURNO_CERRADO",
                     "La venta es de un turno ya cerrado: no se anula, registre una devolución");
@@ -161,6 +165,10 @@ public class AnulacionVentaService {
         }
         TurnoCaja original = turnoRepository.findById(v.getTurnoId())
                 .orElseThrow(() -> new NoEncontradoException("Turno no encontrado"));
+        if (original.getEstado() == EstadoTurno.EN_ARQUEO) {
+            throw new NegocioException("TURNO_EN_ARQUEO",
+                    "El turno de la venta está en arqueo: espere a que se cierre para anularla");
+        }
         if (original.getEstado() == EstadoTurno.ABIERTO) {
             throw new NegocioException("TURNO_ABIERTO",
                     "La venta es de un turno abierto: la anula su cajero desde ese turno, con el PIN del supervisor");

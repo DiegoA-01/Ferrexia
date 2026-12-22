@@ -40,6 +40,8 @@ export const ACCIONES: Record<string, string> = {
   CAJA_CREAR: 'Creó una caja', CAJA_EDITAR: 'Editó una caja', CAJA_CONFIGURAR: 'Cambió la tolerancia de diferencia de caja',
   TURNO_ABRIR: 'Abrió un turno de caja', TURNO_MOVIMIENTO: 'Registró un retiro, gasto o ingreso de caja',
   TURNO_CERRAR: 'Cerró un turno de caja', TURNO_APROBAR: 'Aprobó la diferencia de un turno',
+  TURNO_PREARQUEO: 'Hizo el prearqueo de un turno de caja', TURNO_ARQUEO_SOPORTE: 'Adjuntó un soporte del arqueo de un turno',
+  TURNO_RECUENTO: 'Recontó un turno por aprobar (supervisor)',
   AUTORIZACION_OTORGAR: 'Autorizó con su PIN una acción de caja', AUTORIZACION_FALLO: 'Intento de autorización fallido',
   PIN_CAMBIAR: 'Fijó o cambió su PIN de supervisor',
   INVENTARIO_AJUSTE: 'Movió el inventario (salida, ajuste o traslado)', DOCUMENTO_SUBIR: 'Subió un documento',

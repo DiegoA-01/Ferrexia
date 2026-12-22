@@ -225,6 +225,15 @@ describe('Ventas', () => {
     expect(c()['puedeAnular']()).toBe(false);
   });
 
+  it('spec 066: con su turno en arqueo no ofrece anular ni devolver en su turno', () => {
+    crear(['CAJERO'], { id: 4, estado: 'EN_ARQUEO' });
+    expect(c()['miTurno']()).toBeNull();
+    c()['detalle'].set({ ...resumen, turnoId: 4, turnoAbierto: false, totalDevuelto: 0,
+      lineas: [{ id: 11, nombre: 'Cable', cantidad: 5, cantidadDevuelta: 0, totalLinea: 18500 }], pagos: [] });
+    expect(c()['puedeAnular']()).toBe(false);
+    expect(c()['puedeDevolver']()).toBe(false);
+  });
+
   it('la devolución no deja pasar lo vendido y viaja con la línea, el estado y el reembolso', () => {
     crear(['CAJERO'], { id: 9, estado: 'ABIERTO' });
     c()['detalle'].set({ ...resumen, turnoId: 4, turnoAbierto: false, totalDevuelto: 0,

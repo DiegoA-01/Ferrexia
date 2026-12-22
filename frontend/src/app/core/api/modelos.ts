@@ -188,6 +188,15 @@ export type CategoriaMovimientoCaja = S['CategoriaMovimientoCajaResponse'];
 export type TipoCategoriaMovimiento = NonNullable<CategoriaMovimientoCaja['tipo']>;
 export type EsperadoTurno = S['EsperadoTurnoResponse'];
 export type ConteoDenominacion = S['ConteoDenominacion'];
+/** Semáforo del prearqueo (spec 066): solo "cuadra" o "no cuadra" por medio, sin ningún monto. */
+export type SemaforoArqueo = S['SemaforoArqueoResponse'];
+export type MedioSemaforo = S['MedioSemaforo'];
+export type ResultadoMedio = NonNullable<MedioSemaforo['resultado']>;
+/** Los intentos de conteo, el esperado y los soportes de un turno (spec 066). */
+export type ArqueoDetalle = S['ArqueoDetalleResponse'];
+export type IntentoArqueo = S['IntentoArqueo'];
+export type OrigenArqueo = NonNullable<IntentoArqueo['origen']>;
+export type SoporteArqueo = S['SoporteArqueo'];
 /** Persona asignada a una caja (spec 025). */
 export interface UsuarioCaja { usuarioId?: number; nombre?: string; }
 export type TipoDenominacion = ConteoDenominacion['tipo'];

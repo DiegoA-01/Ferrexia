@@ -107,7 +107,7 @@ public class CuadreDiarioService {
         List<TurnoJson> turnos = jdbc.query("""
                 SELECT t.id, c.nombre AS caja, u.nombre_completo AS cajero, t.abierto_en
                 FROM turno_caja t JOIN caja c ON c.id = t.caja_id JOIN usuario u ON u.id = t.cajero_usuario_id
-                WHERE t.empresa_id = ? AND t.estado = 'ABIERTO' AND t.abierto_en < ?
+                WHERE t.empresa_id = ? AND t.estado IN ('ABIERTO', 'EN_ARQUEO') AND t.abierto_en < ?
                 ORDER BY t.abierto_en
                 """, (rs, i) -> new TurnoJson(rs.getLong("id"), rs.getString("caja"), rs.getString("cajero"),
                         rs.getTimestamp("abierto_en").toLocalDateTime().toString()),

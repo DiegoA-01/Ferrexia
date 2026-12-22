@@ -3,7 +3,7 @@
     <p class="migas"><a routerLink="/app/inicio">Inicio</a> / Cajas y turnos</p>
     <div class="encabezado">
       <div><h1>Cajas y turnos</h1>
-        <p>Cada turno se cierra a ciegas: el cajero cuenta sin ver cuánto debería tener y el sistema calcula la diferencia. Si pasa la tolerancia, un supervisor que no sea el cajero la explica y la aprueba.</p></div>
+        <p>Cada turno se cierra con un prearqueo a ciegas: el cajero cuenta sin ver cuánto debería tener, el sistema le dice qué medio cuadra y calcula la diferencia. Si pasa la tolerancia, un supervisor que no sea el cajero la explica y la aprueba.</p></div>
     </div>
   </div>
 
@@ -33,8 +33,7 @@
                   <tr>
                     <td><strong>{{ t.caja }}</strong></td>
                     <td>{{ t.cajero }}@if (cerroOtro(t)) { <span class="texto-chico texto-2"> · cerrado por {{ t.cerradoPor }}</span> }</td>
-                    <td><span class="chip mini {{ t.estado === 'ABIERTO' ? 'verde' : t.requiereAprobacion && t.estado === 'CERRADO' ? 'rojo' : 'gris' }}">
-                      {{ t.estado === 'CERRADO' && t.requiereAprobacion ? 'Por aprobar' : t.estado === 'ABIERTO' ? 'Abierto' : t.estado === 'APROBADO' ? 'Aprobado' : 'Cerrado' }}</span></td>
+                    <td><span class="chip mini {{ tonoEstado(t) }}">{{ textoEstado(t) }}</span></td>
                     <td>{{ t.abiertoEn | fecha }}</td>
                     <td>{{ t.cerradoEn ? (t.cerradoEn | fecha) : '—' }}</td>
                     <td class="num {{ tono(t.diferencia) }}">{{ t.diferencia != null ? (t.diferencia | pesos) : '—' }}</td>
@@ -51,11 +50,10 @@
 
       @if (detalle(); as d) {
         <sc-ventana-vidrio [abierta]="true" [titulo]="'Turno ' + d.id + ' · ' + d.caja + ' · ' + d.cajero"
-          [bloquearCierre]="explicacion().trim().length > 0" (cerrar)="detalle.set(null)">
-          <span class="chip mini {{ d.estado === 'ABIERTO' ? 'verde' : d.requiereAprobacion && d.estado === 'CERRADO' ? 'rojo' : 'gris' }}" etiqueta>
-            {{ d.estado === 'CERRADO' && d.requiereAprobacion ? 'Por aprobar' : d.estado === 'ABIERTO' ? 'Abierto' : d.estado === 'APROBADO' ? 'Aprobado' : 'Cerrado' }}</span>
+          [bloquearCierre]="explicacion().trim().length > 0" (cerrar)="detalle.set(null); recontando.set(false)">
+          <span class="chip mini {{ tonoEstado(d) }}" etiqueta>{{ textoEstado(d) }}</span>
           <span subtitulo>Abrió el {{ d.abiertoEn | fecha }}@if (d.cerradoEn) { · cerró el {{ d.cerradoEn | fecha }} }</span>
-          @if (d.estado !== 'ABIERTO') {
+          @if (estaCerrado(d)) {
             <div cifra><span>Diferencia total</span><strong class="{{ tono(d.diferencia) }}">{{ d.diferencia | pesos }}</strong></div>
           }
           <div franja class="franja-datos">
@@ -63,7 +61,7 @@
             <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">person</span><span class="etq">Cajero</span><strong>{{ d.cajero }}</strong></div>
             <div class="dato"><span class="material-symbols-outlined" aria-hidden="true">savings</span><span class="etq">Base de apertura</span><strong>{{ d.baseApertura | pesos }}</strong></div>
           </div>
-          @if (d.estado === 'ABIERTO' && esperado(); as e) {
+          @if ((d.estado === 'ABIERTO' || d.estado === 'EN_ARQUEO') && esperado(); as e) {
             <section class="seccion-vidrio">
               <h3>Saldo esperado en caja</h3>
               <div class="tabla-contenedor tabla-vidrio">
@@ -78,7 +76,16 @@
               <p class="texto-chico texto-2 sin-margen">El cajero no ve este valor: cierra contando a ciegas y lo ve después de guardar su conteo.</p>
             </section>
           }
-          @if (d.estado !== 'ABIERTO') {
+          @if (d.estado === 'EN_ARQUEO' || estaCerrado(d)) {
+            <section class="seccion-vidrio">
+              <h3>Arqueo</h3>
+              @for (v of [versionArqueo()]; track v) { <sc-arqueo-detalle [turnoId]="d.id!" /> }
+            </section>
+          }
+          @if (recontando()) {
+            <sc-recuento-supervisor [turnoId]="d.id!" (recontado)="alRecontar()" (cancelar)="recontando.set(false)" />
+          }
+          @if (estaCerrado(d)) {
             <section class="seccion-vidrio">
               <h3>Cuadre por medio de pago</h3>
               <div class="tabla-contenedor tabla-vidrio">
@@ -144,6 +151,9 @@
             </div>
           </section>
           <button pie type="button" class="boton" (click)="detalle.set(null)">Cerrar</button>
+          @if (puedeRecontar(d)) {
+            <button pie type="button" class="boton izquierda" [disabled]="recontando()" (click)="recontando.set(true)">Recontar</button>
+          }
           @if (d.estado === 'CERRADO' && d.requiereAprobacion && puedeAprobar()) {
             <button pie type="button" class="boton primario" (click)="aprobar()">Aprobar diferencia</button>
           }
