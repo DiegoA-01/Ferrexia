@@ -206,6 +206,12 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
     }
     this.caja.actual().subscribe({
       next: t => {
+        if (t.estado === 'EN_ARQUEO') {
+          // spec 066: con el turno en arqueo no se vende; se termina en Mi turno
+          this.avisos.ok('Su turno está en arqueo: termínelo en Mi turno.');
+          void this.router.navigate(['/app/caja/mi-turno']);
+          return;
+        }
         this.turno.set(t);
         this.caja.cajas(true).subscribe({
           next: cajas => this.bodegaId.set(cajas.find((c: Caja) => c.id === t.cajaId)?.bodegaId ?? null),

@@ -1,5 +1,6 @@
 package com.proyecto.supply_core.caja.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,6 +20,8 @@ import jakarta.persistence.LockModeType;
 public interface TurnoCajaRepository extends JpaRepository<TurnoCaja, Long> {
 
     /**
+     * Solo {@code ABIERTO}: es el candado que impide vender, abonar, cobrar y devolver con el turno en arqueo.
+     *
      * @param cajeroId cajero
      * @return su turno abierto, si tiene
      */
@@ -27,25 +30,38 @@ public interface TurnoCajaRepository extends JpaRepository<TurnoCaja, Long> {
     Optional<TurnoCaja> abiertoDe(@Param("cajeroId") Long cajeroId);
 
     /**
-     * @param cajaId caja
-     * @param estado estado buscado
-     * @return {@code true} si la caja tiene un turno en ese estado
+     * Turno vigente del cajero: abierto o en arqueo (spec 066).
+     *
+     * @param cajeroId cajero
+     * @return su turno abierto o en arqueo, si tiene
      */
-    boolean existsByCajaIdAndEstado(Long cajaId, EstadoTurno estado);
+    @Query("select t from TurnoCaja t join fetch t.caja c join fetch c.bodega "
+            + "where t.cajeroUsuarioId = :cajeroId and t.estado in "
+            + "(com.proyecto.supply_core.caja.enums.EstadoTurno.ABIERTO, "
+            + "com.proyecto.supply_core.caja.enums.EstadoTurno.EN_ARQUEO)")
+    Optional<TurnoCaja> vigenteDe(@Param("cajeroId") Long cajeroId);
 
     /**
-     * @param estado estado buscado
-     * @return turnos de la empresa en ese estado, con su caja (para marcar las cajas ocupadas, spec 015)
+     * @param cajaId  caja
+     * @param estados estados buscados
+     * @return {@code true} si la caja tiene un turno en alguno de esos estados
      */
-    @Query("select t from TurnoCaja t join fetch t.caja where t.estado = :estado")
-    List<TurnoCaja> conCajaPorEstado(@Param("estado") EstadoTurno estado);
+    boolean existsByCajaIdAndEstadoIn(Long cajaId, Collection<EstadoTurno> estados);
+
+    /**
+     * @param estados estados buscados
+     * @return turnos de la empresa en esos estados, con su caja (para marcar las cajas ocupadas, spec 015)
+     */
+    @Query("select t from TurnoCaja t join fetch t.caja where t.estado in :estados")
+    List<TurnoCaja> conCajaPorEstados(@Param("estados") Collection<EstadoTurno> estados);
 
     /**
      * @param cajeroId cajero
-     * @param estado   estado que se descarta (el abierto)
-     * @return su turno cerrado más reciente, si tiene (spec 048)
+     * @param estados  estados que se buscan (los cerrados)
+     * @return su turno terminado más reciente, si tiene (spec 048)
      */
-    Optional<TurnoCaja> findFirstByCajeroUsuarioIdAndEstadoNotOrderByCerradoEnDescIdDesc(Long cajeroId, EstadoTurno estado);
+    Optional<TurnoCaja> findFirstByCajeroUsuarioIdAndEstadoInOrderByCerradoEnDescIdDesc(Long cajeroId,
+            Collection<EstadoTurno> estados);
 
     /**
      * @param id turno

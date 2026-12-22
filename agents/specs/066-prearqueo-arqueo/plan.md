@@ -619,6 +619,7 @@ peticiones en los registros.
 | El supervisor cuadra su propio turno mirando el esperado | P3 |
 | Un soporte con datos completos de tarjeta | Texto en la pantalla; solo PDF e imágenes; lectura solo de quien ve el turno |
 | `cerrar` (D83) cambia de comportamiento sin querer | Sigue escribiendo lo mismo en `turno_caja`; pruebas existentes de `/cerrar` (l.3521 y l.3599 de `AislamientoEmpresasTest`) sin cambios |
+- **Deuda de pruebas (construcción del backend):** `backend/src/test/resources/spring.properties` sube el cache de contextos de prueba a 64 (`spring.test.context.cache.maxSize`). Los `@WebMvcTest` nuevos pasaron de los 32 contextos por defecto y el cache cerraba contextos completos, dejando el respaldo estático de `PermisosService` apuntando a un pool cerrado (fallaban pruebas ajenas). El ajuste lo tapa, no lo arregla: con más contextos abiertos puede dar "Too many connections" en MySQL. Pendiente de una spec aparte (quitar el estático o reducir contextos).
 
 ## Orden de construcción
 V82 y su prueba de esquema → enums, entidades, repositorios y `CalculoCaja` → `TurnoAcceso`/`ConteoCaja` y los puntos

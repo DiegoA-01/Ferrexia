@@ -16,5 +16,7 @@ public enum EntidadDocumento {
     /** Evidencia fotográfica de la recepción — paso 17. */
     RECEPCION,
     /** PDF de la factura del proveedor — paso 17-bis. */
-    FACTURA
+    FACTURA,
+    /** Soporte del arqueo de un turno de caja: cierre del datáfono, reporte de transferencias (spec 066). */
+    TURNO_CAJA
 }

@@ -54,14 +54,25 @@ describe('Cajas abiertas (spec 048)', () => {
     fixture.detectChanges();
     expect(raiz().querySelector('[role="dialog"]')!.textContent).toContain('Retiro a la bóveda');
     expect(raiz().querySelector('sc-movimiento-caja')).not.toBeNull();
-    expect(raiz().querySelector('sc-cierre-turno')).toBeNull();
+    expect(raiz().querySelector('sc-prearqueo')).toBeNull();
+  });
+
+  it('un turno en arqueo sale "En arqueo" con "Continuar arqueo" y sin retiro, gasto, ingreso ni cerrar', () => {
+    crear([{ ...turno, estado: 'EN_ARQUEO' }]);
+    expect(texto()).toContain('En arqueo');
+    const botones = [...raiz().querySelectorAll('td button')].map(b => b.textContent?.trim());
+    expect(botones).toEqual(['Continuar arqueo']);
+    c()['elegir']({ ...turno, estado: 'EN_ARQUEO' }, 'CONTINUAR');
+    fixture.detectChanges();
+    expect(raiz().querySelector('[role="dialog"]')!.textContent).toContain('Continuar arqueo');
+    backend.expectOne('/api/turnos/4/prearqueo').flush({ turnoId: 4, estadoTurno: 'EN_ARQUEO', intento: 1, recuentosRestantes: 2, todoCuadra: true, medios: [] });
   });
 
   it('elegir Cerrar turno abre el conteo y, al cerrar, avisa y vuelve a leer las cajas', () => {
     crear();
     c()['elegir'](turno, 'CERRAR');
     fixture.detectChanges();
-    expect(raiz().querySelector('sc-cierre-turno')).not.toBeNull();
+    expect(raiz().querySelector('sc-prearqueo')).not.toBeNull();
     c()['alCerrar']({ id: 4, estado: 'CERRADO', requiereAprobacion: false });
     fixture.detectChanges();
     expect(raiz().querySelector('[role="dialog"]')).toBeNull();

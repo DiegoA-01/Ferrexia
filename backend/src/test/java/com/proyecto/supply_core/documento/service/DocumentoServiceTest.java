@@ -185,6 +185,51 @@ class DocumentoServiceTest {
                 new StorageProperties(carpeta.toString(), 1024), List.of(regla, regla)));
     }
 
+    @Test
+    void subirValidadoRechazaUnTipoNoPermitidoSinGuardarElArchivo() {
+        byte[] xlsx = { 0x50, 0x4B, 0x03, 0x04, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+        var ex = assertThrows(ParametroInvalidoException.class, () -> service.subirValidado(EntidadDocumento.PROVEEDOR, 40L,
+                new MockMultipartFile("archivo", "reporte.xlsx", "application/octet-stream", xlsx),
+                Set.of(TipoArchivo.PDF, TipoArchivo.PNG, TipoArchivo.JPEG, TipoArchivo.WEBP)));
+
+        assertTrue(ex.getMessage().startsWith("Tipo de archivo no permitido. Se aceptan:"));
+        verifyNoInteractions(repo);
+        try (var archivos = Files.walk(carpeta)) {
+            assertFalse(archivos.anyMatch(Files::isRegularFile));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    @Test
+    void subirValidadoAceptaUnPngConFirmaYGuardaConElUsuarioDeLaSesion() {
+        byte[] png = { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };
+
+        var r = service.subirValidado(EntidadDocumento.PROVEEDOR, 40L,
+                new MockMultipartFile("archivo", "datafono.png", "image/png", png), Set.of(TipoArchivo.PDF, TipoArchivo.PNG));
+
+        assertEquals("image/png", r.tipoMime());
+        assertEquals(9L, r.subidoPorUsuarioId());
+        verify(repo).save(any());
+    }
+
+    @Test
+    void subirValidadoRechazaUnPdfConContenidoDeEjecutable() {
+        byte[] exe = { 0x4D, 0x5A, (byte) 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0 };
+
+        assertThrows(ParametroInvalidoException.class, () -> service.subirValidado(EntidadDocumento.PROVEEDOR, 40L,
+                new MockMultipartFile("archivo", "cierre.pdf", "application/pdf", exe), Set.of(TipoArchivo.PDF)));
+        verifyNoInteractions(repo);
+    }
+
+    @Test
+    void subirValidadoExigeQueLaEntidadAdmitaDocumentos() {
+        var ex = assertThrows(NegocioException.class, () -> service.subirValidado(EntidadDocumento.PAGO, 1L,
+                new MockMultipartFile("archivo", "pago.pdf", "application/pdf", PDF), Set.of(TipoArchivo.PDF)));
+        assertEquals("ENTIDAD_SIN_DOCUMENTOS", ex.getCodigo());
+    }
+
     private void sesion(UsuarioAutenticado u) {
         request.setAttribute(SesionActual.ATRIBUTO, u);
     }

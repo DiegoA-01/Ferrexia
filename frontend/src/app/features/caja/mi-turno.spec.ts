@@ -58,6 +58,8 @@ describe('Mi turno', () => {
   afterEach(() => {
     // los formularios de gasto, ingreso y retiro piden sus categorías (spec 021); aquí no importan
     backend.match(r => r.url === '/api/cajas/categorias-movimiento').forEach(r => r.flush([]));
+    // spec 066: el turno recién cerrado pide sus intentos; aquí no importan
+    backend.match(r => r.url.endsWith('/arqueo')).forEach(r => r.flush({ turnoId: 4, intentos: [] }));
     backend.verify();
   });
 
@@ -80,7 +82,7 @@ describe('Mi turno', () => {
     it('con turno abierto y sin acción elegida no muestra ningún formulario', () => {
       crear(abierto);
       expect(raiz().querySelector('sc-movimiento-caja')).toBeNull();
-      expect(raiz().querySelector('sc-cierre-turno')).toBeNull();
+      expect(raiz().querySelector('sc-prearqueo')).toBeNull();
       expect(raiz().querySelector('sc-abono-turno')).toBeNull();
     });
 
@@ -113,13 +115,49 @@ describe('Mi turno', () => {
     });
   });
 
+  describe('prearqueo y arqueo (spec 066)', () => {
+    it('con el turno en arqueo muestra "Arqueo en curso" y el prearqueo, sin vender, selector ni movimientos', () => {
+      crear({ ...abierto, estado: 'EN_ARQUEO', movimientos: [...abierto.movimientos!,
+        { id: 2, tipo: 'GASTO', medioPago: 'EFECTIVO', monto: -3000, motivo: 'Tinto' }] });
+      backend.expectOne('/api/turnos/4/prearqueo').flush({ turnoId: 4, estadoTurno: 'EN_ARQUEO', intento: 1, recuentosRestantes: 2, todoCuadra: false,
+        medios: [{ medio: 'EFECTIVO', resultado: 'CUADRA', tieneSoporte: false }, { medio: 'TARJETA_DEBITO', resultado: 'NO_CUADRA', tieneSoporte: false }] });
+      fixture.detectChanges();
+      expect(texto()).toContain('Arqueo en curso');
+      expect(raiz().querySelector('sc-prearqueo')).not.toBeNull();
+      expect(botones().some(b => b.includes('Ir a vender'))).toBe(false);
+      expect(raiz().querySelector('#mt-accion')).toBeNull();
+      expect(raiz().querySelector('sc-movimientos-turno')).toBeNull();
+      expect(texto()).not.toContain('Tinto');
+    });
+
+    it('al iniciar el prearqueo desde un turno abierto, vuelve a leer el turno y pasa a "En arqueo"', () => {
+      crear(abierto);
+      elegir('cerrar');
+      c()['refrescar']();
+      backend.expectOne('/api/turnos/actual').flush({ ...abierto, estado: 'EN_ARQUEO' });
+      fixture.detectChanges();
+      expect(texto()).toContain('Arqueo en curso');
+      backend.expectOne('/api/turnos/4/prearqueo').flush({ turnoId: 4, estadoTurno: 'EN_ARQUEO', intento: 1, recuentosRestantes: 2, todoCuadra: true, medios: [] });
+    });
+
+    it('recién cerrado pide sus intentos y los muestra', () => {
+      crear(abierto);
+      c()['alCerrar']({ ...abierto, estado: 'CERRADO', esperado: { EFECTIVO: 80000 }, contado: { EFECTIVO: 80000 }, diferencias: { EFECTIVO: 0 }, requiereAprobacion: false });
+      fixture.detectChanges();
+      backend.expectOne('/api/turnos/4/arqueo').flush({ turnoId: 4, estado: 'CERRADO', intentos: [{ id: 1, origen: 'CAJERO', numero: 1, contadoPor: 'Pedro', medios: [] }] });
+      fixture.detectChanges();
+      expect(texto()).toContain('Sus intentos');
+      expect(texto()).toContain('intento 1');
+    });
+  });
+
   describe('selector de acción (spec 018)', () => {
     it('elegir "gasto" muestra solo el formulario del gasto', () => {
       crear(abierto);
       elegir('gasto');
       expect(raiz().querySelectorAll('sc-movimiento-caja').length).toBe(1);
       expect(texto()).toContain('Registrar gasto menor');
-      expect(raiz().querySelector('sc-cierre-turno')).toBeNull();
+      expect(raiz().querySelector('sc-prearqueo')).toBeNull();
     });
 
     it('"Ver facturas del turno" lista las facturas de este turno (spec 021)', () => {
@@ -223,12 +261,12 @@ describe('Mi turno', () => {
       });
     });
 
-    it('cambiar a "cerrar" reemplaza el formulario por el cierre', () => {
+    it('cambiar a "cerrar" reemplaza el formulario por el prearqueo', () => {
       crear(abierto);
       elegir('gasto');
       elegir('cerrar');
       expect(raiz().querySelector('sc-movimiento-caja')).toBeNull();
-      expect(raiz().querySelector('sc-cierre-turno')).not.toBeNull();
+      expect(raiz().querySelector('sc-prearqueo')).not.toBeNull();
     });
 
     it('el botón "Cerrar turno" del encabezado elige el cierre', () => {

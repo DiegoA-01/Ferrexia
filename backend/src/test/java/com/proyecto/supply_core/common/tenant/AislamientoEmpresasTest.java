@@ -3298,6 +3298,325 @@ class AislamientoEmpresasTest {
         }
     }
 
+    // ------------------------------------------------------------------ spec 066: prearqueo a ciegas y arqueo final
+
+    /** Borra lo que dejan el prearqueo y los soportes (spec 066): hijos primero, antes de borrar los turnos. */
+    private void limpiarArqueos() {
+        jdbc.update("DELETE FROM turno_arqueo_medio WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        jdbc.update("DELETE FROM turno_arqueo_intento WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        jdbc.update("DELETE FROM turno_arqueo_soporte WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        jdbc.update("DELETE FROM documento WHERE empresa_id IN (?, ?) AND entidad_tipo = 'TURNO_CAJA'", empresaA, empresaB);
+    }
+
+    /**
+     * Falla si el árbol JSON lleva un número fuera de los tres permitidos o un texto con dígitos o con "$": el semáforo
+     * del prearqueo no puede mostrar dinero (spec 066).
+     *
+     * @param nodo      parte del árbol que se revisa
+     * @param ruta      nombre del campo, para el mensaje
+     * @param permitidos campos numéricos permitidos
+     */
+    private static void sinMontos(com.fasterxml.jackson.databind.JsonNode nodo, String ruta, Set<String> permitidos) {
+        if (nodo.isNumber()) {
+            assertTrue(permitidos.contains(ruta), "número inesperado en " + ruta + ": " + nodo);
+        } else if (nodo.isTextual()) {
+            assertFalse(nodo.asText().matches(".*[\\d$].*"), "texto con dinero en " + ruta + ": " + nodo.asText());
+        } else if (nodo.isArray()) {
+            nodo.forEach(hijo -> sinMontos(hijo, ruta, permitidos));
+        } else if (nodo.isObject()) {
+            nodo.fieldNames().forEachRemaining(campo -> sinMontos(nodo.get(campo), campo, permitidos));
+        }
+    }
+
+    /**
+     * Spec 066: el prearqueo es a ciegas (el semáforo no lleva montos), con tres intentos contados en la base, el
+     * turno en arqueo no mueve dinero, el arqueo final guarda lo de siempre, el supervisor recuenta sin cambiar la
+     * diferencia y nada cruza entre empresas, por tabla y por endpoint.
+     */
+    @Test
+    void elPrearqueoEsCiegoLimitadoYNoCruzaEmpresas() throws Exception {
+        String json = MediaType.APPLICATION_JSON_VALUE;
+        com.fasterxml.jackson.databind.ObjectMapper lector = new com.fasterxml.jackson.databind.ObjectMapper();
+        String duenoA = token(empresaA, usuarioA, "ADMIN_SISTEMA");
+        String duenoB = token(empresaB, usuarioB, "ADMIN_SISTEMA");
+        String cajeroA = token(empresaA, usuarioA2, "CAJERO");
+        String otroCajero = token(empresaA, usuarioA, "CAJERO");
+        String supervisorA = token(empresaA, usuarioA, "SUPERVISOR_VENTAS");
+        Set<String> numeros = Set.of("turnoId", "intento", "recuentosRestantes");
+        Long sedeA = jdbc.queryForObject("SELECT sede_id FROM bodega WHERE id = ?", Long.class, bodegaA);
+        Long sedeB = jdbc.queryForObject("SELECT sede_id FROM bodega WHERE id = ?", Long.class, bodegaB);
+        String insertarCaja = "INSERT INTO caja (empresa_id, sede_id, bodega_id, nombre, prefijo_consecutivo) VALUES (?, ?, ?, ?, ?)";
+        jdbc.update(insertarCaja, empresaA, sedeA, bodegaA, "Caja 066 uno", "Q661");
+        jdbc.update(insertarCaja, empresaA, sedeA, bodegaA, "Caja 066 dos", "Q662");
+        jdbc.update(insertarCaja, empresaB, sedeB, bodegaB, "Caja 066 B", "Q66B");
+        Long caja1 = jdbc.queryForObject("SELECT id FROM caja WHERE empresa_id = ? AND prefijo_consecutivo = 'Q661'", Long.class, empresaA);
+        Long caja2 = jdbc.queryForObject("SELECT id FROM caja WHERE empresa_id = ? AND prefijo_consecutivo = 'Q662'", Long.class, empresaA);
+        Long cajaB = jdbc.queryForObject("SELECT id FROM caja WHERE empresa_id = ? AND prefijo_consecutivo = 'Q66B'", Long.class, empresaB);
+        try {
+            // el cajero abre con 50.000 y el libro suma 80.000 en efectivo y 30.000 en débito: esperado 130.000 y 30.000
+            long turno = lector.readTree(mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, cajeroA)
+                            .contentType(json).content("{\"cajaId\":" + caja1 + ",\"baseApertura\":50000}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            jdbc.update("INSERT INTO movimiento_caja (empresa_id, turno_id, tipo, medio_pago, monto, usuario_id) "
+                    + "VALUES (?, ?, 'VENTA', 'EFECTIVO', 80000, ?)", empresaA, turno, usuarioA2);
+            jdbc.update("INSERT INTO movimiento_caja (empresa_id, turno_id, tipo, medio_pago, monto, usuario_id) "
+                    + "VALUES (?, ?, 'VENTA', 'TARJETA_DEBITO', 30000, ?)", empresaA, turno, usuarioA2);
+            String prearqueo = "/api/turnos/" + turno + "/prearqueo";
+            String arqueo = "/api/turnos/" + turno + "/arqueo";
+            String ceros = "\"TARJETA_CREDITO\":0,\"TRANSFERENCIA\":0,\"BILLETERA\":0";
+
+            // 1) semáforo ciego: efectivo cuadra, débito no (faltan 10.000); la respuesta no lleva montos
+            String respuesta = mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"contadoEfectivo\":130000,\"contadoOtros\":{\"TARJETA_DEBITO\":20000," + ceros + "}}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.estadoTurno").value("EN_ARQUEO"))
+                    .andExpect(jsonPath("$.recuentosRestantes").value(2))
+                    .andExpect(jsonPath("$.todoCuadra").value(false))
+                    .andExpect(jsonPath("$.medios.length()").value(5))
+                    .andExpect(jsonPath("$.medios[?(@.medio=='EFECTIVO')].resultado").value("CUADRA"))
+                    .andExpect(jsonPath("$.medios[?(@.medio=='TARJETA_DEBITO')].resultado").value("NO_CUADRA"))
+                    .andReturn().getResponse().getContentAsString();
+            sinMontos(lector.readTree(respuesta), "raiz", numeros);
+            // el dueño (turno ajeno, con TURNO_OPERAR_AJENO) lo retoma con GET y tampoco ve montos; un supervisor sin ese permiso, no
+            sinMontos(lector.readTree(mvc.perform(get(prearqueo).header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()), "raiz", numeros);
+            mvc.perform(get(prearqueo).header(HttpHeaders.AUTHORIZATION, supervisorA)).andExpect(status().isNotFound());
+            // los errores del prearqueo tampoco dicen cuánto falta
+            String errorFaltan = mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"contadoEfectivo\":130000}"))
+                    .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+            assertFalse(errorFaltan.contains("130000"), "el error no repite montos");
+
+            // 2) en arqueo nada mueve dinero y la caja y el cajero siguen ocupados
+            mvc.perform(post("/api/ventas").header(HttpHeaders.AUTHORIZATION, cajeroA).header("Idempotency-Key", "k-066-1")
+                            .contentType(json).content("{\"lineas\":[{\"productoId\":" + productoA + ",\"cantidad\":1}],"
+                                    + "\"pagos\":[{\"medio\":\"EFECTIVO\",\"monto\":1000}]}"))
+                    .andExpect(status().isConflict());
+            mvc.perform(post("/api/turnos/" + turno + "/movimientos").header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"tipo\":\"RETIRO\",\"monto\":1000,\"motivo\":\"A la bóveda\"}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("TURNO_EN_ARQUEO"));
+            mvc.perform(post("/api/autorizaciones").header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"correo\":\"sup@x.com\",\"pin\":\"123456\",\"accion\":\"RETIRO\",\"turnoId\":" + turno + "}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("TURNO_EN_ARQUEO"));
+            mvc.perform(post("/api/abonos").header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"clienteId\":1,\"valor\":1000,\"medioPago\":\"EFECTIVO\"}"))
+                    .andExpect(status().isConflict());
+            mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"cajaId\":" + caja2 + ",\"baseApertura\":1000}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("TURNO_ABIERTO"));
+            mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, otroCajero).contentType(json)
+                            .content("{\"cajaId\":" + caja1 + ",\"baseApertura\":1000}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CAJA_OCUPADA"));
+            mvc.perform(get("/api/turnos/actual").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("EN_ARQUEO"))
+                    .andExpect(jsonPath("$.esperado").doesNotExist())
+                    .andExpect(jsonPath("$.movimientos[?(@.tipo=='VENTA')]").isEmpty());
+            mvc.perform(post("/api/turnos/" + turno + "/cerrar").header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"contadoEfectivo\":1}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("TURNO_EN_ARQUEO"));
+
+            // 3) visibilidad: el cajero no ve el arqueo en curso; otro cajero de la empresa no ve nada del turno (404)
+            mvc.perform(get(arqueo).header(HttpHeaders.AUTHORIZATION, cajeroA)).andExpect(status().isNotFound());
+            mvc.perform(get(prearqueo).header(HttpHeaders.AUTHORIZATION, otroCajero)).andExpect(status().isNotFound());
+            mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, otroCajero).contentType(json)
+                    .content("{\"contadoEfectivo\":1}")).andExpect(status().isForbidden());
+            mvc.perform(post(arqueo).header(HttpHeaders.AUTHORIZATION, otroCajero).contentType(json).content("{\"aceptoDiferencia\":false}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get(arqueo).header(HttpHeaders.AUTHORIZATION, otroCajero)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/turnos/" + turno).header(HttpHeaders.AUTHORIZATION, otroCajero)).andExpect(status().isNotFound());
+
+            // 4) soportes: un PNG real sube; un XLSX real no; por /api/documentos nunca
+            byte[] png = { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };
+            byte[] xlsx = { 0x50, 0x4B, 0x03, 0x04, 0, 0, 0, 0, 0, 0, 0, 0 };
+            long documento = lector.readTree(mvc.perform(multipart("/api/turnos/" + turno + "/soportes")
+                            .file(new org.springframework.mock.web.MockMultipartFile("archivo", "datafono.png", "image/png", png))
+                            .param("medio", "TARJETA_DEBITO").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("documentoId").asLong();
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM turno_arqueo_soporte WHERE empresa_id = ? AND turno_id = ? "
+                    + "AND documento_id = ?", Integer.class, empresaA, turno, documento));
+            assertEquals("TURNO_CAJA", jdbc.queryForObject("SELECT entidad_tipo FROM documento WHERE id = ?", String.class, documento));
+            mvc.perform(multipart("/api/turnos/" + turno + "/soportes")
+                            .file(new org.springframework.mock.web.MockMultipartFile("archivo", "reporte.xlsx",
+                                    "application/octet-stream", xlsx))
+                            .param("medio", "TRANSFERENCIA").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(multipart("/api/turnos/" + turno + "/soportes")
+                            .file(new org.springframework.mock.web.MockMultipartFile("archivo", "datafono.png", "image/png", png))
+                            .param("medio", "TRANSFERENCIA").header(HttpHeaders.AUTHORIZATION, otroCajero))
+                    .andExpect(status().isForbidden());
+            mvc.perform(multipart("/api/documentos")
+                            .file(new org.springframework.mock.web.MockMultipartFile("archivo", "datafono.png", "image/png", png))
+                            .param("entidad", "TURNO_CAJA").param("entidadId", String.valueOf(turno))
+                            .header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/documentos/" + documento + "/contenido").header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isOk());
+
+            // 5) fuga entre empresas: B no ve ni toca el turno de A en ninguna de las seis rutas, ni el soporte
+            String conteo = "{\"contadoEfectivo\":1,\"contadoOtros\":{\"TARJETA_DEBITO\":0," + ceros + "}}";
+            mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, duenoB).contentType(json).content(conteo))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get(prearqueo).header(HttpHeaders.AUTHORIZATION, duenoB)).andExpect(status().isNotFound());
+            mvc.perform(post(arqueo).header(HttpHeaders.AUTHORIZATION, duenoB).contentType(json).content("{\"aceptoDiferencia\":false}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(multipart("/api/turnos/" + turno + "/soportes")
+                            .file(new org.springframework.mock.web.MockMultipartFile("archivo", "datafono.png", "image/png", png))
+                            .param("medio", "TARJETA_DEBITO").header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get(arqueo).header(HttpHeaders.AUTHORIZATION, duenoB)).andExpect(status().isNotFound());
+            mvc.perform(post("/api/turnos/" + turno + "/recuento").header(HttpHeaders.AUTHORIZATION, duenoB).contentType(json)
+                    .content(conteo)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/documentos/" + documento + "/contenido").header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(status().isNotFound());
+            // un turno de B con su propio intento: el arqueo de B solo muestra lo de B
+            jdbc.update("INSERT INTO turno_caja (empresa_id, caja_id, cajero_usuario_id, estado, base_apertura, cerrado_en, "
+                    + "contado_efectivo, contado_otros, esperado_efectivo, esperado_otros, diferencia, diferencias, requiere_aprobacion) "
+                    + "VALUES (?, ?, ?, 'CERRADO', 0, NOW(), 0, '{}', 0, '{}', 0, '{}', 0)", empresaB, cajaB, usuarioB);
+            long turnoB = jdbc.queryForObject("SELECT MAX(id) FROM turno_caja WHERE empresa_id = ?", Long.class, empresaB);
+            jdbc.update("INSERT INTO turno_arqueo_intento (empresa_id, turno_id, origen, numero, contado_por_usuario_id, todo_cuadra) "
+                    + "VALUES (?, ?, 'CAJERO', 1, ?, 1)", empresaB, turnoB, usuarioB);
+            long intentoB = jdbc.queryForObject("SELECT id FROM turno_arqueo_intento WHERE empresa_id = ? AND turno_id = ?",
+                    Long.class, empresaB, turnoB);
+            mvc.perform(get("/api/turnos/" + turnoB + "/arqueo").header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.intentos.length()").value(1))
+                    .andExpect(jsonPath("$.intentos[0].id").value(intentoB))
+                    .andExpect(jsonPath("$.soportes.length()").value(0));
+            mvc.perform(get("/api/turnos/" + turnoB + "/arqueo").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isNotFound());
+
+            // 6) límite en la base: dos recuentos de lo que no cuadra; el tercero se rechaza, también con un token nuevo y el dueño
+            String recuento1 = "{\"contadoOtros\":{\"TARJETA_DEBITO\":21000}}";
+            mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"contadoEfectivo\":130000}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("MEDIO_YA_CUADRA"));
+            mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json).content(recuento1))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.intento").value(2))
+                    .andExpect(jsonPath("$.recuentosRestantes").value(1));
+            mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA2, "CAJERO")).contentType(json)
+                            .content("{\"contadoOtros\":{\"TARJETA_DEBITO\":22000}}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.intento").value(3))
+                    .andExpect(jsonPath("$.recuentosRestantes").value(0));
+            mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, token(empresaA, usuarioA2, "CAJERO")).contentType(json)
+                            .content("{\"contadoOtros\":{\"TARJETA_DEBITO\":30000}}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("INTENTOS_AGOTADOS"));
+            mvc.perform(post(prearqueo).header(HttpHeaders.AUTHORIZATION, duenoA).contentType(json)
+                            .content("{\"contadoOtros\":{\"TARJETA_DEBITO\":30000}}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("INTENTOS_AGOTADOS"));
+            assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM turno_arqueo_intento WHERE empresa_id = ? AND turno_id = ? "
+                    + "AND origen = 'CAJERO'", Integer.class, empresaA, turno));
+            assertEquals(15, jdbc.queryForObject("SELECT COUNT(*) FROM turno_arqueo_medio WHERE empresa_id = ?", Integer.class, empresaA));
+            assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update(
+                    "INSERT INTO turno_arqueo_intento (empresa_id, turno_id, origen, numero, contado_por_usuario_id, todo_cuadra) "
+                            + "VALUES (?, ?, 'CAJERO', 4, ?, 0)", empresaA, turno, usuarioA2));
+
+            // 7) arqueo final: pide aceptar la diferencia y guarda lo de siempre; el esperado es el del intento 1
+            mvc.perform(post(arqueo).header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json).content("{\"aceptoDiferencia\":false}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("CONFIRMAR_DIFERENCIA"));
+            mvc.perform(post(arqueo).header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"observacion\":\"Faltó un voucher\",\"aceptoDiferencia\":true}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CERRADO"))
+                    .andExpect(jsonPath("$.requiereAprobacion").value(true))
+                    .andExpect(jsonPath("$.esperado.EFECTIVO").value(130000.0))
+                    .andExpect(jsonPath("$.esperado.TARJETA_DEBITO").value(30000.0))
+                    .andExpect(jsonPath("$.contado.TARJETA_DEBITO").value(22000.0))
+                    .andExpect(jsonPath("$.diferencia").value(-8000.0));
+            assertEquals(0, new java.math.BigDecimal("130000").compareTo(jdbc.queryForObject(
+                    "SELECT m.esperado FROM turno_arqueo_medio m JOIN turno_arqueo_intento i ON i.id = m.intento_id "
+                            + "WHERE i.empresa_id = ? AND i.turno_id = ? AND i.numero = 1 AND m.medio = 'EFECTIVO'",
+                    java.math.BigDecimal.class, empresaA, turno)));
+            assertEquals(0, new java.math.BigDecimal("130000").compareTo(jdbc.queryForObject(
+                    "SELECT esperado_efectivo FROM turno_caja WHERE id = ?", java.math.BigDecimal.class, turno)));
+            assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria WHERE accion = 'TURNO_PREARQUEO' AND entidad_id = ?",
+                    Integer.class, turno));
+
+            // 8) recuento del supervisor: se guarda al lado y no cambia la diferencia; en su propio turno, no
+            java.math.BigDecimal diferenciaAntes = jdbc.queryForObject("SELECT diferencia FROM turno_caja WHERE id = ?",
+                    java.math.BigDecimal.class, turno);
+            mvc.perform(post("/api/turnos/" + turno + "/recuento").header(HttpHeaders.AUTHORIZATION, supervisorA).contentType(json)
+                            .content("{\"contadoEfectivo\":130000,\"contadoOtros\":{\"TARJETA_DEBITO\":30000," + ceros + "}}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.intentos.length()").value(4))
+                    .andExpect(jsonPath("$.intentos[?(@.origen=='SUPERVISOR')].todoCuadra").value(true));
+            assertEquals(0, diferenciaAntes.compareTo(jdbc.queryForObject("SELECT diferencia FROM turno_caja WHERE id = ?",
+                    java.math.BigDecimal.class, turno)));
+            assertEquals("CERRADO", jdbc.queryForObject("SELECT estado FROM turno_caja WHERE id = ?", String.class, turno));
+            jdbc.update("INSERT INTO turno_caja (empresa_id, caja_id, cajero_usuario_id, estado, base_apertura, cerrado_en, "
+                    + "contado_efectivo, contado_otros, esperado_efectivo, esperado_otros, diferencia, diferencias, requiere_aprobacion) "
+                    + "VALUES (?, ?, ?, 'CERRADO', 0, NOW(), 0, '{}', 5000, '{}', -5000, '{\"EFECTIVO\":-5000}', 1)",
+                    empresaA, caja2, usuarioA);
+            long turnoDelSupervisor = jdbc.queryForObject("SELECT MAX(id) FROM turno_caja WHERE empresa_id = ?", Long.class, empresaA);
+            mvc.perform(post("/api/turnos/" + turnoDelSupervisor + "/recuento").header(HttpHeaders.AUTHORIZATION, supervisorA)
+                            .contentType(json).content(conteo))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("RECUENTA_LO_SUYO"));
+            // el cajero lo ve cerrado y sin el recuento del supervisor; el dueño aprueba con explicación (sin cambio)
+            mvc.perform(get(arqueo).header(HttpHeaders.AUTHORIZATION, cajeroA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.intentos.length()").value(3))
+                    .andExpect(jsonPath("$.intentos[?(@.origen=='SUPERVISOR')]").isEmpty())
+                    .andExpect(jsonPath("$.soportes.length()").value(1));
+            mvc.perform(post("/api/turnos/" + turno + "/aprobar").header(HttpHeaders.AUTHORIZATION, duenoA).contentType(json)
+                            .content("{\"explicacion\":\"Se comprobó el voucher del datáfono\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("APROBADO"));
+
+            // 9) D83: /cerrar sobre un turno abierto cierra en una petición y deja el intento 1
+            long turnoDirecto = lector.readTree(mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, cajeroA)
+                            .contentType(json).content("{\"cajaId\":" + caja1 + ",\"baseApertura\":1000}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            mvc.perform(post("/api/turnos/" + turnoDirecto + "/cerrar").header(HttpHeaders.AUTHORIZATION, cajeroA).contentType(json)
+                            .content("{\"contadoEfectivo\":1000}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CERRADO"))
+                    .andExpect(jsonPath("$.requiereAprobacion").value(false));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM turno_arqueo_intento WHERE empresa_id = ? AND turno_id = ?",
+                    Integer.class, empresaA, turnoDirecto));
+
+            // 10) cuadre diario: un turno en arqueo de hace 30 horas es un turno olvidado de A y no de B
+            long turnoViejo = lector.readTree(mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, otroCajero)
+                            .contentType(json).content("{\"cajaId\":" + caja2 + ",\"baseApertura\":1000}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            mvc.perform(post("/api/turnos/" + turnoViejo + "/prearqueo").header(HttpHeaders.AUTHORIZATION, otroCajero)
+                            .contentType(json).content("{\"contadoEfectivo\":1000,\"contadoOtros\":{\"TARJETA_DEBITO\":0," + ceros + "}}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.todoCuadra").value(true));
+            jdbc.update("UPDATE turno_caja SET abierto_en = ? WHERE id = ?",
+                    java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusHours(30)), turnoViejo);
+            String cuadre = "/api/reportes/cuadre/" + java.time.LocalDate.now();
+            mvc.perform(post(cuadre).header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.turnos[?(@.turnoId==" + turnoViejo + ")]").isNotEmpty());
+            mvc.perform(post(cuadre).header(HttpHeaders.AUTHORIZATION, duenoB))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.turnosAbiertos24h").value(0));
+
+            // 11) P3 ciego en las listas: quien supervisa no ve el esperado de su propio turno vigente, sí el de uno ajeno
+            // (usuarioA tiene el turno viejo en arqueo; usuarioA2 abre uno ajeno en la caja uno, libre desde el caso 9)
+            long turnoAjeno = lector.readTree(mvc.perform(post("/api/turnos").header(HttpHeaders.AUTHORIZATION, cajeroA)
+                            .contentType(json).content("{\"cajaId\":" + caja1 + ",\"baseApertura\":7000}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+            String desde = "?desde=" + java.time.LocalDate.now().minusDays(3);
+            mvc.perform(get("/api/turnos/abiertos").header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.turnoId==" + turnoViejo + ")].esperadoEfectivo").value(org.hamcrest.Matchers.contains((Object) null)))
+                    .andExpect(jsonPath("$[?(@.turnoId==" + turnoViejo + ")].estado").value("EN_ARQUEO"))
+                    .andExpect(jsonPath("$[?(@.turnoId==" + turnoAjeno + ")].esperadoEfectivo").value(7000.0));
+            mvc.perform(get("/api/reportes/caja/turnos" + desde).header(HttpHeaders.AUTHORIZATION, duenoA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.turnos[?(@.id==" + turnoViejo + ")]").isEmpty())
+                    .andExpect(jsonPath("$.turnos[?(@.id==" + turnoAjeno + ")]").isNotEmpty());
+            // el dueño vinculado (D72) sí los ve en su propio turno
+            Long[] vinculo = vincularComoDueno("p066", empresaA, usuarioA);
+            try {
+                mvc.perform(get("/api/turnos/abiertos").header(HttpHeaders.AUTHORIZATION, duenoA))
+                        .andExpect(jsonPath("$[?(@.turnoId==" + turnoViejo + ")].esperadoEfectivo").value(1000.0));
+                mvc.perform(get("/api/reportes/caja/turnos" + desde).header(HttpHeaders.AUTHORIZATION, duenoA))
+                        .andExpect(jsonPath("$.turnos[?(@.id==" + turnoViejo + ")]").isNotEmpty());
+            } finally {
+                desvincularDueno(vinculo);
+            }
+        } finally {
+            jdbc.update("DELETE FROM cuadre_diario WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
+            jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+        }
+    }
+
     @Test
     void elTurnoDeCajaSeCierraACiegasConAutorizacionesDeUnSoloUsoYSinCruzarEmpresas() throws Exception {
         String json = MediaType.APPLICATION_JSON_VALUE;
@@ -3641,6 +3960,7 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM categoria_movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja_usuario WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -3757,6 +4077,7 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM usuario_permiso WHERE usuario_id = ? AND permiso_id IN (SELECT id FROM permiso WHERE codigo IN (?, ?))", usuarioA, "TURNO_OPERAR_AJENO", "CAJA_RETIRO_SIN_PIN");
             permisosService.limpiar();
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja_usuario WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -4166,6 +4487,7 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM movimiento_inventario WHERE empresa_id IN (?, ?) AND referencia_tipo = 'VENTA'", empresaA, empresaB);
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("UPDATE venta_linea SET presentacion_id = NULL WHERE presentacion_id IS NOT NULL");
@@ -4394,6 +4716,7 @@ class AislamientoEmpresasTest {
                     empresaA, empresaB);
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -4549,6 +4872,7 @@ class AislamientoEmpresasTest {
                     empresaA, empresaB);
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -4702,6 +5026,7 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM auditoria WHERE empresa_id IN (?, ?) AND accion = 'INVENTARIO_AJUSTE'", empresaA, empresaB);
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -4857,6 +5182,7 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM venta WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_inventario WHERE empresa_id IN (?, ?) AND referencia_tipo = 'VENTA'", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -5306,6 +5632,7 @@ class AislamientoEmpresasTest {
                     empresaA, empresaB);
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -5683,6 +6010,7 @@ class AislamientoEmpresasTest {
                     empresaA, empresaB);
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -5789,6 +6117,7 @@ class AislamientoEmpresasTest {
             jdbc.update("DELETE FROM movimiento_inventario WHERE empresa_id IN (?, ?) AND referencia_tipo = 'VENTA'", empresaA, empresaB);
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);
@@ -5946,6 +6275,7 @@ class AislamientoEmpresasTest {
         } finally {
             jdbc.update("DELETE FROM autorizacion_supervisor WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM movimiento_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
+            limpiarArqueos();
             jdbc.update("DELETE FROM turno_caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM caja WHERE empresa_id IN (?, ?)", empresaA, empresaB);
             jdbc.update("DELETE FROM precio_producto WHERE empresa_id IN (?, ?)", empresaA, empresaB);

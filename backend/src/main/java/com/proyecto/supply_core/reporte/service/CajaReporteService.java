@@ -33,12 +33,15 @@ public class CajaReporteService {
     private static final BigDecimal CERO = BigDecimal.ZERO.setScale(2);
 
     private final JdbcTemplate jdbc;
+    private final com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos;
 
     /**
-     * @param jdbc consultas de solo lectura
+     * @param jdbc          consultas de solo lectura
+     * @param duenoVinculos para saber si la sesión es la del dueño (spec 066, P3)
      */
-    public CajaReporteService(JdbcTemplate jdbc) {
+    public CajaReporteService(JdbcTemplate jdbc, com.proyecto.supply_core.grupo.service.DuenoVinculos duenoVinculos) {
         this.jdbc = jdbc;
+        this.duenoVinculos = duenoVinculos;
     }
 
     /**
@@ -194,6 +197,14 @@ public class CajaReporteService {
                 (rs, i) -> new SumaLibro(rs.getLong("turno_id"), rs.getString("tipo"), rs.getString("medio_pago"),
                         rs.getBigDecimal("monto")), a);
 
+        // spec 066, P3: nadie ve las ventas ni el esperado de su propio turno vigente (abierto o en arqueo), salvo el dueño
+        if (!duenoVinculos.sesionEsDueno()) {
+            java.util.Set<Long> propios = new java.util.HashSet<>(jdbc.queryForList("SELECT id FROM turno_caja WHERE empresa_id = ?"
+                    + " AND cajero_usuario_id = ? AND estado IN ('ABIERTO', 'EN_ARQUEO')", Long.class, empresa,
+                    com.proyecto.supply_core.security.context.SesionActual.usuario().id()));
+            bases = bases.stream().filter(b -> !propios.contains(b.id())).toList();
+            sumas = sumas.stream().filter(s -> !propios.contains(s.turnoId())).toList();
+        }
         return ventasPorTurno(p[0], p[1], bases, sumas);
     }
 

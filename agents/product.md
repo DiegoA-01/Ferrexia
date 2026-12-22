@@ -51,8 +51,11 @@ enciende los módulos de su plan. Cada empresa ve solo sus datos.
 |---|---|
 | **Caja** | Punto de venta físico (por ejemplo "Caja 1 mostrador"). Pertenece a una sede y descuenta de una bodega. |
 | **Turno** | Periodo en que un cajero trabaja una caja: se abre con una base en efectivo y se cierra con un arqueo. |
-| **Arqueo** | Conteo físico del dinero al cerrar el turno. |
-| **Cierre ciego** | El cajero cuenta y escribe lo que tiene **sin ver** cuánto debería tener. Después el sistema compara. |
+| **Arqueo** | Conteo físico del dinero al cerrar el turno. Desde la spec 066 tiene dos pasos: el prearqueo y el arqueo final. |
+| **Prearqueo** | El cajero cuenta **todos los medios** (efectivo por billete y moneda, tarjetas, transferencias, billetera) **sin ver** cuánto debería haber; el sistema responde solo un semáforo por medio, "Cuadra" o "No cuadra" (nunca un monto), y deja recontar hasta 2 veces lo que no cuadra. Puede adjuntar un soporte por medio (cierre del datáfono, reporte del banco). Es el antiguo "cierre ciego". |
+| **Arqueo final** | Cierra el turno con el último conteo de cada medio: si todo cuadra queda cerrado sin aprobación; si algo no cuadra, el cajero elige "Cerrar con diferencia" y queda "Por aprobar". Solo ahí el cajero ve esperado y diferencia. |
+| **En arqueo** | Estado del turno desde el primer prearqueo hasta el arqueo final: la caja y el cajero siguen ocupados, pero no se vende ni se mueve dinero. Otra persona con el permiso de operar turnos ajenos puede terminarlo (Cajas abiertas › "Continuar arqueo"). |
+| **Recuento del supervisor** | Conteo propio del supervisor sobre un turno "Por aprobar" que no es suyo; queda al lado del conteo del cajero y no cambia la diferencia oficial. |
 | **Diferencia** | Contado menos esperado. Sobrante (positivo) o faltante (negativo). Siempre queda registrada. |
 | **Anulación** | Deja sin efecto una venta del turno abierto (error de digitación, cliente desistió). Devuelve stock y dinero. |
 | **Devolución** | El cliente regresa productos de una venta ya cerrada. Tiene su propio consecutivo y reintegra según el estado del producto. |
@@ -95,6 +98,7 @@ y por fin tiene pantallas. El dueño puede asignar los dos roles nuevos a la mis
 | Devolución de cliente | pide | | autoriza | autoriza | |
 | Retiro de efectivo o gasto menor | pide | | autoriza | autoriza | |
 | Aprobar la diferencia de un cierre | | | ✔ (no la suya) | ✔ | |
+| Recontar una diferencia (spec 066) | | | ✔ (no la suya) | ✔ (no el suyo) | |
 | Precios de venta y listas | | | | ✔ (o `ADMIN_COMPRAS` si el dueño lo delega) | lee |
 | Clientes | crea y edita | crea y edita | ✔ | ✔ | lee |
 | Reportes de ventas y caja | su turno | sus ventas | todos | todos | todos |
@@ -108,7 +112,7 @@ autorizó. No hace falta cerrar la sesión del cajero.
 | Módulo | Qué incluye |
 |---|---|
 | `VENTAS` | POS, clientes, precios de venta, listas de precios, impuestos, devoluciones |
-| `CAJA` | Cajas, turnos, movimientos de caja, arqueo y cierre ciego |
+| `CAJA` | Cajas, turnos, movimientos de caja, prearqueo y arqueo final |
 | `CARTERA` | Ventas a crédito, cupos, abonos y edades de cartera |
 
 - **Plan Básico:** no los trae (es solo compras e inventario).

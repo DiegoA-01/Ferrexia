@@ -267,6 +267,12 @@ public enum AccionAuditoria {
     TURNO_CERRAR,
     /** Un supervisor aprobó la diferencia de un turno. */
     TURNO_APROBAR,
+    /** El cajero (o quien lo termina) envió un intento del prearqueo de su turno (spec 066). */
+    TURNO_PREARQUEO,
+    /** Se adjuntó un soporte (cierre del datáfono, reporte del banco) al arqueo de un turno (spec 066). */
+    TURNO_ARQUEO_SOPORTE,
+    /** Un supervisor recontó un turno por aprobar; no cambia la diferencia registrada (spec 066). */
+    TURNO_RECUENTO,
     /** Un supervisor autorizó con su PIN una acción del cajero. */
     AUTORIZACION_OTORGAR,
     /** Intento de autorización con un correo o PIN que no sirven, o con el PIN bloqueado. */

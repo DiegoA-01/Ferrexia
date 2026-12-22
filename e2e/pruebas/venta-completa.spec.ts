@@ -56,9 +56,9 @@ test.beforeEach(async ({ page }) => {
 
 /**
  * Spec 010: el recorrido completo del mostrador en el stack de Docker.
- * Abrir turno → vender con el lector y efectivo → anular con el PIN del supervisor → cerrar a ciegas y cuadrar.
+ * Abrir turno → vender con el lector y efectivo → anular con el PIN del supervisor → cerrar con el prearqueo a ciegas, cuadrado, y el arqueo final.
  */
-test('abrir turno, vender, anular con PIN y cerrar el turno cuadrado', async ({ page }) => {
+test('abrir turno, vender, anular con PIN y cerrar el turno con prearqueo cuadrado', async ({ page }) => {
   const c = credenciales();
   const cajero = c.cajero ?? CAJERO_SIEMBRA;
   const supervisor = c.supervisor ?? SUPERVISOR_SIEMBRA;
@@ -128,14 +128,21 @@ test('abrir turno, vender, anular con PIN y cerrar el turno cuadrado', async ({ 
   await page.getByRole('button', { name: 'Autorizar' }).click();
   await expect(detalle).toContainText('Anulada');
 
-  // 4. Cierre ciego: la venta anulada devolvió el dinero, así que en la caja está solo la base
+  // 4. Prearqueo a ciegas (spec 066): la venta anulada devolvió el dinero, así que en la caja está solo la base
   await page.goto('/app/caja/mi-turno');
   await page.getByRole('button', { name: 'Cerrar turno' }).click();
-  await expect(page.getByRole('heading', { name: 'Cierre ciego' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Prearqueo' })).toBeVisible();
   // spec 023: se cuenta por billete y moneda; la base de 100.000 es un billete de 100.000
   await page.locator('#cc-BILLETE-100000').fill('1');
   await expect(page.locator('[data-prueba="total-efectivo"]')).toContainText('100.000');
-  await page.getByRole('button', { name: 'Confirmar cierre' }).click();
+  // spec 066: los otros cuatro medios son obligatorios (0 vale)
+  for (const medio of ['TARJETA_DEBITO', 'TARJETA_CREDITO', 'TRANSFERENCIA', 'BILLETERA']) {
+    await page.locator('#cc-' + medio).fill('0');
+  }
+  await page.getByRole('button', { name: 'Enviar conteo' }).click();
+  // el servidor responde solo el semáforo (sin montos): los cinco medios cuadran
+  await expect(page.getByText('Cuadra', { exact: true })).toHaveCount(5);
+  await page.getByRole('button', { name: 'Cerrar turno', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Turno cerrado' })).toBeVisible();
   await expect(page.getByText('El turno cuadró dentro de la tolerancia.')).toBeVisible();
 });

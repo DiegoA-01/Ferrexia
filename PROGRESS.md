@@ -1071,6 +1071,21 @@ Notas de la 065:
 - **Siguiente paso:** construir T1 a T9 (programador), puerta de verificación en el hilo principal y revisión en Docker
   (T9) con las consultas del plan.
 
+### Spec 066 prearqueo y arqueo final (en construcción en `feature/prearqueo-arqueo`, 2026-12-22)
+- **Qué cambia en caja:** el "cierre ciego" se vuelve prearqueo a ciegas de los cinco medios con semáforo por medio
+  ("Cuadra" / "No cuadra", sin ningún monto), hasta 2 recuentos de lo que no cuadra, soporte opcional (PDF o imagen) por
+  medio y arqueo final ("Cerrar turno" o "Cerrar con diferencia"). El turno pasa a `EN_ARQUEO`: no se vende ni se mueve
+  dinero y la caja y el cajero siguen ocupados. El supervisor ve todos los intentos y puede recontar (no cambia la
+  diferencia oficial). `POST /cerrar` sigue sirviendo (D83; `prueba_carga.py` lo usa). **V82** reservada.
+- **Hecho:** backend T1 a T10; frontend T11 a T13 (`prearqueo`, `conteo-efectivo`, `arqueo-detalle`,
+  `recuento-supervisor`, Mi turno, POS, Ventas, Cajas y turnos, Cajas abiertas) y e2e T14 ajustado (sin correr Playwright
+  contra el stack). `esquema.ts` y `modelos.ts` **editados a mano**: falta `npm run api:tipos` con el backend arriba.
+- **Trampa de la V82:** MySQL no tiene DDL transaccional; si falla a mitad la fila de `flyway_schema_history` queda con
+  `success = 0` y las sentencias hechas quedan hechas. Antes de reconstruir: respaldo (`mysqldump`) y prueba sobre
+  `copia_v82` (plan §1); si falla, dejar `turno_caja` como estaba, borrar la fila con
+  `DELETE FROM flyway_schema_history WHERE version = '82' AND success = 0;` y arrancar de nuevo.
+- **Falta:** T16 en Docker con la sesión de la persona y marcar los criterios de aceptación.
+
 ### Estado de las specs abiertas
 | Spec | Estado |
 |---|---|

@@ -64,6 +64,31 @@ class CalculoCajaTest {
     }
 
     @Test
+    void cuadraEnElBordeDeLaToleranciaYUnCentavoMasYaNo() {
+        assertTrue(CalculoCaja.cuadra(d("2000.00"), d("2000")));
+        assertTrue(CalculoCaja.cuadra(d("-2000.00"), d("2000")));
+        assertFalse(CalculoCaja.cuadra(d("2000.01"), d("2000")));
+        assertFalse(CalculoCaja.cuadra(d("-2000.01"), d("2000")));
+        assertTrue(CalculoCaja.cuadra(BigDecimal.ZERO, BigDecimal.ZERO));
+        assertFalse(CalculoCaja.cuadra(d("0.01"), BigDecimal.ZERO));
+    }
+
+    @Test
+    void elSemaforoTraeLosCincoMediosYMarcaSoloLosQueSePasan() {
+        Map<MedioPago, BigDecimal> dif = CalculoCaja.diferencias(
+                CalculoCaja.contado(d("48500"), Map.of(MedioPago.TARJETA_CREDITO, d("33000"))),
+                CalculoCaja.esperado(List.of(mov(TipoMovimientoCaja.BASE, MedioPago.EFECTIVO, "50000"),
+                        mov(TipoMovimientoCaja.VENTA, MedioPago.TARJETA_CREDITO, "30000"))));
+        Map<MedioPago, Boolean> semaforo = CalculoCaja.semaforo(dif, d("2000"));
+        assertEquals(MedioPago.values().length, semaforo.size());
+        assertEquals(List.of(MedioPago.values()), List.copyOf(semaforo.keySet()));
+        assertTrue(semaforo.get(MedioPago.EFECTIVO));
+        assertFalse(semaforo.get(MedioPago.TARJETA_CREDITO));
+        assertTrue(semaforo.get(MedioPago.TRANSFERENCIA));
+        assertEquals(semaforo.containsValue(false), CalculoCaja.requiereAprobacion(dif, d("2000")));
+    }
+
+    @Test
     void elTopeAvisaRetirarSoloSiSePasa() {
         assertTrue(CalculoCaja.debeRetirar(d("500001"), d("500000")));
         assertFalse(CalculoCaja.debeRetirar(d("500000"), d("500000")));

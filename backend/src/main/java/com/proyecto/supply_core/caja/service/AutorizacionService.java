@@ -97,6 +97,9 @@ public class AutorizacionService {
         Long solicitante = SesionActual.usuario().id();
         TurnoCaja turno = turnoRepository.findById(req.turnoId())
                 .orElseThrow(() -> new NoEncontradoException("Turno no encontrado"));
+        if (turno.getEstado() == EstadoTurno.EN_ARQUEO) {
+            throw new NegocioException("TURNO_EN_ARQUEO", "El turno está en arqueo: no se autoriza nada hasta cerrarlo");
+        }
         if (turno.getEstado() != EstadoTurno.ABIERTO) {
             throw new NegocioException("TURNO_NO_ABIERTO", "Solo se autoriza en un turno abierto");
         }

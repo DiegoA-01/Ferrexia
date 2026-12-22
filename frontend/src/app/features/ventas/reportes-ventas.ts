@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   AgrupacionVenta, Caja, CajaReporte, Cuadre, MedioPago, Pagina, VentaReporte, VentaSinExistencia, VentasTurnoReporte,
 } from '../../core/api/modelos';
+import { EtiquetaPipe } from '../../core/formato/etiquetas';
 import { FechaPipe, NumeroPipe, PesosPipe } from '../../core/formato/formato';
 import { CajaService } from '../../core/servicios/caja.service';
 import { ReportesVentasService } from '../../core/servicios/reportes-ventas.service';
@@ -36,7 +37,7 @@ const SUPERVISION = ['SUPERVISOR_VENTAS', 'ADMIN_SISTEMA', 'AUDITOR'];
  */
 @Component({
   selector: 'sc-reportes-ventas',
-  imports: [FormsModule, PesosPipe, NumeroPipe, FechaPipe, SelectorSede],
+  imports: [FormsModule, EtiquetaPipe, PesosPipe, NumeroPipe, FechaPipe, SelectorSede],
   templateUrl: './reportes-ventas.html',
   styleUrl: './reportes-ventas.scss',
 })

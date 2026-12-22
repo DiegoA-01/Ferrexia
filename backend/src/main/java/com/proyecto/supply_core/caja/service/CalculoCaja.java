@@ -75,12 +75,36 @@ public final class CalculoCaja {
     }
 
     /**
+     * @param diferencia contado − esperado de un medio
+     * @param tolerancia diferencia aceptada sin aprobación
+     * @return {@code true} si la diferencia, sobrante o faltante, cabe en la tolerancia (el borde cuadra)
+     */
+    public static boolean cuadra(BigDecimal diferencia, BigDecimal tolerancia) {
+        return diferencia.abs().compareTo(tolerancia) <= 0;
+    }
+
+    /**
+     * Semáforo del arqueo (spec 066): por cada medio, si su diferencia cabe en la tolerancia de la empresa (D82).
+     *
+     * @param diferencias diferencia por medio
+     * @param tolerancia  diferencia aceptada sin aprobación
+     * @return {@code true} (cuadra) o {@code false} por cada uno de los cinco medios, en el orden del enum
+     */
+    public static Map<MedioPago, Boolean> semaforo(Map<MedioPago, BigDecimal> diferencias, BigDecimal tolerancia) {
+        Map<MedioPago, Boolean> semaforo = new EnumMap<>(MedioPago.class);
+        for (MedioPago medio : MedioPago.values()) {
+            semaforo.put(medio, cuadra(diferencias.getOrDefault(medio, BigDecimal.ZERO), tolerancia));
+        }
+        return semaforo;
+    }
+
+    /**
      * @param diferencias diferencia por medio
      * @param tolerancia  diferencia aceptada sin aprobación
      * @return {@code true} si alguna diferencia, sobrante o faltante, pasa la tolerancia
      */
     public static boolean requiereAprobacion(Map<MedioPago, BigDecimal> diferencias, BigDecimal tolerancia) {
-        return diferencias.values().stream().anyMatch(d -> d.abs().compareTo(tolerancia) > 0);
+        return semaforo(diferencias, tolerancia).containsValue(false);
     }
 
     /**

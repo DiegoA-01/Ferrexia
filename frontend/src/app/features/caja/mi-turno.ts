@@ -11,10 +11,11 @@ import { Avisos } from '../../core/ui/avisos';
 import { Cifra } from '../../core/ui/cifra';
 import { MEDIOS } from './caja';
 import { AbonoTurno } from './turno/abono-turno';
-import { CierreTurno } from './turno/cierre-turno';
+import { ArqueoDetalleVista } from './turno/arqueo-detalle';
 import { FacturasTurno } from './turno/facturas-turno';
 import { MovimientoCaja, TipoMovimiento } from './turno/movimiento-caja';
 import { MovimientosTurno } from './turno/movimientos-turno';
+import { Prearqueo } from './turno/prearqueo';
 
 /** Lo que puede hacer el cajero con su turno abierto (spec 018). */
 export type AccionTurno = 'facturas' | 'retiro' | 'gasto' | 'ingreso' | 'abono' | 'cerrar';
@@ -33,21 +34,22 @@ const ACCIONES: Record<AccionTurno, string> = {
 const MOVIMIENTO: Partial<Record<AccionTurno, TipoMovimiento>> = { retiro: 'RETIRO', gasto: 'GASTO', ingreso: 'INGRESO' };
 
 /** Estado de la pantalla. */
-type Vista = 'CARGANDO' | 'SIN_TURNO' | 'ABIERTO' | 'RECIEN_CERRADO';
+type Vista = 'CARGANDO' | 'SIN_TURNO' | 'ABIERTO' | 'EN_ARQUEO' | 'RECIEN_CERRADO';
 
 /**
  * Mi turno (specs 005, 018 y 021). Sin turno, solo se abre uno. Con el turno abierto se ve su resumen, los botones "Ir a
  * vender" y "Cerrar turno", y un selector con lo que se puede hacer: elegir una acción muestra solo su formulario (y
  * queda en la URL, `?accion=gasto`, para que recargar no la pierda). Entre las acciones están las facturas del turno y el
- * gasto o ingreso con su categoría (spec 021). Al cerrar se ve lo esperado, lo contado y la diferencia (el cierre sigue
- * ciego, decisión D20) y, si se quiere, "Abrir otro turno".
+ * gasto o ingreso con su categoría (spec 021). "Cerrar turno" abre el prearqueo a ciegas (spec 066): el turno pasa a "En arqueo"
+ * (no se vende ni se mueve dinero) y se retoma aquí hasta el arqueo final. Al cerrar se ve lo esperado, lo contado, la
+ * diferencia y los intentos (el cierre sigue ciego hasta ese momento, decisión D78) y, si se quiere, "Abrir otro turno".
  */
 @Component({
   selector: 'sc-mi-turno',
-  imports: [Cifra, FormsModule, RouterLink, PesosPipe, FechaPipe, MovimientoCaja, AbonoTurno, CierreTurno, FacturasTurno, MovimientosTurno],
+  imports: [Cifra, FormsModule, RouterLink, PesosPipe, FechaPipe, MovimientoCaja, AbonoTurno, ArqueoDetalleVista, FacturasTurno, MovimientosTurno, Prearqueo],
   template: `
     <div class="pagina">
-      <div class="encabezado"><div><h1>Mi turno</h1><p>Abra su caja, registre el efectivo que sale o entra y ciérrela contando a ciegas.</p></div></div>
+      <div class="encabezado"><div><h1>Mi turno</h1><p>Abra su caja, registre el efectivo que sale o entra y ciérrela con el prearqueo, contando a ciegas.</p></div></div>
 
       @switch (vista()) {
         @case ('CARGANDO') {
@@ -68,8 +70,23 @@ type Vista = 'CARGANDO' | 'SIN_TURNO' | 'ABIERTO' | 'RECIEN_CERRADO';
               @if (c.requiereAprobacion) {
                 <div class="aviso ambar" role="status"><span class="material-symbols-outlined">gavel</span> La diferencia pasa la tolerancia: un supervisor debe aprobarla.</div>
               } @else { <div class="aviso verde" role="status"><span class="material-symbols-outlined">check_circle</span> El turno cuadró dentro de la tolerancia.</div> }
+              <h3>Sus intentos</h3>
+              <sc-arqueo-detalle [turnoId]="c.id!" />
               <button type="button" class="boton" (click)="nuevo()">Abrir otro turno</button>
             </section>
+          }
+        }
+        @case ('EN_ARQUEO') {
+          @if (turno(); as t) {
+            <section class="tarjeta turno-abierto">
+              <h2 class="sin-margen">Arqueo en curso</h2>
+              <div class="resumen">
+                <div><span class="sub">Caja</span><strong>{{ t.caja }}</strong></div>
+                <div><span class="sub">Abierto</span><strong>{{ t.abiertoEn | fecha: 'hora' }}</strong></div>
+                <div><span class="sub">Base</span><strong>{{ t.baseApertura | pesos }}</strong></div>
+              </div>
+            </section>
+            <sc-prearqueo [turnoId]="t.id!" [enArqueo]="true" (cerrado)="alCerrar($event)" />
           }
         }
         @case ('ABIERTO') {
@@ -101,7 +118,7 @@ type Vista = 'CARGANDO' | 'SIN_TURNO' | 'ABIERTO' | 'RECIEN_CERRADO';
             @switch (accion()) {
               @case ('facturas') { <sc-facturas-turno [turnoId]="t.id!" /> }
               @case ('abono') { <sc-abono-turno (registrado)="refrescar()" /> }
-              @case ('cerrar') { <sc-cierre-turno [turnoId]="t.id!" (cerrado)="alCerrar($event)" /> }
+              @case ('cerrar') { <sc-prearqueo [turnoId]="t.id!" [enArqueo]="false" (iniciado)="refrescar()" (cerrado)="alCerrar($event)" /> }
               @case (null) { }
               @default {
                 @if (movimientoDe(accion()); as tipo) {
@@ -209,7 +226,8 @@ export class MiTurno implements OnInit {
     if (this.cerrado()) {
       return 'RECIEN_CERRADO';
     }
-    return this.turno() ? 'ABIERTO' : 'SIN_TURNO';
+    const t = this.turno();
+    return t ? (t.estado === 'EN_ARQUEO' ? 'EN_ARQUEO' : 'ABIERTO') : 'SIN_TURNO';
   });
 
   protected readonly movimientos = computed(() => (this.turno()?.movimientos ?? []).filter(m => m.tipo !== 'BASE'));
@@ -267,7 +285,7 @@ export class MiTurno implements OnInit {
     });
   }
 
-  /** Vuelve a leer el turno (después de un abono). */
+  /** Vuelve a leer el turno (después de un abono o de iniciar el arqueo: pasa a "En arqueo"). */
   protected refrescar(): void {
     this.caja.actual().subscribe({ next: t => this.turno.set(t), error: () => undefined });
   }

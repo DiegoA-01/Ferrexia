@@ -46,7 +46,11 @@ describe('Cajas y turnos', () => {
     fixture.detectChanges();
   };
 
-  afterEach(() => backend.verify());
+  afterEach(() => {
+    // spec 066: el detalle de un turno vigente o cerrado pide sus intentos; los casos que no lo miran los dejan pasar
+    backend.match(r => r.url.endsWith('/arqueo')).forEach(r => r.flush({ turnoId: 9, intentos: [] }));
+    backend.verify();
+  });
 
   it('el supervisor ve la diferencia por aprobar con el cuadre por medio y la aprueba con su explicación', () => {
     crear(['SUPERVISOR_VENTAS']);
@@ -117,6 +121,69 @@ describe('Cajas y turnos', () => {
     expect(texto()).toContain('Saldo esperado en caja');
     expect(texto()).toContain('$ 45.000');
     expect(texto()).toContain('Papelería');
+  });
+
+  it('spec 066: un turno en arqueo sale "En arqueo", con su esperado y sus intentos', () => {
+    crear(['SUPERVISOR_VENTAS']);
+    const enArqueo: Turno = { ...pendiente, id: 9, cajeroId: 3, estado: 'EN_ARQUEO', cerradoEn: undefined, esperado: undefined, contado: undefined,
+      diferencias: undefined, diferencia: undefined, requiereAprobacion: false };
+    c()['ver'](enArqueo);
+    backend.expectOne('/api/turnos/9').flush(enArqueo);
+    backend.expectOne('/api/turnos/9/esperado').flush({ turnoId: 9, estado: 'EN_ARQUEO', esperado: { EFECTIVO: 45000 }, total: 45000 });
+    fixture.detectChanges();
+    backend.expectOne('/api/turnos/9/arqueo').flush({ turnoId: 9, estado: 'EN_ARQUEO', intentos: [{ id: 1, origen: 'CAJERO', numero: 1, contadoPor: 'Pedro', medios: [] }],
+      soportes: [], sinSoporte: ['TARJETA_DEBITO'] });
+    fixture.detectChanges();
+    expect(texto()).toContain('En arqueo');
+    expect(texto()).toContain('Saldo esperado en caja');
+    expect(texto()).toContain('Cajero · intento 1');
+    expect(texto()).toContain('Sin soporte: Tarjeta débito');
+    expect(texto()).not.toContain('Cuadre por medio de pago');
+  });
+
+  it('spec 066: "Recontar" sale con el turno por aprobar de otra persona y envía el recuento', () => {
+    crear(['SUPERVISOR_VENTAS']);
+    const ajeno: Turno = { ...pendiente, cajeroId: 3 };
+    c()['ver'](ajeno);
+    backend.expectOne('/api/turnos/9').flush(ajeno);
+    fixture.detectChanges();
+    backend.expectOne('/api/turnos/9/arqueo').flush({ turnoId: 9, intentos: [] });
+    fixture.detectChanges();
+    const recontar = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Recontar');
+    recontar()!.click();
+    fixture.detectChanges();
+    const r = (fixture.nativeElement as HTMLElement).querySelector('sc-recuento-supervisor');
+    expect(r).not.toBeNull();
+    expect(texto()).toContain('no cambia la diferencia registrada');
+    const entrada = r!.querySelector<HTMLInputElement>('#cc-BILLETE-50000')!;
+    entrada.value = '2';
+    entrada.dispatchEvent(new Event('input'));
+    ['TARJETA_DEBITO', 'TARJETA_CREDITO', 'TRANSFERENCIA', 'BILLETERA'].forEach(m => {
+      const i = r!.querySelector<HTMLInputElement>('#cc-' + m)!;
+      i.value = '0';
+      i.dispatchEvent(new Event('input'));
+    });
+    fixture.detectChanges();
+    [...r!.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes('Guardar recuento'))!.click();
+    const p = backend.expectOne('/api/turnos/9/recuento');
+    expect(p.request.body.conteo).toEqual([{ tipo: 'BILLETE', valor: 50000, cantidad: 2, referencia: undefined }]);
+    expect(p.request.body.contadoOtros).toEqual({ TARJETA_DEBITO: 0, TARJETA_CREDITO: 0, TRANSFERENCIA: 0, BILLETERA: 0 });
+    p.flush({ turnoId: 9, intentos: [] });
+    fixture.detectChanges();
+    expect(recontar()).toBeDefined();
+    expect((fixture.nativeElement as HTMLElement).querySelector('sc-recuento-supervisor')).toBeNull();
+    backend.expectOne('/api/turnos/9/arqueo').flush({ turnoId: 9, intentos: [] });
+  });
+
+  it('spec 066: no ofrece "Recontar" en el propio turno ni sin diferencia por aprobar', () => {
+    crear(['SUPERVISOR_VENTAS']);
+    const propio: Turno = { ...pendiente, cajeroId: 7 };
+    c()['ver'](propio);
+    backend.expectOne('/api/turnos/9').flush(propio);
+    fixture.detectChanges();
+    expect(c()['puedeRecontar'](propio)).toBe(false);
+    expect(c()['puedeRecontar']({ ...pendiente, cajeroId: 3, requiereAprobacion: false })).toBe(false);
+    expect(c()['puedeRecontar']({ ...pendiente, cajeroId: 3 })).toBe(true);
   });
 
   it('el detalle de un turno cerrado muestra el conteo por billete y moneda (spec 023)', () => {

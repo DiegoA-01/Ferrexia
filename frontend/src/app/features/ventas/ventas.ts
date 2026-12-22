@@ -156,7 +156,7 @@ export class Ventas implements OnInit {
 
   ngOnInit(): void {
     if (this.sesion.tienePermiso('VENTA_COBRAR') || this.sesion.tienePermiso('DEVOLUCION_REGISTRAR')) {
-      this.caja.actual().subscribe({ next: t => this.miTurno.set(t), error: (e: HttpErrorResponse) => e.status === 404 || this.avisos.error(e) });
+      this.caja.actual().subscribe({ next: t => this.miTurno.set(t.estado === 'ABIERTO' ? t : null), error: (e: HttpErrorResponse) => e.status === 404 || this.avisos.error(e) });
     }
     this.buscar();
     if (this.veLimites()) {

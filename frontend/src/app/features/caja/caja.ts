@@ -13,6 +13,8 @@ import { Avisos } from '../../core/ui/avisos';
 import { Cifra } from '../../core/ui/cifra';
 import { VentanaVidrio } from '../../core/ui/ventana-vidrio';
 import { CajasAbiertas } from './cajas-abiertas';
+import { ArqueoDetalleVista } from './turno/arqueo-detalle';
+import { RecuentoSupervisor } from './turno/recuento-supervisor';
 import { CategoriasCaja } from './categorias-caja';
 import { conPermiso } from '../../core/sesion/acceso';
 /** Nombre de cada medio de pago. */
@@ -39,7 +41,7 @@ interface EdicionCaja {
  */
 @Component({
   selector: 'sc-caja',
-  imports: [Cifra, FormsModule, RouterLink, PesosPipe, FechaPipe, CategoriasCaja, VentanaVidrio, CajasAbiertas],
+  imports: [Cifra, FormsModule, RouterLink, PesosPipe, FechaPipe, CategoriasCaja, VentanaVidrio, CajasAbiertas, ArqueoDetalleVista, RecuentoSupervisor],
   templateUrl: './caja.html',
   styleUrl: './caja.scss',
 })
@@ -59,6 +61,10 @@ export class CajasTurnos implements OnInit {
   /** Lo que debería haber en el turno abierto que se está viendo (spec 021, D20; solo para quien supervisa). */
   protected readonly esperado = signal<EsperadoTurno | null>(null);
   protected readonly explicacion = signal('');
+  /** Spec 066: se está escribiendo un recuento del supervisor en el detalle. */
+  protected readonly recontando = signal(false);
+  /** Cambia tras un recuento para que la sección "Arqueo" vuelva a pedir los intentos. */
+  protected readonly versionArqueo = signal(0);
   protected readonly cajas = signal<Caja[]>([]);
   protected readonly bodegas = signal<Bodega[]>([]);
   protected readonly edicion = signal<EdicionCaja | null>(null);
@@ -116,10 +122,13 @@ export class CajasTurnos implements OnInit {
   protected ver(t: Turno): void {
     this.explicacion.set('');
     this.esperado.set(null);
+    this.recontando.set(false);
     this.servicio.turno(t.id!).subscribe({
       next: d => {
         this.detalle.set(d);
-        if (d.estado === 'ABIERTO' && this.puedeAprobar()) {
+        // spec 066 (P3): en su propio turno vigente solo el Dueño ve lo esperado
+        const propioSinVer = d.cajeroId === this.sesion.usuario()?.id && !this.sesion.esDueno();
+        if ((d.estado === 'ABIERTO' || d.estado === 'EN_ARQUEO') && this.puedeAprobar() && !propioSinVer) {
           this.servicio.esperado(d.id!).subscribe({ next: e => this.esperado.set(e), error: e => this.avisos.error(e) });
         }
       },
@@ -142,6 +151,38 @@ export class CajasTurnos implements OnInit {
    */
   protected cerroOtro(t: Turno): boolean {
     return t.cerradoPorId != null && t.cerradoPorId !== t.cajeroId;
+  }
+
+  /** @param t turno @returns si ya está cerrado o aprobado (en arqueo todavía no tiene columnas de cierre) */
+  protected estaCerrado(t: Turno): boolean {
+    return t.estado === 'CERRADO' || t.estado === 'APROBADO';
+  }
+
+  /** @param t turno @returns texto del estado (spec 066: "En arqueo") */
+  protected textoEstado(t: Turno): string {
+    if (t.estado === 'CERRADO' && t.requiereAprobacion) {
+      return 'Por aprobar';
+    }
+    return t.estado === 'ABIERTO' ? 'Abierto' : t.estado === 'EN_ARQUEO' ? 'En arqueo' : t.estado === 'APROBADO' ? 'Aprobado' : 'Cerrado';
+  }
+
+  /** @param t turno @returns color del chip del estado */
+  protected tonoEstado(t: Turno): string {
+    if (t.estado === 'ABIERTO') {
+      return 'verde';
+    }
+    return t.estado === 'EN_ARQUEO' ? 'ambar' : t.requiereAprobacion && t.estado === 'CERRADO' ? 'rojo' : 'gris';
+  }
+
+  /** @param t turno @returns si quien supervisa puede recontarlo: por aprobar y que no sea su propio turno (D81) */
+  protected puedeRecontar(t: Turno): boolean {
+    return t.estado === 'CERRADO' && !!t.requiereAprobacion && this.puedeAprobar() && t.cajeroId !== this.sesion.usuario()?.id;
+  }
+
+  /** El recuento quedó guardado: cierra el formulario y vuelve a pedir los intentos. */
+  protected alRecontar(): void {
+    this.recontando.set(false);
+    this.versionArqueo.update(v => v + 1);
   }
 
   protected aprobar(): void {

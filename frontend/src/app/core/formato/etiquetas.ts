@@ -18,6 +18,8 @@ const ETIQUETAS: Record<string, [string, Tono]> = {
   ADJUDICADA: ['Adjudicada', 'verde'],
   CANCELADA: ['Cancelada', 'gris'],
   CERRADA: ['Cerrada', 'verde'],
+  // Turno de caja (spec 066)
+  EN_ARQUEO: ['En arqueo', 'ambar'],
   // RFQ y cotización
   ABIERTA: ['Abierta', 'verde'],
   ENVIADA: ['Enviada', 'verde'],
