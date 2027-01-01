@@ -193,7 +193,7 @@ jobs:
       # El navegador se guarda entre corridas: si la versión no cambia, no se vuelve a descargar
       - name: Caché del navegador de Playwright
         id: pw-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
